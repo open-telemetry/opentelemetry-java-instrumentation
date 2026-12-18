@@ -56,13 +56,16 @@ public final class ExecutorAdviceHelper {
       return false;
     }
 
+    if (task instanceof ContextPropagatingRunnable || task instanceof ContextPropagatingCallable) {
+      return false;
+    }
+
     return InstrumentedTaskClasses.canInstrumentTaskClass(task.getClass());
   }
 
   /**
    * Associate {@code context} with passed {@code task} using {@code virtualField}. Once the context
-   * is attached, {@link TaskAdviceHelper} can be used to make that context current during {@code
-   * task} execution.
+   * is attached, {@link TaskAdviceHelper} can retrieve and clear it for {@code task} execution.
    */
   @Nullable
   public static <T> PropagatedContext attachContextToTask(

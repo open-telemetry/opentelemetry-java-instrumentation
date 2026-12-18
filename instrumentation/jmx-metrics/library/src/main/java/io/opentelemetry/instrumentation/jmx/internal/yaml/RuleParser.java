@@ -9,8 +9,11 @@ import static java.util.Collections.emptyList;
 import static java.util.logging.Level.FINE;
 import static java.util.stream.Collectors.toList;
 
-import io.opentelemetry.instrumentation.jmx.internal.engine.MetricConfiguration;
+import io.opentelemetry.instrumentation.api.internal.CauseUnwrapper;
+import io.opentelemetry.instrumentation.jmx.internal.engine.MetricDef;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +53,7 @@ public class RuleParser {
 
   private RuleParser() {}
 
+  // visible for testing
   @SuppressWarnings("unchecked") // for casting yaml parsed objects
   public JmxConfig loadConfig(InputStream is) {
     LoadSettings settings = LoadSettings.builder().build();
@@ -75,6 +79,7 @@ public class RuleParser {
 
   @SuppressWarnings("unchecked") // for casting yaml parsed objects
   private static JmxRule parseJmxRule(Map<String, Object> ruleYaml) {
+    ruleYaml = new HashMap<>(ruleYaml);
     JmxRule jmxRule = new JmxRule();
 
     String bean = (String) ruleYaml.remove("bean");
@@ -112,19 +117,19 @@ public class RuleParser {
   private static Map<String, Metric> parseMappings(@Nullable Map<String, Object> mappingYaml) {
     Map<String, Metric> mappings = new LinkedHashMap<>();
     if (mappingYaml != null) {
-      mappingYaml.forEach(
-          (name, metricYaml) -> {
-            Metric m = null;
-            if (metricYaml != null) {
-              m = parseMetric((Map<String, Object>) metricYaml);
-            }
-            mappings.put(name, m);
-          });
+      mappingYaml.forEach((name, metricYaml) -> {
+        Metric m = null;
+        if (metricYaml != null) {
+          m = parseMetric((Map<String, Object>) metricYaml);
+        }
+        mappings.put(name, m);
+      });
     }
     return mappings;
   }
 
   private static Metric parseMetric(Map<String, Object> metricYaml) {
+    metricYaml = new HashMap<>(metricYaml);
     Metric metric = new Metric();
 
     String metricName = (String) metricYaml.remove("metric");
@@ -174,23 +179,45 @@ public class RuleParser {
   }
 
   /**
-   * Parse the YAML rules from the specified input stream and add them, after converting to the
-   * internal representation, to the provided metric configuration.
+   * Parse the YAML rules from the specified input stream
    *
-   * @param conf the metric configuration
    * @param is the InputStream with the YAML rules
+   * @return parsed collection of MetricDef
    * @throws IllegalArgumentException when unable to parse YAML
    */
-  public void addMetricDefsTo(MetricConfiguration conf, InputStream is) {
+  public List<MetricDef> parseMetricDefs(InputStream is) {
     try {
       JmxConfig config = loadConfig(is);
       logger.log(FINE, "Found {0} metric rules", config.getRules().size());
-      config.addMetricDefsTo(conf);
+      List<MetricDef> metricDefs = new ArrayList<>();
+      for (JmxRule rule : config.getRules()) {
+        metricDefs.add(rule.buildMetricDef());
+      }
+      return metricDefs;
     } catch (Exception e) {
       // It is essential that the parser exception is made visible to the user.
       // It contains contextual information about any syntax issues found by the parser.
       String msg =
           String.format("Failed to parse YAML rules : %s %s", rootCause(e), e.getMessage());
+      throw new IllegalArgumentException(msg, e);
+    }
+  }
+
+  /**
+   * Creates a metric definition from a map using the YAML rule syntax.
+   *
+   * @param rule JMX rule definition
+   * @return parsed metric definition
+   * @throws IllegalArgumentException when unable to parse the rule
+   */
+  public MetricDef createMetricDef(Map<String, Object> rule) {
+    try {
+      JmxRule jmxRule = RuleParser.parseJmxRule(rule);
+      return jmxRule.buildMetricDef();
+    } catch (Exception e) {
+      // It is essential that the parser exception is made visible to the user.
+      // It contains contextual information about any syntax issues found by the parser.
+      String msg = String.format("Failed to parse YAML rule : %s %s", rootCause(e), e.getMessage());
       throw new IllegalArgumentException(msg, e);
     }
   }
@@ -202,13 +229,9 @@ public class RuleParser {
    * @return a String describing the probable root cause
    */
   private static String rootCause(Throwable exception) {
-    String rootClass = "";
-    String message = null;
     // Go to the bottom of it
-    for (; exception != null; exception = exception.getCause()) {
-      rootClass = exception.getClass().getSimpleName();
-      message = exception.getMessage();
-    }
-    return message == null ? rootClass : message;
+    Throwable rootCause = CauseUnwrapper.rootCause(exception);
+    String message = rootCause.getMessage();
+    return message == null ? rootCause.getClass().getSimpleName() : message;
   }
 }

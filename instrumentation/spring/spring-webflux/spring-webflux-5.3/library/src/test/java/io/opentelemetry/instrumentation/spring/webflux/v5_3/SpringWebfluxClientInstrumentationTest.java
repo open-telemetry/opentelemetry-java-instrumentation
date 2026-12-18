@@ -5,9 +5,10 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
-import static java.util.Collections.singletonList;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 
 import io.opentelemetry.instrumentation.spring.webflux.client.AbstractSpringWebfluxClientInstrumentationTest;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.Experimental;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -21,17 +22,33 @@ class SpringWebfluxClientInstrumentationTest
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
 
   @Override
-  protected WebClient.Builder instrument(WebClient.Builder builder) {
-    SpringWebfluxClientTelemetry instrumentation =
-        SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry())
-            .setCapturedRequestHeaders(singletonList(AbstractHttpClientTest.TEST_REQUEST_HEADER))
-            .setCapturedResponseHeaders(singletonList(AbstractHttpClientTest.TEST_RESPONSE_HEADER))
-            .build();
-    return builder.filters(instrumentation::addFilterAndRegisterReactorHook);
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.3";
   }
 
   @Override
-  protected boolean hasServicePeerName() {
-    return false;
+  protected boolean supportsUriTemplates() {
+    return true;
+  }
+
+  @Override
+  protected boolean includesBasePathInUriTemplate() {
+    return testLatestDeps();
+  }
+
+  @Override
+  protected boolean emitExperimentalTelemetry() {
+    return Boolean.getBoolean("test.emitExperimentalTelemetry");
+  }
+
+  @Override
+  protected WebClient.Builder instrument(WebClient.Builder builder) {
+    SpringWebfluxClientTelemetryBuilder telemetryBuilder =
+        SpringWebfluxClientTelemetry.builder(testing.getOpenTelemetry())
+            .setRequestHeaders(AbstractHttpClientTest.TEST_HEADERS)
+            .setResponseHeaders(AbstractHttpClientTest.TEST_HEADERS);
+    Experimental.setEmitExperimentalTelemetry(telemetryBuilder, emitExperimentalTelemetry());
+    SpringWebfluxClientTelemetry instrumentation = telemetryBuilder.build();
+    return builder.filter(instrumentation.createFilterAndRegisterReactorHook());
   }
 }

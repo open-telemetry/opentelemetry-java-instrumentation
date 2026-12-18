@@ -14,7 +14,6 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.QUERY_PARAM;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
-import static java.util.Collections.singletonList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.context.Context;
@@ -56,8 +55,8 @@ class TestWebSpringBootApp {
   @Bean
   Filter telemetryFilter() {
     return SpringWebMvcTelemetry.builder(GlobalOpenTelemetry.get())
-        .setCapturedRequestHeaders(singletonList(AbstractHttpServerTest.TEST_REQUEST_HEADER))
-        .setCapturedResponseHeaders(singletonList(AbstractHttpServerTest.TEST_RESPONSE_HEADER))
+        .setRequestHeaders(AbstractHttpServerTest.TEST_HEADERS)
+        .setResponseHeaders(AbstractHttpServerTest.TEST_HEADERS)
         .build()
         .createServletFilter();
   }
@@ -131,20 +130,19 @@ class TestWebSpringBootApp {
     @ResponseBody
     CompletableFuture<String> async() {
       Context context = Context.current();
-      return CompletableFuture.supplyAsync(
-          () -> {
-            // Sleep a bit so that the future completes after the controller method. This helps to
-            // verify whether request ends after the future has completed not after when the
-            // controller method has completed.
-            try {
-              Thread.sleep(100);
-            } catch (InterruptedException e) {
-              Thread.currentThread().interrupt();
-            }
-            try (Scope ignored = context.makeCurrent()) {
-              return controller(ASYNC_ENDPOINT, ASYNC_ENDPOINT::getBody);
-            }
-          });
+      return CompletableFuture.supplyAsync(() -> {
+        // Sleep a bit so that the future completes after the controller method. This helps to
+        // verify whether request ends after the future has completed not after when the
+        // controller method has completed.
+        try {
+          Thread.sleep(100);
+        } catch (InterruptedException ignored) {
+          Thread.currentThread().interrupt();
+        }
+        try (Scope ignored = context.makeCurrent()) {
+          return controller(ASYNC_ENDPOINT, ASYNC_ENDPOINT::getBody);
+        }
+      });
     }
 
     @ExceptionHandler

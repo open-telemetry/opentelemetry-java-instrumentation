@@ -5,20 +5,20 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
 import com.amazonaws.Request;
 import com.amazonaws.Response;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
+import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
 
 class SqsAttributesGetter implements MessagingAttributesGetter<Request<?>, Response<?>> {
 
   // copied from MessagingIncubatingAttributes.MessagingSystemIncubatingValues
-  private static final String AWS_SQS = "aws_sqs";
+  private static final String AWS_SQS = "aws.sqs";
 
   @Override
   public String getSystem(Request<?> request) {
@@ -58,18 +58,6 @@ class SqsAttributesGetter implements MessagingAttributesGetter<Request<?>, Respo
     return null;
   }
 
-  @Nullable
-  @Override
-  public Long getMessageBodySize(Request<?> request) {
-    return null;
-  }
-
-  @Nullable
-  @Override
-  public Long getMessageEnvelopeSize(Request<?> request) {
-    return null;
-  }
-
   @Override
   @Nullable
   public String getMessageId(Request<?> request, @Nullable Response<?> response) {
@@ -85,12 +73,17 @@ class SqsAttributesGetter implements MessagingAttributesGetter<Request<?>, Respo
   @Nullable
   @Override
   public Long getBatchMessageCount(Request<?> request, @Nullable Response<?> response) {
-    return emitStableMessagingSemconv() ? SqsAccess.getBatchMessageCount(request) : null;
+    return SqsAccess.getBatchMessageCount(request);
   }
 
   @Override
   public List<String> getMessageHeader(Request<?> request, String name) {
     String value = SqsAccess.getMessageAttribute(request, name);
     return value != null ? singletonList(value) : emptyList();
+  }
+
+  @Override
+  public Collection<String> getMessageHeaderNames(Request<?> request) {
+    return SqsAccess.getMessageAttributeNames(request);
   }
 }

@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.logback.mdc.v1_0;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.classic.spi.LoggerContextVO;
 import ch.qos.logback.classic.spi.LoggingEvent;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.UnsynchronizedAppenderBase;
@@ -17,8 +16,8 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.log.LoggingContextConstants;
+import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import java.lang.reflect.Field;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -77,46 +76,32 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     Map<String, String> eventContext = event.getMDCPropertyMap();
-    if (eventContext != null && eventContext.containsKey(traceIdKey)) {
-      // Assume already instrumented event if traceId is present.
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
+    boolean hasExistingTraceCorrelation =
+        eventContext != null && eventContext.containsKey(traceIdKey);
+    Context context = Context.current();
+    Baggage baggage = addBaggage ? Baggage.fromContext(context) : Baggage.empty();
+    if (hasExistingTraceCorrelation && baggage.isEmpty()) {
       return;
     }
 
-    Map<String, String> contextData = new HashMap<>();
-    if (eventContext != null) {
-      contextData.putAll(eventContext);
+    Map<String, String> contextData = new MdcContext(eventContext);
+    baggage.forEach((key, value) -> contextData.put("baggage." + key, value.getValue()));
+    if (!hasExistingTraceCorrelation) {
+      SpanContext spanContext = Span.fromContext(context).getSpanContext();
+      if (spanContext.isValid()) {
+        contextData.put(traceIdKey, spanContext.getTraceId());
+        contextData.put(spanIdKey, spanContext.getSpanId());
+        contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
+      }
     }
-    Context context = Context.current();
-    Span currentSpan = Span.fromContext(context);
-
-    if (currentSpan.getSpanContext().isValid()) {
-      SpanContext spanContext = currentSpan.getSpanContext();
-      contextData.put(traceIdKey, spanContext.getTraceId());
-      contextData.put(spanIdKey, spanContext.getSpanId());
-      contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
-    }
-
-    if (addBaggage) {
-      Baggage baggage = Baggage.fromContext(context);
-      baggage.forEach(
-          (key, value) ->
-              contextData.put(
-                  // prefix all baggage values to avoid clashes with existing context
-                  "baggage." + key, value.getValue()));
-    }
-
-    LoggerContextVO oldVo = event.getLoggerContextVO();
-    LoggerContextVO vo =
-        oldVo != null
-            ? new LoggerContextVO(oldVo.getName(), contextData, oldVo.getBirthTime())
-            : null;
 
     try {
       MDC_MAP_FIELD.set(event, contextData);
     } catch (IllegalAccessException ignored) {
       // setAccessible(true) was called on the field
     }
-    ((LoggingEvent) event).setLoggerContextRemoteView(vo);
   }
 
   @Override

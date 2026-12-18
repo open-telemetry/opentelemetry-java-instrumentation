@@ -9,16 +9,13 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.micrometer.core.instrument.Clock;
-import io.micrometer.core.instrument.DistributionSummary;
-import io.micrometer.core.instrument.LongTaskTimer;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.metrics.MeterBuilder;
 import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProperties;
-import io.opentelemetry.instrumentation.api.internal.SemconvStability;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import java.util.concurrent.TimeUnit;
 
 /** A builder of {@link OpenTelemetryMeterRegistry}. */
@@ -28,8 +25,15 @@ public final class OpenTelemetryMeterRegistryBuilder {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.micrometer-1.5";
 
   static {
+    Experimental.internalSetBaseTimeUnit(
+        (builder, baseTimeUnit) -> builder.baseTimeUnit = baseTimeUnit);
+    Experimental.internalSetPrometheusMode(
+        (builder, prometheusMode) -> builder.prometheusMode = prometheusMode);
     Experimental.internalSetMicrometerHistogramGaugesEnabled(
         (builder, enabled) -> builder.histogramGaugesEnabled = enabled);
+    Internal.internalSetMetersHiddenFromSearch(
+        (builder, hidden) -> builder.metersHiddenFromSearch = hidden);
+    Internal.internalSetCloseDisabled((builder, disabled) -> builder.closeDisabled = disabled);
   }
 
   private final OpenTelemetry openTelemetry;
@@ -37,6 +41,8 @@ public final class OpenTelemetryMeterRegistryBuilder {
   private TimeUnit baseTimeUnit = SECONDS;
   private boolean prometheusMode = false;
   private boolean histogramGaugesEnabled = false;
+  private boolean metersHiddenFromSearch = false;
+  private boolean closeDisabled = false;
 
   OpenTelemetryMeterRegistryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -46,52 +52,6 @@ public final class OpenTelemetryMeterRegistryBuilder {
   @CanIgnoreReturnValue
   public OpenTelemetryMeterRegistryBuilder setClock(Clock clock) {
     this.clock = clock;
-    return this;
-  }
-
-  /** Sets the base time unit. */
-  @CanIgnoreReturnValue
-  public OpenTelemetryMeterRegistryBuilder setBaseTimeUnit(TimeUnit baseTimeUnit) {
-    this.baseTimeUnit = baseTimeUnit;
-    return this;
-  }
-
-  /**
-   * Enables the "Prometheus mode" - this will simulate the behavior of Micrometer's {@code
-   * PrometheusMeterRegistry}. The instruments will be renamed to match Micrometer instrument
-   * naming, and the base time unit will be set to seconds.
-   *
-   * <p>Set this to {@code true} if you are using the Prometheus metrics exporter.
-   */
-  @CanIgnoreReturnValue
-  public OpenTelemetryMeterRegistryBuilder setPrometheusMode(boolean prometheusMode) {
-    this.prometheusMode = prometheusMode;
-    return this;
-  }
-
-  /**
-   * Enables the generation of gauge-based Micrometer histograms. While the Micrometer bridge is
-   * able to map Micrometer's {@link DistributionSummary} and {@link Timer} service level objectives
-   * to OpenTelemetry histogram buckets, it might not cover all cases that are normally supported by
-   * Micrometer (e.g. the bridge is not able to translate percentiles). With this setting enabled,
-   * the Micrometer bridge will additionally emit Micrometer service level objectives and
-   * percentiles as separate gauges.
-   *
-   * <p>Note that this setting does not concern the {@link LongTaskTimer}, as it is not bridged to
-   * an OpenTelemetry histogram.
-   *
-   * <p>This is disabled by default, set this to {@code true} to enable gauge-based Micrometer
-   * histograms.
-   *
-   * @deprecated Use {@link
-   *     io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental#setMicrometerHistogramGaugesEnabled(OpenTelemetryMeterRegistryBuilder,
-   *     boolean)} instead. This method will be removed in the next release.
-   */
-  @Deprecated // will be removed in the next release
-  @CanIgnoreReturnValue
-  public OpenTelemetryMeterRegistryBuilder setMicrometerHistogramGaugesEnabled(
-      boolean histogramGaugesEnabled) {
-    this.histogramGaugesEnabled = histogramGaugesEnabled;
     return this;
   }
 
@@ -119,7 +79,8 @@ public final class OpenTelemetryMeterRegistryBuilder {
         baseTimeUnit,
         namingConvention,
         modifier,
-        !SemconvStability.v3Preview(openTelemetry),
+        metersHiddenFromSearch,
+        closeDisabled,
         meterBuilder.build());
   }
 }

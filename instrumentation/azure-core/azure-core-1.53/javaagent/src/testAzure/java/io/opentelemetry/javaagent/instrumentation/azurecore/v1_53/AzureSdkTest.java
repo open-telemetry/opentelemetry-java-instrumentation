@@ -5,13 +5,14 @@
 
 package io.opentelemetry.javaagent.instrumentation.azurecore.v1_53;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.AzIncubatingAttributes.AZ_NAMESPACE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.azure.core.annotation.ExpectedResponses;
@@ -64,20 +65,41 @@ class AzureSdkTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation") // using deprecated semconv
   void testSpan() {
     Tracer azTracer = createAzTracer();
     Context context = azTracer.start("hello", Context.NONE);
     azTracer.end(null, null, context);
 
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("hello")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasStatus(StatusData.unset())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("az.namespace"), "otel.tests"))));
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("hello")
+                .satisfies(hasScopeSchemaUrl("https://opentelemetry.io/schemas/1.23.1"))
+                .hasKind(SpanKind.INTERNAL)
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfyingExactly(equalTo(AZ_NAMESPACE, "otel.tests"))));
+  }
+
+  @Test
+  @SuppressWarnings("deprecation") // using deprecated semconv
+  void testSpanWithCustomSchemaUrl() {
+    String schemaUrl = "https://example.com/schemas/custom";
+    LibraryTelemetryOptions options = new LibraryTelemetryOptions("test-lib");
+    options.setLibraryVersion("test-version");
+    options.setResourceProviderNamespace("otel.tests");
+    options.setSchemaUrl(schemaUrl);
+    Tracer azTracer =
+        TracerProvider.getDefaultProvider().createTracer(options, new TracingOptions());
+    Context context = azTracer.start("hello", Context.NONE);
+    azTracer.end(null, null, context);
+
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("hello")
+                .satisfies(hasScopeSchemaUrl(schemaUrl))
+                .hasKind(SpanKind.INTERNAL)
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfyingExactly(equalTo(AZ_NAMESPACE, "otel.tests"))));
   }
 
   @Test
@@ -99,11 +121,10 @@ class AzureSdkTest {
     azTracer.end(null, null, child);
     parentSpan.end();
 
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span -> span.hasName("child").hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span -> span.hasName("child").hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -112,12 +133,11 @@ class AzureSdkTest {
 
     HttpClient mockClient =
         request ->
-            Mono.defer(
-                () -> {
-                  // check if suppression is working
-                  hasClientAndHttpKeys.set(hasClientAndHttpSpans());
-                  return Mono.just(new MockHttpResponse(request, 200));
-                });
+            Mono.defer(() -> {
+              // check if suppression is working
+              hasClientAndHttpKeys.set(hasClientAndHttpSpans());
+              return Mono.just(new MockHttpResponse(request, 200));
+            });
 
     StepVerifier.create(createService(mockClient, true).testMethod())
         .expectNextCount(1)
@@ -125,24 +145,23 @@ class AzureSdkTest {
         .verify();
 
     assertThat(hasClientAndHttpKeys.get()).isTrue();
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("myService.testMethod")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasStatus(StatusData.unset())
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasName("GET")
-                        .hasStatus(StatusData.unset())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                            equalTo(SERVER_ADDRESS, "azure.com"),
-                            equalTo(SERVER_PORT, 443),
-                            equalTo(URL_FULL, "https://azure.com/path"))));
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("myService.testMethod")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasStatus(StatusData.unset())
+                    .hasTotalAttributeCount(0),
+            span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasName("GET")
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
+                        equalTo(SERVER_ADDRESS, "azure.com"),
+                        equalTo(SERVER_PORT, 443),
+                        equalTo(URL_FULL, "https://azure.com/path"))));
   }
 
   @Test
@@ -151,12 +170,11 @@ class AzureSdkTest {
 
     HttpClient mockClient =
         request ->
-            Mono.defer(
-                () -> {
-                  // check no suppression
-                  hasClientAndHttpKeys.set(hasClientAndHttpSpans());
-                  return Mono.just(new MockHttpResponse(request, 200));
-                });
+            Mono.defer(() -> {
+              // check no suppression
+              hasClientAndHttpKeys.set(hasClientAndHttpSpans());
+              return Mono.just(new MockHttpResponse(request, 200));
+            });
 
     StepVerifier.create(createService(mockClient, false).testMethod())
         .expectNextCount(1)

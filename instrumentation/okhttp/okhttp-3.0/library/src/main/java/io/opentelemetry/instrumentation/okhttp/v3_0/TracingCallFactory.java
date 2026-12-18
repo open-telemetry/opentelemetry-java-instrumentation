@@ -22,9 +22,9 @@ import okio.Timeout;
 
 class TracingCallFactory implements Call.Factory {
 
-  private static final VirtualField<Request, Context> contextsByRequest =
+  private static final VirtualField<Request, Context> REQUEST_CONTEXT =
       VirtualField.find(Request.class, Context.class);
-  private static final boolean supportsTags = supportsTags();
+  private static final boolean SUPPORTS_TAGS = supportsTags();
 
   // We use old-school reflection here, rather than MethodHandles because Android doesn't support
   // MethodHandles until API 26.
@@ -57,10 +57,10 @@ class TracingCallFactory implements Call.Factory {
 
   @Nullable
   static Context getCallingContextForRequest(Request request) {
-    if (supportsTags) {
+    if (SUPPORTS_TAGS) {
       return getContextFromRequestTag(request);
     }
-    return contextsByRequest.get(request);
+    return REQUEST_CONTEXT.get(request);
   }
 
   @Nullable
@@ -78,12 +78,12 @@ class TracingCallFactory implements Call.Factory {
 
   private static Request attachContextToRequest(Request request, Context context) {
     Request.Builder builder = request.newBuilder();
-    if (supportsTags) {
+    if (SUPPORTS_TAGS) {
       setContextToRequestTag(builder, context);
     }
     Request newRequest = builder.build();
-    if (!supportsTags) {
-      contextsByRequest.set(newRequest, context);
+    if (!SUPPORTS_TAGS) {
+      REQUEST_CONTEXT.set(newRequest, context);
     }
     return newRequest;
   }

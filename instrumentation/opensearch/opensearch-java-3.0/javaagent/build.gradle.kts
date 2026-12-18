@@ -1,5 +1,10 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -7,6 +12,8 @@ muzzle {
     group.set("org.opensearch.client")
     module.set("opensearch-java")
     versions.set("[3.0,)")
+    assertInverse.set(true)
+    extraDependency("org.opensearch.client:opensearch-rest-client:3.0.0")
   }
 }
 
@@ -16,12 +23,18 @@ otelJava {
 
 dependencies {
   library("org.opensearch.client:opensearch-java:3.0.0")
+
+  implementation(project(":instrumentation:opensearch:opensearch-rest-common-1.0:javaagent"))
+
   compileOnly("com.google.auto.value:auto-value-annotations")
+  compileOnly("org.opensearch.client:opensearch-rest-client:3.0.0")
   annotationProcessor("com.google.auto.value:auto-value")
   compileOnly("com.fasterxml.jackson.core:jackson-core")
 
   testImplementation("org.opensearch.client:opensearch-rest-client:3.0.0")
+  testImplementation("com.fasterxml.jackson.core:jackson-databind")
   testImplementation(project(":instrumentation:opensearch:opensearch-rest-common-1.0:testing"))
+  testInstrumentation(project(":instrumentation:opensearch:opensearch-rest-3.0:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpclient:apache-httpclient-5.0:javaagent"))
 
   // AwsSdk2Transport supports awssdk version 2.26.0
@@ -34,44 +47,33 @@ dependencies {
   testImplementation("software.amazon.awssdk:regions:2.26.0")
 }
 
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("com.fasterxml.jackson.core:jackson-databind")
+      implementation("org.opensearch.client:opensearch-java:3.0.0")
+    }
+  }
+
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
+        excludeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
+      }
+    }
+    register("QuerySanitizationDisabled") {
+      filter {
+        includeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
+        includeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
+      }
+      telemetryConfig("otel.instrumentation.opensearch.query-sanitization.enabled", "false")
+    }
+  }
+}
+
 tasks {
-  withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  test {
-    filter {
-      excludeTestsMatching("OpenSearchDisabledCaptureSearchQueryTest")
-    }
-  }
-
-  val testDisabledCaptureSearchQuery = register<Test>("testDisabledCaptureSearchQuery") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("OpenSearchDisabledCaptureSearchQueryTest")
-    }
-    jvmArgs("-Dotel.instrumentation.opensearch.capture-search-query=false")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.opensearch.capture-search-query=false",
-    )
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      excludeTestsMatching("OpenSearchDisabledCaptureSearchQueryTest")
-    }
-    jvmArgs("-Dotel.semconv-stability.opt-in=database")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=database")
-  }
-
   check {
-    dependsOn(testStableSemconv, testDisabledCaptureSearchQuery)
+    dependsOn(testing.suites)
   }
 }

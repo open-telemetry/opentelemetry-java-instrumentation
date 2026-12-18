@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -30,74 +32,62 @@ dependencies {
   testInstrumentation(project(":instrumentation:vertx:vertx-web-3.0:javaagent"))
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("version35Test") {
-      dependencies {
-        val version = baseVersion("3.5.0").orLatest("3.+")
-        implementation("org.hsqldb:hsqldb:2.3.4")
-        compileOnly("io.vertx:vertx-codegen:$version")
-        implementation("io.vertx:vertx-web:$version")
-        implementation("io.vertx:vertx-rx-java2:$version")
-        implementation("io.vertx:vertx-web-client:$version")
-        implementation("io.vertx:vertx-jdbc-client:$version")
-        implementation("io.vertx:vertx-circuit-breaker:$version")
-      }
-    }
+val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
-    register<JvmTestSuite>("version41Test") {
-      dependencies {
-        val version = baseVersion("4.1.0").orLatest("4.+")
-        implementation("org.hsqldb:hsqldb:2.3.4")
-        compileOnly("io.vertx:vertx-codegen:$version")
-        implementation("io.vertx:vertx-web:$version")
-        implementation("io.vertx:vertx-rx-java2:$version")
-        implementation("io.vertx:vertx-web-client:$version")
-        implementation("io.vertx:vertx-jdbc-client:$version")
-        implementation("io.vertx:vertx-circuit-breaker:$version")
-      }
+testing.suites {
+  register<JvmTestSuite>("version35Test") {
+    dependencies {
+      val version = baseVersion("3.5.0").orLatest("3.+")
+      implementation("org.hsqldb:hsqldb:2.3.4")
+      compileOnly("io.vertx:vertx-codegen:$version")
+      implementation("io.vertx:vertx-web:$version")
+      implementation("io.vertx:vertx-rx-java2:$version")
+      implementation("io.vertx:vertx-web-client:$version")
+      implementation("io.vertx:vertx-jdbc-client:$version")
+      implementation("io.vertx:vertx-circuit-breaker:$version")
     }
+  }
 
-    register<JvmTestSuite>("version5Test") {
-      dependencies {
-        val version = baseVersion("5.0.0").orLatest()
-        implementation("org.hsqldb:hsqldb:2.3.4")
-        compileOnly("io.vertx:vertx-codegen:$version")
-        implementation("io.vertx:vertx-web:$version")
-        implementation("io.vertx:vertx-rx-java2:$version")
-        implementation("io.vertx:vertx-web-client:$version")
-        implementation("io.vertx:vertx-jdbc-client:$version")
-        implementation("io.vertx:vertx-circuit-breaker:$version")
+  register<JvmTestSuite>("version41Test") {
+    dependencies {
+      val version = baseVersion("4.1.0").orLatest("4.+")
+      implementation("org.hsqldb:hsqldb:2.3.4")
+      compileOnly("io.vertx:vertx-codegen:$version")
+      implementation("io.vertx:vertx-web:$version")
+      implementation("io.vertx:vertx-rx-java2:$version")
+      implementation("io.vertx:vertx-web-client:$version")
+      implementation("io.vertx:vertx-jdbc-client:$version")
+      implementation("io.vertx:vertx-circuit-breaker:$version")
+    }
+  }
+
+  register<JvmTestSuite>("version5Test") {
+    dependencies {
+      val version = baseVersion("5.0.0").orLatest()
+      implementation("org.hsqldb:hsqldb:2.3.4")
+      compileOnly("io.vertx:vertx-codegen:$version")
+      implementation("io.vertx:vertx-web:$version")
+      implementation("io.vertx:vertx-rx-java2:$version")
+      implementation("io.vertx:vertx-web-client:$version")
+      implementation("io.vertx:vertx-jdbc-client:$version")
+      implementation("io.vertx:vertx-circuit-breaker:$version")
+    }
+    project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
+      options.release.set(11)
+    }
+  }
+
+  executions("version5Test") {
+    configureEach {
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
+        enabled = false
       }
     }
   }
 }
 
 tasks {
-  named("compileVersion5TestJava", JavaCompile::class).configure {
-    options.release.set(11)
-  }
-
-  val stableSemconvSuites = testing.suites.withType(JvmTestSuite::class).map { suite ->
-    register<Test>("${suite.name}StableSemconv") {
-      testClassesDirs = suite.sources.output.classesDirs
-      classpath = suite.sources.runtimeClasspath
-
-      jvmArgs("-Dotel.semconv-stability.opt-in=database")
-    }
-  }
-
-  val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-  if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
-    named("version5Test", Test::class).configure {
-      enabled = false
-    }
-    named("version5TestStableSemconv", Test::class).configure {
-      enabled = false
-    }
-  }
-
   check {
-    dependsOn(testing.suites, stableSemconvSuites)
+    dependsOn(testing.suites)
   }
 }

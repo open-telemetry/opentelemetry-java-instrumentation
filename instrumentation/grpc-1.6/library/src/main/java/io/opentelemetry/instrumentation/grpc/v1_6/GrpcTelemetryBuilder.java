@@ -7,17 +7,19 @@ package io.opentelemetry.instrumentation.grpc.v1_6;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcExceptionEventExtractors.setRpcClientExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcExceptionEventExtractors.setRpcServerExceptionEventExtractor;
-import static java.util.Collections.emptyList;
+import static java.util.Arrays.asList;
+import static java.util.Collections.unmodifiableList;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.grpc.Status;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcClientAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcClientMetrics;
-import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcMetricsContextCustomizers;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcServerAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcServerMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcSizeAttributesExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -26,15 +28,22 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.internal.Experimental;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
-import io.opentelemetry.instrumentation.grpc.v1_6.internal.GrpcClientNetworkAttributesGetter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
+import javax.annotation.Nullable;
 
 /** A builder of {@link GrpcTelemetry}. */
 public final class GrpcTelemetryBuilder {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.grpc-1.6";
+  private static final List<Double> GRPC_DURATION_SECONDS_BUCKETS =
+      unmodifiableList(
+          asList(
+              0.0, 0.00001, 0.00005, 0.0001, 0.0003, 0.0006, 0.0008, 0.001, 0.002, 0.003, 0.004,
+              0.005, 0.006, 0.008, 0.01, 0.013, 0.016, 0.02, 0.025, 0.03, 0.04, 0.05, 0.065, 0.08,
+              0.1, 0.13, 0.16, 0.2, 0.25, 0.3, 0.4, 0.5, 0.65, 0.8, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0,
+              100.0));
 
   private final OpenTelemetry openTelemetry;
 
@@ -51,8 +60,8 @@ public final class GrpcTelemetryBuilder {
 
   private boolean captureExperimentalSpanAttributes;
   private boolean emitMessageEvents = true;
-  private List<String> capturedClientRequestMetadata = emptyList();
-  private List<String> capturedServerRequestMetadata = emptyList();
+  @Nullable private IncludeExclude clientRequestHeaders;
+  @Nullable private IncludeExclude serverRequestHeaders;
 
   GrpcTelemetryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -137,24 +146,37 @@ public final class GrpcTelemetryBuilder {
     return this;
   }
 
-  /** Sets which metadata request values should be captured as span attributes on client spans. */
+  /**
+   * Sets which ASCII request headers should be captured as span attributes on client spans.
+   *
+   * <p>Header keys and selector patterns are matched case-insensitively. {@code ?} matches any
+   * single character and {@code *} matches any number of characters, including none. Excluded
+   * patterns take precedence over included patterns. No request headers are captured unless
+   * included or excluded patterns are configured, and {@code *} captures all ASCII request headers.
+   * If only excluded patterns are configured, all other ASCII request headers are captured.
+   */
   @CanIgnoreReturnValue
-  public GrpcTelemetryBuilder setCapturedClientRequestMetadata(
-      List<String> capturedClientRequestMetadata) {
-    this.capturedClientRequestMetadata = capturedClientRequestMetadata;
+  public GrpcTelemetryBuilder setClientRequestHeaders(IncludeExclude clientRequestHeaders) {
+    this.clientRequestHeaders = clientRequestHeaders;
     return this;
   }
 
-  /** Sets which metadata request values should be captured as span attributes on server spans. */
+  /**
+   * Sets which ASCII request headers should be captured as span attributes on server spans.
+   *
+   * <p>Header keys and selector patterns are matched case-insensitively. {@code ?} matches any
+   * single character and {@code *} matches any number of characters, including none. Excluded
+   * patterns take precedence over included patterns. No request headers are captured unless
+   * included or excluded patterns are configured, and {@code *} captures all ASCII request headers.
+   * If only excluded patterns are configured, all other ASCII request headers are captured.
+   */
   @CanIgnoreReturnValue
-  public GrpcTelemetryBuilder setCapturedServerRequestMetadata(
-      List<String> capturedServerRequestMetadata) {
-    this.capturedServerRequestMetadata = capturedServerRequestMetadata;
+  public GrpcTelemetryBuilder setServerRequestHeaders(IncludeExclude serverRequestHeaders) {
+    this.serverRequestHeaders = serverRequestHeaders;
     return this;
   }
 
   /** Returns a new {@link GrpcTelemetry} with the settings of this {@link GrpcTelemetryBuilder}. */
-  @SuppressWarnings("deprecation") // RpcMetricsContextCustomizers is deprecated for removal in 3.0
   public GrpcTelemetry build() {
     SpanNameExtractor<GrpcRequest> originalSpanNameExtractor = new GrpcSpanNameExtractor();
     SpanNameExtractor<? super GrpcRequest> clientSpanNameExtractor =
@@ -167,45 +189,41 @@ public final class GrpcTelemetryBuilder {
     InstrumenterBuilder<GrpcRequest, Status> serverInstrumenterBuilder =
         Instrumenter.builder(openTelemetry, INSTRUMENTATION_NAME, serverSpanNameExtractor);
 
-    GrpcClientNetworkAttributesGetter netClientAttributesGetter =
-        new GrpcClientNetworkAttributesGetter();
-    GrpcServerNetworkAttributesGetter netServerAttributesGetter =
-        new GrpcServerNetworkAttributesGetter();
-    GrpcRpcAttributesGetter rpcAttributesGetter = new GrpcRpcAttributesGetter();
+    GrpcNetworkAttributesGetter networkAttributesGetter = new GrpcNetworkAttributesGetter();
+    GrpcRpcAttributesGetter clientRpcAttributesGetter = new GrpcRpcAttributesGetter(true);
+    GrpcRpcAttributesGetter serverRpcAttributesGetter = new GrpcRpcAttributesGetter(false);
 
     clientInstrumenterBuilder
+        .setSchemaUrl(RpcSchemaUrls.SCHEMA_URL)
         .setSpanStatusExtractor(GrpcSpanStatusExtractor.CLIENT)
         .addAttributesExtractors(additionalExtractors)
-        .addAttributesExtractor(RpcClientAttributesExtractor.create(rpcAttributesGetter))
-        .addAttributesExtractor(ServerAttributesExtractor.create(netClientAttributesGetter))
-        .addAttributesExtractor(NetworkAttributesExtractor.create(netClientAttributesGetter))
+        .addAttributesExtractor(RpcClientAttributesExtractor.create(clientRpcAttributesGetter))
+        .addAttributesExtractor(ServerAttributesExtractor.create(networkAttributesGetter))
+        .addAttributesExtractor(NetworkAttributesExtractor.create(networkAttributesGetter))
         .addAttributesExtractors(additionalClientExtractors)
         .addAttributesExtractor(
-            new GrpcAttributesExtractor(rpcAttributesGetter, capturedClientRequestMetadata))
-        .addOperationMetrics(RpcClientMetrics.get())
-        .addContextCustomizer(
-            RpcMetricsContextCustomizers.dualEmitContextCustomizer(rpcAttributesGetter));
+            new GrpcAttributesExtractor(clientRpcAttributesGetter, clientRequestHeaders))
+        .addOperationMetrics(RpcClientMetrics.get(GRPC_DURATION_SECONDS_BUCKETS));
     setRpcClientExceptionEventExtractor(clientInstrumenterBuilder);
     Experimental.addOperationListenerAttributesExtractor(
-        clientInstrumenterBuilder, RpcSizeAttributesExtractor.create(rpcAttributesGetter));
+        clientInstrumenterBuilder, RpcSizeAttributesExtractor.create(clientRpcAttributesGetter));
     serverInstrumenterBuilder
+        .setSchemaUrl(RpcSchemaUrls.SCHEMA_URL)
         .setSpanStatusExtractor(GrpcSpanStatusExtractor.SERVER)
         .addAttributesExtractors(additionalExtractors)
-        .addAttributesExtractor(RpcServerAttributesExtractor.create(rpcAttributesGetter))
-        .addAttributesExtractor(ServerAttributesExtractor.create(netServerAttributesGetter))
-        .addAttributesExtractor(NetworkAttributesExtractor.create(netServerAttributesGetter))
+        .addAttributesExtractor(RpcServerAttributesExtractor.create(serverRpcAttributesGetter))
+        .addAttributesExtractor(ServerAttributesExtractor.create(networkAttributesGetter))
+        .addAttributesExtractor(NetworkAttributesExtractor.create(networkAttributesGetter))
         .addAttributesExtractor(
-            new GrpcAttributesExtractor(rpcAttributesGetter, capturedServerRequestMetadata))
+            new GrpcAttributesExtractor(serverRpcAttributesGetter, serverRequestHeaders))
         .addAttributesExtractors(additionalServerExtractors)
-        .addOperationMetrics(RpcServerMetrics.get())
-        .addContextCustomizer(
-            RpcMetricsContextCustomizers.dualEmitContextCustomizer(rpcAttributesGetter));
+        .addOperationMetrics(RpcServerMetrics.get(GRPC_DURATION_SECONDS_BUCKETS));
     setRpcServerExceptionEventExtractor(serverInstrumenterBuilder);
     Experimental.addOperationListenerAttributesExtractor(
-        serverInstrumenterBuilder, RpcSizeAttributesExtractor.create(rpcAttributesGetter));
+        serverInstrumenterBuilder, RpcSizeAttributesExtractor.create(serverRpcAttributesGetter));
 
     return new GrpcTelemetry(
-        serverInstrumenterBuilder.buildServerInstrumenter(new GrpcRequestGetter()),
+        serverInstrumenterBuilder.buildServerInstrumenter(GrpcRequestGetter.INSTANCE),
         // gRPC client interceptors require two phases, one to set up request and one to execute.
         // So we go ahead and inject manually in this instrumentation.
         clientInstrumenterBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient()),

@@ -17,19 +17,22 @@ import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.metrics.ObservableDoubleCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.ToDoubleFunction;
 
 final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     implements FunctionCounter, RemovableMeter, OpenTelemetryInstrument {
 
   private final ObservableDoubleCounter observableCount;
+  private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionCounter(
       Id id,
       NamingConvention namingConvention,
       T obj,
       ToDoubleFunction<T> countFunction,
-      Meter otelMeter) {
+      Meter otelMeter,
+      Bridging bridging) {
     super(id);
 
     String name = name(id, namingConvention);
@@ -37,7 +40,7 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
         otelMeter
             .counterBuilder(name)
             .ofDoubles()
-            .setDescription(Bridging.description(id))
+            .setDescription(bridging.description(name, id))
             .setUnit(baseUnit(id))
             .buildWithCallback(
                 new DoubleMeasurementRecorder<>(
@@ -58,6 +61,9 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
 
   @Override
   public void onRemove() {
+    if (!removed.compareAndSet(false, true)) {
+      return;
+    }
     observableCount.close();
   }
 }

@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactor.v3_1;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
+
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil;
 import io.opentelemetry.javaagent.instrumentation.otelannotations.AbstractWithSpanTest;
 import org.junit.jupiter.api.Test;
 import reactor.core.Scannable;
@@ -49,14 +51,18 @@ abstract class BaseFluxWithSpanTest extends AbstractWithSpanTest<Flux<String>, F
     return "reactor.canceled";
   }
 
+  @Override
+  protected boolean isExperimentalSpanAttributesEnabled() {
+    return Boolean.getBoolean("otel.instrumentation.reactor.experimental-span-attributes");
+  }
+
   @Test
   void nested() {
     Flux<String> flux =
-        Flux.defer(
-            () -> {
-              testing().runWithSpan("inner-manual", () -> {});
-              return Flux.just("Value");
-            });
+        Flux.defer(() -> {
+          testing().runWithSpan("inner-manual", () -> {});
+          return Flux.just("Value");
+        });
 
     TracedWithSpan traced = newTracedWithSpan();
     Flux<String> result = traced.flux(flux);
@@ -64,21 +70,19 @@ abstract class BaseFluxWithSpanTest extends AbstractWithSpanTest<Flux<String>, F
     StepVerifier.create(result).expectNext("Value").verifyComplete();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("TracedWithSpan.flux")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasAttributesSatisfyingExactly(
-                                SemconvCodeStabilityUtil.codeFunctionAssertions(
-                                    traced.getClass(), "flux")),
-                    span ->
-                        span.hasName("inner-manual")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0))
-                            .hasTotalAttributeCount(0)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("TracedWithSpan.flux")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasNoParent()
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(CODE_FUNCTION_NAME, traced.getClass().getName() + ".flux")),
+                span ->
+                    span.hasName("inner-manual")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasParent(trace.getSpan(0))
+                        .hasTotalAttributeCount(0)));
   }
 
   @Test
@@ -91,36 +95,33 @@ abstract class BaseFluxWithSpanTest extends AbstractWithSpanTest<Flux<String>, F
             () -> {
               Flux<String> result =
                   traced.flux(
-                      Flux.defer(
-                          () -> {
-                            testing().runWithSpan("inner-manual", () -> {});
-                            return Flux.just("Value");
-                          }));
+                      Flux.defer(() -> {
+                        testing().runWithSpan("inner-manual", () -> {});
+                        return Flux.just("Value");
+                      }));
 
               StepVerifier.create(result).expectNext("Value").verifyComplete();
             });
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("parent")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasNoParent()
-                            .hasTotalAttributeCount(0),
-                    span ->
-                        span.hasName("TracedWithSpan.flux")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                SemconvCodeStabilityUtil.codeFunctionAssertions(
-                                    traced.getClass(), "flux")),
-                    span ->
-                        span.hasName("inner-manual")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(1))
-                            .hasTotalAttributeCount(0)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName("parent")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasNoParent()
+                        .hasTotalAttributeCount(0),
+                span ->
+                    span.hasName("TracedWithSpan.flux")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(CODE_FUNCTION_NAME, traced.getClass().getName() + ".flux")),
+                span ->
+                    span.hasName("inner-manual")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasParent(trace.getSpan(1))
+                        .hasTotalAttributeCount(0)));
   }
 
   // While a UnicastProcessor is a Flux and we'd expect a simpler way to access it to provide

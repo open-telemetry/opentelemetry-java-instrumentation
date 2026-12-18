@@ -6,8 +6,6 @@
 package io.opentelemetry.instrumentation.kafkaconnect.v2_6;
 
 import static io.opentelemetry.api.trace.SpanKind.CONSUMER;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
 import static io.restassured.RestAssured.given;
 import static java.lang.String.format;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,7 +16,7 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
-import io.opentelemetry.sdk.trace.data.LinkData;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.restassured.http.ContentType;
 import java.io.IOException;
 import java.sql.Connection;
@@ -28,6 +26,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -133,37 +132,24 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
     waitAndAssertRelevantTraces(
         trace ->
             // producer is in a separate trace, linked to consumer with a span link
-            trace.hasSpansSatisfyingExactly(
-                span -> {
-                  span.hasName(
-                          emitStableMessagingSemconv()
-                              ? "send " + testTopicName
-                              : testTopicName + " publish")
-                      .hasKind(SpanKind.PRODUCER)
-                      .hasNoParent();
-                  producerSpanContext.set(span.actual().getSpanContext());
-                }),
+            trace.hasSpansSatisfyingExactly(span -> {
+              span.hasName("send " + testTopicName).hasKind(SpanKind.PRODUCER).hasNoParent();
+              producerSpanContext.set(span.actual().getSpanContext());
+            }),
         trace -> {
           // kafka connect consumer trace, linked to producer span via a span link
           Consumer<SpanDataAssert> selectAssertion =
               span -> {
-                if (emitStableDatabaseSemconv()) {
-                  span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("SELECT"));
-                } else {
-                  span.hasName("SELECT " + DATABASE_NAME);
-                }
+                span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("SELECT"));
                 span.hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0));
               };
 
           trace.hasSpansSatisfyingExactly(
               span ->
-                  span.hasName(
-                          emitStableMessagingSemconv()
-                              ? "process " + testTopicName
-                              : testTopicName + " process")
+                  span.hasName("process " + testTopicName)
                       .hasKind(CONSUMER)
                       .hasNoParent()
-                      .hasLinks(LinkData.create(producerSpanContext.get()))
+                      .hasLinks(recordLink(producerSpanContext.get(), "test-key"))
                       .hasAttributesSatisfyingExactly(processAttributes(testTopicName, 1)),
               selectAssertion,
               selectAssertion,
@@ -171,19 +157,12 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
               selectAssertion,
               selectAssertion,
               span ->
-                  span.hasName(
-                          emitStableDatabaseSemconv()
-                              ? "INSERT \"" + DB_TABLE_PERSON + "\""
-                              : "INSERT " + DATABASE_NAME + "." + DB_TABLE_PERSON)
+                  span.hasName("INSERT \"" + DB_TABLE_PERSON + "\"")
                       .hasKind(SpanKind.CLIENT)
                       .hasParent(trace.getSpan(0)));
-        },
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /connectors").hasKind(SpanKind.SERVER).hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /connectors").hasKind(SpanKind.SERVER).hasNoParent()));
+        });
+
+    assertConnectMessagingMetrics(testTopicName);
   }
 
   @Test
@@ -232,82 +211,31 @@ class PostgresKafkaConnectSinkTaskTest extends KafkaConnectSinkTaskBaseTest {
 
     await().atMost(Duration.ofSeconds(60)).until(() -> getRecordCountFromPostgres() >= 3);
 
-    AtomicReference<SpanContext> producerSpanContext1 = new AtomicReference<>();
-    AtomicReference<SpanContext> producerSpanContext2 = new AtomicReference<>();
-    AtomicReference<SpanContext> producerSpanContext3 = new AtomicReference<>();
-    waitAndAssertRelevantTraces(
-        trace ->
-            // producer is in a separate trace, linked to consumer with a span link
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent(),
-                span -> {
-                  span.hasName(
-                          emitStableMessagingSemconv()
-                              ? "send " + topicName1
-                              : topicName1 + " publish")
-                      .hasKind(SpanKind.PRODUCER)
-                      .hasParent(trace.getSpan(0));
-                  producerSpanContext1.set(span.actual().getSpanContext());
-                },
-                span -> {
-                  span.hasName(
-                          emitStableMessagingSemconv()
-                              ? "send " + topicName2
-                              : topicName2 + " publish")
-                      .hasKind(SpanKind.PRODUCER)
-                      .hasParent(trace.getSpan(0));
-                  producerSpanContext2.set(span.actual().getSpanContext());
-                },
-                span -> {
-                  span.hasName(
-                          emitStableMessagingSemconv()
-                              ? "send " + topicName3
-                              : topicName3 + " publish")
-                      .hasKind(SpanKind.PRODUCER)
-                      .hasParent(trace.getSpan(0));
-                  producerSpanContext3.set(span.actual().getSpanContext());
-                }),
-        trace -> {
-          // kafka connect consumer trace, linked to producer span via a span link
-          Consumer<SpanDataAssert> selectAssertion =
-              span -> {
-                if (emitStableDatabaseSemconv()) {
-                  span.satisfies(spanData -> assertThat(spanData.getName()).startsWith("SELECT"));
-                } else {
-                  span.hasName("SELECT " + DATABASE_NAME);
-                }
-                span.hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0));
-              };
-
-          trace.hasSpansSatisfyingExactly(
-              span ->
-                  span.hasName(emitStableMessagingSemconv() ? "process" : "unknown process")
-                      .hasKind(CONSUMER)
-                      .hasNoParent()
-                      .hasLinks(
-                          LinkData.create(producerSpanContext1.get()),
-                          LinkData.create(producerSpanContext2.get()),
-                          LinkData.create(producerSpanContext3.get()))
-                      .hasAttributesSatisfyingExactly(processAttributes(3)),
-              selectAssertion,
-              selectAssertion,
-              selectAssertion,
-              selectAssertion,
-              selectAssertion,
-              span ->
-                  span.hasName(
-                          emitStableDatabaseSemconv()
-                              ? "BATCH INSERT \"" + DB_TABLE_PERSON + "\""
-                              : "INSERT " + DATABASE_NAME + "." + DB_TABLE_PERSON)
-                      .hasKind(SpanKind.CLIENT)
-                      .hasParent(trace.getSpan(0)));
-        },
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /connectors").hasKind(SpanKind.SERVER).hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /connectors").hasKind(SpanKind.SERVER).hasNoParent()));
+    Map<String, String> expectedKeysByDestination = new HashMap<>();
+    expectedKeysByDestination.put(topicName1, "key1");
+    expectedKeysByDestination.put(topicName2, "key2");
+    expectedKeysByDestination.put(topicName3, "key3");
+    waitAndAssertMultiTopicTraces(
+        expectedKeysByDestination,
+        processTraces -> {
+          for (List<SpanData> trace : processTraces) {
+            SpanData process = trace.get(0);
+            assertThat(trace).hasSize(7);
+            for (SpanData select : trace.subList(1, 6)) {
+              assertThat(select.getName()).startsWith("SELECT");
+              assertThat(select.getKind()).isEqualTo(SpanKind.CLIENT);
+              assertThat(select.getParentSpanId()).isEqualTo(process.getSpanId());
+            }
+            SpanData insert = trace.get(6);
+            assertThat(insert.getName())
+                .isEqualTo(
+                    (process.getLinks().size() == 1 ? "INSERT \"" : "BATCH INSERT \"")
+                        + DB_TABLE_PERSON
+                        + "\"");
+            assertThat(insert.getKind()).isEqualTo(SpanKind.CLIENT);
+            assertThat(insert.getParentSpanId()).isEqualTo(process.getSpanId());
+          }
+        });
   }
 
   private void setupPostgresSinkConnector(String topicName) throws IOException {

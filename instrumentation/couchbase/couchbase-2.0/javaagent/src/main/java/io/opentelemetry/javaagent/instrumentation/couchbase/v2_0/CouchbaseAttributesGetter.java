@@ -6,9 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.couchbase.v2_0;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.javaagent.instrumentation.couchbase.common.v2_0.CouchbaseRequestInfo;
+import io.opentelemetry.javaagent.instrumentation.couchbase.common.v2_0.CouchbaseRequestInfo.Node;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
-import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import javax.annotation.Nullable;
 
@@ -29,22 +30,7 @@ final class CouchbaseAttributesGetter
   @Override
   @Nullable
   public String getDbQueryText(CouchbaseRequestInfo couchbaseRequest) {
-    if (couchbaseRequest.getSqlQueryWithSummary() != null) {
-      return couchbaseRequest.getSqlQueryWithSummary().getQueryText();
-    }
-    if (couchbaseRequest.getSqlQuery() != null) {
-      return couchbaseRequest.getSqlQuery().getQueryText();
-    }
-    return null;
-  }
-
-  @Override
-  @Nullable
-  public String getDbQuerySummary(CouchbaseRequestInfo couchbaseRequest) {
-    if (couchbaseRequest.getSqlQueryWithSummary() != null) {
-      return couchbaseRequest.getSqlQueryWithSummary().getQuerySummary();
-    }
-    return null;
+    return couchbaseRequest.isSqlQuery() ? null : couchbaseRequest.getQueryText();
   }
 
   @Override
@@ -55,12 +41,24 @@ final class CouchbaseAttributesGetter
 
   @Override
   @Nullable
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
+  public String getServerAddress(CouchbaseRequestInfo couchbaseRequest) {
+    ServerTarget target = couchbaseRequest.getServerTarget();
+    return target == null ? null : target.getAddress();
+  }
+
+  @Override
+  @Nullable
+  public Integer getServerPort(CouchbaseRequestInfo couchbaseRequest) {
+    ServerTarget target = couchbaseRequest.getServerTarget();
+    // A target that names several seeds already carries the port of each of them
+    return target == null ? null : target.getPort();
+  }
+
+  @Override
+  @Nullable
+  public SocketAddress getNetworkPeerSocketAddress(
       CouchbaseRequestInfo request, @Nullable Void unused) {
-    SocketAddress address = request.getPeerAddress();
-    if (address instanceof InetSocketAddress) {
-      return (InetSocketAddress) address;
-    }
-    return null;
+    Node node = request.getNode();
+    return node == null ? null : node.getPeerAddress();
   }
 }

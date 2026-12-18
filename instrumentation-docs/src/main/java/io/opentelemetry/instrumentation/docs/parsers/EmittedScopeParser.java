@@ -19,6 +19,7 @@ import io.opentelemetry.instrumentation.docs.utils.YamlHelper;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfoBuilder;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -27,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 
@@ -36,6 +39,9 @@ import javax.annotation.Nullable;
  */
 public class EmittedScopeParser {
   private static final Logger logger = Logger.getLogger(EmittedScopeParser.class.getName());
+  private static final Pattern SCHEMA_VERSION =
+      Pattern.compile("^https://opentelemetry\\.io/schemas/(\\d+)\\.(\\d+)\\.(\\d+)$");
+  private static final Pattern TRAILING_VERSION = Pattern.compile("-\\d+(\\.\\d+)*$");
 
   @Nullable
   public static InstrumentationScopeInfo getScope(
@@ -89,8 +95,37 @@ public class EmittedScopeParser {
       Set<EmittedScope.Scope> scopes, String scopeName) {
     return scopes.stream()
         .filter(scope -> scopeName.equals(scope.getName()))
-        .min(Comparator.comparingInt(scope -> scope.getSchemaUrl() == null ? 1 : 0))
+        .max(
+            Comparator.comparing(
+                    EmittedScope.Scope::getSchemaUrl,
+                    Comparator.nullsFirst(EmittedScopeParser::compareSchemaUrls))
+                .thenComparing(
+                    EmittedScope.Scope::getVersion,
+                    Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(scope -> String.valueOf(scope.getAttributes())))
         .orElse(null);
+  }
+
+  private static int compareSchemaUrls(String left, String right) {
+    Matcher leftMatcher = SCHEMA_VERSION.matcher(left);
+    Matcher rightMatcher = SCHEMA_VERSION.matcher(right);
+    boolean leftMatches = leftMatcher.matches();
+    boolean rightMatches = rightMatcher.matches();
+    int formatComparison = Boolean.compare(leftMatches, rightMatches);
+    if (formatComparison != 0) {
+      return formatComparison;
+    }
+    if (!leftMatches) {
+      return left.compareTo(right);
+    }
+    for (int i = 1; i <= 3; i++) {
+      int comparison =
+          new BigInteger(leftMatcher.group(i)).compareTo(new BigInteger(rightMatcher.group(i)));
+      if (comparison != 0) {
+        return comparison;
+      }
+    }
+    return 0;
   }
 
   /**
@@ -98,7 +133,7 @@ public class EmittedScopeParser {
    * scope name. Returns the input unchanged if it has no such suffix.
    */
   private static String stripTrailingVersion(String scopeName) {
-    return scopeName.replaceFirst("-\\d+(\\.\\d+)*$", "");
+    return TRAILING_VERSION.matcher(scopeName).replaceFirst("");
   }
 
   /**
@@ -136,6 +171,7 @@ public class EmittedScopeParser {
    * @param instrumentationDirectory the instrumentation directory relative to root
    * @return set of all unique scopes found in scope files
    */
+  // visible for testing
   public static Set<EmittedScope.Scope> getScopesFromFiles(
       Path rootDir, String instrumentationDirectory) {
     Path telemetryDir = rootDir.resolve(instrumentationDirectory).resolve(".telemetry");
@@ -146,24 +182,23 @@ public class EmittedScopeParser {
       try (Stream<Path> files = Files.list(telemetryDir)) {
         files
             .filter(path -> path.getFileName().toString().startsWith("scope-"))
-            .forEach(
-                path -> {
-                  String content = FileManager.readFileToString(path);
-                  if (content != null) {
-                    EmittedScope parsed;
-                    try {
-                      parsed = YamlHelper.emittedScopeParser(content);
-                    } catch (RuntimeException e) {
-                      logger.severe("Error parsing scope file (" + path + "): " + e.getMessage());
-                      return;
-                    }
+            .forEach(path -> {
+              String content = FileManager.readFileToString(path);
+              if (content != null) {
+                EmittedScope parsed;
+                try {
+                  parsed = YamlHelper.emittedScopeParser(content);
+                } catch (RuntimeException e) {
+                  logger.severe("Error parsing scope file (" + path + "): " + e.getMessage());
+                  return;
+                }
 
-                    List<EmittedScope.Scope> scopes = parsed.getScopes();
-                    if (scopes != null) {
-                      allScopes.addAll(scopes);
-                    }
-                  }
-                });
+                List<EmittedScope.Scope> scopes = parsed.getScopes();
+                if (scopes != null) {
+                  allScopes.addAll(scopes);
+                }
+              }
+            });
       } catch (IOException e) {
         logger.severe("Error reading scope files: " + e.getMessage());
       }

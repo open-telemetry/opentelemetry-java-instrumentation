@@ -5,15 +5,17 @@
 
 package io.opentelemetry.instrumentation.viburdbcp;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetricsAssertions;
+import io.opentelemetry.sdk.metrics.data.MetricData;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.function.Predicate;
 import javax.sql.DataSource;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -22,10 +24,10 @@ import org.vibur.dbcp.ViburDBCPDataSource;
 
 @ExtendWith(MockitoExtension.class)
 public abstract class AbstractViburInstrumentationTest {
-  private static final String INSTRUMENTATION_NAME = "io.opentelemetry.vibur-dbcp-11.0";
+  protected static final String INSTRUMENTATION_NAME = "io.opentelemetry.vibur-dbcp-11.0";
 
-  @Mock private DataSource dataSourceMock;
-  @Mock private Connection connectionMock;
+  @Mock protected DataSource dataSourceMock;
+  @Mock protected Connection connectionMock;
 
   protected abstract InstrumentationExtension testing();
 
@@ -48,15 +50,7 @@ public abstract class AbstractViburInstrumentationTest {
     Connection viburConnection = viburDataSource.getConnection();
 
     // then
-    DbConnectionPoolMetricsAssertions.create(testing(), INSTRUMENTATION_NAME, "testPool")
-        .disableMinIdleConnections()
-        .disableMaxIdleConnections()
-        .disablePendingRequests()
-        .disableConnectionTimeouts()
-        .disableCreateTime()
-        .disableWaitTime()
-        .disableUseTime()
-        .assertConnectionPoolEmitsMetrics();
+    assertConnectionPoolEmitsMetrics("testPool");
 
     // when
     viburConnection.close();
@@ -66,18 +60,28 @@ public abstract class AbstractViburInstrumentationTest {
     viburDataSource.close();
     shutdown(viburDataSource);
 
+    // then
+    assertNoConnectionPoolMetrics();
+  }
+
+  protected void assertConnectionPoolEmitsMetrics(String poolName) {
+    DbConnectionPoolMetricsAssertions.create(testing(), INSTRUMENTATION_NAME, poolName)
+        .disableMinIdleConnections()
+        .disableMaxIdleConnections()
+        .disablePendingRequests()
+        .disableConnectionTimeouts()
+        .disableCreateTime()
+        .disableWaitTime()
+        .disableUseTime()
+        .assertConnectionPoolEmitsMetrics();
+  }
+
+  protected void assertNoConnectionPoolMetrics() {
     testing().clearData();
 
-    // then
-    String countMetricName =
-        emitStableDatabaseSemconv() ? "db.client.connection.count" : "db.client.connections.usage";
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME, countMetricName, AbstractIterableAssert::isEmpty);
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            emitStableDatabaseSemconv() ? "db.client.connection.max" : "db.client.connections.max",
-            AbstractIterableAssert::isEmpty);
+    Predicate<MetricData> isViburMetric =
+        metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME);
+    await()
+        .untilAsserted(() -> assertThat(testing().metrics()).filteredOn(isViburMetric).isEmpty());
   }
 }

@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -20,7 +23,7 @@ dependencies {
 
   implementation(project(":instrumentation:spring:spring-webmvc:spring-webmvc-common-3.1:javaagent"))
 
-  compileOnly("org.springframework:spring-webmvc:3.1.0.RELEASE")
+  library("org.springframework:spring-webmvc:3.1.0.RELEASE")
   compileOnly("javax.servlet:javax.servlet-api:3.1.0")
 
   // Include servlet instrumentation for verifying the tomcat requests
@@ -28,57 +31,52 @@ dependencies {
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
   testInstrumentation(project(":instrumentation:tomcat:tomcat-7.0:javaagent"))
 
-  testImplementation(project(":instrumentation:spring:spring-webmvc:spring-webmvc-common-3.1:testing"))
-  testImplementation("com.google.guava:guava")
+  testImplementation("org.apache.tomcat.embed:tomcat-embed-core:9.0.125")
 
-  testLibrary("org.springframework.boot:spring-boot-starter-test:1.5.17.RELEASE")
-  testLibrary("org.springframework.boot:spring-boot-starter-web:1.5.17.RELEASE")
-  testLibrary("org.springframework.boot:spring-boot-starter-security:1.5.17.RELEASE")
-
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:2.+") // see spring-webmvc-6.0 module
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-web:2.+") // see spring-webmvc-6.0 module
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-security:2.+") // see spring-webmvc-6.0 module
+  latestDepTestLibrary("org.springframework:spring-webmvc:3.1.0.RELEASE") // see test suite below
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.suites {
+  register<JvmTestSuite>("springBootTest") {
+    dependencies {
+      implementation(project(":instrumentation:spring:spring-webmvc:spring-webmvc-common-3.1:testing"))
 
-    // required on jdk17
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+      val bootVersion = baseVersion("1.5.17.RELEASE").orLatest("2.+") // see spring-webmvc-6.0 module
+      implementation("org.springframework.boot:spring-boot-starter-web:$bootVersion")
+      implementation("org.springframework.boot:spring-boot-starter-security:$bootVersion")
+    }
 
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.experimental.controller-telemetry.enabled=true," +
-        "otel.instrumentation.common.experimental.view-telemetry.enabled=true"
-    )
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-    jvmArgs("-Dotel.instrumentation.common.experimental.controller-telemetry.enabled=true")
-    jvmArgs("-Dotel.instrumentation.common.experimental.view-telemetry.enabled=true")
+    configurations.named(sources.runtimeClasspathConfigurationName) {
+      resolutionStrategy {
+        // Requires old logback (and therefore also old slf4j).
+        force("ch.qos.logback:logback-classic:1.2.11")
+        force("org.slf4j:slf4j-api:1.7.36")
+      }
+    }
   }
 
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.experimental.controller-telemetry.enabled=true," +
-        "otel.instrumentation.common.experimental.view-telemetry.enabled=true," +
-        "otel.instrumentation.spring-webmvc.experimental-span-attributes=true"
-    )
-    jvmArgs("-Dotel.instrumentation.spring-webmvc.experimental-span-attributes=true")
+  executions("test") {
+    configureEach {
+      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+    }
   }
 
-  check {
-    dependsOn(testExperimental)
+  executions("springBootTest") {
+    configureEach {
+
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+
+      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.common.view-telemetry.enabled", "true")
+    }
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.spring-webmvc.experimental-span-attributes", "true")
+    }
   }
 }
 
-configurations.testRuntimeClasspath {
-  resolutionStrategy {
-    // requires old logback (and therefore also old slf4j)
-    force("ch.qos.logback:logback-classic:1.2.11")
-    force("org.slf4j:slf4j-api:1.7.36")
-  }
+tasks.check {
+  dependsOn(testing.suites)
 }

@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -11,16 +13,11 @@ muzzle {
   }
 }
 
-tasks {
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.rxjava.experimental-span-attributes=true")
-  }
-
-  check {
-    dependsOn(testExperimental)
+testing.suites {
+  executions("test") {
+    register("Experimental") {
+      jvmArgs("-Dotel.instrumentation.rxjava.experimental-span-attributes=true")
+    }
   }
 }
 
@@ -32,7 +29,7 @@ dependencies {
 
   testInstrumentation(project(":instrumentation:opentelemetry-extension-annotations-1.0:javaagent"))
   testInstrumentation(project(":instrumentation:rxjava:rxjava-3.0:javaagent"))
-  testInstrumentation(project(":instrumentation:rxjava:rxjava-3.1.1:javaagent"))
+  testInstrumentation(project(":instrumentation:rxjava:rxjava-3.1:javaagent"))
 
   testImplementation(project(":instrumentation-annotations"))
   testImplementation("io.opentelemetry:opentelemetry-extension-annotations")

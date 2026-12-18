@@ -5,10 +5,13 @@
 
 package io.opentelemetry.instrumentation.hikaricp;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CLIENT_CONNECTION_POOL_NAME;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchException;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
@@ -23,9 +26,9 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetricsAssertions;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.concurrent.CountDownLatch;
 import javax.annotation.Nullable;
 import javax.sql.DataSource;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -36,12 +39,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 public abstract class AbstractHikariInstrumentationTest {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.hikaricp-3.0";
+  private static final String CONNECTION_USAGE_METRIC_NAME = "db.client.connection.count";
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  @Mock private DataSource dataSourceMock;
-  @Mock private Connection connectionMock;
+  @Mock protected DataSource dataSourceMock;
+  @Mock protected Connection connectionMock;
   @Mock private IMetricsTracker userMetricsMock;
 
   protected abstract InstrumentationExtension testing();
@@ -75,35 +79,7 @@ public abstract class AbstractHikariInstrumentationTest {
     // when
     hikariDataSource.close();
 
-    testing().clearData();
-
-    // then
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            emitStableDatabaseSemconv()
-                ? "db.client.connection.count"
-                : "db.client.connections.usage",
-            AbstractIterableAssert::isEmpty);
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            emitStableDatabaseSemconv()
-                ? "db.client.connection.idle.min"
-                : "db.client.connections.idle.min",
-            AbstractIterableAssert::isEmpty);
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            emitStableDatabaseSemconv() ? "db.client.connection.max" : "db.client.connections.max",
-            AbstractIterableAssert::isEmpty);
-    testing()
-        .waitAndAssertMetrics(
-            INSTRUMENTATION_NAME,
-            emitStableDatabaseSemconv()
-                ? "db.client.connection.pending_requests"
-                : "db.client.connections.pending_requests",
-            AbstractIterableAssert::isEmpty);
+    assertNoConnectionPoolMetrics();
   }
 
   @Test
@@ -137,19 +113,25 @@ public abstract class AbstractHikariInstrumentationTest {
   }
 
   @Test
-  void shouldReportTimeouts() throws SQLException {
+  void shouldReportTimeouts() throws SQLException, InterruptedException {
     // given
+    CountDownLatch connectionAttemptStarted = new CountDownLatch(1);
+    CountDownLatch releaseConnectionAttempt = new CountDownLatch(1);
     when(dataSourceMock.getConnection())
-        .then(
-            invocation -> {
-              MILLISECONDS.sleep(2_000);
-              throw new SQLException("timed out!");
-            });
+        .then(invocation -> {
+          connectionAttemptStarted.countDown();
+          releaseConnectionAttempt.await();
+          throw new SQLException("timed out!");
+        });
+    // HikariCP waits for connection creation to stop up to the data source login timeout.
+    when(dataSourceMock.getLoginTimeout()).thenReturn(1);
 
     HikariDataSource hikariDataSource = new HikariDataSource();
     hikariDataSource.setPoolName("timingOutPool");
     hikariDataSource.setDataSource(dataSourceMock);
     hikariDataSource.setConnectionTimeout(250 /* millis */);
+    hikariDataSource.setMinimumIdle(0);
+    hikariDataSource.setMaximumPoolSize(1);
     // start the pool without initializing connections
     hikariDataSource.setInitializationFailTimeout(-1);
     configure(hikariDataSource, null);
@@ -157,15 +139,46 @@ public abstract class AbstractHikariInstrumentationTest {
     cleanup.deferCleanup(hikariDataSource);
 
     // when
-    Exception thrown = catchException(hikariDataSource::getConnection);
+    try {
+      Exception thrown = catchException(hikariDataSource::getConnection);
 
-    // then
-    assertThat(thrown).isInstanceOf(SQLException.class);
+      // then
+      assertThat(thrown).isInstanceOf(SQLException.class);
+      assertThat(connectionAttemptStarted.await(10, SECONDS)).isTrue();
+    } finally {
+      releaseConnectionAttempt.countDown();
+    }
 
     DbConnectionPoolMetricsAssertions.create(testing(), INSTRUMENTATION_NAME, "timingOutPool")
         .disableMaxIdleConnections()
         // the connection is not even acquired
         .disableUseTime()
         .assertConnectionPoolEmitsMetrics();
+  }
+
+  protected void assertConnectionUsagePoolNames(String... poolNames) {
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            CONNECTION_USAGE_METRIC_NAME,
+            metrics ->
+                metrics.anySatisfy(metric ->
+                    assertThat(
+                            metric.getLongSumData().getPoints().stream()
+                                .map(point ->
+                                    point.getAttributes().get(DB_CLIENT_CONNECTION_POOL_NAME))
+                                .collect(toSet()))
+                        .containsExactlyInAnyOrder(poolNames)));
+  }
+
+  protected void assertNoConnectionPoolMetrics() {
+    testing().clearData();
+
+    await()
+        .untilAsserted(() ->
+            assertThat(testing().metrics())
+                .filteredOn(metric ->
+                    metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+                .isEmpty());
   }
 }

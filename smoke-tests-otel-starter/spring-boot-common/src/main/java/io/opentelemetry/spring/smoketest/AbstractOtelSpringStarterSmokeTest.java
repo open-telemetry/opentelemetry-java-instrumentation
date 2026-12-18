@@ -8,12 +8,11 @@ package io.opentelemetry.spring.smoketest;
 import static io.opentelemetry.api.common.AttributeKey.booleanKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldCodeSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ClientAttributes.CLIENT_ADDRESS;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
@@ -21,9 +20,6 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.ServiceAttributes.SERVICE_INSTANCE_ID;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
-import static io.opentelemetry.semconv.incubating.CodeIncubatingAttributes.CODE_FUNCTION;
-import static io.opentelemetry.semconv.incubating.CodeIncubatingAttributes.CODE_NAMESPACE;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_ID;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_NAME;
 import static java.util.Arrays.asList;
@@ -32,10 +28,9 @@ import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.LoggerContext;
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.spring.autoconfigure.internal.properties.OtelResourceProperties;
@@ -51,10 +46,8 @@ import io.opentelemetry.sdk.resources.Resource;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.AbstractIterableAssert;
-import org.assertj.core.api.MapAssert;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
@@ -67,7 +60,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
@@ -90,17 +82,13 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
 
   abstract void makeClientCall();
 
-  abstract void restTemplateCall(String path);
-
-  protected boolean preferJfr() {
-    return false;
-  }
+  abstract void httpClientCall(String path);
 
   // can't use @LocalServerPort annotation since it moved packages between Spring Boot 2 and 3
   @Value("${local.server.port}")
   protected int port;
 
-  @Configuration(proxyBeanMethods = false)
+  @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
   static class TestConfiguration {
     @Autowired private ObjectProvider<JdbcTemplate> jdbcTemplate;
 
@@ -116,37 +104,32 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
     @Order(1)
     AutoConfigurationCustomizerProvider hiddenPropagatorCustomizer() {
       return customizer ->
-          customizer.addResourceCustomizer(
-              (resource, config) ->
-                  resource.merge(
-                      Resource.create(
-                          Attributes.of(booleanKey("keyFromResourceCustomizer"), false))));
+          customizer.addResourceCustomizer((resource, config) ->
+              resource.merge(
+                  Resource.create(Attributes.of(booleanKey("keyFromResourceCustomizer"), false))));
     }
 
     @Bean
     @Order(2)
     AutoConfigurationCustomizerProvider propagatorCustomizer() {
       return customizer ->
-          customizer.addResourceCustomizer(
-              (resource, config) ->
-                  resource.merge(
-                      Resource.create(
-                          Attributes.of(booleanKey("keyFromResourceCustomizer"), true))));
+          customizer.addResourceCustomizer((resource, config) ->
+              resource.merge(
+                  Resource.create(Attributes.of(booleanKey("keyFromResourceCustomizer"), true))));
     }
 
     @Bean
     AutoConfigurationCustomizerProvider customizerUsingPropertyDefinedInaSpringFile() {
       return customizer ->
-          customizer.addResourceCustomizer(
-              (resource, config) -> {
-                String valueForKeyDeclaredZsEnvVariable = config.getString("APPLICATION_PROP");
-                assertThat(valueForKeyDeclaredZsEnvVariable).isNotEmpty();
+          customizer.addResourceCustomizer((resource, config) -> {
+            String valueForKeyDeclaredZsEnvVariable = config.getString("APPLICATION_PROP");
+            assertThat(valueForKeyDeclaredZsEnvVariable).isNotEmpty();
 
-                String valueForKeyWithDash = config.getString("application.prop-with-dash");
-                assertThat(valueForKeyWithDash).isNotEmpty();
+            String valueForKeyWithDash = config.getString("application.prop-with-dash");
+            assertThat(valueForKeyWithDash).isNotEmpty();
 
-                return resource;
-              });
+            return resource;
+          });
     }
   }
 
@@ -187,19 +170,17 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
 
   @Test
   @org.junit.jupiter.api.Order(1) // This test validates startup telemetry, so must run first
-  @SuppressWarnings("deprecation") // testing deprecated code semconv
   void shouldSendTelemetry() throws InterruptedException, TimeoutException {
     makeClientCall();
 
     testing.waitAndAssertTraces(
         traceAssert ->
-            traceAssert.hasSpansSatisfyingExactly(
-                spanDataAssert ->
-                    spanDataAssert
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttribute(
-                            DB_STATEMENT,
-                            "create table customer (id bigint not null, name varchar not null, primary key (id))")),
+            traceAssert.hasSpansSatisfyingExactly(spanDataAssert ->
+                spanDataAssert
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttribute(
+                        DB_QUERY_TEXT,
+                        "create table customer (id bigint not null, name varchar not null, primary key (id))")),
         traceAssert ->
             traceAssert.hasSpansSatisfyingExactly(
                 clientSpan ->
@@ -212,18 +193,18 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
                 serverSpan ->
                     HttpSpanDataAssert.create(serverSpan)
                         .assertServerGetRequest("/ping")
-                        .hasResourceSatisfying(
-                            r ->
-                                r.hasAttribute(booleanKey("keyFromResourceCustomizer"), true)
-                                    .hasAttribute(stringKey("attributeFromYaml"), "true")
-                                    .hasAttribute(
-                                        satisfies(SERVICE_INSTANCE_ID, val -> val.isNotBlank())))
+                        .hasResourceSatisfying(r ->
+                            r.hasAttribute(booleanKey("keyFromResourceCustomizer"), true)
+                                .hasAttribute(stringKey("attributeFromYaml"), "true")
+                                .hasAttribute(
+                                    satisfies(SERVICE_INSTANCE_ID, val -> val.isNotBlank())))
                         .hasAttributesSatisfying(
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
                             equalTo(HTTP_ROUTE, "/ping"),
                             equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(CLIENT_ADDRESS, s -> s.isIn("127.0.0.1", "0:0:0:0:0:0:0:1")),
+                            satisfies(
+                                CLIENT_ADDRESS, val -> val.isIn("127.0.0.1", "0:0:0:0:0:0:0:1")),
                             equalTo(
                                 stringArrayKey("http.request.header.key"), singletonList("value")),
                             satisfies(SERVER_PORT, val -> val.isNotZero()),
@@ -241,11 +222,8 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
     List<String> runtimeMetrics =
         new ArrayList<>(asList("jvm.thread.count", "jvm.memory.used", "jvm.memory.init"));
 
-    double javaVersion = Double.parseDouble(System.getProperty("java.specification.version"));
-    // See https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/13503
-    // Also not available on Windows (getSystemLoadAverage returns -1)
-    // Not available when prefer-jfr is enabled (JMX-only metric with no JFR equivalent)
-    if (javaVersion < 23 && !OS.WINDOWS.isCurrentOs() && !preferJfr()) {
+    // Not available on Windows (getSystemLoadAverage returns -1)
+    if (!OS.WINDOWS.isCurrentOs()) {
       runtimeMetrics.add("jvm.system.cpu.load_1m");
     }
 
@@ -254,12 +232,9 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
       // GraalVM native image does not support buffer pools - have to investigate why
       runtimeMetrics.add("jvm.buffer.memory.used");
     }
-    runtimeMetrics.forEach(
-        metricName ->
-            testing.waitAndAssertMetrics(
-                "io.opentelemetry.runtime-telemetry",
-                metricName,
-                AbstractIterableAssert::isNotEmpty));
+    runtimeMetrics.forEach(metricName ->
+        testing.waitAndAssertMetrics(
+            "io.opentelemetry.runtime-telemetry", metricName, AbstractIterableAssert::isNotEmpty));
 
     assertAdditionalMetrics();
 
@@ -268,27 +243,16 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
     assertThat(exportedLogRecords).isNotEmpty();
     if (!nativeImage) {
       // log records differ in native image mode due to different startup timing
-      Optional<LogRecordData> firstInfo =
-          exportedLogRecords.stream().filter(log -> log.getSeverity() == Severity.INFO).findFirst();
-      assertThat(firstInfo).isPresent();
-
-      LogRecordData firstLog = firstInfo.get();
-      assertThat(firstLog.getBodyValue().asString())
-          .startsWith("Starting ")
-          .contains(this.getClass().getSimpleName());
-
-      MapAssert<AttributeKey<?>, Object> attributesAssert =
-          assertThat(firstLog.getAttributes().asMap());
-
-      if (emitStableDatabaseSemconv()) {
-        attributesAssert.containsEntry(
-            CODE_FUNCTION_NAME, "org.springframework.boot.StartupInfoLogger.logStarting");
-      }
-      if (emitOldCodeSemconv()) {
-        attributesAssert
-            .containsEntry(CODE_NAMESPACE, "org.springframework.boot.StartupInfoLogger")
-            .containsEntry(CODE_FUNCTION, "logStarting");
-      }
+      assertThat(exportedLogRecords)
+          .anySatisfy(log -> {
+            assertThat(log.getSeverity()).isEqualTo(Severity.INFO);
+            assertThat(log.getAttributes().get(CODE_FUNCTION_NAME))
+                .isEqualTo("org.springframework.boot.StartupInfoLogger.logStarting");
+            assertThat(log.getBodyValue()).isNotNull();
+            assertThat(log.getBodyValue().asString())
+                .startsWith("Starting ")
+                .contains(getClass().getSimpleName());
+          });
     }
   }
 
@@ -344,37 +308,34 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
         });
 
     // 1 is not replaced by ?, otel.instrumentation.common.db.query-sanitization.enabled=false
-    testing.waitAndAssertTraces(
-        traceAssert ->
-            traceAssert.hasSpansSatisfyingExactly(
-                span -> span.hasName("server"),
-                span ->
-                    span.hasKind(SpanKind.CLIENT)
-                        .hasAttribute(DB_STATEMENT, "select name from customer where id = 1")));
+    testing.waitAndAssertTraces(traceAssert ->
+        traceAssert.hasSpansSatisfyingExactly(
+            span -> span.hasName("server"),
+            span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasAttribute(DB_QUERY_TEXT, "select name from customer where id = 1")));
   }
 
   @Test
-  void restTemplate() {
-    restTemplateCall(OtelSpringStarterSmokeTestController.PING);
+  void httpClient() {
+    httpClientCall(OtelSpringStarterSmokeTestController.PING);
 
-    testing.waitAndAssertTraces(
-        traceAssert ->
-            traceAssert.hasSpansSatisfyingExactly(
-                span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
-                span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
-                span -> withSpanAssert(span)));
+    testing.waitAndAssertTraces(traceAssert ->
+        traceAssert.hasSpansSatisfyingExactly(
+            span -> HttpSpanDataAssert.create(span).assertClientGetRequest("/ping"),
+            span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/ping"),
+            span -> withSpanAssert(span)));
   }
 
   @Test
   void shouldRedactSomeUrlParameters() {
-    restTemplateCall("/test?X-Goog-Signature=39Up9jzHkxhuIhFE9594DJxe7w6cIRCg0V6ICGS0");
+    httpClientCall("/test?X-Goog-Signature=39Up9jzHkxhuIhFE9594DJxe7w6cIRCg0V6ICGS0");
 
-    testing.waitAndAssertTraces(
-        traceAssert ->
-            traceAssert.hasSpansSatisfyingExactly(
-                span ->
-                    HttpSpanDataAssert.create(span)
-                        .assertClientGetRequest("/test?X-Goog-Signature=REDACTED"),
-                span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/test")));
+    testing.waitAndAssertTraces(traceAssert ->
+        traceAssert.hasSpansSatisfyingExactly(
+            span ->
+                HttpSpanDataAssert.create(span)
+                    .assertClientGetRequest("/test?X-Goog-Signature=REDACTED"),
+            span -> span.hasKind(SpanKind.SERVER).hasAttribute(HTTP_ROUTE, "/test")));
   }
 }

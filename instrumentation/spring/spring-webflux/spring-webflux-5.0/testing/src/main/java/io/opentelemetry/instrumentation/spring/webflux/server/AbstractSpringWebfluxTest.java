@@ -7,13 +7,12 @@ package io.opentelemetry.instrumentation.spring.webflux.server;
 
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFunctionAssertions;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFunctionPrefixAssertions;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ClientAttributes.CLIENT_ADDRESS;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
@@ -37,7 +36,6 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.logs.data.LogRecordData;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.testing.assertj.EventDataAssert;
 import io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.StringAssertConsumer;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
@@ -72,7 +70,7 @@ public abstract class AbstractSpringWebfluxTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-webflux-5.0";
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   private static final String INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX =
       SpringWebFluxTestApplication.class.getName() + "$";
@@ -83,7 +81,7 @@ public abstract class AbstractSpringWebfluxTest {
   @Value("${local.server.port}")
   private int port;
 
-  private WebClient client;
+  protected WebClient client;
 
   @BeforeEach
   void beforeEach() {
@@ -97,51 +95,50 @@ public abstract class AbstractSpringWebfluxTest {
 
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(parameter.expectedResponseBody);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET " + parameter.urlPathWithVariables)
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, parameter.urlPath),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, parameter.urlPathWithVariables)),
-                span -> {
-                  if (parameter.annotatedMethod == null) {
-                    // Functional API
-                    assertThat(trace.getSpan(1).getName())
-                        .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
-                  } else {
-                    // Annotation API
-                    span.hasName(
-                        TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
-                  }
-                  span.hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(assertCodeFunction(parameter));
-                }));
-  }
-
-  private static List<AttributeAssertion> assertCodeFunction(Parameter parameter) {
-    String expectedFunctionName =
-        parameter.annotatedMethod == null ? "handle" : parameter.annotatedMethod;
-    String expectedPrefix =
-        parameter.annotatedMethod == null
-            ? INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX
-            : TestController.class.getName();
-
-    return codeFunctionPrefixAssertions(expectedPrefix, expectedFunctionName);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET " + parameter.urlPathWithVariables)
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, parameter.urlPath),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, parameter.urlPathWithVariables)),
+            span -> {
+              if (parameter.annotatedMethod == null) {
+                // Functional API
+                assertThat(trace.getSpan(1).getName())
+                    .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
+              } else {
+                // Annotation API
+                span.hasName(
+                    TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
+              }
+              span.hasKind(SpanKind.INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasAttributesSatisfyingExactly(
+                      satisfies(
+                          CODE_FUNCTION_NAME,
+                          val -> {
+                            if (parameter.annotatedMethod == null) {
+                              val.startsWith(INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX)
+                                  .endsWith("handle");
+                            } else {
+                              val.startsWith(TestController.class.getName())
+                                  .endsWith(parameter.annotatedMethod);
+                            }
+                          }));
+            }));
   }
 
   private static Stream<Arguments> provideParameters() {
@@ -222,44 +219,54 @@ public abstract class AbstractSpringWebfluxTest {
 
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(parameter.expectedResponseBody);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET " + parameter.urlPathWithVariables)
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, parameter.urlPath),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, parameter.urlPathWithVariables)),
-                span -> {
-                  if (parameter.annotatedMethod == null) {
-                    // Functional API
-                    assertThat(trace.getSpan(1).getName())
-                        .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
-                  } else {
-                    // Annotation API
-                    span.hasName(
-                        TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
-                  }
-                  span.hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(assertCodeFunction(parameter));
-                },
-                span ->
-                    span.hasName("tracedMethod")
-                        .hasParent(trace.getSpan(1))
-                        .hasTotalAttributeCount(0)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET " + parameter.urlPathWithVariables)
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, parameter.urlPath),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, parameter.urlPathWithVariables)),
+            span -> {
+              if (parameter.annotatedMethod == null) {
+                // Functional API
+                assertThat(trace.getSpan(1).getName())
+                    .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
+              } else {
+                // Annotation API
+                span.hasName(
+                    TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
+              }
+              span.hasKind(SpanKind.INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasAttributesSatisfyingExactly(
+                      satisfies(
+                          CODE_FUNCTION_NAME,
+                          val -> {
+                            if (parameter.annotatedMethod == null) {
+                              val.startsWith(INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX)
+                                  .endsWith("handle");
+                            } else {
+                              val.startsWith(TestController.class.getName())
+                                  .endsWith(parameter.annotatedMethod);
+                            }
+                          }));
+            },
+            span ->
+                span.hasName("tracedMethod")
+                    .hasParent(trace.getSpan(1))
+                    .hasTotalAttributeCount(0)));
   }
 
   private static Stream<Arguments> provideAsyncParameters() {
@@ -323,44 +330,54 @@ public abstract class AbstractSpringWebfluxTest {
 
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(parameter.expectedResponseBody);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET " + parameter.urlPathWithVariables)
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, parameter.urlPath),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, parameter.urlPathWithVariables)),
-                span -> {
-                  if (parameter.annotatedMethod == null) {
-                    // Functional API
-                    assertThat(trace.getSpan(1).getName())
-                        .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
-                  } else {
-                    // Annotation API
-                    span.hasName(
-                        TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
-                  }
-                  span.hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(assertCodeFunction(parameter));
-                },
-                span ->
-                    span.hasName("tracedMethod")
-                        .hasParent(trace.getSpan(1))
-                        .hasTotalAttributeCount(0)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET " + parameter.urlPathWithVariables)
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, parameter.urlPath),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, parameter.urlPathWithVariables)),
+            span -> {
+              if (parameter.annotatedMethod == null) {
+                // Functional API
+                assertThat(trace.getSpan(1).getName())
+                    .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
+              } else {
+                // Annotation API
+                span.hasName(
+                    TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
+              }
+              span.hasKind(SpanKind.INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasAttributesSatisfyingExactly(
+                      satisfies(
+                          CODE_FUNCTION_NAME,
+                          val -> {
+                            if (parameter.annotatedMethod == null) {
+                              val.startsWith(INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX)
+                                  .endsWith("handle");
+                            } else {
+                              val.startsWith(TestController.class.getName())
+                                  .endsWith(parameter.annotatedMethod);
+                            }
+                          }));
+            },
+            span ->
+                span.hasName("tracedMethod")
+                    .hasParent(trace.getSpan(1))
+                    .hasTotalAttributeCount(0)));
   }
 
   private static Stream<Arguments> provideAsyncHandlerFuncParameters() {
@@ -388,72 +405,67 @@ public abstract class AbstractSpringWebfluxTest {
     AggregatedHttpResponse response = client.get("/notfoundgreet").aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(404);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /**")
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasStatus(StatusData.unset())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, "/notfoundgreet"),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 404),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, "/**")),
-                span -> {
-                  span.hasName("ResourceWebHandler.handle")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasStatus(StatusData.error());
-                  if (emitExceptionAsSpanEvents()) {
-                    span.hasEventsSatisfyingExactly(
-                        AbstractSpringWebfluxTest::resource404Exception);
-                  } else {
-                    span.hasEventsSatisfyingExactly();
-                  }
-                  span.hasAttributesSatisfyingExactly(
-                      codeFunctionAssertions(
-                          "org.springframework.web.reactive.resource.ResourceWebHandler",
-                          "handle"));
-                }));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /**")
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, "/notfoundgreet"),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 404),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, "/**")),
+            span -> {
+              span.hasName("ResourceWebHandler.handle")
+                  .hasKind(SpanKind.INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasStatus(StatusData.error());
+              if (emitExceptionAsSpanEvents()) {
+                span.hasEventsSatisfyingExactly(AbstractSpringWebfluxTest::resource404Exception);
+              } else {
+                span.hasEventsSatisfyingExactly();
+              }
+              span.hasAttributesSatisfyingExactly(
+                  equalTo(
+                      CODE_FUNCTION_NAME,
+                      "org.springframework.web.reactive.resource.ResourceWebHandler.handle"));
+            }));
     if (emitExceptionAsLogs()) {
       assertResource404ExceptionLog();
     }
   }
 
   private static void resource404Exception(EventDataAssert event) {
-    if (testLatestDeps()) {
-      event
-          .hasName("exception")
-          .hasAttributesSatisfyingExactly(
-              equalTo(
-                  EXCEPTION_TYPE,
-                  "org.springframework.web.reactive.resource.NoResourceFoundException"),
-              satisfies(EXCEPTION_MESSAGE, val -> val.isInstanceOf(String.class)),
-              satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
-    } else {
-      event
-          .hasName("exception")
-          .hasAttributesSatisfyingExactly(
-              satisfies(
-                  EXCEPTION_TYPE,
-                  val ->
-                      val.isIn(
-                          "org.springframework.web.server.ResponseStatusException",
-                          // Changed in spring 7+
-                          "org.springframework.web.reactive.resource.NoResourceFoundException")),
-              satisfies(EXCEPTION_MESSAGE, val -> val.contains("404")),
-              satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
-    }
+    event
+        .hasName("exception")
+        .hasAttributesSatisfyingExactly(
+            satisfies(
+                EXCEPTION_TYPE,
+                testLatestDeps()
+                    ? val ->
+                        val.isEqualTo(
+                            "org.springframework.web.reactive.resource.NoResourceFoundException")
+                    : val ->
+                        val.isIn(
+                            "org.springframework.web.server.ResponseStatusException",
+                            // Changed in spring 7+
+                            "org.springframework.web.reactive.resource.NoResourceFoundException")),
+            satisfies(
+                EXCEPTION_MESSAGE,
+                testLatestDeps()
+                    ? val -> val.isInstanceOf(String.class)
+                    : val -> val.contains("404")),
+            satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
   }
 
   private static void assertResource404ExceptionLog() {
@@ -480,34 +492,33 @@ public abstract class AbstractSpringWebfluxTest {
 
     assertThat(response.status().code()).isEqualTo(202);
     assertThat(response.contentUtf8()).isEqualTo(echoString);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("POST /echo")
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, "/echo"),
-                            equalTo(HTTP_REQUEST_METHOD, "POST"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 202),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, "/echo")),
-                span ->
-                    span.hasName(EchoHandlerFunction.class.getSimpleName() + ".handle")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionAssertions(EchoHandlerFunction.class, "handle")),
-                span ->
-                    span.hasName("echo").hasParent(trace.getSpan(1)).hasTotalAttributeCount(0)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("POST /echo")
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, "/echo"),
+                        equalTo(HTTP_REQUEST_METHOD, "POST"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 202),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, "/echo")),
+            span ->
+                span.hasName(EchoHandlerFunction.class.getSimpleName() + ".handle")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME, EchoHandlerFunction.class.getName() + ".handle")),
+            span -> span.hasName("echo").hasParent(trace.getSpan(1)).hasTotalAttributeCount(0)));
   }
 
   @ParameterizedTest(name = "{index}: {0}")
@@ -516,57 +527,65 @@ public abstract class AbstractSpringWebfluxTest {
     AggregatedHttpResponse response = client.get(parameter.urlPath).aggregate().join();
 
     assertThat(response.status().code()).isEqualTo(500);
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET " + parameter.urlPathWithVariables)
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET " + parameter.urlPathWithVariables)
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, parameter.urlPath),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 500),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, parameter.urlPathWithVariables),
+                        equalTo(ERROR_TYPE, "500")),
+            span -> {
+              if (parameter.annotatedMethod == null) {
+                // Functional API
+                assertThat(trace.getSpan(1).getName())
+                    .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
+              } else {
+                // Annotation API
+                span.hasName(
+                    TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
+              }
+              span.hasKind(SpanKind.INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .hasStatus(StatusData.error());
+              if (emitExceptionAsSpanEvents()) {
+                span.hasEventsSatisfyingExactly(event ->
+                    event
+                        .hasName("exception")
                         .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, parameter.urlPath),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 500),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, parameter.urlPathWithVariables),
-                            equalTo(ERROR_TYPE, "500")),
-                span -> {
-                  if (parameter.annotatedMethod == null) {
-                    // Functional API
-                    assertThat(trace.getSpan(1).getName())
-                        .contains(SPRING_APP_CLASS_ANON_NESTED_CLASS_PREFIX, ".handle");
-                  } else {
-                    // Annotation API
-                    span.hasName(
-                        TestController.class.getSimpleName() + "." + parameter.annotatedMethod);
-                  }
-                  span.hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(0))
-                      .hasStatus(StatusData.error());
-                  if (emitExceptionAsSpanEvents()) {
-                    span.hasEventsSatisfyingExactly(
-                        event ->
-                            event
-                                .hasName("exception")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
-                                    equalTo(EXCEPTION_MESSAGE, "bad things happen"),
-                                    satisfies(
-                                        EXCEPTION_STACKTRACE,
-                                        val -> val.isInstanceOf(String.class))));
-                  } else {
-                    span.hasEventsSatisfyingExactly();
-                  }
-                  span.hasAttributesSatisfyingExactly(assertCodeFunction(parameter));
-                }));
+                            equalTo(EXCEPTION_TYPE, "java.lang.IllegalStateException"),
+                            equalTo(EXCEPTION_MESSAGE, "bad things happen"),
+                            satisfies(
+                                EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
+              } else {
+                span.hasEventsSatisfyingExactly();
+              }
+              span.hasAttributesSatisfyingExactly(
+                  satisfies(
+                      CODE_FUNCTION_NAME,
+                      val -> {
+                        if (parameter.annotatedMethod == null) {
+                          val.startsWith(INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX)
+                              .endsWith("handle");
+                        } else {
+                          val.startsWith(TestController.class.getName())
+                              .endsWith(parameter.annotatedMethod);
+                        }
+                      }));
+            }));
     if (emitExceptionAsLogs()) {
       assertHandlerExceptionLog(
           type -> type.isEqualTo("java.lang.IllegalStateException"),
@@ -577,26 +596,23 @@ public abstract class AbstractSpringWebfluxTest {
   private static void assertHandlerExceptionLog(
       StringAssertConsumer exceptionTypeAssertion, StringAssertConsumer exceptionMessageAssertion) {
     Awaitility.await()
-        .untilAsserted(
-            () -> {
-              List<LogRecordData> logs =
-                  testing.logRecords().stream()
-                      .filter(log -> "exception".equals(log.getEventName()))
-                      .filter(
-                          log ->
-                              INSTRUMENTATION_NAME.equals(
-                                  log.getInstrumentationScopeInfo().getName()))
-                      .collect(toList());
+        .untilAsserted(() -> {
+          List<LogRecordData> logs =
+              testing.logRecords().stream()
+                  .filter(log -> "exception".equals(log.getEventName()))
+                  .filter(log ->
+                      INSTRUMENTATION_NAME.equals(log.getInstrumentationScopeInfo().getName()))
+                  .collect(toList());
 
-              assertThat(logs).hasSize(1);
-              assertThat(logs.get(0))
-                  .hasSeverity(Severity.WARN)
-                  .hasEventName("exception")
-                  .hasAttributesSatisfyingExactly(
-                      satisfies(EXCEPTION_TYPE, exceptionTypeAssertion),
-                      satisfies(EXCEPTION_MESSAGE, exceptionMessageAssertion),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
-            });
+          assertThat(logs).hasSize(1);
+          assertThat(logs.get(0))
+              .hasSeverity(Severity.WARN)
+              .hasEventName("exception")
+              .hasAttributesSatisfyingExactly(
+                  satisfies(EXCEPTION_TYPE, exceptionTypeAssertion),
+                  satisfies(EXCEPTION_MESSAGE, exceptionMessageAssertion),
+                  satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
+        });
   }
 
   private static Stream<Arguments> provideBadEndpointParameters() {
@@ -650,8 +666,11 @@ public abstract class AbstractSpringWebfluxTest {
                         .hasKind(SpanKind.INTERNAL)
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
-                            codeFunctionPrefixAssertions(
-                                "server.RedirectComponent$$Lambda", "handle"))),
+                            satisfies(
+                                CODE_FUNCTION_NAME,
+                                val ->
+                                    val.startsWith("server.RedirectComponent$$Lambda")
+                                        .endsWith("handle")))),
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span ->
@@ -677,8 +696,11 @@ public abstract class AbstractSpringWebfluxTest {
                   span.hasKind(SpanKind.INTERNAL)
                       .hasParent(trace.getSpan(0))
                       .hasAttributesSatisfyingExactly(
-                          codeFunctionPrefixAssertions(
-                              INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX, "handle"));
+                          satisfies(
+                              CODE_FUNCTION_NAME,
+                              val ->
+                                  val.startsWith(INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX)
+                                      .endsWith("handle")));
                 }));
   }
 
@@ -732,7 +754,18 @@ public abstract class AbstractSpringWebfluxTest {
                   }
                   span.hasKind(SpanKind.INTERNAL)
                       .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(assertCodeFunction(parameter));
+                      .hasAttributesSatisfyingExactly(
+                          satisfies(
+                              CODE_FUNCTION_NAME,
+                              val -> {
+                                if (parameter.annotatedMethod == null) {
+                                  val.startsWith(INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX)
+                                      .endsWith("handle");
+                                } else {
+                                  val.startsWith(TestController.class.getName())
+                                      .endsWith(parameter.annotatedMethod);
+                                }
+                              }));
                 });
 
     testing.waitAndAssertTraces(Collections.nCopies(requestsCount, traceAssertion));
@@ -774,34 +807,36 @@ public abstract class AbstractSpringWebfluxTest {
       // this is expected when cancellation occurs
     }
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /slow")
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasStatus(StatusData.unset())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
-                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                            equalTo(URL_PATH, "/slow"),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
-                            equalTo(HTTP_ROUTE, "/slow"),
-                            equalTo(ERROR_TYPE, "_OTHER")),
-                span ->
-                    span.hasName("SpringWebFluxTestApplication$$Lambda.handle")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionPrefixAssertions(
-                                "server.SpringWebFluxTestApplication$$Lambda", "handle"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /slow")
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        satisfies(SERVER_PORT, val -> val.isInstanceOf(Long.class)),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(URL_PATH, "/slow"),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
+                        equalTo(HTTP_ROUTE, "/slow"),
+                        equalTo(ERROR_TYPE, "_OTHER")),
+            span ->
+                span.hasName("SpringWebFluxTestApplication$$Lambda.handle")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        satisfies(
+                            CODE_FUNCTION_NAME,
+                            val ->
+                                val.startsWith("server.SpringWebFluxTestApplication$$Lambda")
+                                    .endsWith("handle")))));
 
     SpringWebFluxTestApplication.resumeSlowRequest();
   }

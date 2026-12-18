@@ -1,5 +1,10 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -8,6 +13,8 @@ muzzle {
     module.set("reactor-kafka")
     versions.set("[1.0.0,)")
     assertInverse.set(true)
+    excludeInstrumentationName("kafka-clients")
+    excludeInstrumentationName("kafka-clients-metrics")
   }
 }
 
@@ -20,6 +27,7 @@ dependencies {
   bootstrap(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
 
   implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
+  implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:javaagent"))
   implementation(project(":instrumentation:reactor:reactor-3.1:library"))
 
   // using 1.3 to be able to implement several new KafkaReceiver methods added in 1.3.3 and 1.3.21
@@ -28,121 +36,86 @@ dependencies {
 
   testInstrumentation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:javaagent"))
   testInstrumentation(project(":instrumentation:reactor:reactor-3.1:javaagent"))
-  testInstrumentation(project(":instrumentation:reactor:reactor-3.4:javaagent"))
 
   testImplementation(project(":instrumentation:reactor:reactor-kafka-1.0:testing"))
 
   testLibrary("io.projectreactor.kafka:reactor-kafka:1.0.0.RELEASE")
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("testV1_3_3") {
-      dependencies {
-        implementation(project(":instrumentation:reactor:reactor-kafka-1.0:testing"))
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
+      implementation(project(":instrumentation:reactor:reactor-3.1:library"))
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("io.projectreactor.kafka:reactor-kafka:1.0.0.RELEASE")
+    }
+  }
 
-        implementation("io.projectreactor.kafka:reactor-kafka:${baseVersion("1.3.3").orLatest()}")
-        if (otelProps.testLatestDeps) {
-          implementation("io.projectreactor:reactor-core:3.4.+")
-        }
-      }
+  register<JvmTestSuite>("testV1_3_3") {
+    dependencies {
+      implementation(project(":instrumentation:reactor:reactor-kafka-1.0:testing"))
 
-      targets {
-        all {
-          testTask.configure {
-            systemProperty("hasConsumerGroup", true)
-          }
-        }
+      implementation("io.projectreactor.kafka:reactor-kafka:${baseVersion("1.3.3").orLatest()}")
+      if (otelProps.testLatestDeps) {
+        implementation("io.projectreactor:reactor-core:3.4.+")
       }
     }
+  }
 
-    register<JvmTestSuite>("testV1_3_21") {
-      dependencies {
-        implementation(project(":instrumentation:reactor:reactor-kafka-1.0:testing"))
+  register<JvmTestSuite>("testV1_3_21") {
+    dependencies {
+      implementation(project(":instrumentation:reactor:reactor-kafka-1.0:testing"))
 
-        implementation("io.projectreactor.kafka:reactor-kafka:${baseVersion("1.3.21").orLatest()}")
-        if (otelProps.testLatestDeps) {
-          implementation("io.projectreactor:reactor-core:3.4.+")
-        }
+      implementation("io.projectreactor.kafka:reactor-kafka:${baseVersion("1.3.21").orLatest()}")
+      if (otelProps.testLatestDeps) {
+        implementation("io.projectreactor:reactor-core:3.4.+")
       }
+    }
+  }
 
-      targets {
-        all {
-          testTask.configure {
-            systemProperty("hasConsumerGroup", true)
-          }
-        }
-      }
+  executions("test") {
+    configureEach {
+      systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
+    }
+
+    configureDefault {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+    }
+
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
+      enabled = tasks.named<Test>("test").get().enabled
+    }
+
+    register("ReceiveSpansDisabled") {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
+      enabled = tasks.named<Test>("test").get().enabled
+    }
+  }
+
+  executions("testV1_3_3", "testV1_3_21") {
+    configureEach {
+      systemProperty("hasConsumerGroup", true)
+    }
+
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
+      enabled = tasks.named<Test>(name.removeSuffix("Experimental")).get().enabled
+    }
+
+    register("ReceiveTelemetry") {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      enabled = tasks.named<Test>(name.removeSuffix("ReceiveTelemetry")).get().enabled
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.kafka.experimental-span-attributes=true")
-    systemProperty("metadataConfig", "otel.instrumentation.kafka.experimental-span-attributes=true")
-    systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
-  }
-
-  val testReceiveSpansDisabled = register<Test>("testReceiveSpansDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
-  }
-
-  val testMessagingPreview = register<Test>("testMessagingPreview") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    jvmArgs("-Dotel.semconv-stability.preview=messaging")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging")
-  }
-
-  val testBothSemconv = register<Test>("testBothSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    jvmArgs("-Dotel.semconv-stability.preview=messaging/dup")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging/dup")
-  }
-
-  val testMessagingPreviewReceiveSpansDisabled = register<Test>("testMessagingPreviewReceiveSpansDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=false")
-    jvmArgs("-Dotel.semconv-stability.preview=messaging")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging")
-  }
-
-  test {
-    systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.messaging.experimental.receive-telemetry.enabled=true",
-    )
-  }
-
   check {
-    dependsOn(
-      testing.suites,
-      testExperimental,
-      testReceiveSpansDisabled,
-      testMessagingPreview,
-      testBothSemconv,
-      testMessagingPreviewReceiveSpansDisabled,
-    )
+    dependsOn(testing.suites)
   }
 }

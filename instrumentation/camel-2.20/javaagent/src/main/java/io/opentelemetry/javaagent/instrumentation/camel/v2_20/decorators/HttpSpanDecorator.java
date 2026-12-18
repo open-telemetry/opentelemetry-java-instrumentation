@@ -43,7 +43,7 @@ import javax.annotation.Nullable;
 import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
 
-class HttpSpanDecorator extends BaseSpanDecorator {
+public class HttpSpanDecorator extends BaseSpanDecorator {
 
   private static final String POST_METHOD = "POST";
   private static final String GET_METHOD = "GET";
@@ -106,7 +106,7 @@ class HttpSpanDecorator extends BaseSpanDecorator {
         UrlSanitizer.sanitizeUrl(getHttpUrl(exchange, endpoint), sensitiveQueryParameters));
 
     String method = getHttpMethod(exchange, endpoint);
-    if (method == null || knownMethods.contains(method)) {
+    if (_OTHER.equals(method) || knownMethods.contains(method)) {
       attributes.put(HTTP_REQUEST_METHOD, method);
     } else {
       attributes.put(HTTP_REQUEST_METHOD, _OTHER);
@@ -127,7 +127,7 @@ class HttpSpanDecorator extends BaseSpanDecorator {
     try {
       URL url = new URL(httpUrl);
       return url.getPath();
-    } catch (MalformedURLException e) {
+    } catch (MalformedURLException ignored) {
       return null;
     }
   }

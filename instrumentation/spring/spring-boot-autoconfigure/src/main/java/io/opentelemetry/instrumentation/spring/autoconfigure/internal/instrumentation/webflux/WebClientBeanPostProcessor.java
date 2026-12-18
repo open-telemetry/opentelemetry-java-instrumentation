@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumen
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.SpringWebfluxClientTelemetry;
-import io.opentelemetry.instrumentation.spring.webflux.v5_3.SpringWebfluxServerTelemetry;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.SpringWebfluxBuilderUtil;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter;
 import java.util.List;
@@ -17,11 +16,8 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.WebClient;
 
-/**
- * Inspired by <a
- * href="https://github.com/spring-cloud/spring-cloud-sleuth/blob/master/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientAutoConfiguration.java">Spring
- * Cloud Sleuth</a>.
- */
+// Inspired by Spring Cloud Sleuth:
+// https://github.com/spring-attic/spring-cloud-sleuth/blob/v2.2.0.RELEASE/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/web/client/TraceWebClientAutoConfiguration.java
 final class WebClientBeanPostProcessor implements BeanPostProcessor {
 
   private final ObjectProvider<OpenTelemetry> openTelemetryProvider;
@@ -33,12 +29,6 @@ final class WebClientBeanPostProcessor implements BeanPostProcessor {
   static SpringWebfluxClientTelemetry getWebfluxClientTelemetry(OpenTelemetry openTelemetry) {
     return SpringWebfluxBuilderUtil.applyClientCommonConfig(
             SpringWebfluxClientTelemetry.builder(openTelemetry), openTelemetry)
-        .build();
-  }
-
-  static SpringWebfluxServerTelemetry getWebfluxServerTelemetry(OpenTelemetry openTelemetry) {
-    return SpringWebfluxBuilderUtil.applyServerCommonConfig(
-            SpringWebfluxServerTelemetry.builder(openTelemetry), openTelemetry)
         .build();
   }
 
@@ -56,13 +46,12 @@ final class WebClientBeanPostProcessor implements BeanPostProcessor {
     WebClient.Builder builder =
         webClient
             .mutate()
-            .filters(
-                filters -> {
-                  if (isFilterNotPresent(filters)) {
-                    getWebfluxClientTelemetry(openTelemetry).addFilter(filters);
-                    filterAdded.set(true);
-                  }
-                });
+            .filters(filters -> {
+              if (isFilterNotPresent(filters)) {
+                filters.add(getWebfluxClientTelemetry(openTelemetry).createFilter());
+                filterAdded.set(true);
+              }
+            });
 
     return filterAdded.get() ? builder.build() : webClient;
   }

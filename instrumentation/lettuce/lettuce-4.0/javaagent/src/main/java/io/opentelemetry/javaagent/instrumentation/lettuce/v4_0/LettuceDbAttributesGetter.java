@@ -7,8 +7,10 @@ package io.opentelemetry.javaagent.instrumentation.lettuce.v4_0;
 
 import com.lambdaworks.redis.protocol.RedisCommand;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
+import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
-import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import javax.annotation.Nullable;
 
 final class LettuceDbAttributesGetter
@@ -22,7 +24,10 @@ final class LettuceDbAttributesGetter
   @Override
   @Nullable
   public String getDbNamespace(RedisCommand<?, ?, ?> request) {
-    return null;
+    // Lettuce does not expose database changes made through SELECT, so report the index established
+    // when the connection was created.
+    Integer databaseIndex = LettuceSingletons.COMMAND_DATABASE_INDEX.get(request);
+    return databaseIndex != null ? String.valueOf(databaseIndex) : null;
   }
 
   @Override
@@ -38,15 +43,37 @@ final class LettuceDbAttributesGetter
 
   @Nullable
   @Override
+  public String getDbResponseStatusCode(
+      RedisCommand<?, ?, ?> request, @Nullable Void response, @Nullable Throwable error) {
+    return LettuceRedisErrorCode.getErrorCode(error);
+  }
+
+  @Nullable
+  @Override
+  public String getErrorType(
+      RedisCommand<?, ?, ?> request, @Nullable Void response, @Nullable Throwable error) {
+    return LettuceRedisErrorCode.getErrorType(error);
+  }
+
+  @Nullable
+  @Override
   public String getServerAddress(RedisCommand<?, ?, ?> request) {
-    InetSocketAddress serverAddress = LettuceSingletons.COMMAND_ADDRESS.get(request);
-    return serverAddress != null ? serverAddress.getHostString() : null;
+    RedisServerTarget serverTarget = LettuceServerTargets.get(request);
+    return serverTarget != null ? serverTarget.getAddress() : null;
   }
 
   @Nullable
   @Override
   public Integer getServerPort(RedisCommand<?, ?, ?> request) {
-    InetSocketAddress serverAddress = LettuceSingletons.COMMAND_ADDRESS.get(request);
-    return serverAddress != null ? serverAddress.getPort() : null;
+    RedisServerTarget serverTarget = LettuceServerTargets.get(request);
+    return serverTarget != null ? serverTarget.getPort() : null;
+  }
+
+  @Nullable
+  @Override
+  public SocketAddress getNetworkPeerSocketAddress(
+      RedisCommand<?, ?, ?> request, @Nullable Void unused) {
+    return SocketAddressUtil.normalizeNettyUnixSocketAddress(
+        LettuceSingletons.commandPeerAddress(request));
   }
 }

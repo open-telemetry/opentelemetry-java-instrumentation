@@ -17,9 +17,7 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.description.type.TypeDescription;
-import net.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.bytebuddy.matcher.ElementMatcher;
-import org.apache.pekko.http.scaladsl.HttpExt;
 import org.apache.pekko.http.scaladsl.model.HttpRequest;
 import org.apache.pekko.http.scaladsl.model.HttpResponse;
 import scala.concurrent.Future;
@@ -40,8 +38,7 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class SingleRequestAdvice {
-    @Advice.AssignReturned.ToArguments(
-        @ToArgument(value = 0, index = 0, typing = Assigner.Typing.DYNAMIC))
+    @Advice.AssignReturned.ToArguments(@ToArgument(value = 0, index = 0))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Object[] methodEnter(@Advice.Argument(value = 0) HttpRequest request) {
       Context parentContext = Context.current();
@@ -50,10 +47,9 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       }
 
       Context context = instrumenter().start(parentContext, request);
-      Scope scope = context.makeCurrent();
-
       // Request is immutable, so we have to assign new value once we update headers
-      HttpRequest modifiedRequest = setter().inject(request);
+      HttpRequest modifiedRequest = setter().inject(context, request);
+      Scope scope = context.makeCurrent();
 
       // Using array return form allows to provide at the same time
       // - an argument value to override
@@ -68,7 +64,6 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Future<HttpResponse> methodExit(
         @Advice.Argument(0) HttpRequest request,
-        @Advice.This HttpExt thiz,
         @Advice.Return Future<HttpResponse> responseFuture,
         @Advice.Thrown Throwable throwable,
         @Advice.Enter Object[] enter) {
@@ -87,9 +82,9 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
         return null;
       }
       responseFuture.onComplete(
-          new OnCompleteHandler(context, request), thiz.system().dispatcher());
+          new OnCompleteHandler(context, request), DirectExecutionContext.INSTANCE);
 
-      return FutureWrapper.wrap(responseFuture, thiz.system().dispatcher(), Context.current());
+      return FutureWrapper.wrap(responseFuture, DirectExecutionContext.INSTANCE, Context.current());
     }
   }
 }

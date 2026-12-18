@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.javahttpclient;
 
-import static java.util.Collections.singletonList;
-
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -24,10 +22,10 @@ class JavaHttpClientTest {
     @Override
     protected HttpClient configureHttpClient(HttpClient httpClient) {
       return JavaHttpClientTelemetry.builder(testing.getOpenTelemetry())
-          .setCapturedRequestHeaders(singletonList(AbstractHttpClientTest.TEST_REQUEST_HEADER))
-          .setCapturedResponseHeaders(singletonList(AbstractHttpClientTest.TEST_RESPONSE_HEADER))
+          .setRequestHeaders(AbstractHttpClientTest.TEST_HEADERS)
+          .setResponseHeaders(AbstractHttpClientTest.TEST_HEADERS)
           .build()
-          .wrap(httpClient);
+          .instrument(httpClient);
     }
   }
 
@@ -52,15 +50,13 @@ class JavaHttpClientTest {
     protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
       super.configure(optionsBuilder);
 
-      optionsBuilder.setHttpProtocolVersion(
-          uri -> {
-            String uriString = uri.toString();
-            if (uriString.equals("http://localhost:61/")
-                || uriString.equals("https://192.0.2.1/")) {
-              return "1.1";
-            }
-            return "2";
-          });
+      optionsBuilder.setHttpProtocolVersion(uri -> {
+        String uriString = uri.toString();
+        if (uriString.equals("http://localhost:61/") || uriString.equals("https://192.0.2.1/")) {
+          return "1.1";
+        }
+        return "2";
+      });
     }
   }
 }

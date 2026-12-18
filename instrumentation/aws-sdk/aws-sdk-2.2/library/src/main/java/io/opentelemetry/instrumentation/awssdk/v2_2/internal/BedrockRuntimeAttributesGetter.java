@@ -37,6 +37,11 @@ class BedrockRuntimeAttributesGetter
     return BedrockRuntimeAccess.getModelId(executionAttributes);
   }
 
+  @Override
+  public boolean isRequestStreaming(ExecutionAttributes executionAttributes) {
+    return BedrockRuntimeAccess.isRequestStreaming(executionAttributes);
+  }
+
   @Nullable
   @Override
   public Long getRequestSeed(ExecutionAttributes executionAttributes) {
@@ -124,6 +129,26 @@ class BedrockRuntimeAttributesGetter
       return null;
     }
     return BedrockRuntimeAccess.getUsageInputTokens(executionAttributes, response);
+  }
+
+  @Nullable
+  @Override
+  public Long getUsageCacheReadInputTokens(
+      ExecutionAttributes executionAttributes, @Nullable Response response) {
+    if (response == null) {
+      return null;
+    }
+    return BedrockRuntimeAccess.getUsageCacheReadInputTokens(response);
+  }
+
+  @Nullable
+  @Override
+  public Long getUsageCacheCreationInputTokens(
+      ExecutionAttributes executionAttributes, @Nullable Response response) {
+    if (response == null) {
+      return null;
+    }
+    return BedrockRuntimeAccess.getUsageCacheCreationInputTokens(response);
   }
 
   @Nullable

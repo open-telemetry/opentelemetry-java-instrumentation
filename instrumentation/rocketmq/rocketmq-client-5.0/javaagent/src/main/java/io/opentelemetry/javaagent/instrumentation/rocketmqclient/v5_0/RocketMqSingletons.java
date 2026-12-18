@@ -7,6 +7,8 @@ package io.opentelemetry.javaagent.instrumentation.rocketmqclient.v5_0;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import java.util.List;
@@ -20,22 +22,38 @@ public class RocketMqSingletons {
   private static final Instrumenter<PublishingMessageImpl, SendReceiptImpl> producerInstrumenter;
   private static final Instrumenter<RocketMqReceiveRequest, List<MessageView>>
       consumerReceiveInstrumenter;
+  private static final Instrumenter<RocketMqReceiveRequest, List<MessageView>>
+      simpleConsumerReceiveInstrumenter;
   private static final Instrumenter<MessageView, ConsumeResult> consumerProcessInstrumenter;
 
   static {
     OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
-    List<String> messagingHeaders = ExperimentalConfig.get().getMessagingHeaders();
+    IncludeExclude messagingHeaders = ExperimentalConfig.get().getMessagingHeaders();
     boolean receiveInstrumentationEnabled =
         ExperimentalConfig.get().messagingReceiveInstrumentationEnabled();
 
+    boolean captureExperimentalSpanAttributes =
+        DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "rocketmq_client")
+            .getBoolean("experimental_span_attributes/development", false);
+
     producerInstrumenter =
-        RocketMqInstrumenterFactory.createProducerInstrumenter(openTelemetry, messagingHeaders);
+        RocketMqInstrumenterFactory.createProducerInstrumenter(
+            openTelemetry, messagingHeaders, captureExperimentalSpanAttributes);
     consumerReceiveInstrumenter =
         RocketMqInstrumenterFactory.createConsumerReceiveInstrumenter(
-            openTelemetry, messagingHeaders, receiveInstrumentationEnabled);
+            openTelemetry,
+            messagingHeaders,
+            receiveInstrumentationEnabled,
+            captureExperimentalSpanAttributes);
+    simpleConsumerReceiveInstrumenter =
+        RocketMqInstrumenterFactory.createConsumerReceiveInstrumenter(
+            openTelemetry, messagingHeaders, true, captureExperimentalSpanAttributes);
     consumerProcessInstrumenter =
         RocketMqInstrumenterFactory.createConsumerProcessInstrumenter(
-            openTelemetry, messagingHeaders, receiveInstrumentationEnabled);
+            openTelemetry,
+            messagingHeaders,
+            receiveInstrumentationEnabled,
+            captureExperimentalSpanAttributes);
   }
 
   public static Instrumenter<PublishingMessageImpl, SendReceiptImpl> producerInstrumenter() {
@@ -45,6 +63,11 @@ public class RocketMqSingletons {
   public static Instrumenter<RocketMqReceiveRequest, List<MessageView>>
       consumerReceiveInstrumenter() {
     return consumerReceiveInstrumenter;
+  }
+
+  public static Instrumenter<RocketMqReceiveRequest, List<MessageView>>
+      simpleConsumerReceiveInstrumenter() {
+    return simpleConsumerReceiveInstrumenter;
   }
 
   public static Instrumenter<MessageView, ConsumeResult> consumerProcessInstrumenter() {

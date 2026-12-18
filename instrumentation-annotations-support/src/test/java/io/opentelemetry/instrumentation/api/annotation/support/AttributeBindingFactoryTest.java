@@ -15,6 +15,7 @@ import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.verify;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -127,6 +128,13 @@ class AttributeBindingFactoryTest {
   }
 
   @Test
+  void createDefaultAttributeBindingForTypeVariable() throws Exception {
+    Type type = GenericTestFields.class.getDeclaredField("value").getGenericType();
+    AttributeBindingFactory.createBinding("key", type).apply(setter, new TestClass("foo"));
+    verify(setter).put(stringKey("key"), "TestClass{value = foo}");
+  }
+
+  @Test
   void createDefaultAttributeBindingForArray() {
     List<String> expected = asList("TestClass{value = foo}", "TestClass{value = bar}", null);
     AttributeBindingFactory.createBinding("key", TestClass[].class)
@@ -135,71 +143,45 @@ class AttributeBindingFactoryTest {
   }
 
   @Test
-  void createAttributeBindingForStringList() throws Exception {
-    List<String> value = asList("x", "y", "z");
-    Type type = TestFields.class.getDeclaredField("stringList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(stringArrayKey("key"), value);
-  }
-
-  @Test
-  void createAttributeBindingForIntegerList() throws Exception {
-    List<Integer> value = asList(1, 2, 3);
-    List<Long> expected = asList(1L, 2L, 3L);
-    Type type = TestFields.class.getDeclaredField("integerList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(longArrayKey("key"), expected);
-  }
-
-  @Test
-  void createAttributeBindingForLongList() throws Exception {
-    List<Long> value = asList(1L, 2L, 3L);
-    Type type = TestFields.class.getDeclaredField("longList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(longArrayKey("key"), value);
-  }
-
-  @Test
-  void createAttributeBindingForFloatList() throws Exception {
-    List<Float> value = asList(1.0f, 2.0f, 3.0f);
-    List<Double> expected = asList(1.0, 2.0, 3.0);
-    Type type = TestFields.class.getDeclaredField("floatList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(doubleArrayKey("key"), expected);
-  }
-
-  @Test
-  void createAttributeBindingForDoubleList() throws Exception {
-    List<Double> value = asList(1.0, 2.0, 3.0);
-    List<Double> expected = asList(1.0, 2.0, 3.0);
-    Type type = TestFields.class.getDeclaredField("doubleList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(doubleArrayKey("key"), expected);
-  }
-
-  @Test
-  void createAttributeBindingForBooleanList() throws Exception {
-    List<Boolean> value = asList(true, false, null);
-    Type type = TestFields.class.getDeclaredField("booleanList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(booleanArrayKey("key"), value);
-  }
-
-  @Test
-  void createAttributeBindingForGenericList() throws Exception {
-    List<TestClass> value = asList(new TestClass("foo"), new TestClass("bar"));
-    List<String> expected = asList("TestClass{value = foo}", "TestClass{value = bar}");
-    Type type = TestFields.class.getDeclaredField("otherList").getGenericType();
-    AttributeBindingFactory.createBinding("key", type).apply(setter, value);
+  void createDefaultAttributeBindingForGenericArray() throws Exception {
+    List<String> expected = asList("TestClass{value = foo}", "TestClass{value = bar}", null);
+    Type type = GenericTestFields.class.getDeclaredField("values").getGenericType();
+    AttributeBindingFactory.createBinding("key", type)
+        .apply(setter, new TestClass[] {new TestClass("foo"), new TestClass("bar"), null});
     verify(setter).put(stringArrayKey("key"), expected);
   }
 
-  @Test
-  void createAttributeBindingForLongArrayList() throws Exception {
-    List<Long> value = asList(1L, 2L, 3L);
-    Type type = TestFields.class.getDeclaredField("longArrayList").getGenericType();
+  @ParameterizedTest
+  @MethodSource("listBindingCases")
+  <T> void createAttributeBindingForList(
+      String fieldName, List<?> value, AttributeKey<List<T>> expectedKey, List<T> expectedValue)
+      throws NoSuchFieldException {
+    Type type = TestFields.class.getDeclaredField(fieldName).getGenericType();
     AttributeBindingFactory.createBinding("key", type).apply(setter, value);
-    verify(setter).put(longArrayKey("key"), value);
+    verify(setter).put(expectedKey, expectedValue);
+  }
+
+  private static Stream<Arguments> listBindingCases() {
+    return Stream.of(
+        arguments(
+            "stringList", asList("x", "y", "z"), stringArrayKey("key"), asList("x", "y", "z")),
+        arguments("integerList", asList(1, 2, 3), longArrayKey("key"), asList(1L, 2L, 3L)),
+        arguments("longList", asList(1L, 2L, 3L), longArrayKey("key"), asList(1L, 2L, 3L)),
+        arguments(
+            "floatList", asList(1.0f, 2.0f, 3.0f), doubleArrayKey("key"), asList(1.0, 2.0, 3.0)),
+        arguments(
+            "doubleList", asList(1.0, 2.0, 3.0), doubleArrayKey("key"), asList(1.0, 2.0, 3.0)),
+        arguments(
+            "booleanList",
+            asList(true, false, null),
+            booleanArrayKey("key"),
+            asList(true, false, null)),
+        arguments(
+            "otherList",
+            asList(new TestClass("foo"), new TestClass("bar")),
+            stringArrayKey("key"),
+            asList("TestClass{value = foo}", "TestClass{value = bar}")),
+        arguments("longArrayList", asList(1L, 2L, 3L), longArrayKey("key"), asList(1L, 2L, 3L)));
   }
 
   static class TestClass {
@@ -224,5 +206,10 @@ class AttributeBindingFactoryTest {
     List<Float> floatList;
     List<TestClass> otherList;
     ArrayList<Long> longArrayList;
+  }
+
+  static class GenericTestFields<T> {
+    T value;
+    T[] values;
   }
 }

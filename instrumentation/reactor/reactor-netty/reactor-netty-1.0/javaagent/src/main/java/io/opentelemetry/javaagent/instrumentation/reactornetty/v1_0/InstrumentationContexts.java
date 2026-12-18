@@ -14,32 +14,34 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpClientRequestResend
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.util.Queue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import javax.annotation.Nullable;
 import reactor.netty.http.client.HttpClientRequest;
 import reactor.netty.http.client.HttpClientResponse;
 
 final class InstrumentationContexts {
-  private static final VirtualField<HttpClientRequest, Context> requestContextVirtualField =
+  private static final VirtualField<HttpClientRequest, Context> REQUEST_CONTEXT =
       VirtualField.find(HttpClientRequest.class, Context.class);
 
-  private static final AtomicReferenceFieldUpdater<InstrumentationContexts, Context>
-      parentContextUpdater =
-          AtomicReferenceFieldUpdater.newUpdater(
-              InstrumentationContexts.class, Context.class, "parentContext");
-
+  // The volatile parent context publishes the timer.
+  private Timer timer;
   private volatile Context parentContext;
-  private volatile Timer timer;
+
   // on retries, reactor-netty starts the next resend attempt before it ends the previous one (i.e.
   // it calls the callback functions in that order); thus for a short moment there can be multiple
   // coexisting HTTP client spans
   private final Queue<RequestAndContext> clientContexts = new LinkedBlockingQueue<>();
 
   void initialize(Context parentContext) {
+    if (this.parentContext != null) {
+      return;
+    }
+
     Context parentContextWithResends = HttpClientRequestResendCount.initialize(parentContext);
-    // make sure initialization happens only once
-    if (parentContextUpdater.compareAndSet(this, null, parentContextWithResends)) {
-      timer = Timer.start();
+    synchronized (this) {
+      if (this.parentContext == null) {
+        timer = Timer.start();
+        this.parentContext = parentContextWithResends;
+      }
     }
   }
 
@@ -59,7 +61,7 @@ final class InstrumentationContexts {
     Context context = null;
     if (instrumenter().shouldStart(parentContext, request)) {
       context = instrumenter().start(parentContext, request);
-      requestContextVirtualField.set(request, context);
+      REQUEST_CONTEXT.set(request, context);
       clientContexts.offer(new RequestAndContext(request, context));
     }
     return context;
@@ -71,7 +73,7 @@ final class InstrumentationContexts {
     RequestAndContext requestAndContext = clientContexts.poll();
     if (response instanceof HttpClientRequest) {
       request = (HttpClientRequest) response;
-      context = requestContextVirtualField.get(request);
+      context = REQUEST_CONTEXT.get(request);
     } else if (requestAndContext != null) {
       // this branch is taken when there was an error (e.g. timeout) and response was null
       request = requestAndContext.request;

@@ -5,7 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.jaxws.v2_0;
 
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFunctionAssertions;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeName;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -91,6 +93,8 @@ public abstract class AbstractJaxWs2Test extends AbstractHttpServerUsingTest<Ser
     return "/jetty-context";
   }
 
+  protected abstract String expectedScopeName();
+
   private String getServiceAddress(String serviceName) {
     return address.resolve("ws/" + serviceName).toString();
   }
@@ -108,33 +112,33 @@ public abstract class AbstractJaxWs2Test extends AbstractHttpServerUsingTest<Ser
     assertThat(testMethod.message(response)).isEqualTo("Hello Test");
 
     testing()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions =
-                  new ArrayList<>(
-                      asList(
-                          span ->
-                              span.hasName(serverSpanName(testMethod.methodName()))
-                                  .hasNoParent()
-                                  .hasKind(SpanKind.SERVER)
-                                  .hasStatus(StatusData.unset()),
-                          span ->
-                              span.hasName("HelloService/" + testMethod.methodName())
-                                  .hasParent(trace.getSpan(0))
-                                  .hasKind(SpanKind.INTERNAL)));
-              if (hasAnnotationHandlerSpan(testMethod)) {
-                assertions.add(
-                    span ->
-                        span.hasName("HelloServiceImpl." + testMethod.methodName())
-                            .hasParent(trace.getSpan(1))
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasAttributesSatisfyingExactly(
-                                codeFunctionAssertions(
-                                    HelloServiceImpl.class, testMethod.methodName())));
-              }
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions =
+              new ArrayList<>(
+                  asList(
+                      span ->
+                          span.hasName(serverSpanName(testMethod.methodName()))
+                              .hasNoParent()
+                              .hasKind(SpanKind.SERVER)
+                              .hasStatus(StatusData.unset()),
+                      span ->
+                          span.hasName("HelloService/" + testMethod.methodName())
+                              .satisfies(hasScopeName(expectedScopeName()))
+                              .hasParent(trace.getSpan(0))
+                              .hasKind(SpanKind.INTERNAL)));
+          if (hasAnnotationHandlerSpan(testMethod)) {
+            assertions.add(span ->
+                span.hasName("HelloServiceImpl." + testMethod.methodName())
+                    .hasParent(trace.getSpan(1))
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            HelloServiceImpl.class.getName() + "." + testMethod.methodName())));
+          }
 
-              trace.hasSpansSatisfyingExactly(assertions);
-            });
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
   }
 
   @ParameterizedTest
@@ -146,37 +150,37 @@ public abstract class AbstractJaxWs2Test extends AbstractHttpServerUsingTest<Ser
 
     Exception expectedException = new IllegalStateException("hello exception");
     testing()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions =
-                  new ArrayList<>(
-                      asList(
-                          span ->
-                              span.hasName(serverSpanName(testMethod.methodName()))
-                                  .hasNoParent()
-                                  .hasKind(SpanKind.SERVER)
-                                  .hasStatus(StatusData.error()),
-                          span ->
-                              span.hasName("HelloService/" + testMethod.methodName())
-                                  .hasParent(trace.getSpan(0))
-                                  .hasKind(SpanKind.INTERNAL)
-                                  .hasStatus(StatusData.error())
-                                  .hasException(expectedException)));
-              if (hasAnnotationHandlerSpan(testMethod)) {
-                assertions.add(
-                    span ->
-                        span.hasName("HelloServiceImpl." + testMethod.methodName())
-                            .hasParent(trace.getSpan(1))
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasStatus(StatusData.error())
-                            .hasException(expectedException)
-                            .hasAttributesSatisfyingExactly(
-                                codeFunctionAssertions(
-                                    HelloServiceImpl.class, testMethod.methodName())));
-              }
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions =
+              new ArrayList<>(
+                  asList(
+                      span ->
+                          span.hasName(serverSpanName(testMethod.methodName()))
+                              .hasNoParent()
+                              .hasKind(SpanKind.SERVER)
+                              .hasStatus(StatusData.error()),
+                      span ->
+                          span.hasName("HelloService/" + testMethod.methodName())
+                              .satisfies(hasScopeName(expectedScopeName()))
+                              .hasParent(trace.getSpan(0))
+                              .hasKind(SpanKind.INTERNAL)
+                              .hasStatus(StatusData.error())
+                              .hasException(expectedException)));
+          if (hasAnnotationHandlerSpan(testMethod)) {
+            assertions.add(span ->
+                span.hasName("HelloServiceImpl." + testMethod.methodName())
+                    .hasParent(trace.getSpan(1))
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasStatus(StatusData.error())
+                    .hasException(expectedException)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            HelloServiceImpl.class.getName() + "." + testMethod.methodName())));
+          }
 
-              trace.hasSpansSatisfyingExactly(assertions);
-            });
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
   }
 
   private static boolean hasAnnotationHandlerSpan(TestMethod testMethod) {

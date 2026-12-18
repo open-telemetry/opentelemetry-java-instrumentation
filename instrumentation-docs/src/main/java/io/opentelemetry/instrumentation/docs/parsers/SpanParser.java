@@ -23,19 +23,6 @@ import java.util.Set;
  */
 public class SpanParser {
 
-  // We want to ignore test related attributes
-  private static final List<String> EXCLUDED_ATTRIBUTES =
-      List.of(
-          "asdf",
-          "x-test-",
-          "test-parameter",
-          "test-baggage-",
-          "test_message",
-          "Test_Message",
-          "Test-Message",
-          "some-client-key",
-          "some-server-key");
-
   /**
    * Pull spans from the `.telemetry` directory, filter them by scope, and set them in the module.
    *
@@ -87,9 +74,11 @@ public class SpanParser {
   }
 
   /** Helper class to aggregate span attributes by scope and kind. */
+  // visible for testing
   static class SpanAggregator {
 
-    public static Map<String, Map<String, Set<TelemetryAttribute>>> aggregateSpans(
+    // visible for testing
+    static Map<String, Map<String, Set<TelemetryAttribute>>> aggregateSpans(
         String when, EmittedSpans spans, String targetScopeName) {
       Map<String, Map<String, Set<TelemetryAttribute>>> aggregatedAttributes = new HashMap<>();
       Map<String, Set<TelemetryAttribute>> spanKindMap =
@@ -120,14 +109,14 @@ public class SpanParser {
       }
 
       for (TelemetryAttribute attr : span.getAttributes()) {
-        boolean excluded = EXCLUDED_ATTRIBUTES.stream().anyMatch(ex -> attr.getName().contains(ex));
-        if (!excluded) {
+        if (!TelemetryParser.isExcludedAttribute(attr.getName())) {
           attributes.add(new TelemetryAttribute(attr.getName(), attr.getType()));
         }
       }
     }
 
-    public static Map<String, List<EmittedSpans.Span>> buildFilteredSpans(
+    // visible for testing
+    static Map<String, List<EmittedSpans.Span>> buildFilteredSpans(
         Map<String, Map<String, Set<TelemetryAttribute>>> aggregatedAttributes) {
       Map<String, List<EmittedSpans.Span>> result = new HashMap<>();
 

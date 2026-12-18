@@ -5,14 +5,14 @@
 
 package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldMessagingSemconv;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitCommandInstrumentation.SpanHolder.CURRENT_RABBIT_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitInstrumenterHelper.helper;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.channelInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.receiveInstrumenter;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_BODY_SIZE;
+import static java.util.logging.Level.FINE;
 import static net.bytebuddy.matcher.ElementMatchers.canThrow;
 import static net.bytebuddy.matcher.ElementMatchers.isGetter;
 import static net.bytebuddy.matcher.ElementMatchers.isMethod;
@@ -42,6 +42,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -87,14 +88,23 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
             .and(canThrow(IOException.class).or(canThrow(InterruptedException.class))),
         getClass().getName() + "$ChannelMethodAdvice");
     transformer.applyAdviceToMethod(
-        named("basicPublish").and(takesArguments(6)),
+        named("basicPublish")
+            .and(takesArguments(6))
+            .and(takesArgument(0, String.class))
+            .and(takesArgument(1, String.class))
+            .and(takesArgument(4, named("com.rabbitmq.client.AMQP$BasicProperties"))),
         getClass().getName() + "$ChannelPublishAdvice");
     // amqp-client 5.30.0 added a ByteBuffer overload that ChannelN implements directly instead of
     // delegating to the byte array one, so it needs its own advice; the trailing WriteListener
     // argument is deliberately neither bound nor referenced, so that this stays loadable on the
     // older versions that the instrumentation still supports
     transformer.applyAdviceToMethod(
-        named("basicPublish").and(takesArguments(7)).and(takesArgument(5, ByteBuffer.class)),
+        named("basicPublish")
+            .and(takesArguments(7))
+            .and(takesArgument(0, String.class))
+            .and(takesArgument(1, String.class))
+            .and(takesArgument(4, named("com.rabbitmq.client.AMQP$BasicProperties")))
+            .and(takesArgument(5, ByteBuffer.class)),
         getClass().getName() + "$ChannelPublishByteBufferAdvice");
     transformer.applyAdviceToMethod(
         namedOneOf("basicAck", "basicNack", "basicReject")
@@ -207,6 +217,8 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishAdvice {
 
+    private static final Logger logger = Logger.getLogger(ChannelPublishAdvice.class.getName());
+
     public static class ChannelPublishAdviceScope {
       private final CallDepth callDepth;
       @Nullable private final Context context;
@@ -272,17 +284,14 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         @Advice.This Channel channel,
         @Advice.Argument(0) String exchange,
         @Advice.Argument(1) String routingKey,
-        @Advice.Argument(4) AMQP.BasicProperties originalProps,
-        @Advice.Argument(5) byte[] body) {
+        @Advice.Argument(4) AMQP.BasicProperties originalProps) {
       ChannelPublishAdviceScope adviceScope =
           ChannelPublishAdviceScope.start(channel, exchange, routingKey);
 
       try {
-        return new Object[] {
-          adviceScope,
-          addHeaders(adviceScope, originalProps, body == null ? null : (long) body.length)
-        };
-      } catch (Throwable ignored) {
+        return new Object[] {adviceScope, addHeaders(adviceScope, originalProps)};
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
         // the advice suppresses throwables, so a failure here would leave the scope, the call depth
         // and the current rabbit context behind; publish the message without headers instead
         return new Object[] {adviceScope, originalProps};
@@ -290,9 +299,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
     }
 
     public static AMQP.BasicProperties addHeaders(
-        ChannelPublishAdviceScope adviceScope,
-        @Nullable AMQP.BasicProperties originalProps,
-        @Nullable Long bodySize) {
+        ChannelPublishAdviceScope adviceScope, @Nullable AMQP.BasicProperties originalProps) {
       // when the span was not started, e.g. because it was suppressed, fall back to the current
       // context so that the message headers still get injected
       Context context = adviceScope.getContext();
@@ -303,10 +310,6 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
       AMQP.BasicProperties props = originalProps;
 
       if (span.getSpanContext().isValid()) {
-        if (bodySize != null && emitOldMessagingSemconv()) {
-          span.setAttribute(MESSAGING_MESSAGE_BODY_SIZE, bodySize);
-        }
-
         // This is the internal behavior when props are null.  We're just doing it earlier now.
         if (props == null) {
           props = MessageProperties.MINIMAL_BASIC;
@@ -359,6 +362,9 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishByteBufferAdvice {
 
+    private static final Logger logger =
+        Logger.getLogger(ChannelPublishByteBufferAdvice.class.getName());
+
     @Advice.AssignReturned.ToArguments(
         @Advice.AssignReturned.ToArguments.ToArgument(value = 4, index = 1))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
@@ -366,18 +372,16 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         @Advice.This Channel channel,
         @Advice.Argument(0) String exchange,
         @Advice.Argument(1) String routingKey,
-        @Advice.Argument(4) AMQP.BasicProperties originalProps,
-        @Advice.Argument(5) ByteBuffer body) {
+        @Advice.Argument(4) AMQP.BasicProperties originalProps) {
       ChannelPublishAdvice.ChannelPublishAdviceScope adviceScope =
           ChannelPublishAdvice.ChannelPublishAdviceScope.start(channel, exchange, routingKey);
 
       try {
-        // remaining() reports the body size without consuming the buffer
-        Long bodySize = body == null ? null : (long) body.remaining();
         return new Object[] {
-          adviceScope, ChannelPublishAdvice.addHeaders(adviceScope, originalProps, bodySize)
+          adviceScope, ChannelPublishAdvice.addHeaders(adviceScope, originalProps)
         };
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
         // the advice suppresses throwables, so a failure here would leave the scope, the call depth
         // and the current rabbit context behind; publish the message without headers instead
         return new Object[] {adviceScope, originalProps};
@@ -419,6 +423,9 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
           @Nullable GetResponse response,
           @Nullable Throwable throwable) {
         if (callDepth.decrementAndGet() > 0) {
+          return;
+        }
+        if (throwable == null && response == null) {
           return;
         }
 
@@ -468,7 +475,11 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         @Advice.Argument(6) Consumer consumer) {
       // We have to save off the queue name here because it isn't available to the consumer later.
       if (consumer != null && !(consumer instanceof TracedDelegatingConsumer)) {
-        return new TracedDelegatingConsumer(queue, consumer, channel.getConnection());
+        return new TracedDelegatingConsumer(
+            queue,
+            consumer,
+            channel.getConnection(),
+            !Boolean.TRUE.equals(PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT.get(consumer)));
       }
 
       return consumer;

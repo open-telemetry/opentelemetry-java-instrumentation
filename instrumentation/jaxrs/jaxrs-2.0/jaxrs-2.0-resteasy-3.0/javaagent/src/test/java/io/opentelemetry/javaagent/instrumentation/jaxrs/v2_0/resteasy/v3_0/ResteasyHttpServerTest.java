@@ -39,16 +39,17 @@ class ResteasyHttpServerTest extends JaxRsHttpServerTest<UndertowJaxrsServer> {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // The Undertow backend exposes absent and empty queries as the same empty string.
+    options.setPreservesEmptyQuery(false);
 
     options.setContextPath("/resteasy-context");
     options.setResponseCodeOnNonStandardHttpMethod(500);
-    options.setExpectedHttpRoute(
-        (endpoint, method) -> {
-          if (HttpConstants._OTHER.equals(method)) {
-            return getContextPath() + "/*";
-          }
-          return expectedHttpRoute(endpoint, method);
-        });
+    options.setExpectedHttpRoute((endpoint, method) -> {
+      if (HttpConstants._OTHER.equals(method)) {
+        return getContextPath() + "/*";
+      }
+      return expectedHttpRoute(endpoint, method);
+    });
   }
 
   // resteasy 3.0.x does not support JAX-RS 2.1

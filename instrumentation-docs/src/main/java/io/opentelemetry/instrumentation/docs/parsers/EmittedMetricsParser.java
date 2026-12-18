@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.docs.parsers;
 
 import static io.opentelemetry.instrumentation.docs.parsers.TelemetryParser.normalizeWhenCondition;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import io.opentelemetry.instrumentation.docs.internal.EmittedMetrics;
 import io.opentelemetry.instrumentation.docs.internal.TelemetryAttribute;
 import io.opentelemetry.instrumentation.docs.utils.FileManager;
@@ -62,30 +61,28 @@ public class EmittedMetricsParser {
       try (Stream<Path> files = Files.list(telemetryDir)) {
         files
             .filter(path -> path.getFileName().toString().startsWith("metrics-"))
-            .forEach(
-                path -> {
-                  String content = FileManager.readFileToString(path);
-                  if (content != null) {
-                    String whenKey = normalizeWhenCondition(content);
+            .forEach(path -> {
+              String content = FileManager.readFileToString(path);
+              if (content != null) {
+                String whenKey = normalizeWhenCondition(content);
 
-                    int metricsIndex = content.indexOf("metrics_by_scope:");
-                    if (metricsIndex != -1) {
-                      String yaml = "when: " + whenKey + "\n" + content.substring(metricsIndex);
-                      EmittedMetrics parsed;
-                      try {
-                        parsed = YamlHelper.emittedMetricsParser(yaml);
-                      } catch (Exception e) {
-                        logger.severe(
-                            "Error parsing metrics file (" + path + "): " + e.getMessage());
-                        return;
-                      }
-                      if (parsed.getMetricsByScope() != null) {
-                        metricsByWhen.putIfAbsent(whenKey, new ArrayList<>());
-                        metricsByWhen.get(whenKey).addAll(parsed.getMetricsByScope());
-                      }
-                    }
+                int metricsIndex = content.indexOf("metrics_by_scope:");
+                if (metricsIndex != -1) {
+                  String yaml = "when: " + whenKey + "\n" + content.substring(metricsIndex);
+                  EmittedMetrics parsed;
+                  try {
+                    parsed = YamlHelper.emittedMetricsParser(yaml);
+                  } catch (Exception e) {
+                    logger.severe("Error parsing metrics file (" + path + "): " + e.getMessage());
+                    return;
                   }
-                });
+                  if (parsed.getMetricsByScope() != null) {
+                    metricsByWhen.putIfAbsent(whenKey, new ArrayList<>());
+                    metricsByWhen.get(whenKey).addAll(parsed.getMetricsByScope());
+                  }
+                }
+              }
+            });
       } catch (IOException e) {
         logger.severe("Error reading metrics files: " + e.getMessage());
       }
@@ -156,44 +153,6 @@ public class EmittedMetricsParser {
       merged.addAll(additional);
     }
     return new ArrayList<>(merged);
-  }
-
-  /**
-   * Takes in a raw string representation of the aggregated EmittedMetrics yaml map, separated by
-   * the {@code when}, indicating the conditions under which the metrics are emitted. Deduplicates
-   * the metrics by name and then returns a new map of EmittedMetrics objects.
-   *
-   * @param input raw string representation of EmittedMetrics yaml
-   * @return map where the key is the {@code when} condition and the value is the corresponding
-   *     EmittedMetrics
-   * @throws JsonProcessingException if parsing fails
-   */
-  // visible for testing
-  public static Map<String, EmittedMetrics> parseMetrics(Map<String, StringBuilder> input)
-      throws JsonProcessingException {
-    Map<String, EmittedMetrics> metricsMap = new HashMap<>();
-    for (Map.Entry<String, StringBuilder> entry : input.entrySet()) {
-      String when = entry.getKey();
-      StringBuilder content = entry.getValue();
-
-      EmittedMetrics metrics = YamlHelper.emittedMetricsParser(content.toString());
-      if (metrics.getMetricsByScope() == null) {
-        continue;
-      }
-
-      List<EmittedMetrics.MetricsByScope> deduplicatedScopes = new ArrayList<>();
-      for (EmittedMetrics.MetricsByScope scopeEntry : metrics.getMetricsByScope()) {
-        String scope = scopeEntry.getScope();
-        Map<String, EmittedMetrics.Metric> dedupedMetrics = new HashMap<>();
-        for (EmittedMetrics.Metric metric : scopeEntry.getMetrics()) {
-          dedupedMetrics.put(metric.getName(), metric);
-        }
-        deduplicatedScopes.add(
-            new EmittedMetrics.MetricsByScope(scope, new ArrayList<>(dedupedMetrics.values())));
-      }
-      metricsMap.put(when, new EmittedMetrics(when, deduplicatedScopes));
-    }
-    return metricsMap;
   }
 
   private EmittedMetricsParser() {}

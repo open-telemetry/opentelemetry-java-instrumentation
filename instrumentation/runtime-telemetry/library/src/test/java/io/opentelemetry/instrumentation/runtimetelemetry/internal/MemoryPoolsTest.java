@@ -5,7 +5,8 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
+import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.mockito.ArgumentMatchers.any;
@@ -85,20 +86,17 @@ class MemoryPoolsTest {
                 .hasName("jvm.memory.used")
                 .hasDescription("Measure of memory used.")
                 .hasUnit("By")
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(11)
-                                    .hasAttribute(stringKey("jvm.memory.pool.name"), "heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "heap"),
-                            point ->
-                                point
-                                    .hasValue(15)
-                                    .hasAttribute(
-                                        stringKey("jvm.memory.pool.name"), "non_heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "non_heap"))));
+                .hasLongSumPointsSatisfying(
+                    point ->
+                        point
+                            .hasValue(11)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "heap"),
+                    point ->
+                        point
+                            .hasValue(15)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "non_heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "non_heap")));
     testing.waitAndAssertMetrics(
         "test",
         metric ->
@@ -106,20 +104,17 @@ class MemoryPoolsTest {
                 .hasName("jvm.memory.committed")
                 .hasDescription("Measure of memory committed.")
                 .hasUnit("By")
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(12)
-                                    .hasAttribute(stringKey("jvm.memory.pool.name"), "heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "heap"),
-                            point ->
-                                point
-                                    .hasValue(16)
-                                    .hasAttribute(
-                                        stringKey("jvm.memory.pool.name"), "non_heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "non_heap"))));
+                .hasLongSumPointsSatisfying(
+                    point ->
+                        point
+                            .hasValue(12)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "heap"),
+                    point ->
+                        point
+                            .hasValue(16)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "non_heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "non_heap")));
     testing.waitAndAssertMetrics(
         "test",
         metric ->
@@ -127,20 +122,17 @@ class MemoryPoolsTest {
                 .hasName("jvm.memory.limit")
                 .hasDescription("Measure of max obtainable memory.")
                 .hasUnit("By")
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(13)
-                                    .hasAttribute(stringKey("jvm.memory.pool.name"), "heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "heap"),
-                            point ->
-                                point
-                                    .hasValue(17)
-                                    .hasAttribute(
-                                        stringKey("jvm.memory.pool.name"), "non_heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "non_heap"))));
+                .hasLongSumPointsSatisfying(
+                    point ->
+                        point
+                            .hasValue(13)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "heap"),
+                    point ->
+                        point
+                            .hasValue(17)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "non_heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "non_heap")));
     testing.waitAndAssertMetrics(
         "test",
         metric ->
@@ -149,20 +141,17 @@ class MemoryPoolsTest {
                 .hasDescription(
                     "Measure of memory used, as measured after the most recent garbage collection event on this pool.")
                 .hasUnit("By")
-                .hasLongSumSatisfying(
-                    sum ->
-                        sum.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(18)
-                                    .hasAttribute(stringKey("jvm.memory.pool.name"), "heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "heap"),
-                            point ->
-                                point
-                                    .hasValue(19)
-                                    .hasAttribute(
-                                        stringKey("jvm.memory.pool.name"), "non_heap_pool")
-                                    .hasAttribute(stringKey("jvm.memory.type"), "non_heap"))));
+                .hasLongSumPointsSatisfying(
+                    point ->
+                        point
+                            .hasValue(18)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "heap"),
+                    point ->
+                        point
+                            .hasValue(19)
+                            .hasAttribute(JVM_MEMORY_POOL_NAME, "non_heap_pool")
+                            .hasAttribute(JVM_MEMORY_TYPE, "non_heap")));
   }
 
   @Test
@@ -172,8 +161,8 @@ class MemoryPoolsTest {
 
     Consumer<ObservableLongMeasurement> callback =
         MemoryPools.callback(
-            stringKey("jvm.memory.pool.name"),
-            stringKey("jvm.memory.type"),
+            JVM_MEMORY_POOL_NAME,
+            JVM_MEMORY_TYPE,
             beans,
             MemoryPoolMXBean::getUsage,
             MemoryUsage::getUsed);
@@ -202,8 +191,8 @@ class MemoryPoolsTest {
 
     Consumer<ObservableLongMeasurement> callback =
         MemoryPools.callback(
-            stringKey("jvm.memory.pool.name"),
-            stringKey("jvm.memory.type"),
+            JVM_MEMORY_POOL_NAME,
+            JVM_MEMORY_TYPE,
             beans,
             MemoryPoolMXBean::getUsage,
             MemoryUsage::getMax);
@@ -225,8 +214,8 @@ class MemoryPoolsTest {
 
     Consumer<ObservableLongMeasurement> callback =
         MemoryPools.callback(
-            stringKey("jvm.memory.pool.name"),
-            stringKey("jvm.memory.type"),
+            JVM_MEMORY_POOL_NAME,
+            JVM_MEMORY_TYPE,
             singletonList(heapPoolBean),
             MemoryPoolMXBean::getCollectionUsage,
             MemoryUsage::getUsed);

@@ -6,14 +6,20 @@
 package io.opentelemetry.javaagent.instrumentation.opensearch.rest.common.v1_0;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
-import java.net.Inet4Address;
-import java.net.Inet6Address;
-import java.net.InetAddress;
 import javax.annotation.Nullable;
 
 final class OpenSearchRestAttributesGetter
     implements DbClientAttributesGetter<OpenSearchRestRequest, OpenSearchRestResponse> {
+
+  private final OpenSearchRestInstrumenterFactory.ExceptionStatusCodeExtractor
+      exceptionStatusCodeExtractor;
+
+  OpenSearchRestAttributesGetter(
+      OpenSearchRestInstrumenterFactory.ExceptionStatusCodeExtractor exceptionStatusCodeExtractor) {
+    this.exceptionStatusCodeExtractor = exceptionStatusCodeExtractor;
+  }
 
   @Override
   public String getDbSystemName(OpenSearchRestRequest request) {
@@ -27,8 +33,9 @@ final class OpenSearchRestAttributesGetter
   }
 
   @Override
+  @Nullable
   public String getDbQueryText(OpenSearchRestRequest request) {
-    return request.getMethod() + " " + request.getEndpoint();
+    return null;
   }
 
   @Override
@@ -42,42 +49,46 @@ final class OpenSearchRestAttributesGetter
       OpenSearchRestRequest request,
       @Nullable OpenSearchRestResponse response,
       @Nullable Throwable error) {
-
-    if (response != null) {
-      int statusCode = response.getStatusCode();
-      if (statusCode >= 400 || statusCode < 100) {
-        return Integer.toString(statusCode);
-      }
+    Integer statusCode = getResponseStatusCode(response, error);
+    if (statusCode != null && statusCode >= 400) {
+      return Integer.toString(statusCode);
     }
-    return null;
-  }
-
-  @Nullable
-  @Override
-  public String getNetworkType(
-      OpenSearchRestRequest request, @Nullable OpenSearchRestResponse response) {
-    if (response == null) {
-      return null;
-    }
-    InetAddress address = response.getAddress();
-    if (address instanceof Inet4Address) {
-      return "ipv4";
-    } else if (address instanceof Inet6Address) {
-      return "ipv6";
-    }
-    return null;
+    return error == null ? null : error.getClass().getName();
   }
 
   @Override
   @Nullable
-  public String getNetworkPeerAddress(
-      OpenSearchRestRequest request, @Nullable OpenSearchRestResponse response) {
+  public String getDbResponseStatusCode(
+      OpenSearchRestRequest request,
+      @Nullable OpenSearchRestResponse response,
+      @Nullable Throwable error) {
+    Integer statusCode = getResponseStatusCode(response, error);
+    return statusCode == null ? null : Integer.toString(statusCode);
+  }
+
+  @Nullable
+  private Integer getResponseStatusCode(
+      @Nullable OpenSearchRestResponse response, @Nullable Throwable error) {
+    Integer statusCode = null;
     if (response != null) {
-      InetAddress address = response.getAddress();
-      if (address != null) {
-        return address.getHostAddress();
-      }
+      statusCode = response.getStatusCode();
+    } else if (error != null) {
+      statusCode = exceptionStatusCodeExtractor.getStatusCode(error);
     }
-    return null;
+    return statusCode == null || statusCode < 100 ? null : statusCode;
+  }
+
+  @Override
+  @Nullable
+  public String getServerAddress(OpenSearchRestRequest request) {
+    ServerTarget target = request.getServerTarget();
+    return target != null ? target.getAddress() : null;
+  }
+
+  @Override
+  @Nullable
+  public Integer getServerPort(OpenSearchRestRequest request) {
+    ServerTarget target = request.getServerTarget();
+    return target != null ? target.getPort() : null;
   }
 }

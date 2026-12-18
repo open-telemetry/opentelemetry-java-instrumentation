@@ -5,27 +5,43 @@
 
 package io.opentelemetry.javaagent.instrumentation.apachehttpasyncclient.v4_1;
 
+import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.http.HttpHost;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.config.RequestConfig;
+import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.concurrent.FutureCallback;
 import org.apache.http.impl.nio.client.CloseableHttpAsyncClient;
 import org.apache.http.impl.nio.client.HttpAsyncClients;
 import org.apache.http.message.BasicHeader;
 import org.apache.http.nio.client.HttpAsyncClient;
+import org.apache.http.nio.client.methods.HttpAsyncMethods;
+import org.apache.http.nio.protocol.BasicAsyncResponseConsumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class ApacheHttpAsyncClientTest {
@@ -54,9 +70,9 @@ class ApacheHttpAsyncClientTest {
   @BeforeEach
   void setUp() {
     client = HttpAsyncClients.custom().setDefaultRequestConfig(requestConfig).build();
+    cleanup.deferCleanup(client);
     clientWithReadTimeout =
         HttpAsyncClients.custom().setDefaultRequestConfig(requestWithReadTimeoutConfig).build();
-    cleanup.deferCleanup(client);
     cleanup.deferCleanup(clientWithReadTimeout);
     client.start();
     clientWithReadTimeout.start();
@@ -71,6 +87,24 @@ class ApacheHttpAsyncClientTest {
 
   @Nested
   class ApacheClientUriRequestTest extends AbstractTest {
+
+    @Test
+    void suppressedRequestPreservesCallbackContextWithoutCallerSpan() throws Throwable {
+      ContextKey<String> key = ContextKey.named("callback-context");
+      AtomicReference<String> callbackValue = new AtomicReference<>();
+      HttpClientResult result =
+          new HttpClientResult(() -> callbackValue.set(Context.current().get(key)));
+      HttpUriRequest request = new HttpUriRequest("GET", resolveAddress("/success"));
+
+      try (Scope ignored = Context.root().with(key, "caller").makeCurrent()) {
+        suppressInstrumentation(() -> client.execute(request, responseCallback(result)));
+      }
+
+      assertThat(result.get()).isEqualTo(200);
+      assertThat(callbackValue.get()).isEqualTo("caller");
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> assertServerSpan(span).hasNoParent()));
+    }
 
     @Override
     public HttpUriRequest buildRequest(String method, URI uri, Map<String, String> headers) {
@@ -97,6 +131,66 @@ class ApacheHttpAsyncClientTest {
 
   @Nested
   class ApacheClientHostRequestTest extends AbstractTest {
+
+    @Test
+    void requestWithMinimalClientAndNullContext() throws Exception {
+      URI uri = resolveAddress("/success");
+      CloseableHttpAsyncClient minimalClient = HttpAsyncClients.createMinimal();
+      cleanup.deferCleanup(minimalClient);
+      minimalClient.start();
+
+      HttpResponse response =
+          minimalClient
+              .execute(
+                  HttpAsyncMethods.create(
+                      new HttpHost(uri.getHost(), uri.getPort(), uri.getScheme()),
+                      new HttpGet(uri.getRawPath())),
+                  new BasicAsyncResponseConsumer(),
+                  null,
+                  null)
+              .get(10, SECONDS);
+
+      assertThat(getResponseCode(response)).isEqualTo(200);
+
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span ->
+                  assertClientSpan(span, uri, "GET", 200, null)
+                      .hasNoParent()
+                      .hasStatus(StatusData.unset()),
+              span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+    }
+
+    @Override
+    protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
+      super.configure(optionsBuilder);
+      optionsBuilder.setTestProxy(true).setExpectProxyNetworkPeerAttributes(true);
+    }
+
+    @Override
+    public int sendRequestWithProxy(
+        HttpUriRequest request,
+        String method,
+        URI uri,
+        Map<String, String> headers,
+        InetSocketAddress proxyAddress)
+        throws Exception {
+      String host = uri.getHost();
+
+      // Use an explicit destination IP to catch it being incorrectly reported as the network peer.
+      HttpHost target =
+          new HttpHost(InetAddress.getByName(host), host, uri.getPort(), uri.getScheme());
+
+      HttpClientContext context = HttpClientContext.create();
+      context.setRequestConfig(
+          RequestConfig.copy(requestWithReadTimeoutConfig)
+              .setProxy(
+                  new HttpHost(proxyAddress.getAddress().getHostAddress(), proxyAddress.getPort()))
+              .build());
+
+      return getResponseCode(
+          getClient(uri).execute(target, request, context, null).get(10, SECONDS));
+    }
 
     @Override
     public HttpUriRequest buildRequest(String method, URI uri, Map<String, String> headers) {
@@ -167,7 +261,10 @@ class ApacheHttpAsyncClientTest {
     @Override
     protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
       super.configure(optionsBuilder);
-      optionsBuilder.spanEndsAfterBody();
+      optionsBuilder
+          .spanEndsAfterBody()
+          .setExpectNetworkPeerAttributes(true)
+          .setExpectResponseCodeOnRedirectConnectionError(true);
     }
   }
 

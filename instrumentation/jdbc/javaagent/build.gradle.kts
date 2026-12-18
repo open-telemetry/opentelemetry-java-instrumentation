@@ -1,6 +1,10 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.scala-conventions")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -25,6 +29,7 @@ dependencies {
   testLibrary("org.apache.derby:derby:10.6.1.0")
   testLibrary("org.hsqldb:hsqldb:2.0.0")
   testLibrary("org.xerial:sqlite-jdbc:3.53.1.0")
+  testLibrary("com.mysql:mysql-connector-j:9.3.0")
 
   testLibrary("org.apache.tomcat:tomcat-jdbc:7.0.19")
   testLibrary("org.apache.tomcat:tomcat-juli:7.0.19") // tomcat jdbc needs this
@@ -35,7 +40,6 @@ dependencies {
   // some classes in earlier versions of derby were split out into derbytools in later versions
   latestDepTestLibrary("org.apache.derby:derbytools:latest.release")
 
-  testImplementation("com.google.guava:guava")
   testImplementation(project(":instrumentation:jdbc:testing"))
 
   // these dependencies are for SlickTest
@@ -43,103 +47,65 @@ dependencies {
   testImplementation("com.typesafe.slick:slick_2.11:3.2.0")
 }
 
-tasks {
-  val testSlick = register<Test>("testSlick") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("SlickTest")
+testing.suites {
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("SlickTest")
+        excludeTestsMatching("SqlCommenterTest")
+        excludeTestsMatching("PreparedStatementParametersTest")
+        excludeTestsMatching("*JdbcInstrumentationTest.testCommitTransaction")
+        excludeTestsMatching("*JdbcInstrumentationTest.testRollbackTransaction")
+        excludeTestsMatching("*JdbcInstrumentationTest.testFailedTransaction")
+      }
+      jvmArgs("-Dotel.instrumentation.jdbc-datasource.enabled=true")
     }
-    include("**/SlickTest.*")
-  }
 
-  val testSqlCommenter = register<Test>("testSqlCommenter") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("SqlCommenterTest")
+    register("Slick") {
+      filter {
+        includeTestsMatching("SlickTest")
+      }
+      include("**/SlickTest.*")
     }
-    include("**/SqlCommenterTest.*")
-    // This property is read in TestAgentSqlCommenterCustomizer, we use it instead of the
-    // otel.instrumentation.jdbc.experimental.sqlcommenter.enabled to test that the
-    // SqlCommenterCustomizer is run.
-    jvmArgs("-Dotel.testing.sqlcommenter.enabled=true")
-  }
 
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      excludeTestsMatching("SlickTest")
-      excludeTestsMatching("SqlCommenterTest")
-      excludeTestsMatching("PreparedStatementParametersTest")
+    register("SqlCommenter") {
+      filter {
+        includeTestsMatching("SqlCommenterTest")
+      }
+      include("**/SqlCommenterTest.*")
+      // This property is read in TestAgentSqlCommenterCustomizer, we use it instead of the
+      // otel.instrumentation.jdbc.experimental.sqlcommenter.enabled to test that the
+      // SqlCommenterCustomizer is run.
+      jvmArgs("-Dotel.testing.sqlcommenter.enabled=true")
     }
-    jvmArgs("-Dotel.instrumentation.jdbc-datasource.enabled=true")
-    jvmArgs("-Dotel.semconv-stability.opt-in=database,service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=database,service.peer")
-  }
 
-  val testSlickStableSemconv = register<Test>("testSlickStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("SlickTest")
+    register("CaptureParameters") {
+      filter {
+        includeTestsMatching("PreparedStatementParametersTest")
+      }
+      telemetryConfig("otel.instrumentation.jdbc.experimental.capture-query-parameters", "true")
     }
-    include("**/SlickTest.*")
-    jvmArgs("-Dotel.semconv-stability.opt-in=database")
-  }
 
-  val testCaptureParameters = register<Test>("testCaptureParameters") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("PreparedStatementParametersTest")
+    register("ExceptionSignalLogs") {
+      filter {
+        excludeTestsMatching("SlickTest")
+        excludeTestsMatching("SqlCommenterTest")
+        excludeTestsMatching("PreparedStatementParametersTest")
+        excludeTestsMatching("*JdbcInstrumentationTest.testCommitTransaction")
+        excludeTestsMatching("*JdbcInstrumentationTest.testRollbackTransaction")
+        excludeTestsMatching("*JdbcInstrumentationTest.testFailedTransaction")
+      }
+      jvmArgs("-Dotel.instrumentation.jdbc-datasource.enabled=true")
+      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
-    jvmArgs("-Dotel.instrumentation.jdbc.experimental.capture-query-parameters=true")
-  }
 
-  val testExceptionSignalLogs = register<Test>("testExceptionSignalLogs") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      excludeTestsMatching("SlickTest")
-      excludeTestsMatching("SqlCommenterTest")
-      excludeTestsMatching("PreparedStatementParametersTest")
+    register("Transactions") {
+      filter {
+        includeTestsMatching("*JdbcInstrumentationTest.testCommitTransaction")
+        includeTestsMatching("*JdbcInstrumentationTest.testRollbackTransaction")
+        includeTestsMatching("*JdbcInstrumentationTest.testFailedTransaction")
+      }
+      telemetryConfig("otel.instrumentation.jdbc.experimental.transaction.enabled", "true")
     }
-    jvmArgs("-Dotel.instrumentation.jdbc-datasource.enabled=true")
-    jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
-    systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
-  }
-
-  test {
-    filter {
-      excludeTestsMatching("SlickTest")
-      excludeTestsMatching("SqlCommenterTest")
-      excludeTestsMatching("PreparedStatementParametersTest")
-    }
-    jvmArgs("-Dotel.instrumentation.jdbc-datasource.enabled=true")
-  }
-
-  check {
-    dependsOn(testSlick)
-    dependsOn(testSqlCommenter)
-    dependsOn(testStableSemconv)
-    dependsOn(testSlickStableSemconv)
-    dependsOn(testCaptureParameters)
-    dependsOn(testExceptionSignalLogs)
-  }
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    jvmArgs("-Dotel.instrumentation.jdbc.experimental.transaction.enabled=true")
-    systemProperty("collectMetadata", otelProps.collectMetadata)
   }
 }

@@ -1,87 +1,113 @@
-# OpenTelemetry Java Instrumentation
+# OpenTelemetry Java Instrumentation rules
 
-First-pass PR review rules. A deep review with full knowledge files runs
-separately later in the PR lifecycle. **Prefer silence over uncertainty.** Only
-flag substantive issues on changed lines. Skip stylistic preferences not listed
-below. Do not nitpick.
+These rules and the applicable `.github/instructions/*.instructions.md` files guide implementation,
+audits of existing code, and pull request reviews.
 
-Do not flag anything CI will catch. This includes compilation errors (missing
-imports, unbalanced braces, type errors, unresolved symbols), Spotless-covered
-formatting (indentation, wrapping, alignment, brace placement, import
-ordering/grouping, whitespace), Checkstyle/ErrorProne/NullAway findings, and
-test failures. Do not ask authors to run the formatter. CI surfaces these
-directly, so review comments on them are noise.
+- Apply a rule only when its stated conditions hold.
+- Keep a rule's exceptions, rationale, and useful examples in the same topic file, not in a
+  second guidance catalog.
 
-Use category tags like `[Style]`, `[Naming]`, `[Testing]`, `[General]`.
+## Correctness and compatibility
 
-Java-specific style and test rules live in path-specific files (loaded in
-addition to this one when reviewing Java changes):
+- Preserve lifecycle ownership, reentrancy, concurrency, error handling, and telemetry under
+  supported library usage. Verify these contracts by tracing relevant callers, configuration,
+  initialization, registration, and tests. Do not add defenses for unsupported hypothetical failures.
 
-- `.github/instructions/java-style.instructions.md`
-- `.github/instructions/java-tests.instructions.md`
+- Verify library and framework assumptions against the supported dependency versions and concrete
+  implementations. Check comments and copied code against the behavior they describe.
 
-## [Style] `@SuppressWarnings` Scoping
+- Determine whether a Java symbol is supported public API from its *publishing artifact*,
+  published contract, and intended external use, not source path or visibility alone.
+  Symbols explicitly documented as internal, unsupported, and subject to change are not supported
+  public APIs merely because their artifact is published; implementation-only changes to them need
+  no public-API deprecation cycle or CHANGELOG entry. This does not exempt `.internal` packages or
+  `Experimental` helpers generally. Javaagent modules bundled into the agent are not published
+  Java APIs. In stable artifacts (`otel.stable=true` in that module's `gradle.properties`),
+  deprecate before removal and keep deprecated symbols until the next major version. Published
+  alpha artifacts may remove deprecated symbols in a later minor release. Determine stability from
+  the publishing module, not a class name or a memorized artifact list. Do not mistake a 3.0
+  behavior migration for an alpha API that should be removed immediately. A replacement must be
+  at least as stable as the old API. Deprecated methods delegate to replacements that preserve
+  their behavior unless a replacement default needs to call the deprecated hook to preserve
+  dispatch to existing overrides. Do not add public API only to enable delegation. Include the
+  replacement and removal timing in `@deprecated` Javadoc. For APIs that support Java 8, use plain
+  `@Deprecated` without `since` or `forRemoval` when the compiler allows newer JDK APIs.
 
-Place `@SuppressWarnings` on the single member that needs it. Use class-level
-only when two or more members would need the same suppression.
+  For example, an alpha API deprecation delegates to its replacement:
 
-## [Naming] Catch Variable Names
+  ```java
+  /**
+   * @deprecated Use {@link #newMethod()} instead. May be removed in the next minor release.
+   */
+  @Deprecated
+  public ReturnType oldMethod() {
+    return newMethod();
+  }
+  ```
 
-In **catch clauses only** (not method/lambda parameters or fields):
+  For a stable API, the Javadoc states removal in the next major version instead.
 
-- Used exception → `e` (or `error` for a specific `*Error` subtype).
-- Used exception in nested catch where outer already uses `e` → `f`.
-- Used `Throwable` → `t`.
-- Intentionally unused → `ignored` (or `ignore` if `ignored` would shadow an
-  outer catch).
+- A deprecation scheduled for a major-version behavior change keeps that timing even in an alpha
+  artifact. Examples include semconv migrations, interface overrides following an upstream removal,
+  and the flat `ConfigProperties` bridge.
 
-## [Naming] Public API Getters
+- User-facing configuration names and outgoing telemetry identities have separate compatibility
+  contracts. Check supported `otel.instrumentation.<name>.enabled` aliases independently of emitted
+  `otel.scope.name`, including for modules that have been renamed. Keep scope-version lookup aligned
+  with the name passed to `Instrumenter.builder(...)`. Assess telemetry compatibility under
+  `VERSIONING.md` and the adopted semantic conventions; not every telemetry difference is breaking.
 
-Public API getters use `get*` (or `is*` for booleans).
+- Instrumentation configuration metadata, including each module's `metadata.yaml` and shared
+  configuration definitions, matches supported setting names, types, and defaults in the actual
+  readers, including readers in dependent common modules. General module enablement
+  (`otel.instrumentation.<name>.enabled`) is not an ordinary configuration entry. Set
+  `disabled_by_default: true` for metadata entries that cover only default-off instrumentation;
+  for an entry with mixed defaults, name the default-off modules in its description. A documented
+  setting remains in metadata while it has a supported reader. Before removing a setting from
+  metadata, look for remaining readers in the module and its dependent common modules.
 
-## [Style] No Redundant Null Guards on Attribute Puts
+## Documentation
 
-`AttributesBuilder.put`, `Span.setAttribute`, `SpanBuilder.setAttribute`, and
-`LogRecordBuilder.setAttribute` are no-ops when the value is `null`. Do not wrap
-calls in `if (value != null)` when the value can be passed straight through:
+- Document flat properties without repeating equivalent declarative configuration.
+  Include declarative configuration only when it has different behavior, requires a distinct
+  migration, or supports configuration unavailable through flat properties.
+- Deprecations and breaking changes, including deprecations of settings and instrumentation
+  enablement aliases, need an entry in the `Unreleased` section of `CHANGELOG.md`. Use the
+  [changelog instructions](instructions/changelog.instructions.md) to check those entries.
+- README and usage documentation should meet a concrete reader need: setup,
+  configuration, API usage, or a non-obvious user-visible limitation or privacy constraint.
+  A code change alone does not require a README addition. Do not add prose merely to inventory
+  automatically emitted attributes or schema URLs, narrate internal build or instrumentation
+  mechanics, or list capabilities an API does not provide without a relevant usage consequence.
+  Keep required supported-library entries, configuration tables, public API Javadoc, and
+  necessary usage and compatibility guidance.
+- Update the existing settings table, API documentation, or other appropriate reference instead
+  of repeating it in extra paragraphs or multiple module and parent READMEs. Reuse existing
+  metadata and generated catalogs for telemetry inventories when they already cover the detail.
+  Targeted source comments and contributor documentation remain appropriate for non-obvious
+  implementation rationale or development workflows.
+- Put migration notes in `CHANGELOG.md` only for changes that qualify for an entry, not in
+  READMEs or other documentation. In READMEs and usage documentation, mention older behavior
+  only when readers need it to use current features or interpret current output. PR descriptions
+  may include migration guidance, old/new examples, and removed properties or APIs.
 
-```java
-// BAD
-String v = getSomething();
-if (v != null) {
-  attributes.put(SOME_KEY, v);
-}
-// GOOD
-attributes.put(SOME_KEY, getSomething());
-```
+## When auditing existing code
 
-Do **not** flag when the guard protects a dereference or derived computation
-(e.g. `view.getClass().getName()`). When in doubt, stay silent.
+- Apply the relevant rules to all code in the requested scope, including unchanged code and its
+  metadata, documentation, and tests. Read related code outside that scope when needed to establish
+  the contract. Report concrete violations with their locations, evidence, and an actionable fix.
+- If a finding depends on what was previously supported, compare against the relevant released
+  artifact, documented contract, or version history. Without that baseline, do not claim a
+  compatibility break. Do not treat established exceptions as violations.
 
-## [Javaagent] Singleton Accessor Naming
+## When reviewing a pull request
 
-In `*Singletons`, `*SpanNaming`, and similar holder classes, zero-arg accessor
-methods that **directly return a stored singleton field** must match the field
-name with no `get` prefix:
-
-```java
-private static final Instrumenter<Request, Response> instrumenter = ...;
-
-public static Instrumenter<Request, Response> instrumenter() {
-  return instrumenter;
-}
-```
-
-- Methods that take arguments or compute a value are not singleton accessors —
-  keep their normal names (including `get*` when appropriate). Do not flag
-  `getAddressAndPort(client)` on this basis.
-- Uppercase constant-like fields (e.g. `VirtualField`, `ContextKey`) may be
-  exposed as `public static final` directly with no accessor.
-- Caller sites should static-import the accessor / constant and call it
-  unqualified.
-
-## [General] Engineering Correctness
-
-Flag real defects on changed lines: logic errors, concurrency hazards, resource
-leaks, copy/paste mistakes, incorrect comments, unsafe error handling, dead
-code, security regressions. Skip stylistic preferences not listed above.
+- Review changed behavior, tracing the relevant callers, configuration, lifecycle, and tests.
+  Report only concrete defects or explicit convention violations introduced by the diff, and
+  anchor each finding on a changed line. Include the supported failure mode or the violated
+  convention and an actionable fix. If the evidence or an exception is unclear, do not comment.
+- Do not report pre-existing issues, speculative risks, or failures CI surfaces directly:
+  compilation, Spotless formatting, Checkstyle, ErrorProne, NullAway, or failing tests.
+  Missing coverage for behavior CI does not exercise can still matter. Do not ask the author
+  to run a formatter.
+- For unchanged metadata, report only demonstrable mismatches introduced by the change.

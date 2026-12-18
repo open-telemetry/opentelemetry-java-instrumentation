@@ -7,15 +7,11 @@ package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.commo
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStable;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SYSTEM;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ELASTICSEARCH;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
@@ -66,27 +62,23 @@ public abstract class AbstractElasticsearchNodeClientTest extends AbstractElasti
 
     assertThat(clusterHealthStatus.name()).isEqualTo("GREEN");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("ClusterHealthAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), ELASTICSEARCH),
-                            equalTo(maybeStable(DB_OPERATION), "ClusterHealthAction"),
-                            equalTo(
-                                stringKey("elasticsearch.action"),
-                                experimental("ClusterHealthAction")),
-                            equalTo(
-                                stringKey("elasticsearch.request"),
-                                experimental("ClusterHealthRequest"))),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("cluster:monitor/health")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
+                        equalTo(DB_OPERATION_NAME, "cluster:monitor/health"),
+                        equalTo(
+                            stringKey("elasticsearch.action"), experimental("ClusterHealthAction")),
+                        equalTo(
+                            stringKey("elasticsearch.request"),
+                            experimental("ClusterHealthRequest"))),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   private Stream<Arguments> errorArguments() {
@@ -113,37 +105,31 @@ public abstract class AbstractElasticsearchNodeClientTest extends AbstractElasti
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(maybeStable(DB_SYSTEM), ELASTICSEARCH),
-                equalTo(maybeStable(DB_OPERATION), "GetAction"),
+                equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
+                equalTo(DB_OPERATION_NAME, "indices:data/read/get"),
                 equalTo(stringKey("elasticsearch.action"), experimental("GetAction")),
                 equalTo(stringKey("elasticsearch.request"), experimental("GetRequest")),
                 equalTo(
                     stringKey("elasticsearch.request.indices"), experimental("invalid-index"))));
 
-    if (emitStableDatabaseSemconv()) {
-      assertions.add(equalTo(ERROR_TYPE, "org.elasticsearch.index.IndexNotFoundException"));
-    }
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(expectedException),
-                span ->
-                    span.hasName("GetAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasException(expectedException)
-                        .hasAttributesSatisfyingExactly(assertions),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    assertions.add(equalTo(ERROR_TYPE, "org.elasticsearch.index.IndexNotFoundException"));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(expectedException),
+            span ->
+                span.hasName("indices:data/read/get")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(expectedException)
+                    .hasAttributesSatisfyingExactly(assertions),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   protected void waitYellowStatus() {
@@ -160,8 +146,8 @@ public abstract class AbstractElasticsearchNodeClientTest extends AbstractElasti
       String indexName, String indexType, String id, long version) {
     return new ArrayList<>(
         asList(
-            equalTo(maybeStable(DB_SYSTEM), ELASTICSEARCH),
-            equalTo(maybeStable(DB_OPERATION), "GetAction"),
+            equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
+            equalTo(DB_OPERATION_NAME, "indices:data/read/get"),
             equalTo(stringKey("elasticsearch.action"), experimental("GetAction")),
             equalTo(stringKey("elasticsearch.request"), experimental("GetRequest")),
             equalTo(stringKey("elasticsearch.request.indices"), experimental(indexName)),
@@ -178,6 +164,7 @@ public abstract class AbstractElasticsearchNodeClientTest extends AbstractElasti
 
     Client client = client();
     CreateIndexResponse indexResult = client.admin().indices().prepareCreate(indexName).get();
+    cleanup.deferCleanup(() -> client.admin().indices().prepareDelete(indexName).get());
     assertThat(indexResult.isAcknowledged()).isTrue();
 
     waitYellowStatus();
@@ -193,7 +180,6 @@ public abstract class AbstractElasticsearchNodeClientTest extends AbstractElasti
     assertThat(createResult.getType()).isEqualTo(indexType);
     assertThat(createResult.getIndex()).isEqualTo(indexName);
     assertThat(createResult.status().getStatus()).isEqualTo(201);
-    cleanup.deferCleanup(() -> client.admin().indices().prepareDelete(indexName).get());
 
     GetResponse result = client.prepareGet(indexName, indexType, id).get();
     assertThat(result.isExists()).isTrue();
@@ -203,83 +189,68 @@ public abstract class AbstractElasticsearchNodeClientTest extends AbstractElasti
 
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("CreateIndexAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), ELASTICSEARCH),
-                            equalTo(maybeStable(DB_OPERATION), "CreateIndexAction"),
-                            equalTo(
-                                stringKey("elasticsearch.action"),
-                                experimental("CreateIndexAction")),
-                            equalTo(
-                                stringKey("elasticsearch.request"),
-                                experimental("CreateIndexRequest")),
-                            equalTo(
-                                stringKey("elasticsearch.request.indices"),
-                                experimental(indexName)))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("indices:admin/create")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
+                        equalTo(DB_OPERATION_NAME, "indices:admin/create"),
+                        equalTo(
+                            stringKey("elasticsearch.action"), experimental("CreateIndexAction")),
+                        equalTo(
+                            stringKey("elasticsearch.request"), experimental("CreateIndexRequest")),
+                        equalTo(
+                            stringKey("elasticsearch.request.indices"), experimental(indexName)))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ClusterHealthAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), ELASTICSEARCH),
-                            equalTo(maybeStable(DB_OPERATION), "ClusterHealthAction"),
-                            equalTo(
-                                stringKey("elasticsearch.action"),
-                                experimental("ClusterHealthAction")),
-                            equalTo(
-                                stringKey("elasticsearch.request"),
-                                experimental("ClusterHealthRequest")))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("cluster:monitor/health")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
+                        equalTo(DB_OPERATION_NAME, "cluster:monitor/health"),
+                        equalTo(
+                            stringKey("elasticsearch.action"), experimental("ClusterHealthAction")),
+                        equalTo(
+                            stringKey("elasticsearch.request"),
+                            experimental("ClusterHealthRequest")))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GetAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            getActionAttributes(indexName, indexType, id, -1))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("indices:data/read/get")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        getActionAttributes(indexName, indexType, id, -1))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("IndexAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), ELASTICSEARCH),
-                            equalTo(maybeStable(DB_OPERATION), "IndexAction"),
-                            equalTo(stringKey("elasticsearch.action"), experimental("IndexAction")),
-                            equalTo(
-                                stringKey("elasticsearch.request"), experimental("IndexRequest")),
-                            equalTo(
-                                stringKey("elasticsearch.request.indices"),
-                                experimental(indexName)),
-                            equalTo(
-                                stringKey("elasticsearch.request.write.type"),
-                                experimental(indexType)),
-                            equalTo(longKey("elasticsearch.response.status"), experimental(201)),
-                            equalTo(
-                                longKey("elasticsearch.shard.replication.total"), experimental(2)),
-                            equalTo(
-                                longKey("elasticsearch.shard.replication.successful"),
-                                experimental(1)),
-                            equalTo(
-                                longKey("elasticsearch.shard.replication.failed"), experimental(0)),
-                            equalTo(
-                                longKey("elasticsearch.request.write.version"),
-                                hasWriteVersion() ? experimental(-3) : null))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("indices:data/write/index")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
+                        equalTo(DB_OPERATION_NAME, "indices:data/write/index"),
+                        equalTo(stringKey("elasticsearch.action"), experimental("IndexAction")),
+                        equalTo(stringKey("elasticsearch.request"), experimental("IndexRequest")),
+                        equalTo(
+                            stringKey("elasticsearch.request.indices"), experimental(indexName)),
+                        equalTo(
+                            stringKey("elasticsearch.request.write.type"), experimental(indexType)),
+                        equalTo(longKey("elasticsearch.response.status"), experimental(201)),
+                        equalTo(longKey("elasticsearch.shard.replication.total"), experimental(2)),
+                        equalTo(
+                            longKey("elasticsearch.shard.replication.successful"), experimental(1)),
+                        equalTo(longKey("elasticsearch.shard.replication.failed"), experimental(0)),
+                        equalTo(
+                            longKey("elasticsearch.request.write.version"),
+                            hasWriteVersion() ? experimental(-3) : null))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GetAction")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            getActionAttributes(indexName, indexType, id, 1))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("indices:data/read/get")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        getActionAttributes(indexName, indexType, id, 1))));
   }
 
   protected boolean hasWriteVersion() {

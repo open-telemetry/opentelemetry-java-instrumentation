@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -32,6 +35,7 @@ otelJava {
 dependencies {
   compileOnly("com.typesafe.play:play_2.11:2.4.0")
 
+  testInstrumentation(project(":instrumentation:play:play-mvc:play-mvc-2.6:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-3.8:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
@@ -47,42 +51,26 @@ dependencies {
   latestDepTestLibrary("com.typesafe.play:play-test_2.11:2.5.+") // see play-2.6 module
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("play24Test") {
-      dependencies {
-        val version = baseVersion("2.4.0").orLatest("2.4.+")
-        implementation("com.typesafe.play:play-java_2.11:$version")
-        implementation("com.typesafe.play:play-java-ws_2.11:$version")
-        implementation("com.typesafe.play:play-test_2.11:$version")
-      }
+testing.suites {
+  register<JvmTestSuite>("play24Test") {
+    dependencies {
+      val version = baseVersion("2.4.0").orLatest("2.4.+")
+      implementation("com.typesafe.play:play-java_2.11:$version")
+      implementation("com.typesafe.play:play-java-ws_2.11:$version")
+      implementation("com.typesafe.play:play-test_2.11:$version")
+    }
+  }
+
+  executions {
+    configureEach {
+      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.experimental.controller-telemetry.enabled=true"
-    )
-    jvmArgs("-Dotel.instrumentation.common.experimental.controller-telemetry.enabled=true")
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.semconv-stability.opt-in=service.peer")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.common.experimental.controller-telemetry.enabled=true," +
-        "otel.semconv-stability.opt-in=service.peer"
-    )
-  }
-
   check {
-    dependsOn(testing.suites, testStableSemconv)
+    dependsOn(testing.suites)
   }
 }
 

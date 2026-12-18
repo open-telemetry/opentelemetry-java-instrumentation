@@ -7,11 +7,16 @@ semantic_conventions:
   - DATABASE_CLIENT_METRICS
 library_link: https://www.mongodb.com/docs/drivers/java-drivers/
 configurations:
+  - name: otel.instrumentation.mongo.capture-query-text
+    declarative_name: java.mongo.capture_query_text
+    description: Enables capturing MongoDB query text in the `db.query.text` span attribute.
+    type: boolean
+    default: false
   - name: otel.instrumentation.mongo.query-sanitization.enabled
     declarative_name: java.mongo.query_sanitization.enabled
     description: >
-      Enables query sanitization for MongoDB queries. Takes precedence over
-      otel.instrumentation.common.db.query-sanitization.enabled.
+      Enables query sanitization for MongoDB queries. Overrides
+      `otel.instrumentation.common.db.query-sanitization.enabled` for this instrumentation; when
+      unset, that setting applies.
     type: boolean
-    default: true
   - ref: common.db.query-sanitization.enabled

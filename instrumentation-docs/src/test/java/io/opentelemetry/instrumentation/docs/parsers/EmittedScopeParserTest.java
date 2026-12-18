@@ -76,7 +76,6 @@ class EmittedScopeParserTest {
     Set<EmittedScope.Scope> scopes =
         EmittedScopeParser.getScopesFromFiles(tempDir, "test-instrumentation");
 
-    assertThat(scopes).hasSize(2);
     assertThat(scopes)
         .extracting(EmittedScope.Scope::getName)
         .containsExactlyInAnyOrder("io.opentelemetry.test-1.0", "io.opentelemetry.common");
@@ -115,7 +114,6 @@ class EmittedScopeParserTest {
         EmittedScopeParser.getScopesFromFiles(tempDir, "test-instrumentation");
 
     // duplicates should be removed
-    assertThat(scopes).hasSize(2);
     assertThat(scopes)
         .extracting(EmittedScope.Scope::getName)
         .containsExactlyInAnyOrder("io.opentelemetry.test-1.0", "io.opentelemetry.another-2.0");
@@ -320,6 +318,71 @@ class EmittedScopeParserTest {
     assertThat(scopeInfo).isNotNull();
     assertThat(scopeInfo.getName()).isEqualTo("io.opentelemetry.test-lib-1.0");
     assertThat(scopeInfo.getSchemaUrl()).isEqualTo("https://opentelemetry.io/schemas/1.21.0");
+  }
+
+  @Test
+  void testGetScopePrefersNewestCanonicalSchemaUrl(@TempDir Path tempDir) throws IOException {
+    Path instrumentationDir = tempDir.resolve("test-instrumentation");
+    Path telemetryDir = instrumentationDir.resolve(".telemetry");
+    Files.createDirectories(telemetryDir);
+
+    String scopeContent =
+        """
+        scopes:
+          - name: io.opentelemetry.test-lib-1.0
+            version: 2.14.0
+            schemaUrl: https://opentelemetry.io/schemas/1.9.0
+          - name: io.opentelemetry.test-lib-1.0
+            version: 2.14.0
+            schemaUrl: https://opentelemetry.io/schemas/1.5.invalid
+          - name: io.opentelemetry.test-lib-1.0
+            version: 2.14.0
+            schemaUrl: null
+          - name: io.opentelemetry.test-lib-1.0
+            version: 2.14.0
+            schemaUrl: https://opentelemetry.io/schemas/1.10.0
+        """;
+
+    Files.writeString(telemetryDir.resolve("scope-abc123.yaml"), scopeContent);
+
+    FileManager fileManager = new FileManager(tempDir);
+    InstrumentationModule module =
+        new InstrumentationModule.Builder("test-lib-1.0").srcPath("test-instrumentation").build();
+
+    InstrumentationScopeInfo scopeInfo = EmittedScopeParser.getScope(fileManager, module);
+
+    assertThat(scopeInfo).isNotNull();
+    assertThat(scopeInfo.getSchemaUrl()).isEqualTo("https://opentelemetry.io/schemas/1.10.0");
+  }
+
+  @Test
+  void testGetScopeHandlesLargeSchemaVersionComponents(@TempDir Path tempDir) throws IOException {
+    Path instrumentationDir = tempDir.resolve("test-instrumentation");
+    Path telemetryDir = instrumentationDir.resolve(".telemetry");
+    Files.createDirectories(telemetryDir);
+
+    String scopeContent =
+        """
+        scopes:
+          - name: io.opentelemetry.test-lib-1.0
+            version: 2.14.0
+            schemaUrl: https://opentelemetry.io/schemas/1.10.0
+          - name: io.opentelemetry.test-lib-1.0
+            version: 2.14.0
+            schemaUrl: https://opentelemetry.io/schemas/999999999999999999999999.0.0
+        """;
+
+    Files.writeString(telemetryDir.resolve("scope-abc123.yaml"), scopeContent);
+
+    FileManager fileManager = new FileManager(tempDir);
+    InstrumentationModule module =
+        new InstrumentationModule.Builder("test-lib-1.0").srcPath("test-instrumentation").build();
+
+    InstrumentationScopeInfo scopeInfo = EmittedScopeParser.getScope(fileManager, module);
+
+    assertThat(scopeInfo).isNotNull();
+    assertThat(scopeInfo.getSchemaUrl())
+        .isEqualTo("https://opentelemetry.io/schemas/999999999999999999999999.0.0");
   }
 
   @Test

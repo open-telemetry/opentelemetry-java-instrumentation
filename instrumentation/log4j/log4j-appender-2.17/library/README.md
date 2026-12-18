@@ -30,6 +30,11 @@ For Gradle, add to your dependencies:
 implementation("io.opentelemetry.instrumentation:opentelemetry-log4j-appender-2.17:OPENTELEMETRY_VERSION")
 ```
 
+If Log4j layouts need trace or span IDs, also add
+`io.opentelemetry.instrumentation:opentelemetry-log4j-context-data-2.17-autoconfigure`.
+See the [context-data autoconfigure documentation](../../log4j-context-data/log4j-context-data-2.17/library-autoconfigure/README.md)
+for dependency declarations and logging key configuration.
+
 ### Usage
 
 The following demonstrates how you might configure the appender in your `log4j2.xml` configuration:
@@ -83,52 +88,95 @@ Setting can be configured as XML attributes, for example:
 ```xml
 <Appenders>
   <OpenTelemetry name="OpenTelemetryAppender"
-      captureMapMessageAttributes="true"
       captureMarkerAttribute="true"
-      captureContextDataAttributes="*"
+      contextDataAttributesIncluded="request-*,user-?"
+      contextDataAttributesExcluded="*-secret"
+      structuredAttributesIncluded="order-*"
+      structuredAttributesExcluded="*-secret"
   />
 </Appenders>
 ```
 
-The available settings are:
+The attributes ending in `Included` or `Excluded` take comma-separated, case-sensitive glob
+patterns: `*` matches zero or more characters and `?` matches one character. Excluded patterns take
+precedence over included patterns. With an included pattern of `*` or with only excluded patterns,
+all keys not excluded are selected. A non-empty programmatic selector overrides the corresponding
+XML settings, including their defaults and fallbacks.
 
 | XML Attribute                      | Type    | Default | Description                                                                                                                                                                                                |
 | ---------------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `captureExperimentalAttributes`    | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                           |
 | `captureCodeAttributes`            | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                              |
-| `captureMapMessageAttributes`      | Boolean | `false` | Enable the capture of `MapMessage` attributes.                                                                                                                                                             |
 | `captureMarkerAttribute`           | Boolean | `false` | Enable the capture of Log4j markers as attributes.                                                                                                                                                         |
 | `captureTemplate`                  | Boolean | `false` | Enable the capture of the log message template (if arguments are provided).                                                                                                                                |
 | `captureArguments`                 | Boolean | `false` | Enable the capture of the log message arguments.                                                                                                                                                           |
-| `captureContextDataAttributes`     | String  |         | Comma separated list of context data attributes to capture. Use the wildcard character `*` to capture all attributes.                                                                                      |
+| `structuredAttributesIncluded`     | String  |         | Structured attribute keys from `MapMessage` entries to capture. With no patterns in either structured attribute list, captures all structured attributes.                                                  |
+| `structuredAttributesExcluded`     | String  |         | Structured attribute keys not to capture. `*` excludes all structured attributes.                                                                                                                          |
+| `contextDataAttributesIncluded`    | String  |         | Context data keys to capture as log attributes. With no patterns in either context data list, captures none.                                                                                               |
+| `contextDataAttributesExcluded`    | String  |         | Context data keys not to capture as log attributes.                                                                                                                                                        |
 | `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Log4j appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs. |
+
+For programmatic configuration, use an `IncludeExclude` selector:
+
+```java
+OpenTelemetryAppender appender =
+    OpenTelemetryAppender.builder()
+        .setName("OpenTelemetryAppender")
+        .setContextDataAttributes(
+            IncludeExclude.builder()
+                .setIncluded("request-*", "user-?")
+                .setExcluded("*-secret")
+                .build())
+        .setStructuredAttributes(
+            IncludeExclude.builder().setIncluded("order-*").setExcluded("*-secret").build())
+        .build();
+```
+
+Context data values that are not strings, for example values set through Log4j's
+`ObjectThreadContextMap`, are captured as follows:
+
+- `Boolean` becomes a boolean attribute, `Byte`, `Short`, `Integer`, and `Long` become long
+  attributes, and `Float` and `Double` become double attributes.
+- Arrays, collections, and maps are converted element by element with the same rules. A non-empty
+  array or collection whose converted elements are all strings, all booleans, all longs, or all
+  doubles becomes an array attribute of that type, so a `List<UUID>` becomes a string array. Any
+  other array, collection, or map becomes a complex attribute.
+  Map keys are converted with `toString()`, `null` keys are skipped, and colliding keys keep the
+  last value. A reference back to a containing array, collection, or map becomes an empty value.
+- Any other value, including other `Number` types such as `BigDecimal`, is captured as its
+  `toString()`.
+
+`MapMessage` keys are emitted as their original log attribute names.
+
+Captured context data and `MapMessage` attributes may contain sensitive information. Configure included and excluded patterns to limit the data exported as log attributes.
 
 The `otel.event.name` key is supported in `MapMessage` entries and context data entries. When present, its value is used as the log event name and is not emitted as an attribute.
 
 #### Async Loggers
 
-When using Log4j async loggers, for example `AsyncRoot`, `AsyncLogger`, or Log4j's built-in
-`AsyncAppender`, Log4j creates the `LogEvent` on the application thread and later invokes appenders
-on a background thread. To make the `OpenTelemetryAppender` emit logs with the application thread's
-full OpenTelemetry `Context`, configure Log4j to use the OpenTelemetry appender context data
-injector:
+When using Log4j async loggers, for example `AsyncRoot`, `AsyncLogger`, or
+Log4j's built-in `AsyncAppender`, Log4j creates the `LogEvent` on the
+application thread and later invokes appenders on a background thread. To make
+the `OpenTelemetryAppender` emit logs with the application thread's full
+OpenTelemetry `Context`, configure Log4j to use the OpenTelemetry appender
+context data injector:
 
 ```properties
 log4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector
 ```
 
-This is a Log4j component property and must be configured before Log4j initializes, for example via
-a JVM system property:
+This is a Log4j component property and must be configured before Log4j
+initializes, for example via a JVM system property:
 
 ```shell
 -Dlog4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector
 ```
 
-or in a `log4j2.component.properties` file on the classpath. It cannot be configured reliably from
-`log4j2.xml`.
+or in a `log4j2.component.properties` file on the classpath. It cannot be
+configured reliably from `log4j2.xml`.
 
-With the component property set, the `log4j2.xml` configuration can use normal Log4j async logger
-configuration:
+With the component property set, the `log4j2.xml` configuration can use normal
+Log4j async logger configuration:
 
 ```xml
 <Configuration status="WARN">
@@ -144,8 +192,8 @@ configuration:
 </Configuration>
 ```
 
-If your application already configures a custom `log4j2.ContextDataInjector`, configure it as the
-OpenTelemetry injector's delegate:
+If your application already configures a custom `log4j2.ContextDataInjector`,
+configure it as the OpenTelemetry injector's delegate:
 
 ```properties
 log4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector
@@ -155,8 +203,9 @@ otel.instrumentation.log4j-appender.context-data-injector.delegate=com.example.C
 The OpenTelemetry injector will call the delegate injector first, then add the OpenTelemetry
 `Context` to the Log4j event context data.
 
-This adds an internal `otel.internal.context` context data entry to carry the OpenTelemetry `Context`.
-Applications that render all Log4j context data, for example with `%X` or JSON layouts, should
-exclude this key from log output because its value is not stable and may change without notice.
+This adds an internal `otel.internal.context` context data entry to carry the
+OpenTelemetry `Context`. Applications that render all Log4j context data, for
+example with `%X` or JSON layouts, should exclude this key from log output
+because its value is not stable and may change without notice.
 
 [source code attributes]: https://github.com/open-telemetry/semantic-conventions/blob/main/docs/general/attributes.md#source-code-attributes

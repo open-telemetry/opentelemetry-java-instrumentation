@@ -9,8 +9,11 @@ import static java.util.Collections.emptyList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nullable;
 import org.apache.rocketmq.client.consumer.listener.ConsumeReturnType;
 import org.apache.rocketmq.client.hook.ConsumeMessageContext;
@@ -25,9 +28,10 @@ final class RocketMqConsumerAttributeGetter
     return "rocketmq";
   }
 
+  @Nullable
   @Override
   public String getDestination(RocketMqConsumerRequest request) {
-    return request.getMessage().getTopic();
+    return request.getDestination();
   }
 
   @Nullable
@@ -54,26 +58,9 @@ final class RocketMqConsumerAttributeGetter
 
   @Nullable
   @Override
-  public Long getMessageBodySize(RocketMqConsumerRequest request) {
-    if (request.isBatch()) {
-      // per-message attributes that vary across a batch belong on the span links
-      return null;
-    }
-    byte[] body = request.getMessage().getBody();
-    return body == null ? null : (long) body.length;
-  }
-
-  @Nullable
-  @Override
-  public Long getMessageEnvelopeSize(RocketMqConsumerRequest request) {
-    return null;
-  }
-
-  @Nullable
-  @Override
   public String getMessageId(
       RocketMqConsumerRequest request, @Nullable ConsumeMessageContext unused) {
-    return request.isBatch() ? null : request.getMessage().getMsgId();
+    return request.getMessageId();
   }
 
   @Nullable
@@ -95,12 +82,16 @@ final class RocketMqConsumerAttributeGetter
       RocketMqConsumerRequest request,
       @Nullable ConsumeMessageContext response,
       @Nullable Throwable error) {
-    return getErrorType(response);
+    String responseErrorType = getResponseErrorType(response);
+    if (responseErrorType != null) {
+      return responseErrorType;
+    }
+    return error == null ? null : error.getClass().getName();
   }
 
-  /** Returns the error type of the consume operation, or {@code null} if it did not fail. */
+  /** Returns a response-derived error type, or {@code null} if none is available. */
   @Nullable
-  static String getErrorType(@Nullable ConsumeMessageContext response) {
+  static String getResponseErrorType(@Nullable ConsumeMessageContext response) {
     if (response == null) {
       return null;
     }
@@ -134,5 +125,21 @@ final class RocketMqConsumerAttributeGetter
       }
     }
     return values;
+  }
+
+  @Override
+  public Collection<String> getMessageHeaderNames(RocketMqConsumerRequest request) {
+    if (request.isBatch()) {
+      // batched messages do not report headers, see getMessageHeader above
+      return emptyList();
+    }
+    Set<String> names = new LinkedHashSet<>();
+    for (MessageExt message : request.getMessages()) {
+      Map<String, String> properties = message.getProperties();
+      if (properties != null) {
+        names.addAll(properties.keySet());
+      }
+    }
+    return names;
   }
 }

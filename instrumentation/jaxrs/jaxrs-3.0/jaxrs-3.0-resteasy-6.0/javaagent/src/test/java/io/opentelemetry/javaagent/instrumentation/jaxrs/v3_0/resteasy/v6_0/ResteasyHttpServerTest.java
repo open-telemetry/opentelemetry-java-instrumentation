@@ -39,16 +39,17 @@ class ResteasyHttpServerTest extends JaxRsHttpServerTest<UndertowJaxrsServer> {
   @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
+    // Undertow's servlet adapter returns null for both absent and empty queries.
+    options.setPreservesEmptyQuery(false);
 
     options.setContextPath("/resteasy-context");
     options.setResponseCodeOnNonStandardHttpMethod(500);
-    options.setExpectedHttpRoute(
-        (endpoint, method) -> {
-          if (HttpConstants._OTHER.equals(method)) {
-            return getContextPath() + "/*";
-          }
-          return expectedHttpRoute(endpoint, method);
-        });
+    options.setExpectedHttpRoute((endpoint, method) -> {
+      if (HttpConstants._OTHER.equals(method)) {
+        return getContextPath() + "/*";
+      }
+      return expectedHttpRoute(endpoint, method);
+    });
   }
 
   @Override

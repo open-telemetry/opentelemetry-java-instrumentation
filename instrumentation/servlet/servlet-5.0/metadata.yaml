@@ -12,18 +12,39 @@ configurations:
     description: Enables capturing the experimental `servlet.timeout` span attribute.
     type: boolean
     default: false
-  - name: otel.instrumentation.servlet.experimental.capture-request-parameters
-    declarative_name: java.servlet.capture_request_parameters/development
-    description: List of request parameter names to capture as span attributes.
+  - name: otel.instrumentation.servlet.experimental.request-parameters.included
+    declarative_name: java.servlet.request_parameters/development.included
+    description: >
+      A comma-separated list of case-sensitive request parameter name patterns to capture as span
+      attributes under `servlet.request.parameter.<name>`, preserving the original parameter-name
+      casing. `?` matches one character and `*` matches zero or more characters. No request
+      parameters are captured unless included or excluded patterns are configured. `*` captures all
+      request parameters.
     type: list
     default: ""
+    examples:
+      - "request-id"
+      - "user-*,search-?"
+  - name: otel.instrumentation.servlet.experimental.request-parameters.excluded
+    declarative_name: java.servlet.request_parameters/development.excluded
+    description: >
+      A comma-separated list of case-sensitive request parameter name patterns to exclude from span
+      attributes under `servlet.request.parameter.<name>`, preserving the original parameter-name
+      casing. `?` matches one character and `*` matches zero or more characters. Excluded patterns
+      take precedence over included patterns. If only excluded patterns are configured, all other
+      request parameters are captured, which may expose sensitive information.
+    type: list
+    default: ""
+    examples:
+      - "password,*-token"
   - name: otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
     declarative_name: java.servlet.trace_id_request_attribute/development.enabled
     description: Enables adding the trace ID and span ID as request attributes for downstream servlet access.
     type: boolean
-    default: true
+    default: false
   - name: otel.experimental.javascript-snippet
     declarative_name: java.servlet.javascript_snippet/development
     description: Experimental setting to inject a JavaScript snippet into HTML responses after the opening `<head>` tag.
     type: string
     default: ""
+  - ref: common.capture-user-name

@@ -80,6 +80,37 @@ public class Application {
 }
 ```
 
+#### Asynchronous logging and trace correlation
+
+Attach `OpenTelemetryAppender` directly to your logger. Placing it behind Logback's `AsyncAppender`
+loses trace/span correlation because the logging thread's OpenTelemetry context is not propagated
+to the async worker. This limitation does not apply to the Java agent's automatic log capture.
+
+Use the SDK's `BatchLogRecordProcessor` for asynchronous export. Formatting and attribute extraction
+still run on the logging thread. Console or file appenders can remain asynchronous, as shown below:
+
+```xml
+<configuration>
+  <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+  <appender name="async-console" class="ch.qos.logback.classic.AsyncAppender">
+    <appender-ref ref="console"/>
+  </appender>
+  <appender name="OpenTelemetry"
+            class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender"/>
+  <root level="INFO">
+    <appender-ref ref="OpenTelemetry"/>
+    <appender-ref ref="async-console"/>
+  </root>
+</configuration>
+```
+
+With the OpenTelemetry Spring Boot starter, use the same layout in `logback-spring.xml`. The starter
+configures SDK batch export by default.
+
 #### Settings for the Logback Appender
 
 Settings can be configured in `logback.xml`, for example:
@@ -87,25 +118,90 @@ Settings can be configured in `logback.xml`, for example:
 ```xml
 <appender name="OpenTelemetry" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
   <captureExperimentalAttributes>true</captureExperimentalAttributes>
-  <captureMdcAttributes>*</captureMdcAttributes>
+  <mdcAttributesIncluded>request-*,user-?</mdcAttributesIncluded>
+  <mdcAttributesExcluded>*-secret</mdcAttributesExcluded>
+  <structuredAttributesExcluded>*-secret</structuredAttributesExcluded>
 </appender>
 ```
 
-The available settings are:
+The elements ending in `Included` or `Excluded` take comma-separated, case-sensitive glob
+patterns: `*` matches zero or more characters and `?` matches one character. Excluded patterns take
+precedence over included patterns. With an included pattern of `*` or with only excluded patterns,
+all keys not excluded are selected. A non-empty programmatic selector overrides the corresponding
+XML settings, including their defaults and fallbacks.
 
-| XML Element                          | Type    | Default | Description                                                                                                                                                                                                                                       |
-| ------------------------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `captureExperimentalAttributes`      | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                                                                  |
-| `captureCodeAttributes`              | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                                                                     |
-| `captureMarkerAttribute`             | Boolean | `false` | Enable the capture of Logback markers as attributes.                                                                                                                                                                                              |
-| `captureKeyValuePairAttributes`      | Boolean | `false` | Enable the capture of Logback key value pairs as attributes.                                                                                                                                                                                      |
-| `captureLoggerContext`               | Boolean | `false` | Enable the capture of Logback logger context properties as attributes.                                                                                                                                                                            |
-| `captureTemplate`                    | Boolean | `false` | Enable the capture of Logback log event message template (if arguments are provided).                                                                                                                                                             |
-| `captureArguments`                   | Boolean | `false` | Enable the capture of Logback log event arguments.                                                                                                                                                                                                |
-| `captureLogstashMarkerAttributes`    | Boolean | `false` | Enable the capture of Logstash markers, supported are those added to logs via `Markers.append()`, `Markers.appendEntries()`, `Markers.appendArray()` and `Markers.appendRaw()` methods.                                                           |
-| `captureLogstashStructuredArguments` | Boolean | `false` | Enable the capture of Logstash StructuredArguments as attributes (e.g., `StructuredArguments.v()` and `StructuredArguments.keyValue()`).                                                                                                          |
-| `captureMdcAttributes`               | String  |         | Comma separated list of MDC attributes to capture. Use the wildcard character `*` to capture all attributes.                                                                                                                                      |
-| `numLogsCapturedBeforeOtelInstall`   | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Logback appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs. thread.id attribute is not captured. |
+| XML Element                        | Type    | Default | Description                                                                                                                                                                                                                                       |
+| ---------------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `captureExperimentalAttributes`    | Boolean | `false` | Enable the capture of experimental log attributes `thread.name` and `thread.id`.                                                                                                                                                                  |
+| `captureCodeAttributes`            | Boolean | `false` | Enable the capture of [source code attributes]. Note that capturing source code attributes at logging sites might add a performance overhead.                                                                                                     |
+| `captureMarkerAttribute`           | Boolean | `false` | Enable the capture of Logback markers as attributes.                                                                                                                                                                                              |
+| `captureTemplate`                  | Boolean | `false` | Enable the capture of Logback log event message template (if arguments are provided).                                                                                                                                                             |
+| `captureArguments`                 | Boolean | `false` | Enable the capture of Logback log event arguments.                                                                                                                                                                                                |
+| `structuredAttributesIncluded`     | String  |         | Structured attribute keys from SLF4J key-value pairs, Logstash markers, and Logstash structured arguments to capture. With no patterns in either structured attribute list, captures all structured attributes.                                   |
+| `structuredAttributesExcluded`     | String  |         | Structured attribute keys not to capture. `*` excludes all structured attributes.                                                                                                                                                                 |
+| `loggerContextAttributesIncluded`  | String  |         | Logger context property keys to capture as log attributes. With no patterns in either logger context list, captures none.                                                                                                                         |
+| `loggerContextAttributesExcluded`  | String  |         | Logger context property keys not to capture as log attributes.                                                                                                                                                                                    |
+| `mdcAttributesIncluded`            | String  |         | MDC keys to capture as log attributes. With no patterns in either MDC list, captures none.                                                                                                                                                        |
+| `mdcAttributesExcluded`            | String  |         | MDC keys not to capture as log attributes.                                                                                                                                                                                                        |
+| `numLogsCapturedBeforeOtelInstall` | Integer | 1000    | Log telemetry is emitted after the initialization of the OpenTelemetry Logback appender with an OpenTelemetry object. This setting allows you to modify the size of the cache used to replay the first logs. thread.id attribute is not captured. |
+
+The same MDC attribute selector can be configured programmatically:
+
+```java
+appender.setMdcAttributes(
+    IncludeExclude.builder()
+        .setIncluded("request-*", "user-?")
+        .setExcluded("*-secret")
+        .build());
+```
+
+MDC capture selects application-owned values, not trace or baggage values added by the OpenTelemetry
+MDC appender. Application-owned values remain selectable even under keys such as `trace_id`.
+Application appenders still receive the enriched MDC.
+
+Captured MDC attributes may contain sensitive information. Configure included and excluded patterns
+to limit the data exported as log attributes.
+
+One structured attribute selector filters SLF4J 2.x key-value pairs, Logstash markers, and Logstash
+structured arguments:
+
+```xml
+<appender name="OpenTelemetry" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+  <structuredAttributesIncluded>request-*,user-?</structuredAttributesIncluded>
+  <structuredAttributesExcluded>*-secret</structuredAttributesExcluded>
+</appender>
+```
+
+```java
+appender.setStructuredAttributes(
+    IncludeExclude.builder()
+        .setIncluded("request-*", "user-?")
+        .setExcluded("*-secret")
+        .build());
+```
+
+Captured structured attributes may contain sensitive information. Configure included and
+excluded patterns to limit the data exported as log attributes.
+
+The logger context properties are selected the same way:
+
+```xml
+<appender name="OpenTelemetry" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+  <loggerContextAttributesIncluded>app.*</loggerContextAttributesIncluded>
+  <loggerContextAttributesExcluded>*-secret</loggerContextAttributesExcluded>
+</appender>
+```
+
+```java
+appender.setLoggerContextAttributes(
+    IncludeExclude.builder()
+        .setIncluded("app.*")
+        .setExcluded("*-secret")
+        .build());
+```
+
+Captured logger context properties may contain sensitive information. Configure included and
+excluded patterns to limit the data exported as log attributes.
 
 The `otel.event.name` key is supported in key-value pairs (SLF4J 2.x fluent API), MDC entries, Logstash markers (e.g., `Markers.append("otel.event.name", ...)`), and Logstash structured arguments (e.g., `StructuredArguments.keyValue("otel.event.name", ...)`). When present, its value is used as the log event name and is not emitted as an attribute.
 

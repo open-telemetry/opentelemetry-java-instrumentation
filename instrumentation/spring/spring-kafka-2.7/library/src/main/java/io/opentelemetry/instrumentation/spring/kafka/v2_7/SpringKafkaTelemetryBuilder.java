@@ -5,15 +5,11 @@
 
 package io.opentelemetry.instrumentation.spring.kafka.v2_7;
 
-import static java.util.Collections.emptyList;
-
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaInstrumenterFactory;
 import io.opentelemetry.instrumentation.spring.kafka.v2_7.internal.SpringKafkaErrorCauseExtractor;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 
 /** A builder of {@link SpringKafkaTelemetry}. */
 public final class SpringKafkaTelemetryBuilder {
@@ -21,7 +17,7 @@ public final class SpringKafkaTelemetryBuilder {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-kafka-2.7";
 
   private final OpenTelemetry openTelemetry;
-  private List<String> capturedHeaders = emptyList();
+  private IncludeExclude headers = IncludeExclude.builder().build();
   private boolean captureExperimentalSpanAttributes = false;
   private boolean messagingReceiveInstrumentationEnabled = false;
 
@@ -29,9 +25,21 @@ public final class SpringKafkaTelemetryBuilder {
     this.openTelemetry = openTelemetry;
   }
 
+  /**
+   * Configures which message headers are captured as span attributes.
+   *
+   * <p>Header values are captured under the {@code messaging.header.<name>} attribute key. The
+   * {@code <name>} part in the attribute key is the header name with its original spelling,
+   * including dashes.
+   *
+   * <p>Matching is case-sensitive. {@code ?} matches one character and {@code *} matches any number
+   * of characters, including none. Excluded patterns take precedence over included patterns. A
+   * selector with no included patterns captures every header that is not excluded, and an
+   * {@linkplain IncludeExclude#isEmpty() empty} selector captures no headers.
+   */
   @CanIgnoreReturnValue
-  public SpringKafkaTelemetryBuilder setCapturedHeaders(Collection<String> capturedHeaders) {
-    this.capturedHeaders = new ArrayList<>(capturedHeaders);
+  public SpringKafkaTelemetryBuilder setHeaders(IncludeExclude headers) {
+    this.headers = headers;
     return this;
   }
 
@@ -62,7 +70,7 @@ public final class SpringKafkaTelemetryBuilder {
   public SpringKafkaTelemetry build() {
     KafkaInstrumenterFactory factory =
         new KafkaInstrumenterFactory(openTelemetry, INSTRUMENTATION_NAME)
-            .setCapturedHeaders(capturedHeaders)
+            .setHeaders(headers)
             .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes)
             .setMessagingReceiveTelemetryEnabled(messagingReceiveInstrumentationEnabled)
             .setErrorCauseExtractor(new SpringKafkaErrorCauseExtractor());

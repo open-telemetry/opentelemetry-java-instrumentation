@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.instrumenter;
 
+import io.opentelemetry.instrumentation.api.internal.CauseUnwrapper;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.util.concurrent.ExecutionException;
@@ -18,14 +19,14 @@ final class DefaultErrorCauseExtractor implements ErrorCauseExtractor {
 
   @Override
   public Throwable extract(Throwable error) {
-    if (error.getCause() != null
-        && (error instanceof ExecutionException
-            || isInstanceOfCompletionException(error)
-            || error instanceof InvocationTargetException
-            || error instanceof UndeclaredThrowableException)) {
-      return extract(error.getCause());
-    }
-    return error;
+    return CauseUnwrapper.unwrap(error, DefaultErrorCauseExtractor::isUnwrappableWrapper);
+  }
+
+  private static boolean isUnwrappableWrapper(Throwable error) {
+    return error instanceof ExecutionException
+        || isInstanceOfCompletionException(error)
+        || error instanceof InvocationTargetException
+        || error instanceof UndeclaredThrowableException;
   }
 
   private static boolean isInstanceOfCompletionException(Throwable error) {
@@ -36,7 +37,7 @@ final class DefaultErrorCauseExtractor implements ErrorCauseExtractor {
   private static Class<?> getCompletionExceptionClass() {
     try {
       return Class.forName("java.util.concurrent.CompletionException");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       // Android level 21 does not support java.util.concurrent.CompletionException
       return null;
     }

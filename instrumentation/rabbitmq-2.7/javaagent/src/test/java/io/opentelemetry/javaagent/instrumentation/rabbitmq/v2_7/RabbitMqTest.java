@@ -8,8 +8,13 @@ package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldMessagingSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
+import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitMqMetricsAssertions.assertNoMessagingMetrics;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitMqMetricsAssertions.assertProcessMetrics;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitMqMetricsAssertions.assertProducerMetrics;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitMqMetricsAssertions.assertReceiveMetrics;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitMqMetricsAssertions.assertSettleMetrics;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -21,18 +26,16 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_BODY_SIZE;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_RABBITMQ_DESTINATION_ROUTING_KEY;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_RABBITMQ_MESSAGE_DELIVERY_TAG;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.rabbitmq.client.AMQP;
+import com.rabbitmq.client.AlreadyClosedException;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.Consumer;
@@ -53,6 +56,7 @@ import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -68,7 +72,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import org.assertj.core.api.AbstractAssert;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +89,7 @@ import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 class RabbitMqTest extends AbstractRabbitMqTest {
+
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
@@ -104,12 +108,58 @@ class RabbitMqTest extends AbstractRabbitMqTest {
       if (channel != null) {
         channel.close();
       }
-      if (conn != null) {
-        conn.close();
-      }
     } catch (ShutdownSignalException ignored) {
       // ignored
+    } finally {
+      try {
+        if (conn != null) {
+          conn.close();
+        }
+      } catch (ShutdownSignalException ignored) {
+        // ignored
+      }
     }
+  }
+
+  @Test
+  void testEmptyPullReceive() throws IOException {
+    String queueName = "empty-pull-queue";
+    channel.queueDeclare(queueName, false, true, true, null);
+    testing.clearData();
+
+    GetResponse response = channel.basicGet(queueName, true);
+
+    assertThat(response).isNull();
+    assertThat(testing.spans()).isEmpty();
+    assertNoMessagingMetrics(testing);
+  }
+
+  @Test
+  void testMessagingClientMetrics() throws IOException {
+    String queueName = channel.queueDeclare("metrics", false, true, true, null).getQueue();
+
+    channel.basicPublish("", queueName, null, "Hello, world!".getBytes(Charset.defaultCharset()));
+
+    assertProducerMetrics(testing, queueName, null);
+
+    testing.clearData();
+    GetResponse response = channel.basicGet(queueName, true);
+
+    assertThat(response).isNotNull();
+    assertReceiveMetrics(testing, queueName, null, 1);
+  }
+
+  @Test
+  void testMessagingPublishErrorMetrics() throws IOException {
+    channel.abort();
+
+    Throwable error =
+        catchThrowable(() ->
+            channel.basicPublish(
+                "", "metrics", null, "Hello, world!".getBytes(Charset.defaultCharset())));
+
+    assertThat(error).isInstanceOf(AlreadyClosedException.class);
+    assertProducerMetrics(testing, "metrics", error.getClass().getName());
   }
 
   @Test
@@ -156,6 +206,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
                       exchangeName,
                       trace.getSpan(0));
                   producerSpan.set(trace.getSpan(4));
+                  span.satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0));
                 }),
         trace ->
             trace.hasSpansSatisfyingExactly(
@@ -180,7 +231,6 @@ class RabbitMqTest extends AbstractRabbitMqTest {
   void testRabbitPublishPropagatesSuppressedProducerContext() throws IOException {
     String queueName = channel.queueDeclare().getQueue();
     AtomicReference<SpanContext> producerContext = new AtomicReference<>();
-    testing.clearData();
 
     testing.runWithSpan(
         "outer producer",
@@ -301,13 +351,10 @@ class RabbitMqTest extends AbstractRabbitMqTest {
 
     testing.runWithSpan("parent", () -> channel.basicGet(queueName, true));
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasKind(emitStableMessagingSemconv() ? SpanKind.CLIENT : SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span -> span.hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -434,41 +481,43 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     String resource = queueName;
 
     List<java.util.function.Consumer<TraceAssert>> traceAssertions = new ArrayList<>();
-    traceAssertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> verifySpan(trace, span, 0, "exchange.declare")));
-    traceAssertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(span -> verifySpan(trace, span, 0, "queue.declare")));
+    traceAssertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(span -> verifySpan(trace, span, 0, "exchange.declare")));
+    traceAssertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(span -> verifySpan(trace, span, 0, "queue.declare")));
     traceAssertions.add(
         trace -> trace.hasSpansSatisfyingExactly(span -> verifySpan(trace, span, 0, "queue.bind")));
-    traceAssertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(span -> verifySpan(trace, span, 0, "basic.consume")));
+    traceAssertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(span -> verifySpan(trace, span, 0, "basic.consume")));
 
     for (int i = 1; i <= messageCount; i++) {
-      traceAssertions.add(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span -> verifySpan(trace, span, 0, exchangeName, null, "publish", exchangeName),
-                  span ->
-                      verifySpan(
-                          trace,
-                          span,
-                          1,
-                          exchangeName,
-                          null,
-                          "process",
-                          resource,
-                          trace.getSpan(0),
-                          null,
-                          null,
-                          null,
-                          setTimestamp)));
+      traceAssertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> verifySpan(trace, span, 0, exchangeName, null, "publish", exchangeName),
+              span ->
+                  verifySpan(
+                      trace,
+                      span,
+                      1,
+                      exchangeName,
+                      null,
+                      "process",
+                      resource,
+                      trace.getSpan(0),
+                      null,
+                      null,
+                      null,
+                      setTimestamp)));
     }
 
     testing.waitAndAssertTraces(traceAssertions);
+    assertProcessMetrics(
+        testing,
+        isGeneratedQueueName(resource)
+            ? null
+            : destinationName(exchangeName, null, "process", resource),
+        null,
+        messageCount);
 
     assertThat(deliveries)
         .containsExactly(
@@ -492,8 +541,6 @@ class RabbitMqTest extends AbstractRabbitMqTest {
               String consumerTag, Envelope envelope, AMQP.BasicProperties properties, byte[] body)
               throws IOException {
             throw error;
-            // Unfortunately this doesn't seem to be observable in the test outside of the span
-            // generated.
           }
         };
 
@@ -526,6 +573,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
                         error,
                         error.getMessage(),
                         false)));
+    assertProcessMetrics(testing, null, error.getClass().getName(), 1);
   }
 
   @SuppressWarnings("unchecked")
@@ -543,23 +591,24 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     }
 
     Throwable finalThrown = thrown;
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    verifySpan(
-                        trace,
-                        span,
-                        0,
-                        null,
-                        null,
-                        accessor.getString(3),
-                        accessor.getString(0),
-                        null,
-                        null,
-                        finalThrown,
-                        accessor.getString(2),
-                        false)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            verifySpan(
+                trace,
+                span,
+                0,
+                null,
+                null,
+                accessor.getString(3),
+                accessor.getString(0),
+                null,
+                null,
+                finalThrown,
+                accessor.getString(2),
+                false)));
+    if ("receive".equals(accessor.getString(3))) {
+      assertReceiveMetrics(testing, null, finalThrown.getClass().getName(), 0);
+    }
   }
 
   @Test
@@ -707,11 +756,21 @@ class RabbitMqTest extends AbstractRabbitMqTest {
           }
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> verifySettleSpan(span, trace.getSpan(0), operation, deliveryTag)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span -> verifySettleSpan(span, trace.getSpan(0), operation, deliveryTag)));
+    assertSettleMetrics(testing, operation, null);
+  }
+
+  @Test
+  void testRabbitSettleErrorMetrics() throws IOException {
+    channel.abort();
+
+    Throwable error = catchThrowable(() -> channel.basicAck(1, false));
+
+    assertThat(error).isInstanceOf(AlreadyClosedException.class);
+    assertSettleMetrics(testing, "ack", error.getClass().getName());
   }
 
   @ParameterizedTest(name = "test rabbit {0} multiple")
@@ -740,40 +799,32 @@ class RabbitMqTest extends AbstractRabbitMqTest {
           }
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> verifySettleSpan(span, trace.getSpan(0), operation, lastDeliveryTag)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span -> verifySettleSpan(span, trace.getSpan(0), operation, lastDeliveryTag)));
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
   private static void verifySettleSpan(
       SpanDataAssert span, SpanData parentSpan, String operation, long deliveryTag) {
-    boolean stable = emitStableMessagingSemconv();
-    span.hasName(stable ? operation : "basic." + operation)
+
+    span.hasName(operation)
         .hasKind(SpanKind.CLIENT)
         .hasParent(parentSpan)
         .hasAttributesSatisfyingExactly(
-            equalTo(MESSAGING_SYSTEM, "rabbitmq"),
-            equalTo(MESSAGING_OPERATION_NAME, stable ? operation : null),
-            equalTo(MESSAGING_OPERATION_TYPE, stable ? "settle" : null),
-            equalTo(MESSAGING_OPERATION, stable && emitOldMessagingSemconv() ? "settle" : null),
-            equalTo(MESSAGING_RABBITMQ_MESSAGE_DELIVERY_TAG, stable ? deliveryTag : null),
+            equalTo(stringKey("messaging.system.name"), "rabbitmq"),
+            equalTo(MESSAGING_OPERATION_NAME, operation),
+            equalTo(MESSAGING_OPERATION_TYPE, "settle"),
+            equalTo(longKey("rabbitmq.message.delivery_tag"), deliveryTag),
             satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn(rabbitMqIp, null)),
             satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", "ipv6", null)),
-            satisfies(NETWORK_PEER_PORT, AbstractAssert::isNotNull),
-            equalTo(SERVER_ADDRESS, stable ? rabbitMqIp : null),
-            satisfies(
-                SERVER_PORT,
-                val -> {
-                  if (stable) {
-                    val.isNotNull();
-                  } else {
-                    val.isNull();
-                  }
-                }),
-            satisfies(stringKey("rabbitmq.command"), val -> val.isIn(null, "basic." + operation)));
+            equalTo(NETWORK_PEER_PORT, rabbitMqPort),
+            equalTo(SERVER_ADDRESS, rabbitMqIp),
+            equalTo(SERVER_PORT, rabbitMqPort),
+            satisfies(stringKey("rabbitmq.command"), val -> val.isIn(null, "basic." + operation)),
+            equalTo(stringKey("rabbitmq.vhost.name"), experimental("otel-test")),
+            equalTo(stringKey("rabbitmq.cluster.name"), experimental("otel-test-cluster")));
   }
 
   private static Stream<Arguments> provideParametersForMessageCountAndTimestamp() {
@@ -890,18 +941,19 @@ class RabbitMqTest extends AbstractRabbitMqTest {
       String errorMsg,
       boolean expectTimestamp) {
     String destination = destinationName(exchange, routingKey, operation, resource);
-    String legacyResource = normalizeQueueName(resource);
+    String normalizedResource = normalizeQueueName(resource);
     boolean anonymousDestination =
-        emitStableMessagingSemconv()
-            && (("publish".equals(operation)
-                    && "<default>".equals(exchange)
-                    && isGeneratedQueueName(routingKey))
-                || (("receive".equals(operation) || "process".equals(operation))
-                    && isGeneratedQueueName(resource)));
-    String spanName =
-        emitStableMessagingSemconv() && operation != null
-            ? anonymousDestination ? operation : operation + " " + destination
-            : legacyResource + (operation == null ? "" : " " + operation);
+        (("publish".equals(operation)
+                && "<default>".equals(exchange)
+                && isGeneratedQueueName(routingKey))
+            || (("receive".equals(operation) || "process".equals(operation))
+                && isGeneratedQueueName(resource)));
+    String spanName;
+    if (operation == null) {
+      spanName = normalizedResource;
+    } else {
+      spanName = anonymousDestination ? operation : operation + " " + destination;
+    }
 
     span.hasName(spanName);
 
@@ -913,7 +965,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     span.hasKind(expectedSpanKind(operation));
 
     SpanData effectiveLinkSpan = linkSpan;
-    if (effectiveLinkSpan == null && emitStableMessagingSemconv() && "process".equals(operation)) {
+    if (effectiveLinkSpan == null && "process".equals(operation)) {
       // the process span links the message creation context, which is also its parent here
       effectiveLinkSpan = parentSpan;
     }
@@ -944,22 +996,13 @@ class RabbitMqTest extends AbstractRabbitMqTest {
           span.hasAttributesSatisfying(
               equalTo(stringKey("rabbitmq.command"), "basic.publish"),
               satisfies(
-                  MESSAGING_RABBITMQ_DESTINATION_ROUTING_KEY,
+                  stringKey("rabbitmq.destination.routing_key"),
                   val ->
                       val.satisfiesAnyOf(
                           v -> assertThat(v).isNull(),
                           v -> assertThat(v).isEqualTo("some-routing-key"),
                           v -> assertThat(v).isEqualTo("some-routing-queue"),
                           v -> assertThat(v).startsWith("amq.gen-"))),
-              satisfies(
-                  MESSAGING_MESSAGE_BODY_SIZE,
-                  val -> {
-                    if (emitOldMessagingSemconv()) {
-                      val.isNotNegative();
-                    } else {
-                      val.isNull();
-                    }
-                  }),
               satisfies(longKey("rabbitmq.delivery_mode"), val -> val.isIn(null, 2L)));
           break;
         case "basic.get":
@@ -972,25 +1015,10 @@ class RabbitMqTest extends AbstractRabbitMqTest {
                       val.satisfiesAnyOf(
                           v -> assertThat(v).isEqualTo("some-queue"),
                           v -> assertThat(v).isEqualTo("some-routing-queue"),
-                          v -> assertThat(v).startsWith("amq.gen-"))),
-              satisfies(
-                  MESSAGING_MESSAGE_BODY_SIZE,
-                  val ->
-                      val.satisfiesAnyOf(
-                          v -> assertThat(v).isNull(), v -> assertThat(v).isNotNegative())));
+                          v -> assertThat(v).startsWith("amq.gen-"))));
           break;
         case "basic.deliver":
-          span.hasAttributesSatisfying(
-              equalTo(stringKey("rabbitmq.command"), "basic.deliver"),
-              satisfies(
-                  MESSAGING_MESSAGE_BODY_SIZE,
-                  val -> {
-                    if (emitOldMessagingSemconv()) {
-                      val.isNotNegative();
-                    } else {
-                      val.isNull();
-                    }
-                  }));
+          span.hasAttributesSatisfying(equalTo(stringKey("rabbitmq.command"), "basic.deliver"));
           break;
         default:
           span.hasAttributesSatisfying(
@@ -1002,7 +1030,6 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     }
   }
 
-  @SuppressWarnings("deprecation") // using deprecated semconv
   private static void verifyMessagingAttributes(
       SpanDataAssert span,
       String exchange,
@@ -1011,35 +1038,31 @@ class RabbitMqTest extends AbstractRabbitMqTest {
       String resource,
       Throwable exception) {
     span.hasAttributesSatisfying(
-        equalTo(MESSAGING_SYSTEM, "rabbitmq"),
+        equalTo(stringKey("messaging.system.name"), "rabbitmq"),
         equalTo(
-            MESSAGING_DESTINATION_NAME,
-            emitStableMessagingSemconv()
-                ? destinationName(exchange, routingKey, operation, resource)
-                : exchange),
+            MESSAGING_DESTINATION_NAME, destinationName(exchange, routingKey, operation, resource)),
         satisfies(
-            MESSAGING_RABBITMQ_DESTINATION_ROUTING_KEY,
+            stringKey("rabbitmq.destination.routing_key"),
             val ->
                 val.satisfiesAnyOf(
                     v -> assertThat(v).isNull(),
                     v -> assertThat(v).isEqualTo(routingKey),
                     v -> assertThat(v).startsWith("amq.gen-"))),
-        equalTo(MESSAGING_OPERATION, emitOldMessagingSemconv() ? operation : null),
-        equalTo(MESSAGING_OPERATION_NAME, emitStableMessagingSemconv() ? operation : null),
-        equalTo(
-            MESSAGING_OPERATION_TYPE,
-            emitStableMessagingSemconv() ? "publish".equals(operation) ? "send" : operation : null),
+        equalTo(MESSAGING_OPERATION_NAME, operation),
+        equalTo(MESSAGING_OPERATION_TYPE, "publish".equals(operation) ? "send" : operation),
+        equalTo(MESSAGING_BATCH_MESSAGE_COUNT, null),
         satisfies(
-            MESSAGING_RABBITMQ_MESSAGE_DELIVERY_TAG,
+            longKey("rabbitmq.message.delivery_tag"),
             val -> {
-              if (emitStableMessagingSemconv()
-                  && ("process".equals(operation)
-                      || ("receive".equals(operation) && exception == null))) {
+              if (("process".equals(operation)
+                  || ("receive".equals(operation) && exception == null))) {
                 val.isNotNegative();
               } else {
                 val.isNull();
               }
-            }));
+            }),
+        equalTo(stringKey("rabbitmq.vhost.name"), experimental("otel-test")),
+        equalTo(stringKey("rabbitmq.cluster.name"), experimental("otel-test-cluster")));
   }
 
   private static SpanKind expectedSpanKind(String operation) {
@@ -1047,9 +1070,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
       return SpanKind.PRODUCER;
     }
     if ("process".equals(operation) || "receive".equals(operation)) {
-      return emitStableMessagingSemconv() && "receive".equals(operation)
-          ? SpanKind.CLIENT
-          : SpanKind.CONSUMER;
+      return "receive".equals(operation) ? SpanKind.CLIENT : SpanKind.CONSUMER;
     }
     return SpanKind.CLIENT;
   }
@@ -1073,16 +1094,16 @@ class RabbitMqTest extends AbstractRabbitMqTest {
   }
 
   private static void verifyNetAttributes(SpanDataAssert span, String operation) {
-    boolean stableMessagingOperation = emitStableMessagingSemconv() && operation != null;
+    boolean messagingOperation = operation != null;
     span.hasAttributesSatisfying(
         satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn(rabbitMqIp, null)),
         satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", "ipv6", null)),
-        satisfies(NETWORK_PEER_PORT, AbstractAssert::isNotNull),
-        equalTo(SERVER_ADDRESS, stableMessagingOperation ? rabbitMqIp : null),
+        equalTo(NETWORK_PEER_PORT, rabbitMqPort),
+        equalTo(SERVER_ADDRESS, messagingOperation ? rabbitMqIp : null),
         satisfies(
             SERVER_PORT,
             val -> {
-              if (stableMessagingOperation) {
+              if (messagingOperation) {
                 val.isNotNull();
               } else {
                 val.isNull();
@@ -1092,14 +1113,13 @@ class RabbitMqTest extends AbstractRabbitMqTest {
 
   private static void verifyException(SpanDataAssert span, Throwable exception, String errorMsg) {
     span.hasStatus(StatusData.error())
-        .hasEventsSatisfying(
-            events ->
-                assertThat(events.get(0))
-                    .hasName("exception")
-                    .hasAttributesSatisfying(
-                        equalTo(EXCEPTION_TYPE, exception.getClass().getName()),
-                        equalTo(EXCEPTION_MESSAGE, errorMsg),
-                        satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
+        .hasEventsSatisfying(events ->
+            assertThat(events.get(0))
+                .hasName("exception")
+                .hasAttributesSatisfying(
+                    equalTo(EXCEPTION_TYPE, exception.getClass().getName()),
+                    equalTo(EXCEPTION_MESSAGE, errorMsg),
+                    satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
   }
 
   private static void verifyParentAndLink(
@@ -1111,7 +1131,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     }
 
     if (linkSpan != null) {
-      span.hasLinks(LinkData.create(linkSpan.getSpanContext()));
+      span.hasLinks(LinkData.create(asRemote(linkSpan.getSpanContext())));
     } else {
       span.hasTotalRecordedLinks(0);
     }

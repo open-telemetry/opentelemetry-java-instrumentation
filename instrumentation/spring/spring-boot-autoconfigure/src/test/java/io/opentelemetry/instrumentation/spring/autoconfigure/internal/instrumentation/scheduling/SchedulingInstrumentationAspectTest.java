@@ -6,6 +6,8 @@
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.scheduling;
 
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.OpenTelemetry;
@@ -14,10 +16,7 @@ import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,10 +54,6 @@ class SchedulingInstrumentationAspectTest {
     schedulingTester = factory.getProxy();
   }
 
-  private List<AttributeAssertion> assertCodeFunction(String method) {
-    return SemconvCodeStabilityUtil.codeFunctionAssertions(unproxiedTesterClassName, method);
-  }
-
   @Test
   @DisplayName("when method is annotated with @Scheduled should start a new span.")
   void scheduled() {
@@ -66,13 +61,12 @@ class SchedulingInstrumentationAspectTest {
     schedulingTester.testScheduled();
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testScheduled")
-                        .hasKind(INTERNAL)
-                        .hasAttributesSatisfyingExactly(assertCodeFunction("testScheduled"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(unproxiedTesterSimpleClassName + ".testScheduled")
+                .hasKind(INTERNAL)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, unproxiedTesterClassName + ".testScheduled"))));
   }
 
   @Test
@@ -82,13 +76,13 @@ class SchedulingInstrumentationAspectTest {
     schedulingTester.testMultiScheduled();
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testMultiScheduled")
-                        .hasKind(INTERNAL)
-                        .hasAttributesSatisfyingExactly(assertCodeFunction("testMultiScheduled"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(unproxiedTesterSimpleClassName + ".testMultiScheduled")
+                .hasKind(INTERNAL)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, unproxiedTesterClassName + ".testMultiScheduled"))));
   }
 
   @Test
@@ -98,13 +92,12 @@ class SchedulingInstrumentationAspectTest {
     schedulingTester.testSchedules();
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testSchedules")
-                        .hasKind(INTERNAL)
-                        .hasAttributesSatisfyingExactly(assertCodeFunction("testSchedules"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(unproxiedTesterSimpleClassName + ".testSchedules")
+                .hasKind(INTERNAL)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, unproxiedTesterClassName + ".testSchedules"))));
   }
 
   @Test
@@ -115,15 +108,15 @@ class SchedulingInstrumentationAspectTest {
     schedulingTester.testNestedSpan();
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testNestedSpan")
-                        .hasKind(INTERNAL)
-                        .hasAttributesSatisfyingExactly(assertCodeFunction("testNestedSpan")),
-                nestedSpan ->
-                    nestedSpan.hasParent(trace.getSpan(0)).hasKind(INTERNAL).hasName("test")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName(unproxiedTesterSimpleClassName + ".testNestedSpan")
+                    .hasKind(INTERNAL)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, unproxiedTesterClassName + ".testNestedSpan")),
+            nestedSpan ->
+                nestedSpan.hasParent(trace.getSpan(0)).hasKind(INTERNAL).hasName("test")));
   }
 
   @Test
@@ -133,15 +126,15 @@ class SchedulingInstrumentationAspectTest {
     assertThatThrownBy(() -> schedulingTester.testScheduledWithException())
         .isInstanceOf(Exception.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testScheduledWithException")
-                        .hasKind(INTERNAL)
-                        .hasStatus(StatusData.error())
-                        .hasAttributesSatisfyingExactly(
-                            assertCodeFunction("testScheduledWithException"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(unproxiedTesterSimpleClassName + ".testScheduledWithException")
+                .hasKind(INTERNAL)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        unproxiedTesterClassName + ".testScheduledWithException"))));
   }
 
   static class InstrumentationSchedulingTester {

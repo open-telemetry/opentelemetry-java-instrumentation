@@ -7,31 +7,34 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import com.openai.client.OpenAIClient;
 import com.openai.models.chat.completions.ChatCompletion;
-import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.models.embeddings.CreateEmbeddingResponse;
-import com.openai.models.embeddings.EmbeddingCreateParams;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import java.lang.reflect.Method;
 
 final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIClient> {
 
-  private final Instrumenter<ChatCompletionCreateParams, ChatCompletion> chatInstrumenter;
-  private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingInstrumenter;
+  private final Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter;
+  private final Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> embeddingInstrumenter;
+  private final Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
+  private final OpenAiServerAddress serverAddress;
 
   InstrumentedOpenAiClient(
       OpenAIClient delegate,
-      Instrumenter<ChatCompletionCreateParams, ChatCompletion> chatInstrumenter,
-      Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingInstrumenter,
+      Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter,
+      Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> embeddingInstrumenter,
+      Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter,
       Logger eventLogger,
       boolean captureMessageContent) {
     super(delegate);
     this.chatInstrumenter = chatInstrumenter;
     this.embeddingInstrumenter = embeddingInstrumenter;
+    this.responsesInstrumenter = responsesInstrumenter;
     this.eventLogger = eventLogger;
     this.captureMessageContent = captureMessageContent;
+    this.serverAddress = OpenAiServerAddress.create(delegate);
   }
 
   @Override
@@ -40,16 +43,34 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
   }
 
   @Override
+  protected OpenAIClient wrap(OpenAIClient delegate) {
+    return new InstrumentedOpenAiClient(
+            delegate,
+            chatInstrumenter,
+            embeddingInstrumenter,
+            responsesInstrumenter,
+            eventLogger,
+            captureMessageContent)
+        .createProxy();
+  }
+
+  @Override
   public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
     String methodName = method.getName();
     Class<?>[] parameterTypes = method.getParameterTypes();
     if (methodName.equals("chat") && parameterTypes.length == 0) {
       return new InstrumentedChatService(
-              delegate.chat(), chatInstrumenter, eventLogger, captureMessageContent)
+              delegate.chat(), chatInstrumenter, eventLogger, captureMessageContent, serverAddress)
+          .createProxy();
+    }
+    if (methodName.equals("responses") && parameterTypes.length == 0) {
+      return new InstrumentedResponseService(
+              delegate.responses(), responsesInstrumenter, serverAddress)
           .createProxy();
     }
     if (methodName.equals("embeddings") && parameterTypes.length == 0) {
-      return new InstrumentedEmbeddingService(delegate.embeddings(), embeddingInstrumenter)
+      return new InstrumentedEmbeddingService(
+              delegate.embeddings(), embeddingInstrumenter, serverAddress)
           .createProxy();
     }
     if (methodName.equals("async") && parameterTypes.length == 0) {
@@ -57,6 +78,7 @@ final class InstrumentedOpenAiClient extends DelegatingInvocationHandler<OpenAIC
               delegate.async(),
               chatInstrumenter,
               embeddingInstrumenter,
+              responsesInstrumenter,
               eventLogger,
               captureMessageContent)
           .createProxy();

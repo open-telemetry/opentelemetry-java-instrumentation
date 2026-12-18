@@ -18,15 +18,14 @@ import net.bytebuddy.matcher.ElementMatcher;
 @AutoService(InstrumentationModule.class)
 public class Log4j27InstrumentationModule extends InstrumentationModule {
   public Log4j27InstrumentationModule() {
-    super("log4j-context-data", "log4j-context-data-2.7");
+    super("log4j-context-data-2.7", "log4j-context-data", "log4j");
   }
 
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
     // want to cover 2.7 up to (but not including) 2.17.0
-    return hasClassesNamed(
-            // added in 2.7
-            "org.apache.logging.log4j.core.impl.ContextDataInjectorFactory")
+    // added in 2.7
+    return hasClassesNamed("org.apache.logging.log4j.core.impl.ContextDataInjectorFactory")
         .and(
             not(
                 hasClassesNamed(

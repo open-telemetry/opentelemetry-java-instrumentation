@@ -1,5 +1,6 @@
 plugins {
   id("otel.javaagent-instrumentation")
+  groovy
 }
 
 muzzle {
@@ -64,16 +65,21 @@ spotless {
 }
 
 tasks {
+  // Grails 3 uses a Groovy compiler that cannot run on JDK 25.
+  named<GroovyCompile>("compileTestGroovy") {
+    javaLauncher.set(project.javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(21))
+    })
+  }
+
   test {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
     // required on jdk17
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-    jvmArgs("-Dotel.instrumentation.common.experimental.controller-telemetry.enabled=true")
+    jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
 
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-    systemProperty("metadataConfig", "otel.instrumentation.common.experimental.controller-telemetry.enabled=true")
+    systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
   }
 
   if (otelProps.denyUnsafe) {

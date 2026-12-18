@@ -31,9 +31,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class MethodSpanAttributesExtractorTest {
 
-  Object request = new Object();
-  Context context = Context.root();
-  Method method = TestClass.getMethod();
+  final Object request = new Object();
+  final Context context = Context.root();
+  final Method method = TestClass.getMethod();
 
   @Mock AttributesBuilder builder;
   @Mock Cache<Method, AttributeBindings> cache;
@@ -42,12 +42,11 @@ class MethodSpanAttributesExtractorTest {
   void setup() {
     lenient()
         .when(cache.computeIfAbsent(any(), any()))
-        .thenAnswer(
-            invocation -> {
-              Method m = invocation.getArgument(0);
-              Function<Method, AttributeBindings> fn = invocation.getArgument(1);
-              return fn.apply(m);
-            });
+        .thenAnswer(invocation -> {
+          Method m = invocation.getArgument(0);
+          Function<Method, AttributeBindings> fn = invocation.getArgument(1);
+          return fn.apply(m);
+        });
   }
 
   @Test

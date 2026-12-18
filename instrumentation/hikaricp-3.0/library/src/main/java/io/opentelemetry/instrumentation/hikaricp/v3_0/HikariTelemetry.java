@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.hikaricp.v3_0;
 
 import com.zaxxer.hikari.metrics.MetricsTrackerFactory;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.Attributes;
 import javax.annotation.Nullable;
 
 /** Entrypoint for instrumenting Hikari database connection pools. */
@@ -27,18 +28,24 @@ public final class HikariTelemetry {
    * com.zaxxer.hikari.HikariConfig#setMetricsTrackerFactory(MetricsTrackerFactory)}.
    */
   public MetricsTrackerFactory createMetricsTrackerFactory() {
-    return createMetricsTrackerFactory(null);
+    return instrument(null, Attributes.empty());
   }
 
   /**
-   * Returns a new {@link MetricsTrackerFactory} that can be registered using {@link
-   * com.zaxxer.hikari.HikariConfig#setMetricsTrackerFactory(MetricsTrackerFactory)}. The {@link
-   * com.zaxxer.hikari.metrics.IMetricsTracker} objects created by the returned factory will
-   * delegate to trackers created by the {@code delegate} metrics tracker factory, if it is not
-   * null.
+   * Returns an instrumented metrics tracker factory that delegates to the supplied factory, if
+   * non-null. Register it using {@link
+   * com.zaxxer.hikari.HikariConfig#setMetricsTrackerFactory(MetricsTrackerFactory)}.
    */
-  public MetricsTrackerFactory createMetricsTrackerFactory(
-      @Nullable MetricsTrackerFactory delegate) {
-    return new OpenTelemetryMetricsTrackerFactory(openTelemetry, delegate);
+  public MetricsTrackerFactory instrument(@Nullable MetricsTrackerFactory delegate) {
+    return instrument(delegate, Attributes.empty());
+  }
+
+  /**
+   * Returns an instrumented metrics tracker factory with the supplied database attributes,
+   * delegating to the supplied factory if non-null.
+   */
+  public MetricsTrackerFactory instrument(
+      @Nullable MetricsTrackerFactory delegate, Attributes databaseAttributes) {
+    return new OpenTelemetryMetricsTrackerFactory(openTelemetry, delegate, databaseAttributes);
   }
 }

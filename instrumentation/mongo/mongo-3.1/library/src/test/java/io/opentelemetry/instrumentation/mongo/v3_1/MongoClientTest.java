@@ -5,7 +5,10 @@
 
 package io.opentelemetry.instrumentation.mongo.v3_1;
 
+import static java.util.Collections.singletonList;
+
 import com.mongodb.MongoClientOptions;
+import com.mongodb.ServerAddress;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -17,8 +20,12 @@ class MongoClientTest extends AbstractMongo31ClientTest {
 
   @Override
   protected void configureMongoClientOptions(MongoClientOptions.Builder options) {
+    MongoTelemetry telemetry =
+        capturesQueryText()
+            ? MongoTelemetry.builder(testing().getOpenTelemetry()).setCaptureQueryText(true).build()
+            : MongoTelemetry.create(testing().getOpenTelemetry());
     options.addCommandListener(
-        MongoTelemetry.create(testing().getOpenTelemetry()).createCommandListener());
+        telemetry.createCommandListener(singletonList(new ServerAddress(host, port))));
   }
 
   @Override

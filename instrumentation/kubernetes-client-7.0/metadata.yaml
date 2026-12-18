@@ -8,14 +8,14 @@ configurations:
   - name: otel.instrumentation.kubernetes-client.experimental-span-attributes
     declarative_name: java.kubernetes_client.experimental_span_attributes/development
     description: >
-      Enables experimental span attributes `kubernetes-client.namespace` and
-      `kubernetes-client.name` for Kubernetes API requests.
+      Enables experimental span attributes `kubernetes_client.object.namespace` and
+      `kubernetes_client.object.name` for Kubernetes API requests.
     type: boolean
     default: false
   - ref: http.known-methods
   - ref: http.client.capture-request-headers
   - ref: http.client.capture-response-headers
-  - ref: common.peer-service-mapping
+  - ref: common.server-service-mapping
   - ref: http.client.emit-experimental-telemetry
   - declarative_name: java.common.http.client.url_template_rules
     description: >
@@ -33,9 +33,11 @@ configurations:
         pattern:
           type: string
           description: Regular expression matched against the request URL.
+          example: '/users/\d+'
         template:
           type: string
           description: Template used to derive the low-cardinality route.
+          example: '/users/{id}'
         override:
           type: boolean
           default: false

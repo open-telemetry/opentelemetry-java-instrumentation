@@ -7,16 +7,14 @@ package io.opentelemetry.javaagent.instrumentation.jaxrs.v2_0.cxf.v3_2;
 
 import static io.opentelemetry.javaagent.instrumentation.jaxrs.v2_0.cxf.v3_2.CxfSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.jaxrs.common.JaxrsConstants;
-import io.opentelemetry.javaagent.instrumentation.jaxrs.v2_0.common.Jaxrs2HandlerData;
-import io.opentelemetry.javaagent.instrumentation.jaxrs.v2_0.common.Jaxrs2RequestContextHelper;
+import io.opentelemetry.javaagent.instrumentation.jaxrs.common.v2_0.Jaxrs2HandlerData;
+import io.opentelemetry.javaagent.instrumentation.jaxrs.common.v2_0.Jaxrs2RequestContextHelper;
 import java.lang.reflect.Method;
 import javax.annotation.Nullable;
 import javax.ws.rs.container.ContainerRequestContext;
@@ -48,10 +46,7 @@ class CxfRequestContextInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("abortWith")
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("javax.ws.rs.core.Response"))),
-        getClass().getName() + "$ContainerRequestContextAdvice");
+        named("abortWith"), getClass().getName() + "$ContainerRequestContextAdvice");
   }
 
   @SuppressWarnings("unused")

@@ -14,7 +14,9 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +65,12 @@ abstract class AbstractLettuceClientTest {
     return Boolean.getBoolean("otel.instrumentation.lettuce.connection-telemetry.enabled");
   }
 
+  protected String expectedConnectionRefusedMessagePattern(int port) {
+    String windowsGetsockopt = OS.WINDOWS.isCurrentOs() ? "getsockopt: " : "";
+    String address = windowsGetsockopt + host + "/" + ip + ":" + port;
+    return "Connection refused(?: \\(connect failed\\))?: " + Pattern.quote(address);
+  }
+
   protected void withIsolatedContainer(
       BiConsumer<StatefulRedisConnection<String, String>, Integer> action) {
     GenericContainer<?> server =
@@ -77,8 +85,8 @@ abstract class AbstractLettuceClientTest {
 
     RedisClient client =
         RedisClient.create("redis://" + host + ":" + containerPort + "/" + DB_INDEX);
-    client.setOptions(CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> statefulConnection = client.connect();
     cleanup.deferCleanup(statefulConnection);

@@ -6,9 +6,6 @@
 package io.opentelemetry.instrumentation.api.semconv.http;
 
 import static io.opentelemetry.instrumentation.api.internal.HttpConstants._OTHER;
-import static io.opentelemetry.instrumentation.api.semconv.http.CapturedHttpHeadersUtil.lowercase;
-import static io.opentelemetry.instrumentation.api.semconv.http.CapturedHttpHeadersUtil.requestAttributeKey;
-import static io.opentelemetry.instrumentation.api.semconv.http.CapturedHttpHeadersUtil.responseAttributeKey;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD_ORIGINAL;
@@ -40,39 +37,50 @@ abstract class HttpCommonAttributesExtractor<
     implements AttributesExtractor<REQUEST, RESPONSE> {
 
   final GETTER getter;
-  private final HttpStatusCodeConverter statusCodeConverter;
-  private final String[] capturedRequestHeaders;
-  private final String[] capturedResponseHeaders;
+  private final CapturedHttpHeaders capturedRequestHeaders;
+  private final CapturedHttpHeaders capturedResponseHeaders;
   private final Set<String> knownMethods;
 
   HttpCommonAttributesExtractor(
       GETTER getter,
-      HttpStatusCodeConverter statusCodeConverter,
-      List<String> capturedRequestHeaders,
-      List<String> capturedResponseHeaders,
+      CapturedHttpHeaders capturedRequestHeaders,
+      CapturedHttpHeaders capturedResponseHeaders,
       Set<String> knownMethods) {
     this.getter = getter;
-    this.statusCodeConverter = statusCodeConverter;
-    this.capturedRequestHeaders = lowercase(capturedRequestHeaders);
-    this.capturedResponseHeaders = lowercase(capturedResponseHeaders);
+    this.capturedRequestHeaders = capturedRequestHeaders;
+    this.capturedResponseHeaders = capturedResponseHeaders;
     this.knownMethods = new HashSet<>(knownMethods);
   }
 
   @Override
   public void onStart(AttributesBuilder attributes, Context parentContext, REQUEST request) {
     String method = getter.getHttpRequestMethod(request);
-    if (method == null || knownMethods.contains(method)) {
+    if (method == null || _OTHER.equals(method) || knownMethods.contains(method)) {
       attributes.put(HTTP_REQUEST_METHOD, method);
     } else {
       attributes.put(HTTP_REQUEST_METHOD, _OTHER);
       attributes.put(HTTP_REQUEST_METHOD_ORIGINAL, method);
     }
 
-    for (String name : capturedRequestHeaders) {
-      List<String> values = getter.getHttpRequestHeader(request, name);
-      if (!values.isEmpty()) {
-        attributes.put(requestAttributeKey(name), values);
+    if (capturedRequestHeaders.isEmpty()) {
+      return;
+    }
+    if (capturedRequestHeaders.enumerateNames()) {
+      for (String name :
+          capturedRequestHeaders.matchingNames(getter.getHttpRequestHeaderNames(request))) {
+        captureRequestHeader(attributes, request, name);
       }
+    } else {
+      for (String name : capturedRequestHeaders.exactNames()) {
+        captureRequestHeader(attributes, request, name);
+      }
+    }
+  }
+
+  private void captureRequestHeader(AttributesBuilder attributes, REQUEST request, String name) {
+    List<String> values = getter.getHttpRequestHeader(request, name);
+    if (!values.isEmpty()) {
+      attributes.put(capturedRequestHeaders.attributeKey(name), values);
     }
   }
 
@@ -84,37 +92,15 @@ abstract class HttpCommonAttributesExtractor<
       @Nullable RESPONSE response,
       @Nullable Throwable error) {
 
-    Integer statusCode = null;
     if (response != null) {
-      statusCode = getter.getHttpResponseStatusCode(request, response, error);
+      Integer statusCode = getter.getHttpResponseStatusCode(request, response, error);
       if (statusCode != null && statusCode > 0) {
         attributes.put(HTTP_RESPONSE_STATUS_CODE, (long) statusCode);
       }
 
-      for (String name : capturedResponseHeaders) {
-        List<String> values = getter.getHttpResponseHeader(request, response, name);
-        if (!values.isEmpty()) {
-          attributes.put(responseAttributeKey(name), values);
-        }
-      }
+      captureResponseHeaders(attributes, request, response);
     }
-
-    String errorType = null;
-    if (statusCode != null && statusCode > 0) {
-      if (statusCodeConverter.isError(statusCode)) {
-        errorType = statusCode.toString();
-      }
-    } else {
-      errorType = getter.getErrorType(request, response, error);
-      // fall back to exception class name & _OTHER
-      if (errorType == null && error != null) {
-        errorType = error.getClass().getName();
-      }
-      if (errorType == null) {
-        errorType = _OTHER;
-      }
-    }
-    attributes.put(ERROR_TYPE, errorType);
+    attributes.put(ERROR_TYPE, getter.getErrorType(request, response, error));
 
     String protocolName = lowercaseStr(getter.getNetworkProtocolName(request, response));
     String protocolVersion = lowercaseStr(getter.getNetworkProtocolVersion(request, response));
@@ -124,6 +110,32 @@ abstract class HttpCommonAttributesExtractor<
         attributes.put(NETWORK_PROTOCOL_NAME, protocolName);
       }
       attributes.put(NETWORK_PROTOCOL_VERSION, protocolVersion);
+    }
+  }
+
+  private void captureResponseHeaders(
+      AttributesBuilder attributes, REQUEST request, RESPONSE response) {
+    if (capturedResponseHeaders.isEmpty()) {
+      return;
+    }
+    if (capturedResponseHeaders.enumerateNames()) {
+      for (String name :
+          capturedResponseHeaders.matchingNames(
+              getter.getHttpResponseHeaderNames(request, response))) {
+        captureResponseHeader(attributes, request, response, name);
+      }
+    } else {
+      for (String name : capturedResponseHeaders.exactNames()) {
+        captureResponseHeader(attributes, request, response, name);
+      }
+    }
+  }
+
+  private void captureResponseHeader(
+      AttributesBuilder attributes, REQUEST request, RESPONSE response, String name) {
+    List<String> values = getter.getHttpResponseHeader(request, response, name);
+    if (!values.isEmpty()) {
+      attributes.put(capturedResponseHeaders.attributeKey(name), values);
     }
   }
 

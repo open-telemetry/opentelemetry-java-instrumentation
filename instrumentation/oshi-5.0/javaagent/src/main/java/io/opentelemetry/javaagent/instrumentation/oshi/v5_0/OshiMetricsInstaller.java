@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.oshi.v5_0;
 
+import static java.util.Arrays.asList;
+
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.AgentListener;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AgentDistributionConfig;
@@ -20,7 +22,8 @@ public class OshiMetricsInstaller implements AgentListener {
   @Override
   public void afterAgent(AutoConfiguredOpenTelemetrySdk autoConfiguredSdk) {
     AgentDistributionConfig config = AgentDistributionConfig.get();
-    if (!config.isInstrumentationEnabled("oshi")) {
+    if (!config.isInstrumentationEnabled(
+        asList("oshi-5.0", "oshi"), config.isInstrumentationDefaultEnabled())) {
       return;
     }
 
@@ -32,7 +35,7 @@ public class OshiMetricsInstaller implements AgentListener {
       Class<?> oshiSystemInfoClass =
           ClassLoader.getSystemClassLoader().loadClass("oshi.SystemInfo");
       oshiSystemInfoClass.getConstructor().newInstance();
-    } catch (Throwable t) {
+    } catch (Throwable ignored) {
       // OK
     }
   }

@@ -5,9 +5,11 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
+import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExperimentalAttributesGetter;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
-import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
 import java.net.URI;
+import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
@@ -18,7 +20,21 @@ import org.springframework.web.reactive.function.client.ClientResponse;
  * any time.
  */
 public class WebClientHttpAttributesGetter
-    implements HttpClientAttributesGetter<ClientRequest, ClientResponse> {
+    implements HttpClientExperimentalAttributesGetter<ClientRequest, ClientResponse> {
+  @Nullable
+  @Override
+  public String getUrlTemplate(ClientRequest request) {
+    // Populated by Spring's string-template URI overloads since 5.0.5.
+    Object template =
+        request
+            .attributes()
+            .get("org.springframework.web.reactive.function.client.WebClient.uriTemplate");
+    if (!(template instanceof String)) {
+      return null;
+    }
+    return WebClientUriTemplateParser.extractPathTemplate((String) template);
+  }
+
   @Override
   public String getUrlFull(ClientRequest request) {
     return request.url().toString();
@@ -35,6 +51,11 @@ public class WebClientHttpAttributesGetter
   }
 
   @Override
+  public Collection<String> getHttpRequestHeaderNames(ClientRequest request) {
+    return HeaderUtil.getKeys(request.headers());
+  }
+
+  @Override
   @Nullable
   public Integer getHttpResponseStatusCode(
       ClientRequest request, ClientResponse response, @Nullable Throwable error) {
@@ -45,6 +66,12 @@ public class WebClientHttpAttributesGetter
   public List<String> getHttpResponseHeader(
       ClientRequest request, ClientResponse response, String name) {
     return response.headers().header(name);
+  }
+
+  @Override
+  public Collection<String> getHttpResponseHeaderNames(
+      ClientRequest request, ClientResponse response) {
+    return HeaderUtil.getKeys(response.headers().asHttpHeaders());
   }
 
   @Nullable
@@ -69,6 +96,6 @@ public class WebClientHttpAttributesGetter
     if (response == null && error == null) {
       return "cancelled";
     }
-    return null;
+    return HttpErrorType.forClient(this, request, response, error);
   }
 }

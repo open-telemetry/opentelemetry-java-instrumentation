@@ -24,39 +24,26 @@ dependencies {
   testCompileOnly("com.google.errorprone:error_prone_annotations")
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("testArmeria19") {
-      sources {
-        java {
-          setSrcDirs(listOf("src/test/java", "src/testArmeria19/java"))
-        }
+testing.suites {
+  register<JvmTestSuite>("testArmeria19") {
+    sources {
+      java {
+        setSrcDirs(listOf("src/test/java", "src/testArmeria19/java"))
       }
-      dependencies {
-        implementation("com.linecorp.armeria:armeria:1.9.2")
-        implementation("com.linecorp.armeria:armeria-junit5:1.9.2")
-        implementation(project(":instrumentation:armeria:armeria-1.3:testing"))
-        compileOnly("com.google.errorprone:error_prone_annotations")
-      }
+    }
+    dependencies {
+      implementation("com.linecorp.armeria:armeria:1.9.2")
+      implementation("com.linecorp.armeria:armeria-junit5:1.9.2")
+      implementation(project(":instrumentation:armeria:armeria-1.3:testing"))
+      compileOnly("com.google.errorprone:error_prone_annotations")
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.semconv-stability.opt-in=service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=service.peer")
-  }
 
   check {
-    dependsOn(testing.suites, testStableSemconv)
+    dependsOn(testing.suites)
   }
 
   if (otelProps.denyUnsafe) {

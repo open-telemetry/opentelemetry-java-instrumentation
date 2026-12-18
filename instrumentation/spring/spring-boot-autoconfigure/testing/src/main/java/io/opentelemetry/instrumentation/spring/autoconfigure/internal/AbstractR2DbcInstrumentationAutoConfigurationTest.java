@@ -5,8 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal;
 
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStable;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
@@ -29,29 +28,25 @@ public abstract class AbstractR2DbcInstrumentationAutoConfigurationTest {
   @SuppressWarnings("deprecation") // using deprecated semconv
   @Test
   void querySanitizerEnabledByDefault() {
-    contextRunner.run(
-        context -> {
-          DatabaseClient client = context.getBean(DatabaseClient.class);
-          client
-              .sql(
-                  "CREATE TABLE IF NOT EXISTS player(id INT NOT NULL AUTO_INCREMENT, name VARCHAR(255), age INT, PRIMARY KEY (id))")
-              .fetch()
-              .all()
-              .blockLast();
-          client.sql("SELECT * FROM player WHERE id = 1").fetch().all().blockLast();
-          testing()
-              .waitAndAssertTraces(
-                  trace ->
-                      trace.hasSpansSatisfyingExactly(
-                          span ->
-                              span.hasAttribute(
-                                  maybeStable(DB_STATEMENT),
-                                  "CREATE TABLE IF NOT EXISTS player(id INT NOT NULL AUTO_INCREMENT, name VARCHAR(?), age INT, PRIMARY KEY (id))")),
-                  trace ->
-                      trace.hasSpansSatisfyingExactly(
-                          span ->
-                              span.hasAttribute(
-                                  maybeStable(DB_STATEMENT), "SELECT * FROM player WHERE id = ?")));
-        });
+    contextRunner.run(context -> {
+      DatabaseClient client = context.getBean(DatabaseClient.class);
+      client
+          .sql(
+              "CREATE TABLE IF NOT EXISTS player(id INT NOT NULL AUTO_INCREMENT, name VARCHAR(255), age INT, PRIMARY KEY (id))")
+          .fetch()
+          .all()
+          .blockLast();
+      client.sql("SELECT * FROM player WHERE id = 1").fetch().all().blockLast();
+      testing()
+          .waitAndAssertTraces(
+              trace ->
+                  trace.hasSpansSatisfyingExactly(span ->
+                      span.hasAttribute(
+                          DB_QUERY_TEXT,
+                          "CREATE TABLE IF NOT EXISTS player(id INT NOT NULL AUTO_INCREMENT, name VARCHAR(?), age INT, PRIMARY KEY (id))")),
+              trace ->
+                  trace.hasSpansSatisfyingExactly(span ->
+                      span.hasAttribute(DB_QUERY_TEXT, "SELECT * FROM player WHERE id = ?")));
+    });
   }
 }

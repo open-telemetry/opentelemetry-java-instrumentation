@@ -1,6 +1,26 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.scala-conventions")
+  id("otel.testcontainers-testing")
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("com.github.etaty:rediscala_2.11:1.8.0")
+    }
+  }
+
+  executions("test") {
+    configureDefault {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+  }
 }
 
 muzzle {
@@ -58,33 +78,6 @@ dependencies {
   library("com.github.etaty:rediscala_2.11:1.8.0")
 
   latestDepTestLibrary("io.github.rediscala:rediscala_2.13:latest.release")
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.semconv-stability.opt-in=database")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=database")
-  }
-
-  check {
-    dependsOn(testStableSemconv)
-  }
-
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
-    }
-  }
 }
 
 if (otelProps.testLatestDeps) {

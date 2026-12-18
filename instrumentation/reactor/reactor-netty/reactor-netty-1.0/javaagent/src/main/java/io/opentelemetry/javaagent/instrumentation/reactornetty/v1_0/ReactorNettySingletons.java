@@ -26,7 +26,7 @@ public class ReactorNettySingletons {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.reactor-netty-1.0";
 
-  private static final boolean connectionTelemetryEnabled =
+  private static final boolean CONNECTION_TELEMETRY_ENABLED =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "reactor_netty")
           .get("connection_telemetry")
           .getBoolean("enabled", false);
@@ -52,7 +52,7 @@ public class ReactorNettySingletons {
     NettyClientInstrumenterFactory instrumenterFactory =
         new NettyClientInstrumenterFactory(
             builder,
-            connectionTelemetryEnabled
+            CONNECTION_TELEMETRY_ENABLED
                 ? NettyConnectionInstrumentationFlag.ENABLED
                 : NettyConnectionInstrumentationFlag.DISABLED,
             NettyConnectionInstrumentationFlag.DISABLED);

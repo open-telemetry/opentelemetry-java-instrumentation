@@ -12,6 +12,7 @@
 - [Manually instrumenting](#manually-instrumenting)
 - [Logger MDC auto-instrumentation](#logger-mdc-mapped-diagnostic-context-auto-instrumentation)
 - [Troubleshooting](#troubleshooting)
+- [Security](#security)
 - [Contributing](#contributing)
 
 ## About
@@ -125,6 +126,10 @@ To turn on the agent's internal debug logging:
 **Note**: These logs are extremely verbose. Enable debug logging only when needed.
 Debug logging negatively impacts the performance of your application.
 
+## Security
+
+See [SECURITY.md](SECURITY.md) for the security policy and instructions for reporting vulnerabilities.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -143,7 +148,6 @@ For more information about the maintainer role, see the [community repository](h
 - [Jason Plumb](https://github.com/breedx-splk), Splunk
 - [Jay DeLuca](https://github.com/jaydeluca), Grafana Labs
 - [John Watson](https://github.com/jkwatson), Sublime Security
-- [Jonas Kunz](https://github.com/JonasKunz), Elastic
 - [Steve Rao](https://github.com/steverao), Alibaba
 - [Sylvain Juge](https://github.com/SylvainJuge), Elastic
 
@@ -152,6 +156,7 @@ For more information about the approver role, see the [community repository](htt
 ### Emeritus
 
 - [Jean Bisutti](https://github.com/jeanbisutti), Approver
+- [Jonas Kunz](https://github.com/JonasKunz), Approver
 - [Mateusz Rzeszutek](https://github.com/mateuszrzeszutek), Maintainer
 - [Nikita Salnikov-Tarnovski](https://github.com/iNikem), Maintainer
 - [Tyler Benson](https://github.com/tylerbenson), Maintainer

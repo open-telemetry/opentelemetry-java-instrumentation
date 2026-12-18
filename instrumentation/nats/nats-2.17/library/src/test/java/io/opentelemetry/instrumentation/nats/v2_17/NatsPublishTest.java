@@ -21,7 +21,7 @@ class NatsPublishTest extends AbstractNatsPublishTest {
   }
 
   @BeforeAll
-  void wrapConnection() {
-    connection = NatsTelemetry.create(testing.getOpenTelemetry()).wrap(connection);
+  static void wrapConnection() {
+    connection = NatsTelemetry.create(testing.getOpenTelemetry()).instrument(connection);
   }
 }

@@ -6,8 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
 import javax.annotation.Nullable;
+import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.action.ActionResponse;
 
 public class ElasticsearchTransportAttributesGetter
@@ -31,7 +33,38 @@ public class ElasticsearchTransportAttributesGetter
   }
 
   @Override
+  @Nullable
   public String getDbOperationName(ElasticTransportRequest request) {
-    return request.getAction().getClass().getSimpleName();
+    return ElasticsearchActionNames.wireName(request.getAction());
+  }
+
+  @Override
+  @Nullable
+  public String getErrorType(
+      ElasticTransportRequest request,
+      @Nullable ActionResponse response,
+      @Nullable Throwable error) {
+    if (!(error instanceof ElasticsearchException)) {
+      return error == null ? null : error.getClass().getName();
+    }
+    // Elasticsearch wraps the failure that actually occurred, such as IndexNotFoundException, in a
+    // generic wrapper such as RemoteTransportException. unwrapCause() peels off the classes that
+    // Elasticsearch itself marks as wrappers, leaving the exception that identifies the failure.
+    Throwable cause = ((ElasticsearchException) error).unwrapCause();
+    return cause.getClass().getName();
+  }
+
+  @Override
+  @Nullable
+  public String getServerAddress(ElasticTransportRequest request) {
+    ServerTarget target = request.getServerTarget();
+    return target != null ? target.getAddress() : null;
+  }
+
+  @Override
+  @Nullable
+  public Integer getServerPort(ElasticTransportRequest request) {
+    ServerTarget target = request.getServerTarget();
+    return target != null ? target.getPort() : null;
   }
 }

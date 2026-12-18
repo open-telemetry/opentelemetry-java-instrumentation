@@ -6,8 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.redisson.common.v3_0;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
+import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
-import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import javax.annotation.Nullable;
 
 final class RedissonDbAttributesGetter implements DbClientAttributesGetter<RedissonRequest, Void> {
@@ -20,7 +22,8 @@ final class RedissonDbAttributesGetter implements DbClientAttributesGetter<Redis
   @Nullable
   @Override
   public String getDbNamespace(RedissonRequest request) {
-    return null;
+    Long databaseIndex = request.getDatabaseIndex();
+    return databaseIndex != null ? String.valueOf(databaseIndex) : null;
   }
 
   @Override
@@ -41,24 +44,41 @@ final class RedissonDbAttributesGetter implements DbClientAttributesGetter<Redis
     return request.getOperationBatchSize();
   }
 
+  @Override
+  @Nullable
+  public String getErrorType(
+      RedissonRequest request, @Nullable Void response, @Nullable Throwable error) {
+    String serverErrorCode = RedissonErrorCapture.getServerErrorCode(error);
+    if (serverErrorCode != null) {
+      return serverErrorCode;
+    }
+    return error != null ? error.getClass().getName() : null;
+  }
+
+  @Override
+  @Nullable
+  public String getDbResponseStatusCode(
+      RedissonRequest request, @Nullable Void response, @Nullable Throwable error) {
+    return RedissonErrorCapture.getServerErrorCode(error);
+  }
+
   @Nullable
   @Override
   public String getServerAddress(RedissonRequest request) {
-    InetSocketAddress address = request.getAddress();
-    return address != null ? address.getHostString() : null;
+    RedisServerTarget target = request.getServerTarget();
+    return target != null ? target.getAddress() : null;
   }
 
   @Nullable
   @Override
   public Integer getServerPort(RedissonRequest request) {
-    InetSocketAddress address = request.getAddress();
-    return address != null ? address.getPort() : null;
+    RedisServerTarget target = request.getServerTarget();
+    return target != null ? target.getPort() : null;
   }
 
   @Override
   @Nullable
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
-      RedissonRequest request, @Nullable Void unused) {
-    return request.getAddress();
+  public SocketAddress getNetworkPeerSocketAddress(RedissonRequest request, @Nullable Void unused) {
+    return SocketAddressUtil.normalizeNettyUnixSocketAddress(request.getAddress());
   }
 }

@@ -18,27 +18,36 @@ configurations:
     declarative_name: java.common.http.known_methods
     description: "Configures the instrumentation to recognize an alternative set of HTTP request methods. All other methods will be treated as `_OTHER`."
     type: list
-    default: "CONNECT,DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT,TRACE"
+    default: "CONNECT,DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT,QUERY,TRACE"
 
-  common.peer-service-mapping:
-    name: otel.instrumentation.common.peer-service-mapping
-    declarative_name: java.common.service_peer_mapping
-    description: "Used to specify a mapping from host names or IP addresses to peer services."
+  common.server-service-mapping:
+    name: otel.instrumentation.common.server-service-mapping
+    declarative_name: java.common.server_service_mapping
+    description: >-
+      Maps server addresses or configured targets to logical server service identities. Flat mappings
+      use `target=service_name`; the target can be a hostname, IP address, or target including a port
+      or path. Flat mappings cannot express service namespaces or targets containing commas or equals
+      signs; use declarative `server_service_mapping` for those cases.
     type: map
     default: ""
     declarative_type: structured_list
     declarative_schema:
       type: object
       required:
-        - peer
-        - service_name
+        - target
       properties:
-        peer:
+        target:
           type: string
-          description: "Host name or IP address to match against."
+          description: "Server address or complete configured target to match against."
+          example: payments.example.com
         service_name:
           type: string
-          description: "Peer service name to record for matching peers."
+          description: "Logical server service name to record for matching targets."
+          example: payments
+        service_namespace:
+          type: string
+          description: "Logical server service namespace to record for matching targets."
+          example: checkout
 
   http.client.capture-request-headers:
     name: otel.instrumentation.http.client.capture-request-headers
@@ -83,16 +92,16 @@ configurations:
     default: false
 
   common.controller-telemetry.enabled:
-    name: otel.instrumentation.common.experimental.controller-telemetry.enabled
-    declarative_name: java.common.controller_telemetry/development.enabled
+    name: otel.instrumentation.common.controller-telemetry.enabled
+    declarative_name: java.common.controller_telemetry.enabled
     description: "Enables the creation of experimental controller spans."
     type: boolean
     default: false
 
   sanitization.url.sensitive-query-parameters:
     name: otel.instrumentation.sanitization.url.experimental.sensitive-query-parameters
-    declarative_name: general.sanitization.url.sensitive_query_parameters/development
-    description: "List of URL query parameter names whose values are redacted in URL attributes. See https://opentelemetry.io/docs/specs/semconv/http/http-spans."
+    declarative_name: general.sanitization.url.sensitive_query_parameters
+    description: "List of URL query parameter names whose values are redacted in URL attributes. See https://opentelemetry.io/docs/specs/semconv/attributes-registry/url/#url-full."
     type: list
     default: "AWSAccessKeyId,Signature,X-Amz-Signature,X-Amz-Credential,X-Amz-Security-Token,sig,X-Goog-Signature"
 
@@ -103,9 +112,108 @@ configurations:
     type: boolean
     default: true
 
-  messaging.capture-headers:
-    name: otel.instrumentation.messaging.experimental.capture-headers
-    declarative_name: java.common.messaging.capture_headers/development
-    description: "A comma-separated list of header names to capture as span attributes."
+  common.db.sqlcommenter.enabled:
+    name: otel.instrumentation.common.db.experimental.sqlcommenter.enabled
+    declarative_name: java.common.db.sqlcommenter/development.enabled
+    description: >
+      Enables augmenting queries with a comment containing tracing information. An
+      instrumentation-specific setting takes precedence. See
+      [sqlcommenter](https://google.github.io/sqlcommenter/) for more info. WARNING: augmenting
+      queries with tracing context will make query texts unique, which may have adverse impact on
+      database performance.
+    type: boolean
+    default: false
+
+  messaging.headers.included:
+    name: otel.instrumentation.common.messaging.headers.included
+    declarative_name: java.common.messaging.headers.included
+    description: "A comma-separated list of case-sensitive message header name glob patterns to capture as span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. No headers are captured unless included or excluded patterns are configured. `*` captures all headers."
     type: list
     default: ""
+
+  messaging.headers.excluded:
+    name: otel.instrumentation.common.messaging.headers.excluded
+    declarative_name: java.common.messaging.headers.excluded
+    description: "A comma-separated list of case-sensitive message header name glob patterns to exclude from span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other headers are captured, which may expose sensitive information."
+    type: list
+    default: ""
+
+  messaging.batch-send.message-creation-spans.enabled:
+    name: otel.instrumentation.common.messaging.message-create-spans.enabled
+    declarative_name: java.common.messaging.message_create_spans.enabled
+    description: "Provides the default for whether to create a producer span for each eligible message in a batch send. An instrumentation-specific setting takes precedence."
+    type: boolean
+    default: true
+
+  common.logging.trace-id-key:
+    name: otel.instrumentation.common.logging.trace-id-key
+    declarative_name: java.common.logging.trace_id_key
+    description: "Specifies the key name used to store the trace ID in the logging context."
+    type: string
+    default: trace_id
+
+  common.capture-user-name:
+    name: otel.instrumentation.common.capture-user-name
+    declarative_name: java.common.capture_user_name
+    description: "Capture the authenticated user name as `user.name`."
+    type: boolean
+    default: false
+
+  common.capture-user-roles:
+    name: otel.instrumentation.common.capture-user-roles
+    declarative_name: java.common.capture_user_roles
+    description: "Capture the authenticated user's roles as `user.roles`."
+    type: boolean
+    default: false
+
+  common.logging.span-id-key:
+    name: otel.instrumentation.common.logging.span-id-key
+    declarative_name: java.common.logging.span_id_key
+    description: "Specifies the key name used to store the span ID in the logging context."
+    type: string
+    default: span_id
+
+  common.logging.trace-flags-key:
+    name: otel.instrumentation.common.logging.trace-flags-key
+    declarative_name: java.common.logging.trace_flags_key
+    description: "Specifies the key name used to store the trace flags in the logging context."
+    type: string
+    default: trace_flags
+
+# Global configurations are read by the agent or the instrumentation API itself, on behalf of every
+# instrumentation rather than any particular one, so no module's metadata.yaml declares them and
+# modules must not `ref` them. A setting that is read on behalf of specific instrumentations (even by
+# a shared helper) belongs in `configurations` above, referenced by each of those modules.
+#
+# An entry without a `default` falls back to another setting when unset. Such entries, and deprecated
+# ones, are left out of docs/declarative-configuration-example.yaml, because merely setting them there
+# would change behavior.
+global_configurations:
+  semconv-stability.opt-in:
+    name: otel.semconv-stability.opt-in
+    declarative_name: general.stability_opt_in_list
+    description: "A comma-separated list of stable semantic convention groups to opt into."
+    type: list
+    declarative_type: string
+    default: ""
+
+  semconv-exception.signal.preview:
+    name: otel.semconv.exception.signal.preview
+    declarative_name: general.semconv_exception.signal.preview
+    description: "Preview of emitting exceptions as log records instead of span events. `logs` emits log records only and `logs/dup` emits both log records and span events. When unset, exceptions are recorded as span events."
+    type: string
+
+  span-suppression-strategy:
+    name: otel.instrumentation.common.span-suppression-strategy
+    declarative_name: java.common.span_suppression_strategy
+    description: "Strategy for suppressing nested instrumentation spans: `semconv` suppresses a span nested in a span of the same semantic convention type, `span-kind` suppresses a span nested in a span of the same span kind, and `none` disables suppression."
+    type: string
+    default: semconv
+
+  semconv-stability.opt-in.deprecated-declarative-name:
+    declarative_name: general.semconv_stability.opt_in
+    description: "Deprecated: use `general.stability_opt_in_list` instead. It is ignored when `general.stability_opt_in_list` is configured."
+    type: list
+    default: ""
+    deprecated: true
+    replaced_by: general.stability_opt_in_list

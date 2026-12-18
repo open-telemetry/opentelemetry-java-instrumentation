@@ -1,5 +1,8 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {
@@ -39,41 +42,54 @@ dependencies {
   testLibrary("com.lmax:disruptor:3.4.2")
 }
 
-tasks.withType<Test>().configureEach {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
-}
+testing.suites {
+  executions("test") {
+    configureEach {
+      // TODO run tests both with and without experimental log attributes
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-marker-attribute=true")
 
-tasks {
-  val testAsync = register<Test>("testAsync") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-DLog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector")
-  }
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+    configureDefault {
+      jvmArgs(
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
+        "-Dotel.instrumentation.common.logging.structured-attributes.included=key1,key2,order-*,user-?",
+        "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
+      )
+    }
+    register("Async") {
+      jvmArgs(
+        "-DLog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector",
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
+        "-Dotel.instrumentation.common.logging.structured-attributes.included=key1,key2,order-*,user-?",
+        "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
+      )
+    }
+    register("MdcAttributeExclusionsOnly") {
+      filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
-  val testV3Preview = register<Test>("testV3Preview") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.instrumentation.common.v3-preview=true")
-  }
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")
+      systemProperty("test.mdcExclusionsOnly", "true")
+    }
+    register("StructuredAttributesExcludeOnly") {
+      filter.includeTestsMatching("*Log4jMapMessageSelectorTest")
 
-  check {
-    dependsOn(testAsync, testV3Preview)
-  }
+      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret")
+      systemProperty("testMapMessageConfiguration", "exclude-only")
+    }
+    register("StructuredAttributesExcludedAll") {
+      filter.includeTestsMatching("*Log4jMapMessageSelectorTest")
 
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
+      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*")
+      systemProperty("testMapMessageConfiguration", "none")
     }
   }
-}
-
-tasks.withType<Test>().configureEach {
-  // TODO run tests both with and without experimental log attributes
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-map-message-attributes=true")
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-mdc-attributes=*")
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-marker-attribute=true")
 }
 
 configurations {

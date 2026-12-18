@@ -1,11 +1,11 @@
 plugins {
   id("otel.sdk-extension")
+  id("otel.osgi-conventions")
 }
 
 val mrJarVersions = listOf(9, 11)
 
 dependencies {
-  compileOnly("io.opentelemetry:opentelemetry-api-incubator")
   implementation("io.opentelemetry:opentelemetry-sdk-common")
   implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi")
   compileOnly("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
@@ -14,6 +14,8 @@ dependencies {
   annotationProcessor("com.google.auto.service:auto-service")
   compileOnly("com.google.auto.service:auto-service-annotations")
   testCompileOnly("com.google.auto.service:auto-service-annotations")
+  testImplementation("io.github.netmikey.logunit:logunit-jul")
+  testImplementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
   testImplementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")
 }
 
@@ -70,15 +72,13 @@ tasks {
   }
 }
 
-testing {
-  suites {
-    // Security Manager tests involve setup that can poison the environment for other tests
-    register<JvmTestSuite>("testSecurityManager") {
-      dependencies {
-        implementation(project(":instrumentation:resources:library"))
-        implementation("io.opentelemetry:opentelemetry-sdk-common")
-        implementation("io.opentelemetry.semconv:opentelemetry-semconv-incubating")
-      }
+testing.suites {
+  // Security Manager tests involve setup that can poison the environment for other tests
+  register<JvmTestSuite>("testSecurityManager") {
+    dependencies {
+      implementation(project(":instrumentation:resources:library"))
+      implementation("io.opentelemetry:opentelemetry-sdk-common")
+      implementation("io.opentelemetry.semconv:opentelemetry-semconv-incubating")
     }
   }
 }
@@ -89,6 +89,7 @@ tasks {
     // use the final jar instead of directories with built classes to test the mrjar functionality
     classpath = project.files(jar) + classpath
     systemProperty("testSecret", "test")
+    systemProperty("testMultilineSecret", "test\nleaked")
     systemProperty("testPassword", "test")
     systemProperty("testNotRedacted", "test")
   }

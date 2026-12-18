@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-testing")
 }
@@ -19,8 +21,15 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-tasks {
-  test {
-    jvmArgs("-Dotel.instrumentation.servlet.experimental.capture-request-parameters=test-parameter")
+testing.suites {
+  executions("test") {
+    configureEach {
+      // exercises an exclude-only selector, which captures every parameter that it does not exclude
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.excluded=ignored-*")
+    }
+
+    register("Experimental") {
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
+    }
   }
 }

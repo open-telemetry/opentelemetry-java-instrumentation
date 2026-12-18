@@ -25,7 +25,7 @@ For Maven add the following to your `pom.xml`:
   </dependency>
 
    <!-- OpenTelemetry exporter -->
-   <!-- replace this default exporter with your OpenTelemetry exporter (ex. otlp/zipkin/..) -->
+   <!-- replace this default exporter with your OpenTelemetry exporter (e.g. OTLP) -->
    <dependency>
     <groupId>io.opentelemetry</groupId>
     <artifactId>opentelemetry-exporter-logging</artifactId>
@@ -51,7 +51,7 @@ For Gradle add the following to your dependencies:
 implementation("io.opentelemetry.instrumentation:opentelemetry-spring-webmvc-6.0:OPENTELEMETRY_VERSION")
 
 // OpenTelemetry exporter
-// replace this default exporter with your OpenTelemetry exporter (ex. otlp/zipkin/..)
+// replace this default exporter with your OpenTelemetry exporter (e.g. OTLP)
 implementation("io.opentelemetry:opentelemetry-exporter-logging:OPENTELEMETRY_VERSION")
 
 // required to instrument Spring WebMVC
@@ -68,7 +68,9 @@ by the Spring servlet container.
 
 ##### Usage in Spring Boot
 
-Spring Boot allows servlet `Filter`s to be registered as beans:
+If you are not using the OpenTelemetry Spring Boot starter, register the filter and MVC configurer
+as beans. The filter creates the server span. The MVC configurer records the matched route,
+including functional routes.
 
 ```java
 import io.opentelemetry.api.OpenTelemetry;
@@ -76,6 +78,7 @@ import io.opentelemetry.instrumentation.spring.webmvc.v6_0.SpringWebMvcTelemetry
 import jakarta.servlet.Filter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class SpringWebMvcTelemetryConfiguration {
@@ -83,6 +86,11 @@ public class SpringWebMvcTelemetryConfiguration {
    @Bean
    public Filter telemetryFilter(OpenTelemetry openTelemetry) {
       return SpringWebMvcTelemetry.create(openTelemetry).createServletFilter();
+   }
+
+   @Bean
+   public WebMvcConfigurer telemetryRouteConfigurer() {
+      return SpringWebMvcTelemetry.createWebMvcConfigurer();
    }
 }
 ```

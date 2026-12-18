@@ -5,9 +5,13 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static java.util.Collections.emptyList;
+
 import io.opentelemetry.context.propagation.TextMapPropagator;
+import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.Timer;
 import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
+import java.util.Collection;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.core.SdkRequest;
 import software.amazon.awssdk.core.SdkResponse;
@@ -19,7 +23,7 @@ import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 final class SqsAccess {
   private SqsAccess() {}
 
-  private static final boolean enabled = PluginImplUtil.isImplPresent("SqsImpl");
+  private static final boolean ENABLED = PluginImplUtil.isImplPresent("SqsImpl");
 
   @NoMuzzle
   static boolean afterReceiveMessageExecution(
@@ -27,7 +31,7 @@ final class SqsAccess {
       ExecutionAttributes executionAttributes,
       TracingExecutionInterceptor config,
       Timer timer) {
-    return enabled
+    return ENABLED
         && SqsImpl.afterReceiveMessageExecution(context, executionAttributes, config, timer);
   }
 
@@ -42,34 +46,71 @@ final class SqsAccess {
       io.opentelemetry.context.Context otelContext,
       boolean useXrayPropagator,
       TextMapPropagator messagingPropagator) {
-    return enabled
+    return ENABLED
         ? SqsImpl.modifyRequest(request, otelContext, useXrayPropagator, messagingPropagator)
+        : null;
+  }
+
+  @Nullable
+  @NoMuzzle
+  static SdkRequest prepareBatchRequest(
+      SdkRequest request,
+      ExecutionAttributes executionAttributes,
+      io.opentelemetry.context.Context parentContext,
+      Instrumenter<SqsCreateRequest, Void> producerCreateInstrumenter,
+      boolean useXrayPropagator,
+      TextMapPropagator messagingPropagator,
+      boolean messageCreateSpansEnabled) {
+    return ENABLED
+        ? SqsImpl.prepareBatchRequest(
+            request,
+            executionAttributes,
+            parentContext,
+            producerCreateInstrumenter,
+            useXrayPropagator,
+            messagingPropagator,
+            messageCreateSpansEnabled)
         : null;
   }
 
   @NoMuzzle
   static boolean isSqsProducerRequest(SdkRequest request) {
-    return enabled && SqsImpl.isSqsProducerRequest(request);
+    return ENABLED && SqsImpl.isSqsProducerRequest(request);
+  }
+
+  @NoMuzzle
+  static boolean isBatchRequest(SdkRequest request) {
+    return ENABLED && SqsImpl.isBatchRequest(request);
+  }
+
+  @NoMuzzle
+  static boolean isSqsDeleteRequest(SdkRequest request) {
+    return ENABLED && SqsImpl.isSqsDeleteRequest(request);
   }
 
   @NoMuzzle
   static String getQueueUrl(SdkRequest request) {
-    return enabled ? SqsImpl.getQueueUrl(request) : null;
+    return ENABLED ? SqsImpl.getQueueUrl(request) : null;
   }
 
   @NoMuzzle
   @Nullable
   static Long getBatchMessageCount(SdkRequest request) {
-    return enabled ? SqsImpl.getBatchMessageCount(request) : null;
+    return ENABLED ? SqsImpl.getBatchMessageCount(request) : null;
   }
 
   @NoMuzzle
   static String getMessageAttribute(SdkRequest request, String name) {
-    return enabled ? SqsImpl.getMessageAttribute(request, name) : null;
+    return ENABLED ? SqsImpl.getMessageAttribute(request, name) : null;
+  }
+
+  @NoMuzzle
+  static Collection<String> getMessageAttributeNames(SdkRequest request) {
+    return ENABLED ? SqsImpl.getMessageAttributeNames(request) : emptyList();
   }
 
   @NoMuzzle
   static String getMessageId(SdkResponse response) {
-    return enabled ? SqsImpl.getMessageId(response) : null;
+    return ENABLED ? SqsImpl.getMessageId(response) : null;
   }
 }

@@ -27,7 +27,7 @@ gradle.sharedServices.registerIfAbsent("dockerBuildService", DockerBuildService:
 val extraTag = findProperty("extraTag")
   ?: java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd.HHmmSS").format(java.time.LocalDateTime.now())
 
-val latestJava = "25" // renovate(java-version)
+val latestJava = "27" // renovate(java-version)
 
 // Each line under appserver describes one matrix of (version x vm x jdk), dockerfile key overrides
 // Dockerfile name, args key passes raw arguments to docker build
@@ -36,26 +36,26 @@ val targets = mapOf(
     ImageTarget(
       listOf("9.4.58"),
       listOf("hotspot", "openj9"),
-      listOf("8", "11", "17", "21", latestJava),
+      listOf("8", "11", "17", "21", "25", latestJava),
       mapOf("sourceVersion" to "9.4.58.v20250814")
     ),
     ImageTarget(
       listOf("10.0.26"),
       listOf("hotspot", "openj9"),
-      listOf("11", "17", "21", latestJava),
+      listOf("11", "17", "21", "25", latestJava),
       mapOf("sourceVersion" to "10.0.26")
     ),
     ImageTarget(
       listOf("11.0.26"),
       listOf("hotspot", "openj9"),
-      listOf("11", "17", "21", latestJava),
+      listOf("11", "17", "21", "25", latestJava),
       mapOf("sourceVersion" to "11.0.26"),
       "servlet-5.0"
     ),
     ImageTarget(
       listOf("12.0.28"),
       listOf("hotspot", "openj9"),
-      listOf("17", "21", latestJava),
+      listOf("17", "21", "25", latestJava),
       mapOf("sourceVersion" to "12.0.28"),
       "servlet-5.0"
     ),
@@ -109,33 +109,35 @@ val targets = mapOf(
       listOf("openj9"),
       listOf("11", "17", "21"),
       war = "servlet-5.0"
-    )
+    ),
+    ImageTarget(
+      listOf("payara/server-full:7.2026.9@sha256:0fc31d7985e4bc6951581df2014a0c609ee93fa09cd03e51dd27a3f2d6f62c9d"),
+      listOf("hotspot", "openj9"),
+      listOf("25"),
+      war = "servlet-5.0"
+    ),
   ),
   "tomcat" to listOf(
     ImageTarget(
       listOf("7.0.109"),
       listOf("hotspot", "openj9"),
-      listOf("8"),
-      mapOf("majorVersion" to "7")
+      listOf("8")
     ),
     ImageTarget(
       listOf("8.5.98"),
       listOf("hotspot", "openj9"),
-      listOf("8", "11", "17", "21", latestJava),
-      mapOf("majorVersion" to "8")
+      listOf("8", "11", "17", "21", "25", latestJava)
     ),
     ImageTarget(
       listOf("9.0.111"),
       listOf("hotspot", "openj9"),
-      listOf("8", "11", "17", "21", latestJava),
-      mapOf("majorVersion" to "9")
+      listOf("8", "11", "17", "21", "25", latestJava)
     ),
     ImageTarget(
       listOf("10.1.48"),
       listOf("hotspot", "openj9"),
-      listOf("11", "17", "21", latestJava),
-      mapOf("majorVersion" to "10"),
-      "servlet-5.0"
+      listOf("11", "17", "21", "25", latestJava),
+      war = "servlet-5.0"
     ),
   ),
   "tomee" to listOf(
@@ -147,12 +149,12 @@ val targets = mapOf(
     ImageTarget(
       listOf("8.0.16"),
       listOf("hotspot", "openj9"),
-      listOf("8", "11", "17", "21", latestJava)
+      listOf("8", "11", "17", "21", "25", latestJava)
     ),
     ImageTarget(
       listOf("9.1.3"),
       listOf("hotspot", "openj9"),
-      listOf("11", "17", "21", latestJava),
+      listOf("11", "17", "21", "25", latestJava),
       war = "servlet-5.0"
     ),
   ),
@@ -182,6 +184,12 @@ val targets = mapOf(
       listOf("28.0.1.Final", "29.0.1.Final", "30.0.1.Final"),
       listOf("hotspot", "openj9"),
       listOf("11", "17", "21"),
+      war = "servlet-5.0"
+    ),
+    ImageTarget(
+      listOf("41.0.1.Final"),
+      listOf("hotspot", "openj9"),
+      listOf("25"),
       war = "servlet-5.0"
     ),
   ),
@@ -251,7 +259,8 @@ fun configureImage(
   jdk: String,
   warProject: String,
   args: Map<String, String>,
-  isWindows: Boolean
+  isWindows: Boolean,
+  downloadTask: TaskProvider<Exec>?
 ): String {
   val versionParts = fullVersion.split("@")
   val imageNameWithTag = versionParts[0]
@@ -285,6 +294,9 @@ fun configureImage(
     from(warTask.get().archiveFile) {
       rename { "app.war" }
     }
+    if (downloadTask != null) {
+      from(downloadTask)
+    }
   }
 
   val repo = System.getenv("GITHUB_REPOSITORY") ?: "open-telemetry/opentelemetry-java-instrumentation"
@@ -300,20 +312,22 @@ fun configureImage(
       "openjdk:$jdk"
     } else if (isWindows) {
       when (jdk) {
-        "8" -> "eclipse-temurin:8u472-b08-jdk-windowsservercore-ltsc2022@sha256:2f2dc58147a9877ecde8644961b1e3c0f26f838af038ec8b8fc04dfbea61a4d0"
-        "11" -> "eclipse-temurin:11.0.31_11-jdk-windowsservercore-ltsc2022@sha256:8d11d0f8df46ee943b365e819d941946c7c630da996f0056f3986ee56fba1007"
-        "17" -> "eclipse-temurin:17.0.19_10-jdk-windowsservercore-ltsc2022@sha256:9e32024d96928c6301cb63c79138ce6e7f90e90265172190a47dbba20487cb18"
-        "21" -> "eclipse-temurin:21.0.11_10-jdk-windowsservercore-ltsc2022@sha256:66c7f7a70501ba18858830fd81b19a6668420251a5b7c3fa8d95125a448b8d27"
-        "25" -> "eclipse-temurin:25.0.3_9-jdk-windowsservercore-ltsc2022@sha256:d044c297bcd5f4a9293b3c287888953cc08871b8bfc26937917ef90d123e4227"
+        "8" -> "eclipse-temurin:8u514-b01-jdk-windowsservercore-ltsc2022@sha256:3ee1ea006bda78a37eeeec9af9271a7560f5dcdbf1302ad6d842147db1dd19e9"
+        "11" -> "eclipse-temurin:11.0.33.1_1-jdk-windowsservercore-ltsc2022@sha256:cc71c4945650a1e6870bace2ffe0eb1aea0321015dc251f8920c87036728c447"
+        "17" -> "eclipse-temurin:17.0.21.1_2-jdk-windowsservercore-ltsc2022@sha256:7f1143cea1d298fd59df1ae151707940de9264f854e1345d2e64bdeebc0d95d6"
+        "21" -> "eclipse-temurin:21.0.13.1_2-jdk-windowsservercore-ltsc2022@sha256:84750d04a9118b3a05c47619a58c5d5b6a95ad14da58db68f613dd7d83609046"
+        "25" -> "eclipse-temurin:25.0.5.1_2-jdk-windowsservercore-ltsc2022@sha256:a0b682135928ba46d70021d37cb57ba78eba8d118e9183b994a30dc4cab559a1"
+        "27" -> "eclipse-temurin:27.0.1.1_4-jdk-windowsservercore-ltsc2022@sha256:da74b8440ae533d0e1c6603b2676bb07d4eed2b5eef01c538c37d3e804f56c49"
         else -> throw GradleException("Unexpected jdk version for Windows: $jdk")
       }
     } else {
       when (jdk) {
-        "8" -> "eclipse-temurin:8u472-b08-jdk@sha256:0b793df1b9217f3d25c5f820d47e85a20b0a78b0ccd0ab6deb9051502493c855"
-        "11" -> "eclipse-temurin:11.0.31_11-jdk@sha256:4d14042fcb8451c643170f8d7f556b817a7aa65800c582ad9190dbc60d424886"
-        "17" -> "eclipse-temurin:17.0.19_10-jdk@sha256:abb3826b404269a005829b63e2e7bd48a7be32115ab7ba9fa0d8cba834360eef"
-        "21" -> "eclipse-temurin:21.0.11_10-jdk@sha256:efd34b940f2d5a621605c8531c2afb7759c936b6c2ef637a69aa3bf3e1e789d1"
-        "25" -> "eclipse-temurin:25.0.3_9-jdk@sha256:12e44624adee6808a36d962717e1656e0afeeeff5a100f9cb00e0136513558f0"
+        "8" -> "eclipse-temurin:8u514-b01-jdk@sha256:40b8d68dd99282f58915876835551df5747893d4e4c9c371f2ba1872807057c3"
+        "11" -> "eclipse-temurin:11.0.33.1_1-jdk@sha256:7d9b49dcae38de171707f27f76c64ff96e0052f8a3b13f19a9b65b1e03a77237"
+        "17" -> "eclipse-temurin:17.0.21.1_2-jdk@sha256:0a05b81b23c4695bbf6bfcd057feb642db27709891e77b97eedfd564800b4ffe"
+        "21" -> "eclipse-temurin:21.0.13.1_2-jdk@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0"
+        "25" -> "eclipse-temurin:25.0.5.1_2-jdk@sha256:eb239215d8ac266fa3bee3a79b24274dcfb53ce7e762d24d2147685435b1aaec"
+        "27" -> "eclipse-temurin:27.0.1.1_4-jdk@sha256:efb718e704212897cae823d91ac5cc9ce4597419c39449299faee2eadbc8294a"
         else -> throw GradleException("Unexpected jdk version for Linux: $jdk")
       }
     }
@@ -323,11 +337,12 @@ fun configureImage(
       throw GradleException("Unexpected vm: $vm")
     } else {
       when (jdk) {
-        "8" -> "ibm-semeru-runtimes:open-8u472-b08-jdk@sha256:779c0c1133ebac0d599012c5a908e67adaa993352072eac21d7ced8d6a47f14d"
+        "8" -> "ibm-semeru-runtimes:open-8.0.512.0-jdk@sha256:0cd7549e937b704cd7214dbf789dae43b6cb2ae015cf4d2b2c530ff885a2d2f7"
         "11" -> "ibm-semeru-runtimes:open-11.0.29_7-jdk@sha256:00bbefbb2cf3690546338c0e4ba4cf85ec658f40de5b292e77774b55e8267d66"
-        "17" -> "ibm-semeru-runtimes:open-17-jdk@sha256:666dae46923d343f142b0e7f95ae589fc751b28eb541f7f7b2b1269dc897a043"
+        "17" -> "ibm-semeru-runtimes:open-17-jdk@sha256:8c96c1eccecd7b3338ce76a11a808546c371bda0897165f65eb569714bef046a"
         "21" -> "ibm-semeru-runtimes:open-21.0.9_10-jdk@sha256:2edabc89c49cfa2b9f0c051aced57ca6dee81c2e6b8820a1257182e779b58a48"
-        "25" -> "ibm-semeru-runtimes:open-25-jdk@sha256:0a590e3e3cc195d6374929d2cf08ab420a72c4231d37b5a72e1d6b0932a92c70"
+        "25" -> "ibm-semeru-runtimes:open-25-jdk@sha256:edd573c02983892ddb8ab0e7f0c47f146b98dca58cd9525d4a602c02695d82b7"
+        "27" -> "ibm-semeru-runtimes:open-27.0.0.0-jdk@sha256:e1d0e1846ebe213d1477a5a1c2bf07213e2dfa7dacfd2d99167400210587c176"
         else -> throw GradleException("Unexpected jdk version for openj9: $jdk")
       }
     }
@@ -391,6 +406,38 @@ fun createDockerTasks(parentTask: TaskProvider<out Task>, isWindows: Boolean): S
       val supportsWindows = entry.windows
 
       for (version in entry.version) {
+        val downloadTask = if (server == "tomcat") {
+          // Apache archive connections intermittently time out in CI, and Docker's remote ADD
+          // offers no configurable retries. Use curl's bounded retries and share each download
+          // across JDK/VM image variants to reduce requests to the archive.
+          val platformSuffix = if (isWindows) "-windows" else ""
+          val archiveSuffix = if (isWindows) "-windows-x64.zip" else ".tar.gz"
+          val archiveName = if (isWindows) "server.zip" else "server.tgz"
+          val archiveFile = layout.buildDirectory.file("downloads/tomcat-$version$platformSuffix/$archiveName")
+          val url = "https://archive.apache.org/dist/tomcat/tomcat-${version.substringBefore('.')}/v$version/bin/apache-tomcat-$version$archiveSuffix"
+          tasks.register<Exec>("downloadTomcat-$version$platformSuffix") {
+            usesService(gradle.sharedServices.registrations["dockerBuildService"].service)
+            inputs.property("url", url)
+            outputs.file(archiveFile)
+            commandLine(
+              "curl",
+              "--fail",
+              "--location",
+              "--silent",
+              "--show-error",
+              "--retry", "5",
+              "--retry-all-errors",
+              "--retry-max-time", "600",
+              "--connect-timeout", "30",
+              "--max-time", "300",
+              "--remove-on-error",
+              "--output", archiveFile.get().asFile.absolutePath,
+              url
+            )
+          }
+        } else {
+          null
+        }
         for (vm in entry.vm) {
           if (vm == "openj9" && isWindows) {
             // ibm-semeru-runtimes doesn't publish windows images
@@ -398,7 +445,7 @@ fun createDockerTasks(parentTask: TaskProvider<out Task>, isWindows: Boolean): S
           }
           for (jdk in entry.jdk) {
             if (supportsWindows || !isWindows) {
-              resultImages.add(configureImage(parentTask, server, dockerfile, version, vm, jdk, warProject, extraArgs, isWindows))
+              resultImages.add(configureImage(parentTask, server, dockerfile, version, vm, jdk, warProject, extraArgs, isWindows, downloadTask))
             }
           }
         }

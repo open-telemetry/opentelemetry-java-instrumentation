@@ -5,25 +5,24 @@
 
 package io.opentelemetry.instrumentation.api.incubator.config.internal;
 
+import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.unmodifiableSet;
+
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.log.LoggingContextConstants;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Logger;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
 public final class CommonConfig {
-  private static final Logger logger = Logger.getLogger(CommonConfig.class.getName());
-  private static final Set<String> warnedDeprecatedProperties = ConcurrentHashMap.newKeySet();
-
   private final List<String> clientRequestHeaders;
   private final List<String> clientResponseHeaders;
   private final List<String> serverRequestHeaders;
@@ -36,34 +35,34 @@ public final class CommonConfig {
   private final String loggingTraceIdKey;
   private final String loggingSpanIdKey;
   private final String loggingTraceFlagsKey;
-  private final boolean v3Preview;
 
   public CommonConfig(OpenTelemetry openTelemetry) {
     DeclarativeConfigProperties generalConfig =
         DeclarativeConfigUtil.getGeneralInstrumentationConfig(openTelemetry);
+    DeclarativeConfigProperties httpConfig = generalConfig.get("http");
+    DeclarativeConfigProperties clientConfig = httpConfig.get("client");
+    DeclarativeConfigProperties serverConfig = httpConfig.get("server");
     DeclarativeConfigProperties commonConfig =
         DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "common");
 
     clientRequestHeaders =
-        generalConfig
-            .get("http")
-            .get("client")
-            .getScalarList("request_captured_headers", String.class, new ArrayList<>());
+        unmodifiableList(
+            new ArrayList<>(
+                clientConfig.getScalarList("request_captured_headers", String.class, emptyList())));
     clientResponseHeaders =
-        generalConfig
-            .get("http")
-            .get("client")
-            .getScalarList("response_captured_headers", String.class, new ArrayList<>());
+        unmodifiableList(
+            new ArrayList<>(
+                clientConfig.getScalarList(
+                    "response_captured_headers", String.class, emptyList())));
     serverRequestHeaders =
-        generalConfig
-            .get("http")
-            .get("server")
-            .getScalarList("request_captured_headers", String.class, new ArrayList<>());
+        unmodifiableList(
+            new ArrayList<>(
+                serverConfig.getScalarList("request_captured_headers", String.class, emptyList())));
     serverResponseHeaders =
-        generalConfig
-            .get("http")
-            .get("server")
-            .getScalarList("response_captured_headers", String.class, new ArrayList<>());
+        unmodifiableList(
+            new ArrayList<>(
+                serverConfig.getScalarList(
+                    "response_captured_headers", String.class, emptyList())));
     knownHttpRequestMethods =
         new HashSet<>(
             commonConfig
@@ -80,10 +79,10 @@ public final class CommonConfig {
         generalConfig
             .get("sanitization")
             .get("url")
-            .getScalarList("sensitive_query_parameters/development", String.class);
+            .getScalarList("sensitive_query_parameters", String.class);
     sensitiveQueryParameters =
         sensitiveQueryParameterList != null
-            ? new HashSet<>(sensitiveQueryParameterList)
+            ? unmodifiableSet(new HashSet<>(sensitiveQueryParameterList))
             : HttpConstants.SENSITIVE_QUERY_PARAMETERS;
 
     emitExperimentalHttpServerTelemetry =
@@ -91,66 +90,12 @@ public final class CommonConfig {
             .get("http")
             .get("server")
             .getBoolean("emit_experimental_telemetry/development", false);
-    v3Preview = commonConfig.getBoolean("v3_preview", false);
-    userConfig = new UserConfig(commonConfig, v3Preview);
+    userConfig = new UserConfig(commonConfig);
     DeclarativeConfigProperties logging = commonConfig.get("logging");
-    loggingTraceIdKey =
-        getConfig(
-            logging,
-            v3Preview,
-            "trace_id_key",
-            "trace_id",
-            "otel.instrumentation.common.logging.trace-id-key",
-            "otel.instrumentation.common.logging.trace-id",
-            LoggingContextConstants.TRACE_ID);
-    loggingSpanIdKey =
-        getConfig(
-            logging,
-            v3Preview,
-            "span_id_key",
-            "span_id",
-            "otel.instrumentation.common.logging.span-id-key",
-            "otel.instrumentation.common.logging.span-id",
-            LoggingContextConstants.SPAN_ID);
+    loggingTraceIdKey = logging.getString("trace_id_key", LoggingContextConstants.TRACE_ID);
+    loggingSpanIdKey = logging.getString("span_id_key", LoggingContextConstants.SPAN_ID);
     loggingTraceFlagsKey =
-        getConfig(
-            logging,
-            v3Preview,
-            "trace_flags_key",
-            "trace_flags",
-            "otel.instrumentation.common.logging.trace-flags-key",
-            "otel.instrumentation.common.logging.trace-flags",
-            LoggingContextConstants.TRACE_FLAGS);
-  }
-
-  private static String getConfig(
-      DeclarativeConfigProperties config,
-      boolean v3Preview,
-      String newDeclarativeKey,
-      String oldDeclarativeKey,
-      String newProperty,
-      String oldProperty,
-      String defaultValue) {
-    String value = config.getString(newDeclarativeKey);
-    if (value != null) {
-      return value;
-    }
-    if (!v3Preview) {
-      value = config.getString(oldDeclarativeKey);
-      if (value != null) {
-        if (warnedDeprecatedProperties.add(oldProperty)) {
-          logger.warning(
-              "The "
-                  + oldProperty
-                  + " setting and the equivalent declarative configuration property"
-                  + " are deprecated and will be removed in 3.0. Use "
-                  + newProperty
-                  + " or equivalent declarative configuration instead.");
-        }
-        return value;
-      }
-    }
-    return defaultValue;
+        logging.getString("trace_flags_key", LoggingContextConstants.TRACE_FLAGS);
   }
 
   public List<String> getClientRequestHeaders() {
@@ -199,9 +144,5 @@ public final class CommonConfig {
 
   public String getTraceFlagsKey() {
     return loggingTraceFlagsKey;
-  }
-
-  public boolean isV3Preview() {
-    return v3Preview;
   }
 }

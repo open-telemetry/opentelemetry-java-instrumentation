@@ -1,5 +1,6 @@
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {
@@ -17,10 +18,4 @@ dependencies {
 
 otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
-}
-
-tasks {
-  test {
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
 }

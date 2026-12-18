@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -17,16 +19,56 @@ dependencies {
 }
 
 configurations.configureEach {
-  if (name.endsWith("testRuntimeClasspath", true) || name.endsWith("testCompileClasspath", true)) {
+  if (name == "testRuntimeClasspath" || name == "testCompileClasspath") {
     resolutionStrategy {
       force("io.opentelemetry:opentelemetry-api:1.56.0")
       force("io.opentelemetry:opentelemetry-api-incubator:1.56.0-alpha")
     }
   }
+  if (name == "incubatorTestRuntimeClasspath" || name == "incubatorTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
+  }
+  if (name == "stableConfigTestRuntimeClasspath" || name == "stableConfigTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      force("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
+    }
+  }
 }
 
-tasks.test {
-  jvmArgs(
-    "-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml"
-  )
+testing.suites {
+  register<JvmTestSuite>("incubatorTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
+  }
+
+  register<JvmTestSuite>("stableConfigTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
+    }
+  }
+
+  executions("test") {
+    configureDefault {
+      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
+    }
+  }
+  executions("incubatorTest") {
+    configureEach {
+      jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
+    }
+  }
+  executions("stableConfigTest") {
+    configureEach {
+      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
+    }
+  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

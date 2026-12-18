@@ -5,20 +5,18 @@
 
 package io.opentelemetry.javaagent.instrumentation.clickhouse.clientv2.v0_8;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStable;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_NAME;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SYSTEM;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.CLICKHOUSE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -87,9 +85,8 @@ class ClickHouseClientV2Test {
             .join();
     response.close();
 
-    // wait for CREATE operation and clear
+    // wait for CREATE operation
     testing.waitForTraces(1);
-    testing.clearData();
   }
 
   @Test
@@ -106,28 +103,20 @@ class ClickHouseClientV2Test {
     QueryResponse response = client.query("select * from " + TABLE_NAME).join();
     response.close();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_STATEMENT), "select * from " + TABLE_NAME),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("select test_table")
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, host),
+                    equalTo(NETWORK_PEER_PORT, (long) port),
+                    equalTo(DB_QUERY_TEXT, "select * from " + TABLE_NAME),
+                    equalTo(DB_QUERY_SUMMARY, "select test_table"))));
 
     assertDurationMetric(
         testing,
@@ -135,6 +124,8 @@ class ClickHouseClientV2Test {
         DB_SYSTEM_NAME,
         DB_QUERY_SUMMARY,
         DB_NAMESPACE,
+        NETWORK_PEER_ADDRESS,
+        NETWORK_PEER_PORT,
         SERVER_ADDRESS,
         SERVER_PORT);
   }
@@ -152,50 +143,35 @@ class ClickHouseClientV2Test {
           response.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "insert test_table"
-                                : "INSERT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                "insert into " + TABLE_NAME + " values(?)(?)(?)"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "insert test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "INSERT")),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_STATEMENT), "select * from " + TABLE_NAME),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("insert test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "insert into " + TABLE_NAME + " values(?)(?)(?)"),
+                        equalTo(DB_QUERY_SUMMARY, "insert test_table")),
+            span ->
+                span.hasName("select test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "select * from " + TABLE_NAME),
+                        equalTo(DB_QUERY_SUMMARY, "select test_table"))));
   }
 
   @Test
@@ -211,66 +187,73 @@ class ClickHouseClientV2Test {
           response.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_STATEMENT), "select * from " + TABLE_NAME),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("select test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "select * from " + TABLE_NAME),
+                        equalTo(DB_QUERY_SUMMARY, "select test_table"))));
   }
 
   @Test
   void testQueryThrowsServerException() {
     Throwable thrown =
-        catchThrowable(
-            () -> {
-              QueryResponse response = client.query("select * from non_existent_table").get();
-              response.close();
-            });
+        catchThrowable(() -> {
+          QueryResponse response = client.query("select * from non_existent_table").get();
+          response.close();
+        });
 
     assertThat(thrown).isInstanceOf(ServerException.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select non_existent_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasStatus(StatusData.error())
-                        .hasException(thrown)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_STATEMENT), "select * from non_existent_table"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select non_existent_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"),
-                            equalTo(ERROR_TYPE, emitStableDatabaseSemconv() ? "60" : null))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("select non_existent_table")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasException(thrown)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, host),
+                    equalTo(NETWORK_PEER_PORT, (long) port),
+                    equalTo(DB_QUERY_TEXT, "select * from non_existent_table"),
+                    equalTo(DB_QUERY_SUMMARY, "select non_existent_table"),
+                    equalTo(ERROR_TYPE, "60"),
+                    equalTo(DB_RESPONSE_STATUS_CODE, "60"))));
+
+    assertDurationMetric(
+        testing,
+        "io.opentelemetry.clickhouse-client-v2-0.8",
+        DB_SYSTEM_NAME,
+        DB_QUERY_SUMMARY,
+        DB_NAMESPACE,
+        DB_RESPONSE_STATUS_CODE,
+        ERROR_TYPE,
+        NETWORK_PEER_ADDRESS,
+        NETWORK_PEER_PORT,
+        SERVER_ADDRESS,
+        SERVER_PORT);
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.clickhouse-client-v2-0.8",
+        metric ->
+            metric
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasAttribute(DB_RESPONSE_STATUS_CODE, "60")
+                        .hasAttribute(ERROR_TYPE, "60")));
   }
 
   @Test
@@ -284,31 +267,22 @@ class ClickHouseClientV2Test {
           }
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                "select * from " + TABLE_NAME + " limit ?"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("select test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "select * from " + TABLE_NAME + " limit ?"),
+                        equalTo(DB_QUERY_SUMMARY, "select test_table"))));
   }
 
   @Test
@@ -320,31 +294,22 @@ class ClickHouseClientV2Test {
           assertThat(records).isEmpty();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                "select * from " + TABLE_NAME + " limit ?"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("select test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "select * from " + TABLE_NAME + " limit ?"),
+                        equalTo(DB_QUERY_SUMMARY, "select test_table"))));
   }
 
   @Test
@@ -362,52 +327,35 @@ class ClickHouseClientV2Test {
           }
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "insert test_table"
-                                : "INSERT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                "insert into " + TABLE_NAME + " values(?)"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "insert test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "INSERT")),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                "select * from " + TABLE_NAME + " limit ?"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("insert test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "insert into " + TABLE_NAME + " values(?)"),
+                        equalTo(DB_QUERY_SUMMARY, "insert test_table")),
+            span ->
+                span.hasName("select test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(DB_QUERY_TEXT, "select * from " + TABLE_NAME + " limit ?"),
+                        equalTo(DB_QUERY_SUMMARY, "select test_table"))));
   }
 
   @Test
@@ -428,30 +376,23 @@ class ClickHouseClientV2Test {
           response.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? "select test_table"
-                                : "SELECT " + DATABASE_NAME)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), CLICKHOUSE),
-                            equalTo(maybeStable(DB_NAME), DATABASE_NAME),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                "select * from " + TABLE_NAME + " where value={param_s: String}"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test_table" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("select test_table")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, (long) port),
+                        equalTo(
+                            DB_QUERY_TEXT,
+                            "select * from " + TABLE_NAME + " where value={param_s: String}"),
+                        equalTo(DB_QUERY_SUMMARY, "select test_table"))));
   }
 }

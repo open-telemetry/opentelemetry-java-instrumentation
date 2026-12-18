@@ -10,12 +10,12 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.logging.Level.WARNING;
 
 import io.opentelemetry.instrumentation.jmx.internal.ExperimentalJmxMetricHandler;
+import io.opentelemetry.instrumentation.jmx.internal.handler.HandlerRegistry;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -35,13 +35,12 @@ class BeanFinder {
   private final MetricRegistrar registrar;
   private final MetricConfiguration conf;
   private final ScheduledExecutorService exec =
-      Executors.newSingleThreadScheduledExecutor(
-          runnable -> {
-            Thread result = new Thread(runnable, "jmx_bean_finder");
-            result.setDaemon(true);
-            result.setContextClassLoader(null);
-            return result;
-          });
+      Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread result = new Thread(runnable, "jmx_bean_finder");
+        result.setDaemon(true);
+        result.setContextClassLoader(null);
+        return result;
+      });
   private final long discoveryDelay;
   private final long maxDelay;
   private long delay = 1000; // number of milliseconds until first attempt to discover MBeans
@@ -49,7 +48,7 @@ class BeanFinder {
   BeanFinder(
       MetricConfiguration conf,
       MetricRegistrar registrar,
-      Map<String, ExperimentalJmxMetricHandler> handlers,
+      HandlerRegistry handlerRegistry,
       long discoveryDelay) {
     this.conf = conf;
     this.registrar = registrar;
@@ -59,7 +58,7 @@ class BeanFinder {
     for (MetricDef metricDef : conf.getMetricDefs()) {
       for (MetricHandlerHolder holder : metricDef.getHandlers()) {
         String handlerName = holder.getHandlerName();
-        ExperimentalJmxMetricHandler handler = handlers.get(handlerName);
+        ExperimentalJmxMetricHandler handler = handlerRegistry.getHandler(handlerName);
         if (handler != null) {
           holder.setHandler(handler);
         } else {
@@ -185,7 +184,13 @@ class BeanFinder {
       }
       if (!validObjectNames.isEmpty()) {
         // Ready to collect metric values
-        registrar.enrollExtractor(connection, validObjectNames, extractor, attributeInfo);
+        registrar.enrollExtractor(
+            connection,
+            validObjectNames,
+            extractor,
+            attributeInfo,
+            conf.isUnstable(metricDef),
+            conf.getSchemaUrl(metricDef));
       }
     }
   }
@@ -193,7 +198,12 @@ class BeanFinder {
   private void resolveHandlers(
       Set<ObjectName> objectNames, MBeanServerConnection connection, MetricDef metricDef) {
     for (MetricHandlerHolder holder : metricDef.getHandlers()) {
-      registrar.enrollHandler(connection, objectNames, holder);
+      registrar.enrollHandler(
+          connection,
+          objectNames,
+          holder,
+          conf.isUnstable(metricDef),
+          conf.getSchemaUrl(metricDef));
     }
   }
 

@@ -23,12 +23,11 @@ dependencies {
 
   implementation(project(":instrumentation:netty:netty-common:library"))
 
-  compileOnly("io.netty:netty:3.8.0.Final")
+  library("io.netty:netty:3.8.0.Final")
 
   testInstrumentation(project(":instrumentation:netty:netty-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
 
-  testLibrary("io.netty:netty:3.8.0.Final")
   testLibrary("com.ning:async-http-client:1.8.0")
 
   latestDepTestLibrary("io.netty:netty:3.+") // see netty-4.0 module
@@ -47,22 +46,5 @@ if (!otelProps.testLatestDeps) {
         }
       }
     }
-  }
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.semconv-stability.opt-in=service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=service.peer")
-  }
-
-  check {
-    dependsOn(testStableSemconv)
   }
 }

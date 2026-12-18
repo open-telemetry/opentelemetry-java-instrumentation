@@ -7,8 +7,10 @@ package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import io.opentelemetry.context.Context;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
@@ -21,6 +23,7 @@ public final class SqsMessageImpl implements SqsMessage {
 
   private final Message message;
   @Nullable private final TracingExecutionInterceptor config;
+  private final AtomicBoolean deliveryClaimed = new AtomicBoolean();
 
   private SqsMessageImpl(Message message) {
     this.message = message;
@@ -54,6 +57,11 @@ public final class SqsMessageImpl implements SqsMessage {
   }
 
   @Override
+  public boolean claimDelivery() {
+    return deliveryClaimed.compareAndSet(false, true);
+  }
+
+  @Override
   public Map<String, MessageAttributeValue> messageAttributes() {
     return message.messageAttributes();
   }
@@ -67,6 +75,12 @@ public final class SqsMessageImpl implements SqsMessage {
   public String getMessageAttribute(String name) {
     MessageAttributeValue value = message.messageAttributes().get(name);
     return value != null ? value.stringValue() : null;
+  }
+
+  @Override
+  public Collection<String> getMessageAttributeNames() {
+    // the SDK message is immutable, so its attribute names can be returned directly
+    return message.messageAttributes().keySet();
   }
 
   @Override

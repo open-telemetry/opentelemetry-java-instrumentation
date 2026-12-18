@@ -8,16 +8,17 @@ package io.opentelemetry.instrumentation.awssdk.v2_2;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.context.propagation.TextMapPropagator;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.AwsSdkInstrumenterFactory;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockRuntimeImpl;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.Response;
+import io.opentelemetry.instrumentation.awssdk.v2_2.internal.SqsCreateRequest;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.SqsImpl;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.SqsProcessRequest;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.SqsReceiveRequest;
 import io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor;
 import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
-import java.util.List;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
@@ -31,12 +32,13 @@ import software.amazon.awssdk.services.sqs.SqsClient;
  * ExecutionInterceptor} returned by {@link #createExecutionInterceptor()} with an SDK client to
  * have all requests traced.
  *
- * <p>Certain services additionally require wrapping the SDK client itself:
+ * <p>Certain services additionally require instrumenting the SDK client directly:
  *
  * <ul>
- *   <li>SQSClient - {@link #wrap(SqsClient)}
- *   <li>SQSAsyncClient - {@link #wrap(SqsAsyncClient)}
- *   <li>BedrockRuntimeAsyncClient - {@link #wrapBedrockRuntimeClient(BedrockRuntimeAsyncClient)}
+ *   <li>SQSClient - {@link #instrument(SqsClient)}
+ *   <li>SQSAsyncClient - {@link #instrument(SqsAsyncClient)}
+ *   <li>BedrockRuntimeAsyncClient - {@link
+ *       #instrumentBedrockRuntimeClient(BedrockRuntimeAsyncClient)}
  * </ul>
  *
  * <pre>{@code
@@ -51,8 +53,11 @@ public class AwsSdkTelemetry {
   private final Instrumenter<ExecutionAttributes, Response> requestInstrumenter;
   private final Instrumenter<SqsReceiveRequest, Response> consumerReceiveInstrumenter;
   private final Instrumenter<SqsProcessRequest, Response> consumerProcessInstrumenter;
+  private final Instrumenter<SqsCreateRequest, Void> producerCreateInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> producerInstrumenter;
+  private final Instrumenter<ExecutionAttributes, Response> settleInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter;
+  private final Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter;
   private final Logger eventLogger;
   private final boolean captureExperimentalSpanAttributes;
@@ -60,6 +65,7 @@ public class AwsSdkTelemetry {
   private final boolean useXrayPropagator;
   private final boolean recordIndividualHttpError;
   private final boolean genAiCaptureMessageContent;
+  private final boolean messageCreateSpansEnabled;
 
   /** Returns a new {@link AwsSdkTelemetry} configured with the given {@link OpenTelemetry}. */
   public static AwsSdkTelemetry create(OpenTelemetry openTelemetry) {
@@ -75,13 +81,14 @@ public class AwsSdkTelemetry {
 
   AwsSdkTelemetry(
       OpenTelemetry openTelemetry,
-      List<String> capturedHeaders,
+      IncludeExclude headers,
       boolean captureExperimentalSpanAttributes,
       boolean useMessagingPropagator,
       boolean useXrayPropagator,
       boolean recordIndividualHttpError,
       boolean messagingReceiveInstrumentationEnabled,
-      boolean genAiCaptureMessageContent) {
+      boolean genAiCaptureMessageContent,
+      boolean messageCreateSpansEnabled) {
     this.useXrayPropagator = useXrayPropagator;
     this.messagingPropagator =
         useMessagingPropagator ? openTelemetry.getPropagators().getTextMapPropagator() : null;
@@ -90,7 +97,7 @@ public class AwsSdkTelemetry {
         new AwsSdkInstrumenterFactory(
             openTelemetry,
             messagingPropagator,
-            capturedHeaders,
+            headers,
             captureExperimentalSpanAttributes,
             messagingReceiveInstrumentationEnabled,
             useXrayPropagator);
@@ -98,13 +105,17 @@ public class AwsSdkTelemetry {
     this.requestInstrumenter = instrumenterFactory.requestInstrumenter();
     this.consumerReceiveInstrumenter = instrumenterFactory.consumerReceiveInstrumenter();
     this.consumerProcessInstrumenter = instrumenterFactory.consumerProcessInstrumenter();
+    this.producerCreateInstrumenter = instrumenterFactory.producerCreateInstrumenter();
     this.producerInstrumenter = instrumenterFactory.producerInstrumenter();
+    this.settleInstrumenter = instrumenterFactory.settleInstrumenter();
     this.dynamoDbInstrumenter = instrumenterFactory.dynamoDbInstrumenter();
+    this.rdsDataInstrumenter = instrumenterFactory.rdsDataInstrumenter();
     this.bedrockRuntimeInstrumenter = instrumenterFactory.bedrockRuntimeInstrumenter();
     this.eventLogger = instrumenterFactory.eventLogger();
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
     this.recordIndividualHttpError = recordIndividualHttpError;
     this.genAiCaptureMessageContent = genAiCaptureMessageContent;
+    this.messageCreateSpansEnabled = messageCreateSpansEnabled;
   }
 
   /**
@@ -116,40 +127,36 @@ public class AwsSdkTelemetry {
         requestInstrumenter,
         consumerReceiveInstrumenter,
         consumerProcessInstrumenter,
+        producerCreateInstrumenter,
         producerInstrumenter,
+        settleInstrumenter,
         dynamoDbInstrumenter,
+        rdsDataInstrumenter,
         bedrockRuntimeInstrumenter,
         eventLogger,
         captureExperimentalSpanAttributes,
         messagingPropagator,
         useXrayPropagator,
         recordIndividualHttpError,
-        genAiCaptureMessageContent);
+        genAiCaptureMessageContent,
+        messageCreateSpansEnabled);
   }
 
-  /**
-   * Construct a new tracing-enable {@link SqsClient} using the provided {@link SqsClient} instance.
-   */
+  /** Returns an instrumented {@link SqsClient} based on the provided client. */
   @NoMuzzle
-  public SqsClient wrap(SqsClient sqsClient) {
+  public SqsClient instrument(SqsClient sqsClient) {
     return SqsImpl.wrap(sqsClient);
   }
 
-  /**
-   * Construct a new tracing-enable {@link SqsAsyncClient} using the provided {@link SqsAsyncClient}
-   * instance.
-   */
+  /** Returns an instrumented {@link SqsAsyncClient} based on the provided client. */
   @NoMuzzle
-  public SqsAsyncClient wrap(SqsAsyncClient sqsClient) {
+  public SqsAsyncClient instrument(SqsAsyncClient sqsClient) {
     return SqsImpl.wrap(sqsClient);
   }
 
-  /**
-   * Construct a new tracing-enabled {@link BedrockRuntimeAsyncClient} using the provided {@link
-   * BedrockRuntimeAsyncClient} instance.
-   */
+  /** Returns an instrumented {@link BedrockRuntimeAsyncClient} based on the provided client. */
   @NoMuzzle
-  public BedrockRuntimeAsyncClient wrapBedrockRuntimeClient(
+  public BedrockRuntimeAsyncClient instrumentBedrockRuntimeClient(
       BedrockRuntimeAsyncClient bedrockClient) {
     return BedrockRuntimeImpl.wrap(bedrockClient, eventLogger, genAiCaptureMessageContent);
   }

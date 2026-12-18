@@ -1,5 +1,9 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {
@@ -11,8 +15,6 @@ muzzle {
 dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
-
-  compileOnly(project(":javaagent-tooling"))
 
   testImplementation("com.newrelic.agent.java:newrelic-api:5.14.0")
   testImplementation("io.opentracing.contrib.dropwizard:dropwizard-opentracing:0.2.2") {
@@ -34,65 +36,57 @@ dependencies {
   testCompileOnly("org.springframework:spring-core:4.3.30.RELEASE")
 }
 
-tasks {
-  val testIncludeProperty = register<Test>("testIncludeProperty") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("ConfiguredTraceAnnotationsTest")
-    }
-    include("**/ConfiguredTraceAnnotationsTest.*")
-    jvmArgs("-Dotel.instrumentation.external-annotations.include=io.opentelemetry.javaagent.instrumentation.external.annotations.OuterClass\$InterestingMethod")
-  }
-
-  val testDeclarativeConfigInclude = register<Test>("testDeclarativeConfigInclude") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("ConfiguredTraceAnnotationsTest")
-    }
-    include("**/ConfiguredTraceAnnotationsTest.*")
-    jvmArgs(
-      "-Dotel.config.file=$projectDir/src/test/resources/declarative-config-include.yaml"
-    )
-  }
-
-  val testExcludeMethodsProperty = register<Test>("testExcludeMethodsProperty") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("TracedMethodsExclusionTest")
-    }
-    include("**/TracedMethodsExclusionTest.*")
-    jvmArgs(
-      "-Dotel.instrumentation.external-annotations.exclude-methods=io.opentelemetry.javaagent.instrumentation.external.annotations.TracedMethodsExclusionTest\$TestClass[excluded,annotatedButExcluded]"
-    )
-  }
-
-  val testDeclarativeConfigExcludeMethods = register<Test>("testDeclarativeConfigExcludeMethods") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("TracedMethodsExclusionTest")
-    }
-    include("**/TracedMethodsExclusionTest.*")
-    jvmArgs(
-      "-Dotel.config.file=$projectDir/src/test/resources/declarative-config-exclude-methods.yaml"
-    )
-  }
-
-  test {
-    filter {
-      excludeTestsMatching("ConfiguredTraceAnnotationsTest")
-      excludeTestsMatching("TracedMethodsExclusionTest")
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-extension-api"))
     }
   }
 
-  check {
-    dependsOn(testIncludeProperty, testExcludeMethodsProperty, testDeclarativeConfigInclude, testDeclarativeConfigExcludeMethods)
+  executions("test") {
+    register("IncludeProperty") {
+      filter {
+        includeTestsMatching("ConfiguredTraceAnnotationsTest")
+      }
+      include("**/ConfiguredTraceAnnotationsTest.*")
+      jvmArgs("-Dotel.instrumentation.external-annotations.include=io.opentelemetry.javaagent.instrumentation.external.annotations.OuterClass\$InterestingMethod")
+    }
+
+    register("DeclarativeConfigInclude") {
+      filter {
+        includeTestsMatching("ConfiguredTraceAnnotationsTest")
+      }
+      include("**/ConfiguredTraceAnnotationsTest.*")
+      jvmArgs(
+        "-Dotel.config.file=$projectDir/src/test/resources/declarative-config-include.yaml"
+      )
+    }
+
+    register("ExcludeMethodsProperty") {
+      filter {
+        includeTestsMatching("TracedMethodsExclusionTest")
+      }
+      include("**/TracedMethodsExclusionTest.*")
+      jvmArgs(
+        "-Dotel.instrumentation.external-annotations.exclude-methods=io.opentelemetry.javaagent.instrumentation.external.annotations.TracedMethodsExclusionTest\$TestClass[excluded,annotatedButExcluded]"
+      )
+    }
+
+    register("DeclarativeConfigExcludeMethods") {
+      filter {
+        includeTestsMatching("TracedMethodsExclusionTest")
+      }
+      include("**/TracedMethodsExclusionTest.*")
+      jvmArgs(
+        "-Dotel.config.file=$projectDir/src/test/resources/declarative-config-exclude-methods.yaml"
+      )
+    }
+
+    configureDefault {
+      filter {
+        excludeTestsMatching("ConfiguredTraceAnnotationsTest")
+        excludeTestsMatching("TracedMethodsExclusionTest")
+      }
+    }
   }
 }

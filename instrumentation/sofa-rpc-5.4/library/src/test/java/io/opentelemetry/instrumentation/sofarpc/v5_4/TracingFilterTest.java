@@ -99,13 +99,12 @@ class TracingFilterTest {
       Future<?>[] futures = new Future<?>[completionCount];
       for (int i = 0; i < completionCount; i++) {
         futures[i] =
-            executor.submit(
-                () -> {
-                  ready.countDown();
-                  start.await();
-                  filter.onAsyncResponse(consumerConfig, request, response, null);
-                  return null;
-                });
+            executor.submit(() -> {
+              ready.countDown();
+              start.await();
+              filter.onAsyncResponse(consumerConfig, request, response, null);
+              return null;
+            });
       }
 
       ready.await();
@@ -163,10 +162,9 @@ class TracingFilterTest {
           }
         };
 
-    assertThatThrownBy(
-            () ->
-                filter.invoke(
-                    new FilterInvoker(callbackThenFailureFilter, null, consumerConfig), request))
+    assertThatThrownBy(() ->
+            filter.invoke(
+                new FilterInvoker(callbackThenFailureFilter, null, consumerConfig), request))
         .isSameAs(invokeFailure);
 
     verify(instrumenter, times(1)).end(any(), any(), same(response), isNull());
@@ -276,13 +274,12 @@ class TracingFilterTest {
     when(instrumenter.start(any(), any())).thenReturn(Context.root());
     AtomicReference<WeakReference<SofaRequest>> requestReference = new AtomicReference<>();
     Thread requestThread =
-        new Thread(
-            () -> {
-              SofaRequest uncompletedRequest =
-                  new SofaRequest().setInvokeType(RpcConstants.INVOKER_TYPE_FUTURE);
-              filter.invoke(invoker, uncompletedRequest);
-              requestReference.set(new WeakReference<>(uncompletedRequest));
-            });
+        new Thread(() -> {
+          SofaRequest uncompletedRequest =
+              new SofaRequest().setInvokeType(RpcConstants.INVOKER_TYPE_FUTURE);
+          filter.invoke(invoker, uncompletedRequest);
+          requestReference.set(new WeakReference<>(uncompletedRequest));
+        });
     requestThread.start();
     requestThread.join();
     reset((Object) instrumenter);

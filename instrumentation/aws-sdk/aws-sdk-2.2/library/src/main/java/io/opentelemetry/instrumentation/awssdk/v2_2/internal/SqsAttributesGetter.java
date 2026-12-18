@@ -5,11 +5,11 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
+import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.core.SdkRequest;
@@ -19,7 +19,7 @@ import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 class SqsAttributesGetter implements MessagingAttributesGetter<ExecutionAttributes, Response> {
 
   // copied from MessagingIncubatingAttributes.MessagingSystemIncubatingValues
-  private static final String AWS_SQS = "aws_sqs";
+  private static final String AWS_SQS = "aws.sqs";
 
   @Override
   public String getSystem(ExecutionAttributes request) {
@@ -61,18 +61,6 @@ class SqsAttributesGetter implements MessagingAttributesGetter<ExecutionAttribut
     return null;
   }
 
-  @Nullable
-  @Override
-  public Long getMessageBodySize(ExecutionAttributes request) {
-    return null;
-  }
-
-  @Nullable
-  @Override
-  public Long getMessageEnvelopeSize(ExecutionAttributes request) {
-    return null;
-  }
-
   @Override
   @Nullable
   public String getMessageId(ExecutionAttributes request, @Nullable Response response) {
@@ -93,7 +81,7 @@ class SqsAttributesGetter implements MessagingAttributesGetter<ExecutionAttribut
   @Override
   public Long getBatchMessageCount(ExecutionAttributes request, @Nullable Response response) {
     SdkRequest sdkRequest = request.getAttribute(TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE);
-    return emitStableMessagingSemconv() ? SqsAccess.getBatchMessageCount(sdkRequest) : null;
+    return SqsAccess.getBatchMessageCount(sdkRequest);
   }
 
   @Override
@@ -101,5 +89,11 @@ class SqsAttributesGetter implements MessagingAttributesGetter<ExecutionAttribut
     SdkRequest sdkRequest = request.getAttribute(TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE);
     String value = SqsAccess.getMessageAttribute(sdkRequest, name);
     return value != null ? singletonList(value) : emptyList();
+  }
+
+  @Override
+  public Collection<String> getMessageHeaderNames(ExecutionAttributes request) {
+    SdkRequest sdkRequest = request.getAttribute(TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE);
+    return SqsAccess.getMessageAttributeNames(sdkRequest);
   }
 }

@@ -12,7 +12,6 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestContext;
-import io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -35,7 +34,7 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
-    // https://github.com/OpenLiberty/open-liberty/blob/master/dev/com.ibm.ws.webcontainer/src/com/ibm/ws/webcontainer/webapp/WebApp.java
+    // https://github.com/OpenLiberty/open-liberty/blob/gm-20.0.0.1/dev/com.ibm.ws.webcontainer/src/com/ibm/ws/webcontainer/webapp/WebApp.java
     transformer.applyAdviceToMethod(
         named("handleRequest")
             .and(takesArgument(0, named("javax.servlet.ServletRequest")))
@@ -111,7 +110,7 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
         return;
       }
 
-      Context parentContext = Java8BytecodeBridge.currentContext();
+      Context parentContext = Context.current();
       ServletRequestContext<HttpServletRequest> requestContext = requestInfo.getRequestContext();
 
       if (!helper().shouldStart(parentContext, requestContext)) {
@@ -119,14 +118,14 @@ class LibertyWebAppInstrumentation implements TypeInstrumentation {
       }
 
       Context context = helper().start(parentContext, requestContext);
-      Scope scope = context.makeCurrent();
-
       requestInfo.setContext(context);
-      requestInfo.setScope(scope);
 
       // Must be set here since Liberty RequestProcessors can use startAsync outside of servlet
       // scope.
       helper().setAsyncListenerResponse(context, requestInfo.getResponse());
+
+      Scope scope = context.makeCurrent();
+      requestInfo.setScope(scope);
 
       HttpServerResponseCustomizerHolder.getCustomizer()
           .customize(

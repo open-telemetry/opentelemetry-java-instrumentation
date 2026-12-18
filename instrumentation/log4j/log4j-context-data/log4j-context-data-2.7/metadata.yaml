@@ -4,30 +4,27 @@ description: >
 display_name: Log4j
 library_link: https://logging.apache.org/log4j/2.x/
 configurations:
-  - name: otel.instrumentation.log4j-context-data.add-baggage
-    declarative_name: java.log4j_context_data.add_baggage
+  - name: otel.instrumentation.log4j-context-data.baggage.included
+    declarative_name: java.log4j_context_data.baggage.included
     description: >
-      Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
-    type: boolean
-    default: false
-  - name: otel.instrumentation.common.logging.trace-id-key
-    declarative_name: java.common.logging.trace_id_key
+      Comma-separated list of case-sensitive glob patterns for baggage keys to add.
+      Patterns match keys before the "baggage." prefix is added.
+      "*" matches any number of characters and "?" matches one character. No keys are added
+      if both lists are empty. Use "*" to include all keys.
+    type: list
+    default: ''
+  - name: otel.instrumentation.log4j-context-data.baggage.excluded
+    declarative_name: java.log4j_context_data.baggage.excluded
     description: >
-      Specifies the key name used to store the trace ID in the logging context.
-    type: string
-    default: trace_id
-  - name: otel.instrumentation.common.logging.span-id-key
-    declarative_name: java.common.logging.span_id_key
-    description: >
-      Specifies the key name used to store the span ID in the logging context.
-    type: string
-    default: span_id
-  - name: otel.instrumentation.common.logging.trace-flags-key
-    declarative_name: java.common.logging.trace_flags_key
-    description: >
-      Specifies the key name used to store the trace flags in the logging context.
-    type: string
-    default: trace_flags
+      Comma-separated list of case-sensitive glob patterns for baggage keys not to add. Patterns
+      match keys before the "baggage." prefix is added. "*" matches any number of characters
+      and "?" matches one character. Excluded patterns take precedence over included patterns.
+      If only excluded patterns are configured, all other baggage entries are added.
+    type: list
+    default: ''
+  - ref: common.logging.trace-id-key
+  - ref: common.logging.span-id-key
+  - ref: common.logging.trace-flags-key
   - name: otel.instrumentation.common.mdc.resource-attributes
     declarative_name: java.common.mdc.resource_attributes
     description: >

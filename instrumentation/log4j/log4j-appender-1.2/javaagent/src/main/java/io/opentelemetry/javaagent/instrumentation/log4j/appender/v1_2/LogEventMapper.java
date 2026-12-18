@@ -5,27 +5,24 @@
 
 package io.opentelemetry.javaagent.instrumentation.log4j.appender.v1_2;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldCodeSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableCodeSemconv;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FILE_PATH;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_LINE_NUMBER;
 import static io.opentelemetry.semconv.OtelAttributes.OTEL_EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_ID;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_NAME;
-import static java.util.Collections.emptyList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Hashtable;
-import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import org.apache.log4j.Category;
@@ -38,47 +35,29 @@ public class LogEventMapper {
   private static final Cache<String, AttributeKey<String>> mdcAttributeKeys = Cache.bounded(100);
 
   public static final LogEventMapper INSTANCE = new LogEventMapper();
-
-  private static final AttributeKey<String> CODE_FILEPATH = AttributeKey.stringKey("code.filepath");
-  private static final AttributeKey<String> CODE_FUNCTION = AttributeKey.stringKey("code.function");
-  private static final AttributeKey<Long> CODE_LINENO = AttributeKey.longKey("code.lineno");
-  private static final AttributeKey<String> CODE_NAMESPACE =
-      AttributeKey.stringKey("code.namespace");
   // copied from org.apache.log4j.Level because it was only introduced in 1.2.12
   private static final int TRACE_INT = 5000;
 
-  private static final boolean captureExperimentalAttributes =
+  private static final boolean CAPTURE_EXPERIMENTAL_ATTRIBUTES =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("experimental_log_attributes/development", false);
 
-  private final List<AttributeKey<String>> captureMdcAttributeKeys;
-
-  // cached as an optimization
-  private final boolean captureAllMdcAttributes;
+  private final IncludeExclude mdcAttributes;
 
   private final boolean captureCodeAttributes =
       DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
           .getBoolean("capture_code_attributes/development", false);
 
   private LogEventMapper() {
-    List<String> captureMdcAttributes =
-        DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender")
-            .getScalarList("capture_mdc_attributes/development", String.class, emptyList());
-    this.captureAllMdcAttributes =
-        captureMdcAttributes.size() == 1 && captureMdcAttributes.get(0).equals("*");
-    if (captureAllMdcAttributes) {
-      this.captureMdcAttributeKeys = emptyList();
-    } else {
-      List<AttributeKey<String>> keys = new ArrayList<>(captureMdcAttributes.size());
-      for (String key : captureMdcAttributes) {
-        if (!OTEL_EVENT_NAME.getKey().equals(key)) {
-          keys.add(getMdcAttributeKey(key));
-        }
-      }
-      this.captureMdcAttributeKeys = keys;
-    }
+    mdcAttributes =
+        SelectorConfig.resolveSelector(
+            DeclarativeConfigUtil.getInstrumentationConfig(
+                GlobalOpenTelemetry.get(), "log4j_appender"),
+            "log4j-appender",
+            "mdc-attributes");
   }
 
+  @SuppressWarnings("deprecation") // using deprecated semconv
   public void capture(
       String fqcn,
       Category logger,
@@ -114,7 +93,7 @@ public class LogEventMapper {
 
     captureMdcAttributes(builder);
 
-    if (captureExperimentalAttributes) {
+    if (CAPTURE_EXPERIMENTAL_ATTRIBUTES) {
       Thread currentThread = Thread.currentThread();
       builder.setAttribute(THREAD_NAME, currentThread.getName());
       builder.setAttribute(THREAD_ID, currentThread.getId());
@@ -123,23 +102,10 @@ public class LogEventMapper {
     if (captureCodeAttributes) {
       LocationInfo locationInfo = new LocationInfo(new Throwable(), fqcn);
       String fileName = locationInfo.getFileName();
-      if (fileName != null) {
-        if (emitStableCodeSemconv()) {
-          builder.setAttribute(CODE_FILE_PATH, fileName);
-        }
-        if (emitOldCodeSemconv()) {
-          builder.setAttribute(CODE_FILEPATH, fileName);
-        }
-      }
+      builder.setAttribute(CODE_FILE_PATH, fileName);
 
-      if (emitStableCodeSemconv()) {
-        builder.setAttribute(
-            CODE_FUNCTION_NAME, locationInfo.getClassName() + "." + locationInfo.getMethodName());
-      }
-      if (emitOldCodeSemconv()) {
-        builder.setAttribute(CODE_NAMESPACE, locationInfo.getClassName());
-        builder.setAttribute(CODE_FUNCTION, locationInfo.getMethodName());
-      }
+      builder.setAttribute(
+          CODE_FUNCTION_NAME, locationInfo.getClassName() + "." + locationInfo.getMethodName());
 
       String lineNumber = locationInfo.getLineNumber();
       int codeLineNo = -1;
@@ -151,12 +117,7 @@ public class LogEventMapper {
         }
       }
       if (codeLineNo >= 0) {
-        if (emitStableCodeSemconv()) {
-          builder.setAttribute(CODE_LINE_NUMBER, (long) codeLineNo);
-        }
-        if (emitOldCodeSemconv()) {
-          builder.setAttribute(CODE_LINENO, (long) codeLineNo);
-        }
+        builder.setAttribute(CODE_LINE_NUMBER, (long) codeLineNo);
       }
     }
 
@@ -179,23 +140,17 @@ public class LogEventMapper {
       builder.setEventName((String) otelEventName);
     }
 
-    if (captureAllMdcAttributes) {
-      for (Map.Entry<?, ?> entry : context.entrySet()) {
-        String key = String.valueOf(entry.getKey());
-        if (!OTEL_EVENT_NAME.getKey().equals(key)) {
-          Object value = entry.getValue();
-          if (value != null) {
-            builder.setAttribute(getMdcAttributeKey(key), value.toString());
-          }
-        }
-      }
+    if (mdcAttributes.isEmpty()) {
       return;
     }
 
-    for (AttributeKey<String> attributeKey : captureMdcAttributeKeys) {
-      Object value = context.get(attributeKey.getKey());
-      if (value != null) {
-        builder.setAttribute(attributeKey, value.toString());
+    for (Map.Entry<?, ?> entry : context.entrySet()) {
+      String key = String.valueOf(entry.getKey());
+      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.matches(key)) {
+        Object value = entry.getValue();
+        if (value != null) {
+          builder.setAttribute(getMdcAttributeKey(key), value.toString());
+        }
       }
     }
   }

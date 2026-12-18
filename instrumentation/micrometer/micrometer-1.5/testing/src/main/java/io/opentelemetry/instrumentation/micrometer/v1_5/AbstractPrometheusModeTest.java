@@ -7,9 +7,9 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
-import static io.opentelemetry.instrumentation.micrometer.v1_5.MaxGaugeAssertions.assertMaxGauge;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -19,7 +19,10 @@ import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.FunctionTimer;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.LongTaskTimer;
+import io.micrometer.core.instrument.Measurement;
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Statistic;
 import io.micrometer.core.instrument.Timer;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.time.Duration;
@@ -54,15 +57,13 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusCounter")
                     .hasDescription("This is a test counter")
                     .hasUnit("")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.isMonotonic()
-                                .hasPointsSatisfying(
-                                    point ->
-                                        point
-                                            .hasValue(12)
-                                            .hasAttributesSatisfyingExactly(
-                                                equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleSumSatisfying(sum ->
+                        sum.isMonotonic()
+                            .hasPointsSatisfying(point ->
+                                point
+                                    .hasValue(12)
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(stringKey("tag"), "value")))));
   }
 
   @Test
@@ -88,31 +89,11 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusSummary.items")
                     .hasDescription("This is a test summary")
                     .hasUnit("items")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(54)
-                                        .hasCount(2)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
-    assertMaxGauge(
-        testing(),
-        "testPrometheusSummary.items.max",
-        metric ->
-            metric
-                .hasName("testPrometheusSummary.items.max")
-                .hasDescription("This is a test summary")
-                .hasUnit("items")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(42)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(54)
+                            .hasCount(2)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
   }
 
   @Test
@@ -140,15 +121,13 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusFunctionTimer.seconds.count")
                     .hasDescription("This is a test function timer")
                     .hasUnit("{invocation}")
-                    .hasLongSumSatisfying(
-                        sum ->
-                            sum.isMonotonic()
-                                .hasPointsSatisfying(
-                                    point ->
-                                        point
-                                            .hasValue(1)
-                                            .hasAttributesSatisfyingExactly(
-                                                equalTo(stringKey("tag"), "value")))));
+                    .hasLongSumSatisfying(sum ->
+                        sum.isMonotonic()
+                            .hasPointsSatisfying(point ->
+                                point
+                                    .hasValue(1)
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(stringKey("tag"), "value")))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
@@ -157,14 +136,10 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusFunctionTimer.seconds.sum")
                     .hasDescription("This is a test function timer")
                     .hasUnit("s")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(42)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleSumPointsSatisfying(point ->
+                        point
+                            .hasValue(42)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
   }
 
   @Test
@@ -185,14 +160,10 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusGauge.items")
                     .hasDescription("This is a test gauge")
                     .hasUnit("items")
-                    .hasDoubleGaugeSatisfying(
-                        gauge ->
-                            gauge.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(42)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleGaugePointsSatisfying(point ->
+                        point
+                            .hasValue(42)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
   }
 
   @Test
@@ -216,15 +187,13 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusLongTaskTimer.seconds.active")
                     .hasDescription("This is a test long task timer")
                     .hasUnit("{tasks}")
-                    .hasLongSumSatisfying(
-                        sum ->
-                            sum.isNotMonotonic()
-                                .hasPointsSatisfying(
-                                    point ->
-                                        point
-                                            .hasValue(1)
-                                            .hasAttributesSatisfyingExactly(
-                                                equalTo(stringKey("tag"), "value")))));
+                    .hasLongSumSatisfying(sum ->
+                        sum.isNotMonotonic()
+                            .hasPointsSatisfying(point ->
+                                point
+                                    .hasValue(1)
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(stringKey("tag"), "value")))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
@@ -233,18 +202,14 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusLongTaskTimer.seconds.duration")
                     .hasDescription("This is a test long task timer")
                     .hasUnit("s")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.isNotMonotonic()
-                                .hasPointsSatisfying(
-                                    point ->
-                                        point
-                                            .hasAttributesSatisfyingExactly(
-                                                equalTo(stringKey("tag"), "value"))
-                                            .satisfies(
-                                                pointData ->
-                                                    assertThat(pointData.getValue())
-                                                        .isPositive()))));
+                    .hasDoubleSumSatisfying(sum ->
+                        sum.isNotMonotonic()
+                            .hasPointsSatisfying(point ->
+                                point
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(stringKey("tag"), "value"))
+                                    .satisfies(pointData ->
+                                        assertThat(pointData.getValue()).isPositive()))));
 
     // when
     MILLISECONDS.sleep(100);
@@ -257,28 +222,49 @@ public abstract class AbstractPrometheusModeTest {
             metric ->
                 metric
                     .hasName("testPrometheusLongTaskTimer.seconds.active")
-                    .hasLongSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasLongSumPointsSatisfying(point ->
+                        point
+                            .hasValue(0)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("testPrometheusLongTaskTimer.seconds.duration")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleSumPointsSatisfying(point ->
+                        point
+                            .hasValue(0)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
+  }
+
+  @Test
+  void testMeter() {
+    // given
+    Measurement measurement = new Measurement(() -> 12.0, Statistic.COUNT);
+    // when
+    Meter.builder("testPrometheusMeter", Meter.Type.COUNTER, singletonList(measurement))
+        .description("This is a test meter")
+        .baseUnit("bytes")
+        .tag("tag", "value")
+        .register(Metrics.globalRegistry);
+
+    // then
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("testPrometheusMeter.bytes.count")
+                    .hasDescription("This is a test meter")
+                    .hasUnit("bytes")
+                    .hasDoubleSumSatisfying(sum ->
+                        sum.isMonotonic()
+                            .hasPointsSatisfying(point ->
+                                point
+                                    .hasValue(12)
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(stringKey("tag"), "value")))));
   }
 
   @Test
@@ -304,31 +290,50 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusTimer.seconds")
                     .hasDescription("This is a test timer")
                     .hasUnit("s")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(16.789)
-                                        .hasCount(3)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
-    assertMaxGauge(
-        testing(),
-        "testPrometheusTimer.seconds.max",
-        metric ->
-            metric
-                .hasName("testPrometheusTimer.seconds.max")
-                .hasDescription("This is a test timer")
-                .hasUnit("s")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(10.789)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(16.789)
+                            .hasCount(3)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
+  }
+
+  @Test
+  void testSameNameDifferentTypeKeepsOwnDescription() {
+    // given a counter and a timer that share a Micrometer name, but that the prometheus naming
+    // convention maps onto two different OpenTelemetry instrument names
+    Counter counter =
+        Counter.builder("testPrometheusSharedName")
+            .description("This is a test counter")
+            .tags("type", "counter")
+            .baseUnit("")
+            .register(Metrics.globalRegistry);
+    Timer timer =
+        Timer.builder("testPrometheusSharedName")
+            .description("This is a test timer")
+            .tags("type", "timer")
+            .register(Metrics.globalRegistry);
+
+    // when
+    counter.increment(12);
+    timer.record(1, SECONDS);
+
+    // then each instrument keeps its own description
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("testPrometheusSharedName")
+                    .hasDescription("This is a test counter")
+                    .hasDoubleSumSatisfying(sum -> sum.isMonotonic()));
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("testPrometheusSharedName.seconds")
+                    .hasDescription("This is a test timer")
+                    .hasHistogramSatisfying(histogram -> {}));
   }
 
   @Test
@@ -353,22 +358,15 @@ public abstract class AbstractPrometheusModeTest {
                     .hasName("testPrometheusTimerBoundary.seconds")
                     .hasDescription("This is a test timer")
                     .hasUnit("s")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(0.1)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value"))
-                                        .satisfies(
-                                            pointData -> {
-                                              assertThat(pointData.getBoundaries()).hasSize(1);
-                                              assertThat(
-                                                      Double.toString(
-                                                          pointData.getBoundaries().get(0)))
-                                                  .isEqualTo("0.3");
-                                            }))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(0.1)
+                            .hasCount(1)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))
+                            .satisfies(pointData -> {
+                              assertThat(pointData.getBoundaries()).hasSize(1);
+                              assertThat(Double.toString(pointData.getBoundaries().get(0)))
+                                  .isEqualTo("0.3");
+                            })));
   }
 }

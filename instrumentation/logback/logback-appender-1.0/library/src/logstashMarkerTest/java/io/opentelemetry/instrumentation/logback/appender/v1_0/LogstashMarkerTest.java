@@ -19,7 +19,10 @@ import static java.util.Arrays.asList;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.util.HashMap;
 import java.util.Map;
+import net.logstash.logback.marker.MapEntriesAppendingMarker;
 import net.logstash.logback.marker.Markers;
+import net.logstash.logback.marker.ObjectAppendingMarker;
+import net.logstash.logback.marker.RawJsonAppendingMarker;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -52,15 +55,14 @@ class LogstashMarkerTest {
         .addMarker(Markers.appendEntries(entries))
         .log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("log message 1")
-                .hasEventName("MyEventName")
-                .hasAttributesSatisfyingExactly(
-                    equalTo(stringKey("field1"), "value1"),
-                    equalTo(longKey("field2"), 2L),
-                    equalTo(stringKey("field3"), "value3")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("log message 1")
+            .hasEventName("MyEventName")
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("field1"), "value1"),
+                equalTo(longKey("field2"), 2L),
+                equalTo(stringKey("field3"), "value3")));
   }
 
   @Test
@@ -88,25 +90,24 @@ class LogstashMarkerTest {
         .addMarker(Markers.appendEntries(entries))
         .log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("log message 1")
-                .hasAttributesSatisfyingExactly(
-                    equalTo(longKey("field1"), 1L),
-                    equalTo(doubleKey("field2"), 2.0),
-                    equalTo(stringKey("field3"), "text-1"),
-                    equalTo(booleanKey("field4"), true),
-                    equalTo(longArrayKey("field5"), asList(1L, 2L, 3L)),
-                    equalTo(doubleArrayKey("field6"), asList(1.0, 2.0, 3.0)),
-                    equalTo(stringArrayKey("field7"), asList("text-2", "text-3", "text-4")),
-                    equalTo(booleanArrayKey("field8"), asList(true, false, true)),
-                    equalTo(stringArrayKey("field9"), asList("1", "2.0", "true", "text")),
-                    equalTo(stringKey("field10"), "raw value"),
-                    equalTo(stringArrayKey("field11"), asList("1", "2", "3")),
-                    equalTo(longKey("map1"), 1L),
-                    equalTo(doubleKey("map2"), 2.0),
-                    equalTo(stringKey("map3"), "text-5")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("log message 1")
+            .hasAttributesSatisfyingExactly(
+                equalTo(longKey("field1"), 1L),
+                equalTo(doubleKey("field2"), 2.0),
+                equalTo(stringKey("field3"), "text-1"),
+                equalTo(booleanKey("field4"), true),
+                equalTo(longArrayKey("field5"), asList(1L, 2L, 3L)),
+                equalTo(doubleArrayKey("field6"), asList(1.0, 2.0, 3.0)),
+                equalTo(stringArrayKey("field7"), asList("text-2", "text-3", "text-4")),
+                equalTo(booleanArrayKey("field8"), asList(true, false, true)),
+                equalTo(stringArrayKey("field9"), asList("1", "2.0", "true", "text")),
+                equalTo(stringKey("field10"), "raw value"),
+                equalTo(stringArrayKey("field11"), asList("1", "2", "3")),
+                equalTo(longKey("map1"), 1L),
+                equalTo(doubleKey("map2"), 2.0),
+                equalTo(stringKey("map3"), "text-5")));
   }
 
   @Test
@@ -137,11 +138,58 @@ class LogstashMarkerTest {
 
     logger.atInfo().setMessage("log message 1").addMarker(Markers.appendEntries(entries)).log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasBody("log message 1")
-                .hasEventName("MyEventName")
-                .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("log message 1")
+            .hasEventName("MyEventName")
+            .hasAttributesSatisfyingExactly(equalTo(stringKey("key1"), "val1")));
+  }
+
+  @Test
+  void logstashMarkerSubclasses() {
+    Map<String, Object> entries = new HashMap<>();
+    entries.put("map1", 1);
+    entries.put("map2", "text");
+
+    logger
+        .atInfo()
+        .setMessage("log message 1")
+        .addMarker(new CustomObjectAppendingMarker("field1", "value1"))
+        .addMarker(new CustomRawJsonAppendingMarker("field2", "{\"k\":\"v\"}"))
+        .addMarker(new CustomMapEntriesAppendingMarker(entries))
+        .log();
+
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasBody("log message 1")
+            .hasAttributesSatisfyingExactly(
+                equalTo(stringKey("field1"), "value1"),
+                equalTo(stringKey("field2"), "{\"k\":\"v\"}"),
+                equalTo(longKey("map1"), 1L),
+                equalTo(stringKey("map2"), "text")));
+  }
+
+  private static final class CustomObjectAppendingMarker extends ObjectAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomObjectAppendingMarker(String fieldName, Object object) {
+      super(fieldName, object);
+    }
+  }
+
+  private static final class CustomRawJsonAppendingMarker extends RawJsonAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomRawJsonAppendingMarker(String fieldName, String rawJson) {
+      super(fieldName, rawJson);
+    }
+  }
+
+  private static final class CustomMapEntriesAppendingMarker extends MapEntriesAppendingMarker {
+    private static final long serialVersionUID = 1L;
+
+    CustomMapEntriesAppendingMarker(Map<?, ?> map) {
+      super(map);
+    }
   }
 }

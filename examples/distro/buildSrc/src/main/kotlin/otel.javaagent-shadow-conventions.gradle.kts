@@ -55,6 +55,10 @@ tasks {
     filesMatching("META-INF/services/**") {
       duplicatesStrategy = DuplicatesStrategy.INCLUDE
     }
+    // avoid warning about duplicate kotlin module files being silently dropped
+    filesMatching("META-INF/*.kotlin_module") {
+      duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
     exclude("**/module-info.class")
     relocatePackages(this)
 
@@ -96,6 +100,10 @@ tasks {
     filesMatching("inst/META-INF/services/**") {
       duplicatesStrategy = DuplicatesStrategy.INCLUDE
     }
+    // avoid warning about duplicate kotlin module files being silently dropped
+    filesMatching("inst/META-INF/*.kotlin_module") {
+      duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
 
     exclude("**/module-info.class")
     relocatePackages(this)
@@ -107,7 +115,7 @@ tasks {
       attributes["Can-Redefine-Classes"] = "true"
       attributes["Can-Retransform-Classes"] = "true"
       attributes["Implementation-Vendor"] = "Demo"
-      attributes["Implementation-Version"] = "demo-${project.version}-otel-$opentelemetryJavaagentVersion"
+      attributes["Implementation-Version"] = "demo-${project.version}-otel-$OPENTELEMETRY_JAVAAGENT_VERSION"
     }
   }
 

@@ -5,15 +5,15 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v4_0;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStable;
-import static io.opentelemetry.instrumentation.testing.junit.service.SemconvServiceStabilityUtil.maybeStablePeerService;
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
@@ -21,18 +21,15 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_NAME;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SQL_TABLE;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SYSTEM;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_USER;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.POSTGRESQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.counting;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -41,11 +38,14 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.pgclient.PgConnectOptions;
 import io.vertx.pgclient.PgException;
 import io.vertx.sqlclient.Pool;
 import io.vertx.sqlclient.PoolOptions;
+import io.vertx.sqlclient.PreparedQuery;
+import io.vertx.sqlclient.PreparedStatement;
 import io.vertx.sqlclient.Tuple;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -57,6 +57,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,8 @@ class VertxSqlClientTest {
   private static final String USER_DB = "SA";
   private static final String PW_DB = "password123";
   private static final String DB = "tempdb";
+  private static final String BATCH_INSERT_QUERY =
+      "insert into batch_test values ($1, $2 + 1) returning *";
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -116,10 +119,9 @@ class VertxSqlClientTest {
     cleanup.deferAfterAll(pool::close);
     pool.query("create table test(id int primary key, name varchar(255))")
         .execute()
-        .compose(
-            r ->
-                // insert some test data
-                pool.query("insert into test values (1, 'Hello'), (2, 'World')").execute())
+        .compose(r ->
+            // insert some test data
+            pool.query("insert into test values (1, 'Hello'), (2, 'World')").execute())
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
@@ -134,47 +136,32 @@ class VertxSqlClientTest {
         "parent",
         () ->
             pool.query("select * from test")
-                .execute(
-                    rowSetAsyncResult -> {
-                      if (rowSetAsyncResult.succeeded()) {
-                        future.complete(rowSetAsyncResult.result());
-                      } else {
-                        future.completeExceptionally(rowSetAsyncResult.cause());
-                      }
-                    }));
+                .execute(rowSetAsyncResult -> {
+                  if (rowSetAsyncResult.succeeded()) {
+                    future.complete(rowSetAsyncResult.result());
+                  } else {
+                    future.completeExceptionally(rowSetAsyncResult.cause());
+                  }
+                }));
     result.get(30, SECONDS);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "select test" : "SELECT tempdb.test")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                maybeStable(DB_SYSTEM),
-                                emitStableDatabaseSemconv() ? POSTGRESQL : null),
-                            equalTo(maybeStable(DB_NAME), DB),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : USER_DB),
-                            equalTo(maybeStable(DB_STATEMENT), "select * from test"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "test"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port)),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+            span ->
+                span.hasName("select test")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, "select * from test"),
+                        equalTo(DB_QUERY_SUMMARY, "select test"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port)),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -187,66 +174,57 @@ class VertxSqlClientTest {
         "parent",
         () ->
             pool.query("invalid")
-                .execute(
-                    rowSetAsyncResult -> {
-                      if (rowSetAsyncResult.succeeded()) {
-                        result.complete(rowSetAsyncResult.result());
-                      } else {
-                        result.completeExceptionally(rowSetAsyncResult.cause());
-                      }
-                    }));
+                .execute(rowSetAsyncResult -> {
+                  if (rowSetAsyncResult.succeeded()) {
+                    result.complete(rowSetAsyncResult.result());
+                  } else {
+                    result.completeExceptionally(rowSetAsyncResult.cause());
+                  }
+                }));
 
     assertThat(latch.await(30, SECONDS)).isTrue();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
-                span ->
-                    span.hasName("tempdb")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("exception")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(EXCEPTION_TYPE, PgException.class.getName()),
-                                        satisfies(
-                                            EXCEPTION_MESSAGE,
-                                            val -> val.contains("syntax error at or near")),
-                                        satisfies(
-                                            EXCEPTION_STACKTRACE,
-                                            val -> val.isInstanceOf(String.class))))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                maybeStable(DB_SYSTEM),
-                                emitStableDatabaseSemconv() ? POSTGRESQL : null),
-                            equalTo(maybeStable(DB_NAME), DB),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : USER_DB),
-                            equalTo(maybeStable(DB_STATEMENT), "invalid"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(ERROR_TYPE, emitStableDatabaseSemconv() ? "42601" : null)),
-                span ->
-                    span.hasName("callback")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+            span ->
+                span.hasName("tempdb")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasEventsSatisfyingExactly(event ->
+                        event
+                            .hasName("exception")
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(EXCEPTION_TYPE, PgException.class.getName()),
+                                satisfies(
+                                    EXCEPTION_MESSAGE,
+                                    val -> val.contains("syntax error at or near")),
+                                satisfies(
+                                    EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, "invalid"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(ERROR_TYPE, "42601"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "42601")),
+            span ->
+                span.hasName("callback").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   @Test
   void testPreparedSelect() throws Exception {
+    String query = "select * from test where id = $1 and name = 'Hello'";
     testing
-        .runWithSpan(
-            "parent",
-            () -> pool.preparedQuery("select * from test where id = $1").execute(Tuple.of(1)))
+        .runWithSpan("parent", () -> pool.preparedQuery(query).execute(Tuple.of(1)))
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
 
-    assertPreparedSelect();
+    assertPreparedSelect(query);
 
     assertDurationMetric(
         testing,
@@ -259,133 +237,218 @@ class VertxSqlClientTest {
   }
 
   private static void assertPreparedSelect() {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "select test" : "SELECT tempdb.test")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                maybeStable(DB_SYSTEM),
-                                emitStableDatabaseSemconv() ? POSTGRESQL : null),
-                            equalTo(maybeStable(DB_NAME), DB),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : USER_DB),
-                            equalTo(maybeStable(DB_STATEMENT), "select * from test where id = $1"),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? "select test" : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "SELECT"),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "test"),
-                            equalTo(maybeStablePeerService(), "test-peer-service"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port))));
+    String query = "select * from test where id = $1";
+    assertPreparedSelect(query);
   }
 
-  @ParameterizedTest
-  @MethodSource("batchScenarios")
-  void testBatch(BatchScenario scenario) throws Exception {
-    // recreate a fresh batch_test table for each scenario so that batch row ids can be reused
-    // without worrying about collisions from previous scenarios
-    recreateBatchTestTable();
-    testing.waitForTraces(2);
-    testing.clearData();
+  private static void assertPreparedSelect(String query) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+            span ->
+                span.hasName("select test")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, query),
+                        equalTo(DB_QUERY_SUMMARY, "select test"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port))));
+  }
 
-    // an empty batch is rejected before sending, so its execution fails; non-empty batches succeed
+  @Test
+  void testExplicitPreparedSelect() throws Exception {
+    String query = "select * from test where id = $1 and name = 'Hello'";
+    testing
+        .runWithSpan("parent", () -> executePreparedStatement(query, Tuple.of(1)))
+        .toCompletionStage()
+        .toCompletableFuture()
+        .get(30, SECONDS);
+
+    assertPreparedSelect(query);
+
+    assertDurationMetric(
+        testing,
+        "io.opentelemetry.vertx-sql-client-4.0",
+        DB_SYSTEM_NAME,
+        DB_NAMESPACE,
+        DB_QUERY_SUMMARY,
+        SERVER_ADDRESS,
+        SERVER_PORT);
+  }
+
+  @Test
+  void testMappedExplicitPreparedSelect() throws Exception {
+    String query = "select * from test where id = $1";
+    testing
+        .runWithSpan(
+            "parent",
+            () ->
+                executePreparedStatement(
+                    query,
+                    Tuple.of(1),
+                    statement -> statement.query().mapping(row -> row.getInteger("id"))))
+        .toCompletionStage()
+        .toCompletableFuture()
+        .get(30, SECONDS);
+
+    assertPreparedSelect();
+  }
+
+  @Test
+  void testCollectedExplicitPreparedSelect() throws Exception {
+    String query = "select * from test where id = $1";
+    testing
+        .runWithSpan(
+            "parent",
+            () ->
+                executePreparedStatement(
+                    query, Tuple.of(1), statement -> statement.query().collecting(counting())))
+        .toCompletionStage()
+        .toCompletableFuture()
+        .get(30, SECONDS);
+
+    assertPreparedSelect();
+  }
+
+  @Test
+  void testExplicitPreparedSelectFailure() throws Exception {
+    String query = "select * from test where id = $1 or $1 / $1 = 0";
     try {
       testing
-          .runWithSpan(
-              "parent",
-              () -> pool.preparedQuery(scenario.preparedQuery).executeBatch(scenario.tuples))
+          .runWithSpan("parent", () -> executePreparedStatement(query, Tuple.of(0)))
           .toCompletionStage()
           .toCompletableFuture()
           .get(30, SECONDS);
     } catch (ExecutionException ignored) {
-      // an empty batch fails to execute; the failure is recorded on the client span
+      // the failure is recorded on the client span
     }
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
-                span ->
-                    span.hasName(
-                            emitStableDatabaseSemconv()
-                                ? scenario.stableSpanName
-                                : "INSERT tempdb.batch_test")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                maybeStable(DB_SYSTEM),
-                                emitStableDatabaseSemconv() ? POSTGRESQL : null),
-                            equalTo(maybeStable(DB_NAME), DB),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : USER_DB),
-                            equalTo(maybeStable(DB_STATEMENT), scenario.preparedQuery),
-                            equalTo(
-                                DB_QUERY_SUMMARY,
-                                emitStableDatabaseSemconv() ? scenario.querySummary : null),
-                            equalTo(
-                                DB_OPERATION_BATCH_SIZE,
-                                emitStableDatabaseSemconv() ? scenario.batchSize : null),
-                            equalTo(
-                                maybeStable(DB_OPERATION),
-                                emitStableDatabaseSemconv() ? null : "INSERT"),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "batch_test"),
-                            equalTo(
-                                ERROR_TYPE,
-                                emitStableDatabaseSemconv() ? scenario.errorType : null),
-                            equalTo(maybeStablePeerService(), "test-peer-service"),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+            span ->
+                span.hasName("select test")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasEventsSatisfyingExactly(event ->
+                        event
+                            .hasName("exception")
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(EXCEPTION_TYPE, PgException.class.getName()),
+                                satisfies(
+                                    EXCEPTION_MESSAGE, val -> val.contains("division by zero")),
+                                satisfies(
+                                    EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, query),
+                        equalTo(DB_QUERY_SUMMARY, "select test"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(ERROR_TYPE, "22012"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "22012"))));
   }
 
-  private static void recreateBatchTestTable() throws Exception {
+  private static Future<?> executePreparedStatement(String query, Tuple tuple) {
+    return executePreparedStatement(query, tuple, PreparedStatement::query);
+  }
+
+  private static Future<?> executePreparedStatement(
+      String query,
+      Tuple tuple,
+      Function<PreparedStatement, PreparedQuery<?>> preparedQueryFactory) {
+    return pool.withConnection(connection ->
+        connection
+            .prepare(query)
+            .compose(statement ->
+                preparedQueryFactory
+                    .apply(statement)
+                    .execute(tuple)
+                    .compose(
+                        rows -> statement.close().map(rows),
+                        error ->
+                            statement.close().compose(ignored -> Future.failedFuture(error)))));
+  }
+
+  @ParameterizedTest
+  @MethodSource("batchScenarios")
+  void testBatch(List<Tuple> tuples, String querySummary, Long batchSize) throws Exception {
+    prepareBatchTest();
+
+    testing
+        .runWithSpan("parent", () -> pool.preparedQuery(BATCH_INSERT_QUERY).executeBatch(tuples))
+        .toCompletionStage()
+        .toCompletableFuture()
+        .get(30, SECONDS);
+
+    assertBatch(querySummary, batchSize, null);
+  }
+
+  @Test
+  void testEmptyBatchFails() throws Exception {
+    prepareBatchTest();
+
+    CompletableFuture<?> result =
+        testing
+            .runWithSpan(
+                "parent", () -> pool.preparedQuery(BATCH_INSERT_QUERY).executeBatch(emptyList()))
+            .toCompletionStage()
+            .toCompletableFuture();
+    assertThatThrownBy(() -> result.get(30, SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .cause()
+        .hasMessageContaining("0 sets of batch parameters");
+
+    assertBatch("BATCH insert batch_test", 0L, "io.vertx.core.impl.NoStackTraceThrowable");
+  }
+
+  private static void assertBatch(String querySummary, Long batchSize, String errorType) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
+            span ->
+                span.hasName(querySummary)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, DB),
+                        equalTo(DB_QUERY_TEXT, BATCH_INSERT_QUERY),
+                        equalTo(DB_QUERY_SUMMARY, querySummary),
+                        equalTo(DB_OPERATION_BATCH_SIZE, batchSize),
+                        equalTo(ERROR_TYPE, errorType),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port))));
+  }
+
+  private static void prepareBatchTest() throws Exception {
+    // Recreate the table so each case can reuse the same row IDs.
     pool.query("drop table if exists batch_test")
         .execute()
         .compose(r -> pool.query("create table batch_test(id int primary key, num int)").execute())
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
+    testing.waitForTraces(2);
+    testing.clearData();
   }
 
   private static Stream<Arguments> batchScenarios() {
     return Stream.of(
-        argumentSet(
-            "empty",
-            BatchScenario.builder()
-                .preparedQuery("insert into batch_test values ($1, $2) returning *")
-                .tuples(emptyList())
-                .stableSpanName("BATCH insert batch_test")
-                .querySummary("BATCH insert batch_test")
-                .batchSize(0)
-                .errorType("io.vertx.core.impl.NoStackTraceThrowable")
-                .build()),
-        argumentSet(
-            "single",
-            BatchScenario.builder()
-                .preparedQuery("insert into batch_test values ($1, $2) returning *")
-                .tuples(singletonList(Tuple.of(1, 1)))
-                .stableSpanName("insert batch_test")
-                .querySummary("insert batch_test")
-                .build()),
+        argumentSet("single", singletonList(Tuple.of(1, 1)), "insert batch_test", null),
         argumentSet(
             "twoSameOperation",
-            BatchScenario.builder()
-                .preparedQuery("insert into batch_test values ($1, $2) returning *")
-                .tuples(asList(Tuple.of(1, 1), Tuple.of(2, 2)))
-                .stableSpanName("BATCH insert batch_test")
-                .querySummary("BATCH insert batch_test")
-                .batchSize(2)
-                .build()));
+            asList(Tuple.of(1, 1), Tuple.of(2, 2)),
+            "BATCH insert batch_test",
+            2L));
   }
 
   @Test
@@ -394,10 +457,8 @@ class VertxSqlClientTest {
         .runWithSpan(
             "parent",
             () ->
-                pool.withTransaction(
-                    conn ->
-                        conn.preparedQuery("select * from test where id = $1")
-                            .execute(Tuple.of(1))))
+                pool.withTransaction(conn ->
+                    conn.preparedQuery("select * from test where id = $1").execute(Tuple.of(1))))
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
@@ -411,10 +472,8 @@ class VertxSqlClientTest {
         .runWithSpan(
             "parent",
             () ->
-                pool.withConnection(
-                    conn ->
-                        conn.preparedQuery("select * from test where id = $1")
-                            .execute(Tuple.of(1))))
+                pool.withConnection(conn ->
+                    conn.preparedQuery("select * from test where id = $1").execute(Tuple.of(1))))
         .toCompletionStage()
         .toCompletableFuture()
         .get(30, SECONDS);
@@ -439,15 +498,14 @@ class VertxSqlClientTest {
           "parent",
           () ->
               pool.query("select * from test")
-                  .execute(
-                      rowSetAsyncResult -> {
-                        if (rowSetAsyncResult.succeeded()) {
-                          future.complete(rowSetAsyncResult.result());
-                        } else {
-                          future.completeExceptionally(rowSetAsyncResult.cause());
-                        }
-                        latch.countDown();
-                      }));
+                  .execute(rowSetAsyncResult -> {
+                    if (rowSetAsyncResult.succeeded()) {
+                      future.complete(rowSetAsyncResult.result());
+                    } else {
+                      future.completeExceptionally(rowSetAsyncResult.cause());
+                    }
+                    latch.countDown();
+                  }));
     }
     assertThat(latch.await(30, SECONDS)).isTrue();
     for (CompletableFuture<Object> result : resultList) {
@@ -461,27 +519,15 @@ class VertxSqlClientTest {
                 trace.hasSpansSatisfyingExactly(
                     span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
                     span ->
-                        span.hasName(
-                                emitStableDatabaseSemconv() ? "select test" : "SELECT tempdb.test")
+                        span.hasName("select test")
                             .hasKind(SpanKind.CLIENT)
                             .hasParent(trace.getSpan(0))
                             .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    maybeStable(DB_SYSTEM),
-                                    emitStableDatabaseSemconv() ? POSTGRESQL : null),
-                                equalTo(maybeStable(DB_NAME), DB),
-                                equalTo(DB_USER, emitStableDatabaseSemconv() ? null : USER_DB),
-                                equalTo(maybeStable(DB_STATEMENT), "select * from test"),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    emitStableDatabaseSemconv() ? "select test" : null),
-                                equalTo(
-                                    maybeStable(DB_OPERATION),
-                                    emitStableDatabaseSemconv() ? null : "SELECT"),
-                                equalTo(
-                                    maybeStable(DB_SQL_TABLE),
-                                    emitStableDatabaseSemconv() ? null : "test"),
-                                equalTo(maybeStablePeerService(), "test-peer-service"),
+                                equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                                equalTo(DB_NAMESPACE, DB),
+                                equalTo(DB_QUERY_TEXT, "select * from test"),
+                                equalTo(DB_QUERY_SUMMARY, "select test"),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->
@@ -506,25 +552,21 @@ class VertxSqlClientTest {
     ExecutorService executorService = Executors.newFixedThreadPool(4);
     cleanup.deferCleanup(() -> executorService.shutdown());
     for (CompletableFuture<Object> future : futureList) {
-      executorService.submit(
-          () -> {
-            testing.runWithSpan(
-                "parent",
-                () ->
-                    pool.withConnection(
-                            conn ->
-                                conn.preparedQuery("select * from test where id = $1")
-                                    .execute(Tuple.of(1)))
-                        .onComplete(
-                            rowSetAsyncResult -> {
-                              if (rowSetAsyncResult.succeeded()) {
-                                future.complete(rowSetAsyncResult.result());
-                              } else {
-                                future.completeExceptionally(rowSetAsyncResult.cause());
-                              }
-                              latch.countDown();
-                            }));
-          });
+      executorService.submit(() -> {
+        testing.runWithSpan(
+            "parent",
+            () ->
+                pool.withConnection(conn ->
+                        conn.preparedQuery("select * from test where id = $1").execute(Tuple.of(1)))
+                    .onComplete(rowSetAsyncResult -> {
+                      if (rowSetAsyncResult.succeeded()) {
+                        future.complete(rowSetAsyncResult.result());
+                      } else {
+                        future.completeExceptionally(rowSetAsyncResult.cause());
+                      }
+                      latch.countDown();
+                    }));
+      });
     }
     assertThat(latch.await(30, SECONDS)).isTrue();
     for (CompletableFuture<Object> result : resultList) {
@@ -538,28 +580,15 @@ class VertxSqlClientTest {
                 trace.hasSpansSatisfyingExactly(
                     span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
                     span ->
-                        span.hasName(
-                                emitStableDatabaseSemconv() ? "select test" : "SELECT tempdb.test")
+                        span.hasName("select test")
                             .hasKind(SpanKind.CLIENT)
                             .hasParent(trace.getSpan(0))
                             .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    maybeStable(DB_SYSTEM),
-                                    emitStableDatabaseSemconv() ? POSTGRESQL : null),
-                                equalTo(maybeStable(DB_NAME), DB),
-                                equalTo(DB_USER, emitStableDatabaseSemconv() ? null : USER_DB),
-                                equalTo(
-                                    maybeStable(DB_STATEMENT), "select * from test where id = $1"),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    emitStableDatabaseSemconv() ? "select test" : null),
-                                equalTo(
-                                    maybeStable(DB_OPERATION),
-                                    emitStableDatabaseSemconv() ? null : "SELECT"),
-                                equalTo(
-                                    maybeStable(DB_SQL_TABLE),
-                                    emitStableDatabaseSemconv() ? null : "test"),
-                                equalTo(maybeStablePeerService(), "test-peer-service"),
+                                equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                                equalTo(DB_NAMESPACE, DB),
+                                equalTo(DB_QUERY_TEXT, "select * from test where id = $1"),
+                                equalTo(DB_QUERY_SUMMARY, "select test"),
+                                equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                                 equalTo(SERVER_ADDRESS, host),
                                 equalTo(SERVER_PORT, port)),
                     span ->
@@ -567,70 +596,5 @@ class VertxSqlClientTest {
                             .hasKind(SpanKind.INTERNAL)
                             .hasParent(trace.getSpan(0))));
     testing.waitAndAssertTraces(assertions);
-  }
-
-  private static final class BatchScenario {
-    final String preparedQuery;
-    final List<Tuple> tuples;
-    final String stableSpanName;
-    final String querySummary;
-    final Long batchSize;
-    final String errorType;
-
-    BatchScenario(Builder builder) {
-      this.preparedQuery = builder.preparedQuery;
-      this.tuples = builder.tuples;
-      this.stableSpanName = builder.stableSpanName;
-      this.querySummary = builder.querySummary;
-      this.batchSize = builder.batchSize;
-      this.errorType = builder.errorType;
-    }
-
-    static Builder builder() {
-      return new Builder();
-    }
-
-    static final class Builder {
-      private String preparedQuery;
-      private List<Tuple> tuples;
-      private String stableSpanName;
-      private String querySummary;
-      private Long batchSize;
-      private String errorType;
-
-      Builder preparedQuery(String preparedQuery) {
-        this.preparedQuery = preparedQuery;
-        return this;
-      }
-
-      Builder tuples(List<Tuple> tuples) {
-        this.tuples = tuples;
-        return this;
-      }
-
-      Builder stableSpanName(String stableSpanName) {
-        this.stableSpanName = stableSpanName;
-        return this;
-      }
-
-      Builder querySummary(String querySummary) {
-        this.querySummary = querySummary;
-        return this;
-      }
-
-      Builder batchSize(long batchSize) {
-        this.batchSize = batchSize;
-        return this;
-      }
-
-      Builder errorType(String errorType) {
-        this.errorType = errorType;
-        return this;
-      }
-
-      BatchScenario build() {
-        return new BatchScenario(this);
-      }
-    }
   }
 }

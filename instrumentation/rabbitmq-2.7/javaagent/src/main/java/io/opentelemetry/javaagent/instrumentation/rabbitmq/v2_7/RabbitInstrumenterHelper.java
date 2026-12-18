@@ -5,10 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.CHANNEL_AND_METHOD_CONTEXT_KEY;
 import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableSet;
 
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Command;
@@ -27,7 +25,7 @@ public class RabbitInstrumenterHelper {
   static final AttributeKey<String> RABBITMQ_COMMAND = AttributeKey.stringKey("rabbitmq.command");
 
   private static final Set<String> SETTLE_COMMANDS =
-      unmodifiableSet(new HashSet<>(asList("basic.ack", "basic.nack", "basic.reject")));
+      new HashSet<>(asList("basic.ack", "basic.nack", "basic.reject"));
 
   // spring-cloud-stream's rabbit binder names the queue of a consumer that doesn't declare a group
   // "<destination>.anonymous.<base64url uuid>", using the same generator that spring-amqp uses for
@@ -59,10 +57,6 @@ public class RabbitInstrumenterHelper {
         channelAndMethod.setHeaders(props.getHeaders());
       }
     }
-  }
-
-  static String normalizeExchangeName(@Nullable String exchange) {
-    return isDefaultExchange(exchange) ? "<default>" : exchange;
   }
 
   static boolean isDefaultExchange(@Nullable String exchange) {
@@ -138,8 +132,7 @@ public class RabbitInstrumenterHelper {
 
     // the publish and settle spans are named by their span name extractor, from the messaging
     // semantic conventions
-    if (!name.equals("basic.publish")
-        && !(emitStableMessagingSemconv() && SETTLE_COMMANDS.contains(name))) {
+    if (!name.equals("basic.publish") && !SETTLE_COMMANDS.contains(name)) {
       span.updateName(name);
     }
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {

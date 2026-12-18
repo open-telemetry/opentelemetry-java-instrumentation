@@ -8,17 +8,14 @@ package io.opentelemetry.test.annotation;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
 import io.opentelemetry.api.trace.SpanId;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.bytebuddy.ByteBuddy;
 import net.bytebuddy.ClassFileVersion;
@@ -36,85 +33,77 @@ class WithSpanInstrumentationTest {
   private static final AgentInstrumentationExtension testing =
       AgentInstrumentationExtension.create();
 
-  private static List<AttributeAssertion> codeAttributeAssertions(String methodName) {
-    return SemconvCodeStabilityUtil.codeFunctionAssertions(TracedWithSpan.class, methodName);
-  }
-
   @Test
   void deriveAutomaticName() {
     new TracedWithSpan().otel();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.otel")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(codeAttributeAssertions("otel"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.otel")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".otel"))));
   }
 
   @Test
   void manualName() {
     new TracedWithSpan().namedOtel();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("manualName")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(codeAttributeAssertions("namedOtel"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("manualName")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".namedOtel"))));
   }
 
   @Test
   void manualKind() {
     new TracedWithSpan().someKind();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.someKind")
-                        .hasKind(SpanKind.PRODUCER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(codeAttributeAssertions("someKind"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.someKind")
+                .hasKind(SpanKind.PRODUCER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".someKind"))));
   }
 
   @Test
   void multipleSpans() {
     new TracedWithSpan().server();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.server")
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(codeAttributeAssertions("server")),
-                span ->
-                    span.hasName("TracedWithSpan.otel")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(codeAttributeAssertions("otel"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("TracedWithSpan.server")
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".server")),
+            span ->
+                span.hasName("TracedWithSpan.otel")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".otel"))));
   }
 
   @Test
-  void excludedMethod() throws InterruptedException {
+  void excludedMethod() {
     new TracedWithSpan().ignored();
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void annotatedConstructorDoesNotCreateSpan() throws InterruptedException {
+  void annotatedConstructorDoesNotCreateSpan() {
     new TracedWithSpan("unused");
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
@@ -122,15 +111,14 @@ class WithSpanInstrumentationTest {
     CompletableFuture<String> future = CompletableFuture.completedFuture("Done");
     new TracedWithSpan().completionStage(future);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completionStage")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completionStage"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completionStage")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".completionStage"))));
   }
 
   @Test
@@ -140,77 +128,71 @@ class WithSpanInstrumentationTest {
     future.completeExceptionally(exception);
     new TracedWithSpan().completionStage(future);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completionStage")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(exception)
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completionStage"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completionStage")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(exception)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".completionStage"))));
   }
 
   @Test
   void nullCompletionStage() {
     new TracedWithSpan().completionStage(null);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completionStage")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completionStage"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completionStage")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".completionStage"))));
   }
 
   @Test
-  void completingCompletionStage() throws InterruptedException {
+  void completingCompletionStage() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completionStage(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     future.complete("Done");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completionStage")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completionStage"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completionStage")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".completionStage"))));
   }
 
   @Test
-  void exceptionallyCompletingCompletionStage() throws InterruptedException {
+  void exceptionallyCompletingCompletionStage() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completionStage(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     Exception exception = new IllegalArgumentException("Boom");
     future.completeExceptionally(exception);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completionStage")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(exception)
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completionStage"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completionStage")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(exception)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".completionStage"))));
   }
 
   @Test
@@ -218,15 +200,15 @@ class WithSpanInstrumentationTest {
     CompletableFuture<String> future = CompletableFuture.completedFuture("Done");
     new TracedWithSpan().completableFuture(future);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completableFuture")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completableFuture"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completableFuture")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        TracedWithSpan.class.getName() + ".completableFuture"))));
   }
 
   @Test
@@ -236,95 +218,91 @@ class WithSpanInstrumentationTest {
     future.completeExceptionally(exception);
     new TracedWithSpan().completableFuture(future);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completableFuture")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(exception)
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completableFuture"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completableFuture")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(exception)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        TracedWithSpan.class.getName() + ".completableFuture"))));
   }
 
   @Test
   void nullCompletableFuture() {
     new TracedWithSpan().completableFuture(null);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completableFuture")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completableFuture"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completableFuture")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        TracedWithSpan.class.getName() + ".completableFuture"))));
   }
 
   @Test
-  void completingCompletableFuture() throws InterruptedException {
+  void completingCompletableFuture() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completableFuture(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     future.complete("Done");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completableFuture")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completableFuture"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completableFuture")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        TracedWithSpan.class.getName() + ".completableFuture"))));
   }
 
   @Test
-  void exceptionallyCompletingCompletableFuture() throws InterruptedException {
+  void exceptionallyCompletingCompletableFuture() {
     CompletableFuture<String> future = new CompletableFuture<>();
     new TracedWithSpan().completableFuture(future);
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
-    assertThat(testing.waitForTraces(0)).isEmpty();
+    assertThat(testing.spans()).isEmpty();
 
     Exception exception = new IllegalArgumentException("Boom");
     future.completeExceptionally(exception);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.completableFuture")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(exception)
-                        .hasAttributesSatisfyingExactly(
-                            codeAttributeAssertions("completableFuture"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.completableFuture")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(exception)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        TracedWithSpan.class.getName() + ".completableFuture"))));
   }
 
   @Test
   void captureAttributes() {
     new TracedWithSpan().withSpanAttributes("foo", "bar", null, "baz");
 
-    List<AttributeAssertion> attributesAssertions =
-        new ArrayList<>(codeAttributeAssertions("withSpanAttributes"));
-    attributesAssertions.add(equalTo(stringKey("implicitName"), "foo"));
-    attributesAssertions.add(equalTo(stringKey("explicitName"), "bar"));
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TracedWithSpan.withSpanAttributes")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(attributesAssertions)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TracedWithSpan.withSpanAttributes")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, TracedWithSpan.class.getName() + ".withSpanAttributes"),
+                    equalTo(stringKey("implicitName"), "foo"),
+                    equalTo(stringKey("explicitName"), "bar"))));
   }
 
   // Needs to be public for ByteBuddy
@@ -367,20 +345,18 @@ class WithSpanInstrumentationTest {
     Runnable runnable = (Runnable) generatedClass.getConstructor().newInstance();
     runnable.run();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GeneratedJava6TestClass.run")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParentSpanId(SpanId.getInvalid())
-                        .hasAttributesSatisfyingExactly(
-                            SemconvCodeStabilityUtil.codeFunctionAssertions(
-                                "GeneratedJava6TestClass", "run")),
-                span ->
-                    span.hasName("intercept")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParentSpanId(trace.getSpan(0).getSpanId())
-                        .hasTotalAttributeCount(0)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GeneratedJava6TestClass.run")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParentSpanId(SpanId.getInvalid())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, "GeneratedJava6TestClass.run")),
+            span ->
+                span.hasName("intercept")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParentSpanId(trace.getSpan(0).getSpanId())
+                    .hasTotalAttributeCount(0)));
   }
 }

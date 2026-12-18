@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -18,7 +20,7 @@ dependencies {
 
 configurations {
   // In order to test the real log4j library we need to remove the log4j transitive
-  // dependency 'log4j-over-slf4j' brought in by :testing-common which would shadow
+  // dependency 'log4j-over-slf4j' brought in by :testing:testing-common which would shadow
   // the log4j module under test using a proxy to slf4j instead.
   testImplementation {
     exclude("org.slf4j", "log4j-over-slf4j")
@@ -30,8 +32,16 @@ configurations {
   }
 }
 
-tasks {
-  test {
-    jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
+testing.suites {
+  executions("test") {
+    configureEach {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language,missing.resource")
+      jvmArgs("-Dotel.resource.attributes=unselected.resource=resource value")
+    }
+    register("CustomKeys") {
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom.trace_id")
+      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom.span_id")
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom.trace_flags")
+    }
   }
 }

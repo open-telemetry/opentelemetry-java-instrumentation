@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.ratpack.v1_7.internal;
 
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
+import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
 import ratpack.handling.Context;
@@ -47,12 +48,17 @@ final class RatpackHttpAttributesGetter implements HttpServerAttributesGetter<Re
   @Nullable
   @Override
   public String getUrlQuery(Request request) {
-    return request.getQuery();
+    return request.getRawUri().indexOf('?') < 0 ? null : request.getQuery();
   }
 
   @Override
   public List<String> getHttpRequestHeader(Request request, String name) {
     return request.getHeaders().getAll(name);
+  }
+
+  @Override
+  public Collection<String> getHttpRequestHeaderNames(Request request) {
+    return request.getHeaders().getNames();
   }
 
   @Override
@@ -64,6 +70,11 @@ final class RatpackHttpAttributesGetter implements HttpServerAttributesGetter<Re
   @Override
   public List<String> getHttpResponseHeader(Request request, Response response, String name) {
     return response.getHeaders().getAll(name);
+  }
+
+  @Override
+  public Collection<String> getHttpResponseHeaderNames(Request request, Response response) {
+    return response.getHeaders().getNames();
   }
 
   @Nullable

@@ -11,8 +11,11 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import com.linecorp.armeria.client.grpc.GrpcClientBuilder;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.grpc.v1_6.GrpcTelemetry;
+import io.opentelemetry.instrumentation.grpc.v1_6.internal.GrpcTargetParser;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.net.URI;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -33,9 +36,16 @@ class ArmeriaGrpcClientBuilderInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class BuildAdvice {
 
+    private static final GrpcTelemetry telemetry = GrpcTelemetry.create(GlobalOpenTelemetry.get());
+
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static void onEnter(@Advice.This GrpcClientBuilder builder) {
-      builder.intercept(GrpcTelemetry.create(GlobalOpenTelemetry.get()).createClientInterceptor());
+    public static void onEnter(
+        @Advice.This GrpcClientBuilder builder, @Advice.FieldValue("uri") @Nullable URI uri) {
+      String target = GrpcTargetParser.createDnsTargetFromUri(uri);
+      builder.intercept(
+          target == null
+              ? telemetry.createClientInterceptor()
+              : telemetry.createClientInterceptor(target));
     }
   }
 }

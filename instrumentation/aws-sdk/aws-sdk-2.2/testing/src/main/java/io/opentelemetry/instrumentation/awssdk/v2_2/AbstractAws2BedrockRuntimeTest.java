@@ -5,17 +5,23 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2;
 
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_BEDROCK_GUARDRAIL_ID;
+import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MAX_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STOP_SEQUENCES;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_TEMPERATURE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_TOP_P;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_FINISH_REASONS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOKEN_TYPE;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_OUTPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues.CHAT;
@@ -30,15 +36,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
+import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
+import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -75,6 +83,7 @@ import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelWithRespo
 import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelWithResponseStreamResponseHandler;
 import software.amazon.awssdk.services.bedrockruntime.model.Message;
 import software.amazon.awssdk.services.bedrockruntime.model.PayloadPart;
+import software.amazon.awssdk.services.bedrockruntime.model.TokenUsage;
 import software.amazon.awssdk.services.bedrockruntime.model.Tool;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolConfiguration;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolInputSchema;
@@ -86,15 +95,12 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
 import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
 
-// TODO: Remove after https://github.com/open-telemetry/semantic-conventions-genai/issues/247
-// is resolved.
-@SuppressWarnings("OtelDeprecatedApiUsage")
+@SuppressWarnings("deprecation") // using deprecated semconv
 public abstract class AbstractAws2BedrockRuntimeTest {
   protected static final String INSTRUMENTATION_NAME = "io.opentelemetry.aws-sdk-2.2";
 
   private static final String API_URL = "https://bedrock-runtime.us-east-1.amazonaws.com";
-
-  protected static final AttributeKey<String> EVENT_NAME = AttributeKey.stringKey("event.name");
+  private static final KeyValue SKIP = KeyValue.of("", Value.empty());
 
   @RegisterExtension static final RecordingExtension recording = new RecordingExtension(API_URL);
 
@@ -104,6 +110,10 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
   protected abstract BedrockRuntimeAsyncClient configureBedrockRuntimeClient(
       BedrockRuntimeAsyncClient client);
+
+  protected boolean isCaptureMessageContentEnabled() {
+    return true;
+  }
 
   protected static void configureClient(AwsClientBuilder<?, ?> builder) {
     builder
@@ -140,19 +150,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("Hi there! How can I help you today?");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.titan-text-lite-v1")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 14),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.titan-text-lite-v1")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 14),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -160,44 +169,41 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             metric ->
                 metric
                     .hasName("gen_ai.client.token.usage")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(8)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(14)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(8)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(14)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -208,18 +214,117 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
+                    .hasBody(
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content", Value.of("Hi there! How can I help you today?")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content", Value.of("Hi there! How can I help you today?"))
+                                : SKIP)));
+  }
+
+  @Test
+  void testConverseCacheTokens() {
+    BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
+    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+    configureClient(builder);
+    BedrockRuntimeClient client = builder.build();
+
+    String modelId = "amazon.nova-micro-v1:0";
+    client.converse(
+        ConverseRequest.builder()
+            .modelId(modelId)
+            .messages(
+                Message.builder()
+                    .role(ConversationRole.USER)
+                    .content(ContentBlock.fromText("Say this is a cached test"))
+                    .build())
+            .build());
+
+    boolean cacheTokensSupported = cacheTokensSupported();
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 6),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")),
+                        equalTo(
+                            GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
+                            cacheTokensSupported ? 1024L : null),
+                        equalTo(
+                            GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS,
+                            cacheTokensSupported ? 24L : null))));
+  }
+
+  @Test
+  void testConverseStreamCacheTokens() {
+    BedrockRuntimeAsyncClientBuilder builder = BedrockRuntimeAsyncClient.builder();
+    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+    configureClient(builder);
+    BedrockRuntimeAsyncClient client = configureBedrockRuntimeClient(builder.build());
+
+    String modelId = "amazon.titan-text-lite-v1";
+    client
+        .converseStream(
+            ConverseStreamRequest.builder()
+                .modelId(modelId)
+                .messages(
+                    Message.builder()
+                        .role(ConversationRole.USER)
+                        .content(ContentBlock.fromText("Say this is a cached stream test"))
+                        .build())
+                .build(),
+            ConverseStreamResponseHandler.builder()
+                .subscriber(ConverseStreamResponseHandler.Visitor.builder().build())
+                .build())
+        .join();
+
+    boolean cacheTokensSupported = cacheTokensSupported();
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 26),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")),
+                        equalTo(
+                            GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
+                            cacheTokensSupported ? 1024L : null),
+                        equalTo(
+                            GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS,
+                            cacheTokensSupported ? 24L : null))));
+  }
+
+  // TokenUsage has no cache token fields before bedrockruntime 2.31.12.
+  private static boolean cacheTokensSupported() {
+    return TokenUsage.builder().build().sdkFields().stream()
+        .anyMatch(field -> field.memberName().equals("cacheReadInputTokens"));
   }
 
   @Test
@@ -251,25 +356,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     assertThat(response.output().message().content().get(0).text()).isEqualTo("This is an LLM (");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.titan-text-lite-v1")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -278,43 +380,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(8)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(10)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(8)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(10)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -325,17 +422,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
+                    .hasBody(
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("max_tokens")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of("This is an LLM (")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of("content", Value.of("This is an LLM ("))
+                                : SKIP)));
   }
 
   @Test
@@ -383,19 +485,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 415),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 162),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 415),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 162),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -404,43 +504,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(415)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(162)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(415)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(162)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -452,40 +547,48 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
+                                : SKIP)));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -533,19 +636,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 + "In San Francisco, the weather is 70 degrees and sunny.");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 554),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 57),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 554),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 57),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -554,43 +655,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(554)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(57)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(554)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(57)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx1 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -602,73 +698,87 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
+                                : SKIP)),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.tool.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("id", Value.of(seattleToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"50 degrees and raining\"}")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content", Value.of("{\"weather\":\"50 degrees and raining\"}"))
+                                : SKIP)),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.tool.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"70 degrees and sunny\"}")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content", Value.of("{\"weather\":\"70 degrees and sunny\"}"))
+                                : SKIP)),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> The tool has provided the current weather for both locations. Now I will compile this information and present it to the User. </thinking>\n"
-                                        + "\n"
-                                        + "The current weather in Seattle is 50 degrees and raining. In San Francisco, the weather is 70 degrees and sunny.")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> The tool has provided the current weather for both locations. Now I will compile this information and present it to the User. </thinking>\n"
+                                            + "\n"
+                                            + "The current weather in Seattle is 50 degrees and raining. In San Francisco, the weather is 70 degrees and sunny."))
+                                : SKIP)));
   }
 
   @Test
@@ -691,17 +801,16 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .subscriber(ConverseStreamResponseHandler.Visitor.builder().build())
             .build();
 
-    assertThatCode(
-            () ->
-                client
-                    .converseStream(
-                        ConverseStreamRequest.builder()
-                            .modelId(modelId)
-                            .messages(messages)
-                            .toolConfig(serverTimeToolConfig())
-                            .build(),
-                        responseHandler)
-                    .join())
+    assertThatCode(() ->
+            client
+                .converseStream(
+                    ConverseStreamRequest.builder()
+                        .modelId(modelId)
+                        .messages(messages)
+                        .toolConfig(serverTimeToolConfig())
+                        .build(),
+                    responseHandler)
+                .join())
         .doesNotThrowAnyException();
 
     getTesting()
@@ -710,24 +819,31 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("What time is it?")))),
+                    .hasBody(
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(KeyValue.of("content", Value.of("What time is it?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_server_time")),
-                                        KeyValue.of("arguments", Value.of("{}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of("arguments", Value.of("{}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of("tooluse_empty_params_test")),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of("content", Value.of("")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of("content", Value.of(""))
+                                : SKIP)));
   }
 
   @Test
@@ -754,33 +870,31 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         ConverseStreamResponseHandler.builder()
             .subscriber(
                 ConverseStreamResponseHandler.Visitor.builder()
-                    .onContentBlockStart(
-                        chunk -> {
-                          if (!responseChunksTools.isEmpty()) {
-                            JsonNode node = JsonNode.parser().parse(currentToolArgs.toString());
-                            currentToolArgs.setLength(0);
-                            Document document = node.visit(new DocumentUnmarshaller());
-                            responseChunksTools.get(responseChunksTools.size() - 1).input(document);
-                          }
-                          ToolUseBlockStart toolUse = chunk.start().toolUse();
-                          if (toolUse != null) {
-                            responseChunksTools.add(
-                                ToolUseBlock.builder()
-                                    .name(toolUse.name())
-                                    .toolUseId(toolUse.toolUseId()));
-                          }
-                        })
-                    .onContentBlockDelta(
-                        chunk -> {
-                          ToolUseBlockDelta toolUse = chunk.delta().toolUse();
-                          if (toolUse != null) {
-                            currentToolArgs.append(toolUse.input());
-                          }
-                          String text = chunk.delta().text();
-                          if (text != null) {
-                            responseChunksText.append(text);
-                          }
-                        })
+                    .onContentBlockStart(chunk -> {
+                      if (!responseChunksTools.isEmpty()) {
+                        JsonNode node = JsonNode.parser().parse(currentToolArgs.toString());
+                        currentToolArgs.setLength(0);
+                        Document document = node.visit(new DocumentUnmarshaller());
+                        responseChunksTools.get(responseChunksTools.size() - 1).input(document);
+                      }
+                      ToolUseBlockStart toolUse = chunk.start().toolUse();
+                      if (toolUse != null) {
+                        responseChunksTools.add(
+                            ToolUseBlock.builder()
+                                .name(toolUse.name())
+                                .toolUseId(toolUse.toolUseId()));
+                      }
+                    })
+                    .onContentBlockDelta(chunk -> {
+                      ToolUseBlockDelta toolUse = chunk.delta().toolUse();
+                      if (toolUse != null) {
+                        currentToolArgs.append(toolUse.input());
+                      }
+                      String text = chunk.delta().text();
+                      if (text != null) {
+                        responseChunksText.append(text);
+                      }
+                    })
                     .build())
             .build();
 
@@ -823,19 +937,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 415),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 162),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 415),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 162),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -844,43 +956,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(415)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(162)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(415)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(162)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -892,40 +999,48 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
+                                : SKIP)));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -969,10 +1084,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         ConverseStreamResponseHandler.builder()
             .subscriber(
                 ConverseStreamResponseHandler.Visitor.builder()
-                    .onContentBlockDelta(
-                        chunk -> {
-                          responseChunks.add(chunk.delta().text());
-                        })
+                    .onContentBlockDelta(chunk -> {
+                      responseChunks.add(chunk.delta().text());
+                    })
                     .build())
             .build();
 
@@ -992,19 +1106,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 + "In San Francisco, the weather is 70 degrees and sunny.");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 554),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 59),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 554),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 59),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -1013,43 +1126,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(554)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(59)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(554)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(59)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx1 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -1061,73 +1169,87 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
+                                : SKIP)),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.tool.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("id", Value.of(seattleToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"50 degrees and raining\"}")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content", Value.of("{\"weather\":\"50 degrees and raining\"}"))
+                                : SKIP)),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.tool.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"70 degrees and sunny\"}")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content", Value.of("{\"weather\":\"70 degrees and sunny\"}"))
+                                : SKIP)),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> The tool has provided the current weather for both locations. Now I will compile the information and present it to the User. </thinking>\n"
-                                        + "\n"
-                                        + "The current weather in Seattle is 50 degrees and it is raining. In San Francisco, the weather is 70 degrees and sunny.")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> The tool has provided the current weather for both locations. Now I will compile the information and present it to the User. </thinking>\n"
+                                            + "\n"
+                                            + "The current weather in Seattle is 50 degrees and it is raining. In San Francisco, the weather is 70 degrees and sunny."))
+                                : SKIP)));
   }
 
   private static ToolConfiguration serverTimeToolConfig() {
@@ -1200,10 +1322,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         ConverseStreamResponseHandler.builder()
             .subscriber(
                 ConverseStreamResponseHandler.Visitor.builder()
-                    .onContentBlockDelta(
-                        chunk -> {
-                          responseChunks.add(chunk.delta().text());
-                        })
+                    .onContentBlockDelta(chunk -> {
+                      responseChunks.add(chunk.delta().text());
+                    })
                     .build())
             .build();
 
@@ -1223,19 +1344,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     assertThat(String.join("", responseChunks)).isEqualTo("\"Test, test\"");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.titan-text-lite-v1")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -1244,43 +1364,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(8)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(10)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(8)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(10)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -1291,17 +1406,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
+                    .hasBody(
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of("\"Test, test\"")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of("content", Value.of("\"Test, test\""))
+                                : SKIP)));
   }
 
   @Test
@@ -1319,10 +1439,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         ConverseStreamResponseHandler.builder()
             .subscriber(
                 ConverseStreamResponseHandler.Visitor.builder()
-                    .onContentBlockDelta(
-                        chunk -> {
-                          responseChunks.add(chunk.delta().text());
-                        })
+                    .onContentBlockDelta(chunk -> {
+                      responseChunks.add(chunk.delta().text());
+                    })
                     .build())
             .build();
 
@@ -1349,25 +1468,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     assertThat(String.join("", responseChunks)).isEqualTo("This model");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.titan-text-lite-v1")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 5),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 5),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 5),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -1378,17 +1495,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
+                    .hasBody(
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("max_tokens")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of("This model")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of("content", Value.of("This model"))
+                                : SKIP)));
   }
 
   @Test
@@ -1421,6 +1543,8 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         InvokeModelRequest.builder()
             .modelId(modelId)
             .body(SdkBytes.fromByteArray(generator.getBytes()))
+            .guardrailIdentifier("guardrail-id")
+            .guardrailVersion("1")
             .build();
 
     InvokeModelResponse response = client.invokeModel(request);
@@ -1432,25 +1556,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("\nHello! I am a computer program designed to");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("text_completion amazon.titan-text-lite-v1")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("LENGTH")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("text_completion amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(AWS_BEDROCK_GUARDRAIL_ID, "guardrail-id"),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("LENGTH")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -1459,66 +1581,46 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(5)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(10)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(5)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(10)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("LENGTH")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of("\nHello! I am a computer program designed to")))));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "Say this is a test" : null,
+        "LENGTH",
+        isCaptureMessageContentEnabled() ? "\nHello! I am a computer program designed to" : null);
   }
 
   @Test
@@ -1560,13 +1662,12 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         InvokeModelWithResponseStreamResponseHandler.builder()
             .subscriber(
                 InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
-                    .onChunk(
-                        chunk -> {
-                          JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
-                          DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
-                          Document result = node.visit(unmarshaller);
-                          text.append(result.asMap().get("outputText").asString());
-                        })
+                    .onChunk(chunk -> {
+                      JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
+                      DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
+                      Document result = node.visit(unmarshaller);
+                      text.append(result.asMap().get("outputText").asString());
+                    })
                     .build())
             .build();
 
@@ -1575,25 +1676,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     assertThat(text.toString()).contains("Here is the list of every country in the world");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("text_completion amazon.titan-text-lite-v1")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 100),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 7),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 100),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("LENGTH")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("text_completion amazon.titan-text-lite-v1")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 100),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 7),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 100),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("LENGTH")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -1602,67 +1701,46 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(7)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(100)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(7)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(100)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, TEXT_COMPLETION),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content", Value.of("List out every country in the world")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("LENGTH")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of(text.toString())))));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "List out every country in the world" : null,
+        "LENGTH",
+        isCaptureMessageContentEnabled() ? text.toString() : null);
   }
 
   @Test
@@ -1728,25 +1806,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("It sounds like you're initiating a test or");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -1755,66 +1830,46 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(5)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(10)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(5)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(10)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("max_tokens")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of("It sounds like you're initiating a test or")))));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "Say this is a test" : null,
+        "max_tokens",
+        isCaptureMessageContentEnabled() ? "It sounds like you're initiating a test or" : null);
   }
 
   @Test
@@ -1867,21 +1922,20 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         InvokeModelWithResponseStreamResponseHandler.builder()
             .subscriber(
                 InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
-                    .onChunk(
-                        chunk -> {
-                          JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
-                          DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
-                          Document result = node.visit(unmarshaller);
-                          Document block = result.asMap().get("contentBlockDelta");
-                          if (block == null) {
-                            return;
-                          }
-                          Document delta = block.asMap().get("delta");
-                          if (delta == null) {
-                            return;
-                          }
-                          text.append(delta.asMap().get("text").asString());
-                        })
+                    .onChunk(chunk -> {
+                      JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
+                      DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
+                      Document result = node.visit(unmarshaller);
+                      Document block = result.asMap().get("contentBlockDelta");
+                      if (block == null) {
+                        return;
+                      }
+                      Document delta = block.asMap().get("delta");
+                      if (delta == null) {
+                        return;
+                      }
+                      text.append(delta.asMap().get("text").asString());
+                    })
                     .build())
             .build();
 
@@ -1891,25 +1945,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .contains("Listing every country in the world is a comprehensive task");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 100),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 7),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 100),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 100),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 7),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 100),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -1918,67 +1970,46 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(7)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(100)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(7)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(100)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
-    getTesting()
-        .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content", Value.of("List out every country in the world")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("max_tokens")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of(text.toString())))));
+    assertInvokeModelTextLogs(
+        spanCtx,
+        isCaptureMessageContentEnabled() ? "List out every country in the world" : null,
+        "max_tokens",
+        isCaptureMessageContentEnabled() ? text.toString() : null);
   }
 
   @ParameterizedTest
@@ -2030,25 +2061,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("Okay, I just said \"This is a test");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat " + modelId)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 14),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat " + modelId)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 14),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -2057,43 +2085,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(14)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(10)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(14)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(10)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -2104,18 +2127,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx)
-                    .hasBody(Value.of(KeyValue.of("content", Value.of("Say this is a test")))),
+                    .hasBody(
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(KeyValue.of("content", Value.of("Say this is a test")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("max_tokens")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content", Value.of("Okay, I just said \"This is a test")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content", Value.of("Okay, I just said \"This is a test"))
+                                : SKIP)));
   }
 
   private static Stream<Arguments> modelArgs() {
@@ -2158,24 +2186,21 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("\n\nThis is a test");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat meta.llama3-3-70b-instruct-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat meta.llama3-3-70b-instruct-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
   }
 
   @Test
@@ -2214,25 +2239,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("This is a test. How's it going?");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat cohere.command-r-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 6),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("MAX_TOKENS")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat cohere.command-r-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 6),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("MAX_TOKENS")))));
   }
 
   @Test
@@ -2279,25 +2301,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo("I would be more than happy to assist you with");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat cohere.command-light-text-v14")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 8),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("MAX_TOKENS")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat cohere.command-light-text-v14")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 8),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("MAX_TOKENS")))));
   }
 
   @Test
@@ -2337,25 +2356,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .isEqualTo(", say it just a test...\n");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat mistral.mistral-7b-instruct-v0:2")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("length")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat mistral.mistral-7b-instruct-v0:2")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("length")))));
   }
 
   @Test
@@ -2406,17 +2422,16 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         InvokeModelWithResponseStreamResponseHandler.builder()
             .subscriber(
                 InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
-                    .onChunk(
-                        chunk -> {
-                          JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
-                          DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
-                          Document result = node.visit(unmarshaller);
-                          Document delta = result.asMap().get("delta");
-                          if (delta == null) {
-                            return;
-                          }
-                          text.append(delta.asMap().get("text").asString());
-                        })
+                    .onChunk(chunk -> {
+                      JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
+                      DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
+                      Document result = node.visit(unmarshaller);
+                      Document delta = result.asMap().get("delta");
+                      if (delta == null) {
+                        return;
+                      }
+                      text.append(delta.asMap().get("text").asString());
+                    })
                     .build())
             .build();
 
@@ -2425,25 +2440,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     assertThat(text.toString()).contains("Unfortunately I do not have a complete list of every");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat anthropic.claude-v2")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
-                                satisfies(
-                                    GEN_AI_REQUEST_TEMPERATURE,
-                                    val -> val.isCloseTo(0.8, within(0.0001))),
-                                equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                                equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 16),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat anthropic.claude-v2")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 10),
+                        satisfies(
+                            GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 16),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("max_tokens")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -2452,43 +2465,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(16)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(10)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(16)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(10)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -2500,19 +2508,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content", Value.of("List out every country in the world")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content", Value.of("List out every country in the world")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("max_tokens")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("content", Value.of(text.toString())))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of("content", Value.of(text.toString()))
+                                : SKIP)));
   }
 
   @Test
@@ -2623,19 +2635,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 416),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 166),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 416),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 166),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -2644,43 +2654,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(416)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(166)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(416)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(166)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
     getTesting()
@@ -2691,40 +2696,48 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> To provide the current weather in both Seattle and San Francisco, I will use the \"get_current_weather\" tool twice, once for each city. I will need to specify the \"location\" argument for each call.</thinking>\n")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> To provide the current weather in both Seattle and San Francisco, I will use the \"get_current_weather\" tool twice, once for each city. I will need to specify the \"location\" argument for each call.</thinking>\n"))
+                                : SKIP)));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -2801,19 +2814,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 + "The current weather in San Francisco is 70 degrees and it is sunny.");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 559),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 59),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 559),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 59),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -2822,43 +2833,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(559)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(59)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(559)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(59)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx1 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -2870,73 +2876,73 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> To provide the current weather in both Seattle and San Francisco, I will use the \"get_current_weather\" tool twice, once for each city. I will need to specify the \"location\" argument for each call.</thinking>\n")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"50 degrees and raining\"}")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"70 degrees and sunny\"}")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> To provide the current weather in both Seattle and San Francisco, I will use the \"get_current_weather\" tool twice, once for each city. I will need to specify the \"location\" argument for each call.</thinking>\n"))
+                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled()
+                    ? "{\"weather\":\"50 degrees and raining\"}"
+                    : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "{\"weather\":\"70 degrees and sunny\"}" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> I have received the weather information for both cities. Now I will compile this information and present it to the user.</thinking>\n"
-                                        + "\n"
-                                        + "The current weather in Seattle is 50 degrees and it is raining. The current weather in San Francisco is 70 degrees and it is sunny.")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> I have received the weather information for both cities. Now I will compile this information and present it to the user.</thinking>\n"
+                                            + "\n"
+                                            + "The current weather in Seattle is 50 degrees and it is raining. The current weather in San Francisco is 70 degrees and it is sunny."))
+                                : SKIP)));
   }
 
   @Test
@@ -3099,19 +3105,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 416),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 165),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 416),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 165),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -3120,43 +3125,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(416)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(165)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(416)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(165)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
     getTesting()
@@ -3167,40 +3167,48 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> To provide the current weather in Seattle and San Francisco today, I will need to use the \"get_current_weather\" tool twice, once for each city. I will need to specify the location for each call.</thinking>\n")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> To provide the current weather in Seattle and San Francisco today, I will need to use the \"get_current_weather\" tool twice, once for each city. I will need to specify the location for each call.</thinking>\n"))
+                                : SKIP)));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -3294,21 +3302,20 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         InvokeModelWithResponseStreamResponseHandler.builder()
             .subscriber(
                 InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
-                    .onChunk(
-                        chunk -> {
-                          JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
-                          DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
-                          Document result = node.visit(unmarshaller);
+                    .onChunk(chunk -> {
+                      JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
+                      DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
+                      Document result = node.visit(unmarshaller);
 
-                          Document contentBlockDelta = result.asMap().get("contentBlockDelta");
-                          if (contentBlockDelta != null) {
-                            Document delta = contentBlockDelta.asMap().get("delta");
-                            Document t = delta.asMap().get("text");
-                            if (t != null) {
-                              text.append(t.asString());
-                            }
-                          }
-                        })
+                      Document contentBlockDelta = result.asMap().get("contentBlockDelta");
+                      if (contentBlockDelta != null) {
+                        Document delta = contentBlockDelta.asMap().get("delta");
+                        Document t = delta.asMap().get("text");
+                        if (t != null) {
+                          text.append(t.asString());
+                        }
+                      }
+                    })
                     .build())
             .build();
 
@@ -3320,19 +3327,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 + "In San Francisco, the weather is 70 degrees and sunny.");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat amazon.nova-micro-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 558),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 58),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat amazon.nova-micro-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 558),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 58),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -3341,43 +3347,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(558)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(58)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(558)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(58)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx1 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -3389,73 +3390,73 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> To provide the current weather in Seattle and San Francisco today, I will need to use the \"get_current_weather\" tool twice, once for each city. I will need to specify the location for each call.</thinking>\n")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"50 degrees and raining\"}")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            KeyValue.of(
-                                "content", Value.of("{\"weather\":\"70 degrees and sunny\"}")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> To provide the current weather in Seattle and San Francisco today, I will need to use the \"get_current_weather\" tool twice, once for each city. I will need to specify the location for each call.</thinking>\n"))
+                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled()
+                    ? "{\"weather\":\"50 degrees and raining\"}"
+                    : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "{\"weather\":\"70 degrees and sunny\"}" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "<thinking> I have received the weather information for both cities. Now I will compile this information into a clear response for the User.</thinking>\n"
-                                        + "\n"
-                                        + "The current weather in Seattle is 50 degrees and it is raining. In San Francisco, the weather is 70 degrees and sunny.")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "<thinking> I have received the weather information for both cities. Now I will compile this information into a clear response for the User.</thinking>\n"
+                                            + "\n"
+                                            + "The current weather in Seattle is 50 degrees and it is raining. In San Francisco, the weather is 70 degrees and sunny."))
+                                : SKIP)));
   }
 
   @Test
@@ -3551,19 +3552,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 380),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 133),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 380),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 133),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -3572,43 +3571,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(380)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(133)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(380)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(133)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
     getTesting()
@@ -3619,40 +3613,48 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "To answer your question about the weather in Seattle and San Francisco today, I'll need to use the get_current_weather function for both cities. Let me do that for you now.")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "To answer your question about the weather in Seattle and San Francisco today, I'll need to use the get_current_weather function for both cities. Let me do that for you now."))
+                                : SKIP)));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -3707,19 +3709,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .contains("Seattle: 50 degrees and raining\n" + "San Francisco: 70 degrees and sunny");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 590),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 132),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 590),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 132),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -3728,43 +3728,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(590)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(132)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(590)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(132)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx1 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -3776,76 +3771,76 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "To answer your question about the weather in Seattle and San Francisco today, I'll need to use the get_current_weather function for both cities. Let me do that for you now.")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            KeyValue.of("content", Value.of("\"50 degrees and raining\"")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            KeyValue.of("content", Value.of("\"70 degrees and sunny\"")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "To answer your question about the weather in Seattle and San Francisco today, I'll need to use the get_current_weather function for both cities. Let me do that for you now."))
+                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled() ? "\"50 degrees and raining\"" : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "\"70 degrees and sunny\"" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "Thank you for your patience. I've retrieved the current weather information for both cities. Here's the weather report for Seattle and San Francisco today:\n"
-                                        + "\n"
-                                        + "Seattle: 50 degrees and raining\n"
-                                        + "San Francisco: 70 degrees and sunny\n"
-                                        + "\n"
-                                        + "As you can see, the weather conditions are quite different in these two cities today. Seattle is experiencing cooler temperatures with rain, which is fairly typical for the Pacific Northwest. On the other hand, San Francisco is enjoying a warmer, sunny day, which is pleasant for outdoor activities.\n"
-                                        + "\n"
-                                        + "Is there anything else you'd like to know about the weather in these or any other cities?")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "Thank you for your patience. I've retrieved the current weather information for both cities. Here's the weather report for Seattle and San Francisco today:\n"
+                                            + "\n"
+                                            + "Seattle: 50 degrees and raining\n"
+                                            + "San Francisco: 70 degrees and sunny\n"
+                                            + "\n"
+                                            + "As you can see, the weather conditions are quite different in these two cities today. Seattle is experiencing cooler temperatures with rain, which is fairly typical for the Pacific Northwest. On the other hand, San Francisco is enjoying a warmer, sunny day, which is pleasant for outdoor activities.\n"
+                                            + "\n"
+                                            + "Is there anything else you'd like to know about the weather in these or any other cities?"))
+                                : SKIP)));
   }
 
   @Test
@@ -4011,19 +4006,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 380),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 144),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 380),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 144),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("tool_use")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -4032,43 +4026,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(380)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(144)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(380)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(144)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
     getTesting()
@@ -4079,40 +4068,48 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx0)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("tool_use")),
                             KeyValue.of("index", Value.of(0)),
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "To get the current weather for both Seattle and San Francisco, I'll need to use the get_current_weather function for each city. I'll make two separate calls within the same function calls block since these requests are independent of each other.")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "To get the current weather for both Seattle and San Francisco, I'll need to use the get_current_weather function for each city. I'll make two separate calls within the same function calls block since these requests are independent of each other."))
+                                : SKIP)));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -4181,20 +4178,19 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         InvokeModelWithResponseStreamResponseHandler.builder()
             .subscriber(
                 InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
-                    .onChunk(
-                        chunk -> {
-                          JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
-                          DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
-                          Document result = node.visit(unmarshaller);
+                    .onChunk(chunk -> {
+                      JsonNode node = JsonNode.parser().parse(chunk.bytes().asByteArray());
+                      DocumentUnmarshaller unmarshaller = new DocumentUnmarshaller();
+                      Document result = node.visit(unmarshaller);
 
-                          if (result.asMap().get("type").asString().equals("content_block_delta")) {
-                            Document delta = result.asMap().get("delta");
-                            Document t = delta.asMap().get("text");
-                            if (t != null) {
-                              text.append(t.asString());
-                            }
-                          }
-                        })
+                      if (result.asMap().get("type").asString().equals("content_block_delta")) {
+                        Document delta = result.asMap().get("delta");
+                        Document t = delta.asMap().get("text");
+                        if (t != null) {
+                          text.append(t.asString());
+                        }
+                      }
+                    })
                     .build())
             .build();
 
@@ -4207,19 +4203,18 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 + "San Francisco: The current weather in San Francisco is 70 degrees and sunny.");
 
     getTesting()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasAttributesSatisfying(
-                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                                equalTo(GEN_AI_USAGE_INPUT_TOKENS, 601),
-                                equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 145),
-                                equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat anthropic.claude-3-5-sonnet-20240620-v1:0")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfying(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 601),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 145),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")))));
 
     getTesting()
         .waitAndAssertMetrics(
@@ -4228,43 +4223,38 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 metric
                     .hasName("gen_ai.client.token.usage")
                     .hasUnit("{token}")
-                    .hasDescription("Measures number of input and output tokens used.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(601)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, INPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)),
-                                point ->
-                                    point
-                                        .hasSum(145)
-                                        .hasCount(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))),
+                    .hasDescription("Number of input and output tokens used.")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(601)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(145)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
                     .hasName("gen_ai.client.operation.duration")
                     .hasUnit("s")
                     .hasDescription("GenAI operation duration.")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSumGreaterThan(0.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                            equalTo(GEN_AI_REQUEST_MODEL, modelId)))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, modelId))));
 
     SpanContext spanCtx1 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -4276,76 +4266,123 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(EVENT_NAME, "gen_ai.user.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "What is the weather in Seattle and San Francisco today?")))),
+                        isCaptureMessageContentEnabled()
+                            ? Value.of(
+                                KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "What is the weather in Seattle and San Francisco today?")))
+                            : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of(
                                 "toolCalls",
                                 Value.of(
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments", Value.of("{\"location\":\"Seattle\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(seattleToolUseId)),
                                         KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
+                                    mapValue(
                                         KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of(
-                                            "arguments",
-                                            Value.of("{\"location\":\"San Francisco\"}")),
+                                        isCaptureMessageContentEnabled()
+                                            ? KeyValue.of(
+                                                "arguments",
+                                                Value.of("{\"location\":\"San Francisco\"}"))
+                                            : SKIP,
                                         KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
                                         KeyValue.of("type", Value.of("function"))))),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "To get the current weather for both Seattle and San Francisco, I'll need to use the get_current_weather function for each city. I'll make two separate calls within the same function calls block since these requests are independent of each other.")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            KeyValue.of("content", Value.of("\"50 degrees and raining\"")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            KeyValue.of("content", Value.of("\"70 degrees and sunny\"")))),
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "To get the current weather for both Seattle and San Francisco, I'll need to use the get_current_weather function for each city. I'll make two separate calls within the same function calls block since these requests are independent of each other."))
+                                : SKIP)),
+            invokeModelToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                isCaptureMessageContentEnabled() ? "\"50 degrees and raining\"" : null),
+            invokeModelToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                isCaptureMessageContentEnabled() ? "\"70 degrees and sunny\"" : null),
             log ->
                 log.hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(EVENT_NAME, "gen_ai.choice"))
                     .hasSpanContext(spanCtx1)
                     .hasBody(
-                        Value.of(
+                        mapValue(
                             KeyValue.of("finish_reason", Value.of("end_turn")),
                             KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "\n"
-                                        + "\n"
-                                        + "Based on the results from the weather function, I can provide you with the current weather information for both cities:\n"
-                                        + "\n"
-                                        + "Seattle: The current weather in Seattle is 50 degrees and raining.\n"
-                                        + "\n"
-                                        + "San Francisco: The current weather in San Francisco is 70 degrees and sunny.\n"
-                                        + "\n"
-                                        + "As you can see, there's quite a difference in the weather between these two West Coast cities today. Seattle is experiencing cooler temperatures with rain, which is fairly typical for the city. On the other hand, San Francisco is enjoying warmer weather with sunshine. If you're planning any activities in either of these cities, you might want to dress accordingly and perhaps bring an umbrella if you're in Seattle!")))));
+                            isCaptureMessageContentEnabled()
+                                ? KeyValue.of(
+                                    "content",
+                                    Value.of(
+                                        "\n"
+                                            + "\n"
+                                            + "Based on the results from the weather function, I can provide you with the current weather information for both cities:\n"
+                                            + "\n"
+                                            + "Seattle: The current weather in Seattle is 50 degrees and raining.\n"
+                                            + "\n"
+                                            + "San Francisco: The current weather in San Francisco is 70 degrees and sunny.\n"
+                                            + "\n"
+                                            + "As you can see, there's quite a difference in the weather between these two West Coast cities today. Seattle is experiencing cooler temperatures with rain, which is fairly typical for the city. On the other hand, San Francisco is enjoying warmer weather with sunshine. If you're planning any activities in either of these cities, you might want to dress accordingly and perhaps bring an umbrella if you're in Seattle!"))
+                                : SKIP)));
+  }
+
+  protected void assertInvokeModelTextLogs(
+      SpanContext spanContext,
+      String expectedPrompt,
+      String finishReason,
+      String expectedResponse) {
+    getTesting()
+        .waitAndAssertLogRecords(
+            invokeModelLog(
+                spanContext,
+                "gen_ai.user.message",
+                expectedPrompt != null
+                    ? Value.of(KeyValue.of("content", Value.of(expectedPrompt)))
+                    : null),
+            invokeModelLog(
+                spanContext,
+                "gen_ai.choice",
+                mapValue(
+                    KeyValue.of("finish_reason", Value.of(finishReason)),
+                    KeyValue.of("index", Value.of(0)),
+                    expectedResponse != null
+                        ? KeyValue.of("content", Value.of(expectedResponse))
+                        : SKIP)));
+  }
+
+  protected static Consumer<LogRecordDataAssert> invokeModelToolMessage(
+      SpanContext spanContext, String toolUseId, String content) {
+    return invokeModelLog(
+        spanContext,
+        "gen_ai.tool.message",
+        mapValue(
+            KeyValue.of("id", Value.of(toolUseId)),
+            content != null ? KeyValue.of("content", Value.of(content)) : SKIP));
+  }
+
+  private static Consumer<LogRecordDataAssert> invokeModelLog(
+      SpanContext spanContext, String eventName, Value<?> body) {
+    return log ->
+        log.hasAttributesSatisfyingExactly(
+                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK), equalTo(EVENT_NAME, eventName))
+            .hasSpanContext(spanContext)
+            .hasBody(body);
+  }
+
+  private static Value<?> mapValue(KeyValue... fields) {
+    return Value.of(Arrays.stream(fields).filter(field -> field != SKIP).toArray(KeyValue[]::new));
   }
 }

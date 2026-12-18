@@ -8,8 +8,6 @@ package io.opentelemetry.instrumentation.apachehttpclient.v4_3;
 import static java.util.Collections.emptyList;
 import static java.util.logging.Level.FINE;
 
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -50,6 +48,10 @@ public final class ApacheHttpClientRequest {
     return headersToList(delegate.getHeaders(name));
   }
 
+  List<String> getHeaderNames() {
+    return headerNamesToList(delegate.getAllHeaders());
+  }
+
   // minimize memory overhead by not using streams
   static List<String> headersToList(Header[] headers) {
     if (headers.length == 0) {
@@ -60,6 +62,18 @@ public final class ApacheHttpClientRequest {
       headersList.add(headers[i].getValue());
     }
     return headersList;
+  }
+
+  // minimize memory overhead by not using streams
+  static List<String> headerNamesToList(Header[] headers) {
+    if (headers.length == 0) {
+      return emptyList();
+    }
+    List<String> headerNames = new ArrayList<>(headers.length);
+    for (int i = 0; i < headers.length; ++i) {
+      headerNames.add(headers[i].getName());
+    }
+    return headerNames;
   }
 
   void setHeader(String name, String value) {
@@ -118,15 +132,6 @@ public final class ApacheHttpClientRequest {
       return target.getSchemeName();
     }
     return null;
-  }
-
-  @Nullable
-  InetSocketAddress getNetworkPeerAddress() {
-    if (target == null) {
-      return null;
-    }
-    InetAddress inetAddress = target.getAddress();
-    return inetAddress == null ? null : new InetSocketAddress(inetAddress, target.getPort());
   }
 
   @Nullable

@@ -1,5 +1,7 @@
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
+  id("otel.testcontainers-testing")
 }
 
 otelJava {
@@ -36,13 +38,11 @@ configurations
     resolutionStrategy.force("com.google.guava:guava:12.0.1")
   }
 
-testing {
-  suites {
-    register<JvmTestSuite>("shadedClientTest") {
-      dependencies {
-        implementation("org.apache.hbase:hbase-shaded-client:${baseVersion("1.2.6").orLatest("1.3.+")}")
-        implementation(project(":instrumentation:hbase:hbase-client-common-1.0:testing"))
-      }
+testing.suites {
+  register<JvmTestSuite>("shadedClientTest") {
+    dependencies {
+      implementation("org.apache.hbase:hbase-shaded-client:${baseVersion("1.2.6").orLatest("1.3.+")}")
+      implementation(project(":instrumentation:hbase:hbase-client-common-1.0:testing"))
     }
   }
 }
@@ -56,24 +56,11 @@ gradle.sharedServices.registerIfAbsent("hbaseBuildService", HbaseBuildService::c
 
 tasks {
   withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
     usesService(gradle.sharedServices.registrations["hbaseBuildService"].service)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
   }
 
-  val stableSemconvSuites =
-    testing.suites.withType(JvmTestSuite::class).map { suite ->
-      register<Test>("${suite.name}StableSemconv") {
-        testClassesDirs = suite.sources.output.classesDirs
-        classpath = suite.sources.runtimeClasspath
-
-        jvmArgs("-Dotel.semconv-stability.opt-in=database")
-        systemProperty("metadataConfig", "otel.semconv-stability.opt-in=database")
-      }
-    }
-
   check {
-    dependsOn(testing.suites, stableSemconvSuites)
+    dependsOn(testing.suites)
   }
 
   if (otelProps.denyUnsafe) {

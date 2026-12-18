@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.cloud.gateway.common;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
-import java.util.regex.Pattern;
+import io.opentelemetry.instrumentation.spring.cloud.gateway.common.internal.GatewayRouteIdConverger;
 import javax.annotation.Nullable;
 
 /**
@@ -19,19 +19,19 @@ public class GatewayRouteHelper {
 
   /** Route ID attribute key. */
   public static final AttributeKey<String> ROUTE_ID_ATTRIBUTE =
-      AttributeKey.stringKey("spring-cloud-gateway.route.id");
+      AttributeKey.stringKey("spring.cloud.gateway.route.id");
 
   /** Route URI attribute key. */
   public static final AttributeKey<String> ROUTE_URI_ATTRIBUTE =
-      AttributeKey.stringKey("spring-cloud-gateway.route.uri");
+      AttributeKey.stringKey("spring.cloud.gateway.route.uri");
 
   /** Route order attribute key. */
   public static final AttributeKey<Long> ROUTE_ORDER_ATTRIBUTE =
-      AttributeKey.longKey("spring-cloud-gateway.route.order");
+      AttributeKey.longKey("spring.cloud.gateway.route.order");
 
   /** Route filter size attribute key. */
   public static final AttributeKey<Long> ROUTE_FILTER_SIZE_ATTRIBUTE =
-      AttributeKey.longKey("spring-cloud-gateway.route.filter.size");
+      AttributeKey.longKey("spring.cloud.gateway.route.filter.size");
 
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES;
 
@@ -41,14 +41,6 @@ public class GatewayRouteHelper {
                 GlobalOpenTelemetry.get(), "spring_cloud_gateway")
             .getBoolean("experimental_span_attributes/development", false);
   }
-
-  /* Regex for UUID */
-  private static final Pattern UUID_REGEX =
-      Pattern.compile(
-          "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
-
-  private static final String INVALID_RANDOM_ROUTE_ID =
-      "org.springframework.util.AlternativeJdkIdGenerator@";
 
   private GatewayRouteHelper() {}
 
@@ -67,15 +59,6 @@ public class GatewayRouteHelper {
    */
   @Nullable
   public static String convergeRouteId(@Nullable String routeId) {
-    if (routeId == null || routeId.isEmpty()) {
-      return null;
-    }
-    if (UUID_REGEX.matcher(routeId).matches()) {
-      return null;
-    }
-    if (routeId.startsWith(INVALID_RANDOM_ROUTE_ID)) {
-      return null;
-    }
-    return routeId;
+    return GatewayRouteIdConverger.converge(routeId);
   }
 }

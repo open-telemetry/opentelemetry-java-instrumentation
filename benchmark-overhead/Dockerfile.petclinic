@@ -1,19 +1,18 @@
-FROM eclipse-temurin:11.0.31_11-jdk@sha256:4d14042fcb8451c643170f8d7f556b817a7aa65800c582ad9190dbc60d424886 as app-build
+FROM eclipse-temurin:25-jdk@sha256:9732b1c9dff273bc6957727651d8ec17d8d9fd961d774539c54f5f67b0a54db6 AS app-build
 
 # This is the base image that will contain a built version of the spring-petclinic-rest
 # application. Installing the dependencies and maven compiling the application is time
 # consuming, so we do it in a base image to save time nightly.
 
-RUN apt update && apt install -y git
+RUN apt-get update && apt-get install -y git
 WORKDIR /app
-RUN git clone http://github.com/spring-petclinic/spring-petclinic-rest.git
+RUN git clone https://github.com/spring-petclinic/spring-petclinic-rest.git
 WORKDIR /app/spring-petclinic-rest
-# We have to pin the version because upstream petclinic has breaking api changes after this commit
-RUN git checkout 8aa4d49
+RUN git checkout 220f4ba8e92cec9ad1faa03324723a3e9da63d95
 RUN ./mvnw package -Dmaven.test.skip=true
 RUN cp target/spring-petclinic-rest*.jar /app/spring-petclinic-rest.jar
 
-FROM bellsoft/liberica-openjdk-alpine:25.0.4@sha256:1f75f4c8d63b4269dcc9ba4567e14f54516378e8fdb68f5b306ec13aae4b04d9
+FROM eclipse-temurin:25-jdk-alpine@sha256:22edbb1021420ae6e248519d1af07577742314d67d4c60fcbb2e285b7e47fa78
 COPY --from=app-build /app/spring-petclinic-rest.jar /app/spring-petclinic-rest.jar
 WORKDIR /app
 EXPOSE 9966

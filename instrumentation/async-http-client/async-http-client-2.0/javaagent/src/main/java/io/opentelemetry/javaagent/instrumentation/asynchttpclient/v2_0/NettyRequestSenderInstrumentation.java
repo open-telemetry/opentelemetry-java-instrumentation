@@ -14,13 +14,13 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.netty.NettyResponseFuture;
 
@@ -57,10 +57,12 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class AttachContextAdvice {
-
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static void attachContext(@Advice.Argument(0) Request request) {
-      REQUEST_CONTEXT.set(request, Java8BytecodeBridge.currentContext());
+    public static void attachContext(
+        @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
+      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      Context context = requestContext != null ? requestContext.getContext() : Context.current();
+      REQUEST_CONTEXT.set(request, context);
     }
   }
 

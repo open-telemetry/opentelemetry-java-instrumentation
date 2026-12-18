@@ -22,18 +22,14 @@ public class Servlet2InstrumentationModule extends InstrumentationModule {
   private static final String BASE_PACKAGE = "javax.servlet";
 
   public Servlet2InstrumentationModule() {
-    super("servlet", "servlet-2.2");
+    super("servlet-2.2", "servlet");
   }
 
   // this is required to make sure servlet 2 instrumentation won't apply to servlet 3
   @Override
   public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
-    return not(
-        hasClassesNamed(
-            // added in Servlet 3.0
-            "javax.servlet.AsyncEvent",
-            // added in Servlet 3.0
-            "javax.servlet.AsyncListener"));
+    // added in Servlet 3.0
+    return not(hasClassesNamed("javax.servlet.AsyncEvent"));
   }
 
   @Override

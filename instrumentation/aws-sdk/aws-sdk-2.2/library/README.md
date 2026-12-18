@@ -1,50 +1,94 @@
-# AWS Java SDK v2 Instrumentation
+# Library Instrumentation for AWS SDK for Java version 2.2 and higher
 
-Instrumentation for [AWS Java SDK v2](https://github.com/aws/aws-sdk-java-v2).
+Provides OpenTelemetry instrumentation for the [AWS SDK for Java v2](https://github.com/aws/aws-sdk-java-v2).
 
-## Usage
+## Quickstart
 
-To instrument all AWS SDK clients include the `opentelemetry-aws-sdk-2.2-autoconfigure` submodule in your classpath.
+### Add these dependencies to your project
 
-To register instrumentation only on a specific SDK client, register the interceptor when creating it.
+Replace `OPENTELEMETRY_VERSION` with the [latest release](https://central.sonatype.com/artifact/io.opentelemetry.instrumentation/opentelemetry-aws-sdk-2.2).
 
-```java
-AwsSdkTelemetry telemetry = AwsSdkTelemetry.create(openTelemetry).build();
-DynamoDbClient client = DynamoDbClient.builder()
-  .overrideConfiguration(ClientOverrideConfiguration.builder()
-    .addExecutionInterceptor(telemetry.createExecutionInterceptor()))
-    .build())
-  .build();
+For Maven, add to your `pom.xml` dependencies:
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>io.opentelemetry.instrumentation</groupId>
+    <artifactId>opentelemetry-aws-sdk-2.2</artifactId>
+    <version>OPENTELEMETRY_VERSION</version>
+  </dependency>
+</dependencies>
 ```
 
-For SQS an additional step is needed
+For Gradle, add to your dependencies:
+
+```kotlin
+implementation("io.opentelemetry.instrumentation:opentelemetry-aws-sdk-2.2:OPENTELEMETRY_VERSION")
+```
+
+### Usage
+
+For clients your application builds, register the interceptor on each client you want to instrument:
+
+```java
+AwsSdkTelemetry telemetry = AwsSdkTelemetry.create(openTelemetry);
+DynamoDbClient client = DynamoDbClient.builder()
+    .overrideConfiguration(ClientOverrideConfiguration.builder()
+        .addExecutionInterceptor(telemetry.createExecutionInterceptor())
+        .build())
+    .build();
+```
+
+To register the interceptor automatically on all AWS SDK clients, use the
+[autoconfigure module](../library-autoconfigure/README.md).
+
+#### Wrap SQS and asynchronous Bedrock Runtime clients
+
+Wrap SQS clients for message processing telemetry and asynchronous Bedrock Runtime clients for
+streamed reply telemetry.
 
 ```java
 SqsClientBuilder sqsClientBuilder = SqsClient.builder();
 ...
-SqsClient sqsClient = telemetry.wrap(sqsClientBuilder.build());
+SqsClient sqsClient = telemetry.instrument(sqsClientBuilder.build());
 ```
 
 ```java
 SqsAsyncClientBuilder sqsAsyncClientBuilder = SqsAsyncClient.builder();
 ...
-SqsAsyncClient sqsAsyncClient = telemetry.wrap(sqsAsyncClientBuilder.build());
+SqsAsyncClient sqsAsyncClient = telemetry.instrument(sqsAsyncClientBuilder.build());
 ```
 
-For the Bedrock Runtime async client, an additional step is also needed:
+Bedrock Runtime instrumentation requires AWS SDK version 2.25.63 or higher:
 
 ```java
 BedrockRuntimeAsyncClientBuilder bedrockClientBuilder = BedrockRuntimeAsyncClient.builder();
 ...
-BedrockRuntimeAsyncClient bedrockClient = telemetry.wrapBedrockRuntimeClient(bedrockClientBuilder.build());
+BedrockRuntimeAsyncClient bedrockClient = telemetry.instrumentBedrockRuntimeClient(bedrockClientBuilder.build());
 ```
+
+For manual Bedrock content capture, build `AwsSdkTelemetry` with
+`setGenaiCaptureMessageContent(true)`. Use that instance to create the interceptor and, for
+streaming calls, to wrap the asynchronous client. This can record prompts, replies, tool arguments,
+and tool results. Enable capture only if that content is safe to export.
+
+If you use the automatic interceptor, follow the
+[autoconfigure capture instructions](../library-autoconfigure/README.md#capture-bedrock-message-content).
 
 ## Trace propagation
 
-The AWS SDK instrumentation always injects the trace header into the request
-using the [AWS Trace Header](https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html#xray-concepts-tracingheader) format.
-This format is the only format recognized by AWS managed services, and populating will allow
-propagating the trace through them.
+The AWS SDK v2 instrumentation injects the current context into the outbound HTTP request's
+`X-Amzn-Trace-Id` header using the
+[AWS Trace Header](https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html#xray-concepts-tracingheader)
+format. This is the format recognized by AWS managed services.
+
+For SQS `SendMessageBatch` operations, when X-Ray
+propagation is enabled, the instrumentation also writes each message creation context to that
+entry's `AWSTraceHeader` message system attribute. This per-message carrier is separate from the
+shared HTTP request header and does not consume one of the ten user message attributes. The X-Ray
+propagation setting controls both carriers. On SDK versions that do not support per-entry message
+system attributes, the configured messaging propagator can still inject each creation context into
+user message attributes when the experimental option is enabled and attribute capacity permits.
 
 Additionally, you can enable an experimental option to use the configured propagator to inject into
 message attributes (see [parent README](../../README.md)). This currently supports the following AWS APIs:

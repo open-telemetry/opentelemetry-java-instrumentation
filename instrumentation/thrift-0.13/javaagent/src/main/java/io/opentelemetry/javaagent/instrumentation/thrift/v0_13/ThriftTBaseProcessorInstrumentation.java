@@ -45,10 +45,11 @@ class ThriftTBaseProcessorInstrumentation implements TypeInstrumentation {
     })
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static Object[] methodEnter(
+        @Advice.This Object processor,
         @Advice.Argument(0) TProtocol inProtocol,
         @Advice.Argument(1) TProtocol outProtocol,
         @Advice.FieldValue("iface") Object iface) {
-      String serviceName = iface.getClass().getName();
+      String serviceName = ThriftSingletons.getServerServiceName(processor, iface);
 
       ServerInProtocolDecorator serverInProtocolDecorator =
           new ServerInProtocolDecorator(inProtocol, serviceName, serverInstrumenter());
@@ -68,6 +69,7 @@ class ThriftTBaseProcessorInstrumentation implements TypeInstrumentation {
       ServerInProtocolDecorator serverInProtocolDecorator = (ServerInProtocolDecorator) enter[0];
       ServerOutProtocolDecorator serverOutProtocolDecorator = (ServerOutProtocolDecorator) enter[1];
 
+      serverInProtocolDecorator.closeScope();
       serverInProtocolDecorator.endSpan(throwable, serverOutProtocolDecorator.hasException());
     }
   }

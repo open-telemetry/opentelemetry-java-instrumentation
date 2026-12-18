@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
+import static io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1.SpringIntegrationTestHelper.assertSendMetrics;
 import static io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1.SpringIntegrationTestHelper.messagingAttributes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -36,44 +36,31 @@ abstract class AbstractSpringCloudStreamProducerTest {
 
     rabbit.getBean("producer", Runnable.class).run();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("producer").hasKind(SpanKind.INTERNAL),
-                span ->
-                    span.hasName(
-                            emitStableMessagingSemconv()
-                                ? "send testProducer.output"
-                                : "testProducer.output publish")
-                        .hasKind(SpanKind.PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            messagingAttributes("send", "testProducer.output")),
-                span ->
-                    span.hasName(
-                            emitStableMessagingSemconv()
-                                ? "process testConsumer.input"
-                                : "testConsumer.input process")
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(1))
-                        .hasLinksSatisfying(
-                            links -> {
-                              if (emitStableMessagingSemconv()) {
-                                assertThat(links)
-                                    .singleElement()
-                                    .satisfies(
-                                        link ->
-                                            assertThat(link.getSpanContext().getSpanId())
-                                                .isEqualTo(trace.getSpan(1).getSpanId()));
-                              } else {
-                                assertThat(links).isEmpty();
-                              }
-                            })
-                        .hasAttributesSatisfyingExactly(
-                            messagingAttributes("process", "testConsumer.input")),
-                span ->
-                    span.hasName("consumer")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("producer").hasKind(SpanKind.INTERNAL),
+            span ->
+                span.hasName("send testProducer.output")
+                    .hasKind(SpanKind.PRODUCER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        messagingAttributes("send", "testProducer.output")),
+            span ->
+                span.hasName("process testConsumer.input")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(1))
+                    .hasLinksSatisfying(links -> {
+                      assertThat(links)
+                          .singleElement()
+                          .satisfies(link ->
+                              assertThat(link.getSpanContext().getSpanId())
+                                  .isEqualTo(trace.getSpan(1).getSpanId()));
+                    })
+                    .hasAttributesSatisfyingExactly(
+                        messagingAttributes("process", "testConsumer.input")),
+            span ->
+                span.hasName("consumer").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(2))));
+
+    assertSendMetrics(testing, "testProducer.output");
   }
 }

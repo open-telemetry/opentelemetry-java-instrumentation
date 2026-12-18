@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.tooling.util;
 
+import static io.opentelemetry.javaagent.tooling.util.ClassLoaderMap.defaultInjector;
+
 import io.opentelemetry.javaagent.tooling.util.ClassLoaderMap.Injector;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
@@ -20,7 +22,7 @@ public final class ClassLoaderValue<T> {
   private final Injector classInjector;
 
   public ClassLoaderValue() {
-    this(ClassLoaderMap.defaultInjector());
+    this(defaultInjector());
   }
 
   // visible for testing
@@ -34,6 +36,7 @@ public final class ClassLoaderValue<T> {
     return (T) ClassLoaderMap.get(classLoader, classInjector, this);
   }
 
+  // only used by tests
   public void put(ClassLoader classLoader, T value) {
     ClassLoaderMap.put(classLoader, classInjector, this, value);
   }

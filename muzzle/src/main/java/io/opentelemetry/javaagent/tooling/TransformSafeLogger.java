@@ -103,7 +103,7 @@ public final class TransformSafeLogger {
               formatMessage(logMessage.format, logMessage.arguments),
               logMessage.error);
         }
-      } catch (InterruptedException e) {
+      } catch (InterruptedException ignored) {
         Thread.currentThread().interrupt();
       }
     }

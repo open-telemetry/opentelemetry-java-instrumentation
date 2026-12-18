@@ -56,8 +56,8 @@ public final class AsyncMethodCallbackUtil {
         Throwable error = null;
         try (Scope ignore = context.makeCurrent()) {
           callback.onComplete(response);
-        } catch (Throwable e) {
-          error = e;
+        } catch (Throwable t) {
+          error = t;
         }
         serverInProtocolDecorator.endSpan(error, serverOutProtocolDecorator.hasException());
       }

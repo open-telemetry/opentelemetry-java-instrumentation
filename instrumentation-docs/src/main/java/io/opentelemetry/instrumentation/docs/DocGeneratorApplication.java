@@ -11,6 +11,7 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.instrumentation.docs.internal.InstrumentationModule;
+import io.opentelemetry.instrumentation.docs.utils.DeclarativeConfigYamlGenerator;
 import io.opentelemetry.instrumentation.docs.utils.FileManager;
 import io.opentelemetry.instrumentation.docs.utils.YamlHelper;
 import java.io.BufferedWriter;
@@ -45,9 +46,31 @@ public class DocGeneratorApplication {
       writer.write(
           "# each module references them by id via `metric_refs` and `configuration_refs`.\n");
       writer.write(
+          "# `global_configuration_refs` lists the configurations read by the agent itself rather\n");
+      writer.write("# than by a specific instrumentation.\n");
+      writer.write(
+          "# If a configuration has no `default`, see its description for unset behavior.\n");
+      writer.write(
+          "# Deprecated configurations have `deprecated: true`; `replaced_by` names the replacement.\n");
+      writer.write(
           "# For more information see: https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/13468\n\n");
-      writer.write("file_format: 0.6\n\n");
+      writer.write("file_format: 0.8\n\n");
       YamlHelper.generateInstrumentationYaml(modules, writer);
+    }
+
+    try (BufferedWriter configWriter =
+        Files.newBufferedWriter(
+            baseRepoPath.resolve("docs/declarative-configuration-example.yaml"))) {
+      configWriter.write("# This file is generated and should not be manually edited.\n");
+      configWriter.write(
+          "# This example shows non-deprecated declarative settings with a fixed default,\n");
+      configWriter.write(
+          "# each set to its default value, so any entry can be copied and changed on its own.\n");
+      configWriter.write("# See docs/instrumentation-list.yaml for the complete list.\n\n");
+      configWriter.write(
+          "# For an interactive builder, see: https://explorer.opentelemetry.io/java-agent/configuration/builder.\n\n");
+      configWriter.write("file_format: '1.0'\n\n");
+      DeclarativeConfigYamlGenerator.generateConfigurationYaml(modules, configWriter);
     }
 
     printStats(modules);
@@ -59,10 +82,9 @@ public class DocGeneratorApplication {
 
     long withDescriptions =
         metadata.stream()
-            .filter(
-                m ->
-                    m.getMetadata().getDescription() != null
-                        && !m.getMetadata().getDescription().isEmpty())
+            .filter(m ->
+                m.getMetadata().getDescription() != null
+                    && !m.getMetadata().getDescription().isEmpty())
             .count();
 
     long withConfigurations =
@@ -94,10 +116,9 @@ public class DocGeneratorApplication {
         .collect(groupingBy(m -> m.getMetadata().getClassification(), TreeMap::new, toList()))
         .entrySet()
         .stream()
-        .map(
-            entry ->
-                String.format(
-                    Locale.getDefault(FORMAT), "\t%s: %d", entry.getKey(), entry.getValue().size()))
+        .map(entry ->
+            String.format(
+                Locale.getDefault(FORMAT), "\t%s: %d", entry.getKey(), entry.getValue().size()))
         .collect(joining("\n"));
   }
 
@@ -124,15 +145,14 @@ public class DocGeneratorApplication {
     // checklist of all modules sorted by name, with a check if description is set
     return modules.stream()
         .sorted(Comparator.comparing(InstrumentationModule::getInstrumentationName))
-        .map(
-            module -> {
-              boolean hasDescription =
-                  module.getMetadata() != null
-                      && module.getMetadata().getDescription() != null
-                      && !module.getMetadata().getDescription().isEmpty();
-              String checkbox = hasDescription ? "- [x] " : "- [ ] ";
-              return checkbox + module.getInstrumentationName();
-            })
+        .map(module -> {
+          boolean hasDescription =
+              module.getMetadata() != null
+                  && module.getMetadata().getDescription() != null
+                  && !module.getMetadata().getDescription().isEmpty();
+          String checkbox = hasDescription ? "- [x] " : "- [ ] ";
+          return checkbox + module.getInstrumentationName();
+        })
         .collect(joining("\n"));
   }
 
@@ -141,15 +161,14 @@ public class DocGeneratorApplication {
     // checklist of all modules sorted by name, with a check if config is set
     return modules.stream()
         .sorted(Comparator.comparing(InstrumentationModule::getInstrumentationName))
-        .map(
-            module -> {
-              boolean hasDescription =
-                  module.getMetadata() != null
-                      && module.getMetadata().getConfigurations() != null
-                      && !module.getMetadata().getConfigurations().isEmpty();
-              String checkbox = hasDescription ? "- [x] " : "- [ ] ";
-              return checkbox + module.getInstrumentationName();
-            })
+        .map(module -> {
+          boolean hasDescription =
+              module.getMetadata() != null
+                  && module.getMetadata().getConfigurations() != null
+                  && !module.getMetadata().getConfigurations().isEmpty();
+          String checkbox = hasDescription ? "- [x] " : "- [ ] ";
+          return checkbox + module.getInstrumentationName();
+        })
         .collect(joining("\n"));
   }
 

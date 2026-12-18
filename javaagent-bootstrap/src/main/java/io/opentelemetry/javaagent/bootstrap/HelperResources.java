@@ -23,23 +23,22 @@ import javax.annotation.Nullable;
  */
 public final class HelperResources {
 
-  private static final Cache<ClassLoader, Map<String, List<URL>>> RESOURCES = Cache.weak();
-  private static final Map<String, List<URL>> ALL_CLASSLOADERS_RESOURCES =
-      new ConcurrentHashMap<>();
+  private static final Cache<ClassLoader, Map<String, List<URL>>> resourcesCache = Cache.weak();
+  private static final Map<String, List<URL>> allClassLoadersResources = new ConcurrentHashMap<>();
 
   /**
    * Registers the {@code urls} to be available to instrumentation at {@code path}, when given
    * {@code classLoader} attempts to load that resource.
    */
   public static void register(ClassLoader classLoader, String path, List<URL> urls) {
-    RESOURCES
+    resourcesCache
         .computeIfAbsent(classLoader, unused -> new ConcurrentHashMap<>())
         .compute(path, (k, v) -> append(v, urls));
   }
 
   /** Registers the {@code urls} to be available to instrumentation at {@code path}. */
   public static void registerForAllClassLoaders(String path, List<URL> urls) {
-    ALL_CLASSLOADERS_RESOURCES.compute(path, (k, v) -> append(v, urls));
+    allClassLoadersResources.compute(path, (k, v) -> append(v, urls));
   }
 
   private static List<URL> append(@Nullable List<URL> resources, List<URL> toAdd) {
@@ -81,13 +80,13 @@ public final class HelperResources {
    * path}.
    */
   public static List<URL> loadAll(ClassLoader classLoader, String path) {
-    Map<String, List<URL>> map = RESOURCES.get(classLoader);
+    Map<String, List<URL>> map = resourcesCache.get(classLoader);
     List<URL> resources = null;
     if (map != null) {
       resources = map.get(path);
     }
     if (resources == null) {
-      resources = ALL_CLASSLOADERS_RESOURCES.get(path);
+      resources = allClassLoadersResources.get(path);
     }
     return resources == null ? emptyList() : resources;
   }

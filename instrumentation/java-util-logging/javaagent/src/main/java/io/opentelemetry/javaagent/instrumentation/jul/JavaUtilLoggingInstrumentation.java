@@ -6,16 +6,16 @@
 package io.opentelemetry.javaagent.instrumentation.jul;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.extendsClass;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
-import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
-import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.api.logs.LoggerProvider;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.logging.LogRecord;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -30,10 +30,7 @@ class JavaUtilLoggingInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        isPublic()
-            .and(named("log"))
-            .and(takesArguments(1))
-            .and(takesArgument(0, named("java.util.logging.LogRecord"))),
+        isPublic().and(named("log")).and(takesArguments(named("java.util.logging.LogRecord"))),
         getClass().getName() + "$LogAdvice");
   }
 
@@ -48,14 +45,21 @@ class JavaUtilLoggingInstrumentation implements TypeInstrumentation {
       // logging framework delegates to another
       CallDepth callDepth = CallDepth.forClass(LoggerProvider.class);
       if (callDepth.getAndIncrement() == 0) {
-        JavaUtilLoggingHelper.capture(logger, logRecord);
+        try {
+          JavaUtilLoggingHelper.capture(logger, logRecord);
+        } catch (Throwable t) {
+          callDepth.decrementAndGet();
+          throw t;
+        }
       }
       return callDepth;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void methodExit(@Advice.Enter CallDepth callDepth) {
-      callDepth.decrementAndGet();
+    public static void methodExit(@Advice.Enter @Nullable CallDepth callDepth) {
+      if (callDepth != null) {
+        callDepth.decrementAndGet();
+      }
     }
   }
 }

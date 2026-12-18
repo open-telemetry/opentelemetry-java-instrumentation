@@ -45,13 +45,13 @@ targets:
       target: ':sdk-autoconfigure-support'
     - type: gradle
       path: ./
-      target: ':testing-common'
-    - type: gradle
-      path: ./
       target: ':javaagent-tooling:javaagent-tooling-java9'
     - type: gradle
       path: ./
-      target: ':testing:agent-for-testing'
+      target: ':testing:javaagent-for-testing'
+    - type: gradle
+      path: ./
+      target: ':testing:testing-common'
     - type: gradle
       path: ./
       target: ':instrumentation:activej-http-6.0:javaagent'
@@ -61,6 +61,15 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:alibaba-druid-1.0:library'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:apache-commons-pool-2.0:bootstrap'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:apache-commons-pool-2.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:apache-commons-pool-2.0:library'
     - type: gradle
       path: ./
       target: ':instrumentation:apache-dbcp-2.0:javaagent'
@@ -102,6 +111,9 @@ targets:
       target: ':instrumentation:executors:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:executors:javaagent-common'
+    - type: gradle
+      path: ./
       target: ':instrumentation:external-annotations:javaagent'
     - type: gradle
       path: ./
@@ -133,9 +145,6 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:guava-10.0:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:guava-10.0:library'
     - type: gradle
       path: ./
       target: ':instrumentation:gwt-2.0:javaagent'
@@ -208,6 +217,12 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:kubernetes-client-7.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:logback:bootstrap'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:mcp-java-sdk-0.14:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:methods:javaagent'
@@ -291,7 +306,7 @@ targets:
       target: ':instrumentation:sofa-rpc-5.4:library-autoconfigure'
     - type: gradle
       path: ./
-      target: ':instrumentation:spark-2.3:javaagent'
+      target: ':instrumentation:spark-2.4:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:spring:spring-boot-autoconfigure'
@@ -331,9 +346,6 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:akka:akka-actor-2.3:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:akka:akka-actor-forkjoin-2.5:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:akka:akka-http-10.0:javaagent'
@@ -444,22 +456,22 @@ targets:
       target: ':instrumentation:couchbase:couchbase-2.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:couchbase:couchbase-2.6:javaagent'
+      target: ':instrumentation:couchbase:couchbase-3.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:couchbase:couchbase-3.1:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:couchbase:couchbase-3.1.6:javaagent'
-    - type: gradle
-      path: ./
       target: ':instrumentation:couchbase:couchbase-3.2:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:couchbase:couchbase-3.4:javaagent'
+      target: ':instrumentation:couchbase:couchbase-common-2.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:couchbase:couchbase-common-2.0:javaagent'
+      target: ':instrumentation:couchbase:couchbase-common-3.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:couchbase:couchbase-common-3.1:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:dropwizard:dropwizard-metrics-4.0:javaagent'
@@ -480,13 +492,10 @@ targets:
       target: ':instrumentation:elasticsearch:elasticsearch-rest-7.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:elasticsearch:elasticsearch-rest-7.0:library'
+      target: ':instrumentation:elasticsearch:elasticsearch-rest-common-5.0:bootstrap'
     - type: gradle
       path: ./
       target: ':instrumentation:elasticsearch:elasticsearch-rest-common-5.0:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:elasticsearch:elasticsearch-rest-common-5.0:library'
     - type: gradle
       path: ./
       target: ':instrumentation:elasticsearch:elasticsearch-transport-5.0:javaagent'
@@ -573,7 +582,7 @@ targets:
       target: ':instrumentation:javalin:javalin-7.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-1.0:javaagent'
+      target: ':instrumentation:jaxrs:jaxrs-annotations-1.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-common:bootstrap'
@@ -606,9 +615,6 @@ targets:
       target: ':instrumentation:jboss-logmanager:jboss-logmanager-mdc-1.1:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jedis:jedis-1.4:javaagent'
-    - type: gradle
-      path: ./
       target: ':instrumentation:jedis:jedis-2.0:javaagent'
     - type: gradle
       path: ./
@@ -618,7 +624,7 @@ targets:
       target: ':instrumentation:jedis:jedis-4.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jedis:jedis-common-1.4:javaagent'
+      target: ':instrumentation:jedis:jedis-common:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jetty:jetty-11.0:javaagent'
@@ -684,9 +690,6 @@ targets:
       target: ':instrumentation:kotlinx-coroutines:kotlinx-coroutines-1.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:kotlinx-coroutines:kotlinx-coroutines-flow-1.3:javaagent'
-    - type: gradle
-      path: ./
       target: ':instrumentation:ktor:ktor-1.0:library'
     - type: gradle
       path: ./
@@ -709,9 +712,6 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:lettuce:lettuce-5.0:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:lettuce:lettuce-5.1:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:lettuce:lettuce-5.1:library'
@@ -760,9 +760,6 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:mongo:mongo-3.1:library'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:mongo:mongo-3.7:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:mongo:mongo-4.0:javaagent'
@@ -876,6 +873,9 @@ targets:
       target: ':instrumentation:opentelemetry-api:opentelemetry-api-1.63:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:opentelemetry-api:opentelemetry-api-1.65:javaagent'
+    - type: gradle
+      path: ./
       target: ':instrumentation:opentelemetry-instrumentation-api:opentelemetry-instrumentation-api-1.14:javaagent'
     - type: gradle
       path: ./
@@ -885,13 +885,13 @@ targets:
       target: ':instrumentation:pekko:pekko-http-1.0:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:pekko:pekko-remote-1.0:javaagent'
+    - type: gradle
+      path: ./
       target: ':instrumentation:pulsar:pulsar-2.8:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:ratpack:ratpack-1.4:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:ratpack:ratpack-1.7:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:ratpack:ratpack-1.7:library'
@@ -901,9 +901,6 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:reactor:reactor-3.1:library'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:reactor:reactor-3.4:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:reactor:reactor-kafka-1.0:javaagent'
@@ -918,16 +915,22 @@ targets:
       target: ':instrumentation:redisson:redisson-common-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:restlet:restlet-1.1:javaagent'
+      target: ':instrumentation:redisson:redisson-metrics-2.3:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:restlet:restlet-1.1:library'
+      target: ':instrumentation:redisson:redisson-metrics-3.18:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:restlet:restlet-2.0:javaagent'
+      target: ':instrumentation:redisson:redisson-metrics-3.26:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:restlet:restlet-2.0:library'
+      target: ':instrumentation:redisson:redisson-metrics-common-2.3:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:restlet:restlet-2.5:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:restlet:restlet-2.5:library'
     - type: gradle
       path: ./
       target: ':instrumentation:rocketmq:rocketmq-client-4.8:javaagent'
@@ -939,9 +942,6 @@ targets:
       target: ':instrumentation:rocketmq:rocketmq-client-5.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-1.0:library'
-    - type: gradle
-      path: ./
       target: ':instrumentation:rxjava:rxjava-2.0:javaagent'
     - type: gradle
       path: ./
@@ -951,13 +951,13 @@ targets:
       target: ':instrumentation:rxjava:rxjava-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.0:library'
+      target: ':instrumentation:rxjava:rxjava-3.1:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.1.1:javaagent'
+      target: ':instrumentation:rxjava:rxjava-3.1:library'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.1.1:library'
+      target: ':instrumentation:rxjava:rxjava-common-1.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:rxjava:rxjava-common-3.0:library'
@@ -990,6 +990,9 @@ targets:
       target: ':instrumentation:servlet:servlet-common-javax:library'
     - type: gradle
       path: ./
+      target: ':instrumentation:spring:spring-ai-1.0:javaagent'
+    - type: gradle
+      path: ./
       target: ':instrumentation:spring:spring-batch-3.0:javaagent'
     - type: gradle
       path: ./
@@ -1020,7 +1023,7 @@ targets:
       target: ':instrumentation:spring:spring-pulsar-1.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:spring:spring-rabbit-1.0:javaagent'
+      target: ':instrumentation:spring:spring-rabbit-1.1:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:spring:spring-rmi-4.0:javaagent'
@@ -1044,9 +1047,6 @@ targets:
       target: ':instrumentation:spring:starters:spring-boot-starter'
     - type: gradle
       path: ./
-      target: ':instrumentation:spring:starters:zipkin-spring-boot-starter'
-    - type: gradle
-      path: ./
       target: ':instrumentation:struts:struts-2.3:javaagent'
     - type: gradle
       path: ./
@@ -1062,13 +1062,13 @@ targets:
       target: ':instrumentation:tomcat:tomcat-common-7.0:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:tomcat:tomcat-dbcp-8.0:javaagent'
+    - type: gradle
+      path: ./
       target: ':instrumentation:tomcat:tomcat-jdbc-8.5:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:vertx:vertx-kafka-client-3.6:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:vertx:vertx-redis-client-4.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:vertx:vertx-rx-java-3.5:javaagent'
@@ -1077,28 +1077,19 @@ targets:
       target: ':instrumentation:vertx:vertx-web-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:xxl-job:xxl-job-1.9.2:javaagent'
+      target: ':instrumentation:xxl-job:xxl-job-1.9:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:xxl-job:xxl-job-2.1.2:javaagent'
+      target: ':instrumentation:xxl-job:xxl-job-2.3:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:xxl-job:xxl-job-2.3.0:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:xxl-job:xxl-job-common-1.9.2:javaagent'
+      target: ':instrumentation:xxl-job:xxl-job-common-1.9:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:zio:zio-2.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:zio:zio-http-3.0:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-annotations:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-common:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-cxf-3.2:javaagent'
@@ -1116,16 +1107,22 @@ targets:
       target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-resteasy-common-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-annotations:javaagent'
+      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-annotations-2.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-common:javaagent'
+      target: ':instrumentation:jaxrs:jaxrs-2.0:jaxrs-common-2.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-jersey-3.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-3.0-resteasy-6.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-annotations-3.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap'
@@ -1176,7 +1173,13 @@ targets:
       target: ':instrumentation:spring:spring-cloud-gateway:spring-cloud-gateway-2.0:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:spring:spring-cloud-gateway:spring-cloud-gateway-3.0:library'
+    - type: gradle
+      path: ./
       target: ':instrumentation:spring:spring-cloud-gateway:spring-cloud-gateway-common:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:spring:spring-cloud-gateway:spring-cloud-gateway-common:library'
     - type: gradle
       path: ./
       target: ':instrumentation:spring:spring-cloud-gateway:spring-cloud-gateway-webmvc-4.3:javaagent'
@@ -1228,6 +1231,9 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:vertx:vertx-http-client:vertx-http-client-common-3.0:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:vertx:vertx-redis-client:vertx-redis-client-4.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:vertx:vertx-sql-client:vertx-sql-client-4.0:javaagent'

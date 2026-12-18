@@ -29,7 +29,7 @@ class CrashEarlyJdk8Test {
   private static final Logger logger = LoggerFactory.getLogger(CrashEarlyJdk8Test.class);
 
   private static final String TARGET_AGENT_FILENAME = "opentelemetry-javaagent.jar";
-  private static final String agentPath =
+  private static final String AGENT_PATH =
       System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path");
 
   private GenericContainer<?> target;
@@ -45,7 +45,7 @@ class CrashEarlyJdk8Test {
             .withStartupTimeout(Duration.ofMinutes(5))
             .withLogConsumer(new Slf4jLogConsumer(logger))
             .withCopyFileToContainer(
-                MountableFile.forHostPath(agentPath), "/" + TARGET_AGENT_FILENAME)
+                MountableFile.forHostPath(AGENT_PATH), "/" + TARGET_AGENT_FILENAME)
             .withCopyFileToContainer(
                 MountableFile.forClasspathResource("crashearlyjdk8/CrashEarlyJdk8.java"),
                 "/CrashEarlyJdk8.java")
@@ -62,6 +62,8 @@ class CrashEarlyJdk8Test {
   void testCrashOnEarlyJdk8() throws Exception {
     result = target.execInContainer("/bin/sh", "-c", "/test.sh");
     assertThat(result.getExitCode()).isZero();
+    assertThat(result.getStdout()).contains("test program completed successfully");
+    assertThat(result.getStderr()).doesNotContain("OpenTelemetry Javaagent failed to start");
   }
 
   @AfterEach

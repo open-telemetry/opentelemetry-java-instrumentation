@@ -39,9 +39,14 @@ class ThriftTBaseAsyncProcessorInstrumentation implements TypeInstrumentation {
   public static class ProcessAdvice {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void methodEnter(
+        @Advice.This Object processor,
         @Advice.Argument(0) AbstractNonblockingServer.AsyncFrameBuffer fb,
         @Advice.FieldValue("iface") Object iface) {
-      String serviceName = iface.getClass().getName();
+      ServerOutProtocolDecorator serverOutProtocolDecorator =
+          (ServerOutProtocolDecorator) fb.getOutputProtocol();
+      serverOutProtocolDecorator.resetExceptionState();
+
+      String serviceName = ThriftSingletons.getServerServiceName(processor, iface);
       ((ServerInProtocolDecorator) fb.getInputProtocol()).setServiceName(serviceName);
     }
 
@@ -53,6 +58,8 @@ class ThriftTBaseAsyncProcessorInstrumentation implements TypeInstrumentation {
           (ServerInProtocolDecorator) fb.getInputProtocol();
       ServerOutProtocolDecorator serverOutProtocolDecorator =
           (ServerOutProtocolDecorator) fb.getOutputProtocol();
+
+      serverInProtocolDecorator.closeScope();
       if (serverInProtocolDecorator.isOneway()
           || serverOutProtocolDecorator.hasException()
           || throwable != null) {

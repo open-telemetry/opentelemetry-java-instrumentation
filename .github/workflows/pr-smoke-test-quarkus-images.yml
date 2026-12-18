@@ -9,15 +9,20 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   build:
-    uses: ./.github/workflows/reusable-pr-smoke-test-images.yml
+    uses: $/.github/workflows/reusable-pr-smoke-test-images.yml
     with:
       project: ":smoke-tests:images:quarkus"
       cache-read-only: true
-      # Quarkus 3.7+ requires Java 17+
+      # Quarkus 4 requires Java 21+
       skip-java-8: true
       skip-java-11: true
+      skip-java-17: true

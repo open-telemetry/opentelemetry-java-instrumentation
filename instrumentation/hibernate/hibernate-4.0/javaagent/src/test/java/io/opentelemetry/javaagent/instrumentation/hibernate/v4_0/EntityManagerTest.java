@@ -5,31 +5,26 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v4_0;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStable;
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStableDbSystemName;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
+import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CONNECTION_STRING;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_NAME;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SQL_TABLE;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SYSTEM;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_USER;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemIncubatingValues.H2;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Named.named;
 
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -58,186 +53,151 @@ class EntityManagerTest extends AbstractHibernateTest {
     entityManagerFactory.close();
   }
 
-  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
   @ParameterizedTest
-  @MethodSource("provideArgumentsHibernateActionParameters")
-  void testHibernateActions(Parameter parameter) {
+  @MethodSource("immediateActions")
+  void testHibernateImmediateActions(
+      String action, BiConsumer<EntityManager, Value> sessionMethodTest) {
     EntityManager entityManager = entityManagerFactory.createEntityManager();
     EntityTransaction entityTransaction = entityManager.getTransaction();
     entityTransaction.begin();
 
-    Value entity;
-    if (parameter.attach) {
-      entity = testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(0)));
-      testing.clearData();
-    } else {
-      entity = prepopulated.get(0);
-    }
-
-    String version = Version.getVersionString();
-    boolean isHibernate4 = version.startsWith("4.");
-    boolean isLatestDep = version.startsWith("5.0");
-    String action;
-    if ((isHibernate4 || isLatestDep) && "find".equals(parameter.methodName)) {
-      action = "get";
-    } else {
-      action = parameter.methodName;
-    }
+    Value entity = testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(0)));
+    testing.clearData();
 
     testing.runWithSpan(
         "parent",
         () -> {
-          parameter.sessionMethodTest.accept(entityManager, entity);
+          sessionMethodTest.accept(entityManager, entity);
           entityTransaction.commit();
           entityManager.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          if (parameter.flushOnCommit) {
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(INTERNAL)
-                        .hasNoParent()
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("Session." + action + " " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(2))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), maybeStableDbSystemName(H2)),
-                            equalTo(maybeStable(DB_NAME), "db1"),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : "sa"),
-                            equalTo(
-                                DB_CONNECTION_STRING,
-                                emitStableDatabaseSemconv() ? null : "h2:mem:"),
-                            satisfies(
-                                maybeStable(DB_STATEMENT), val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isInstanceOf(String.class);
-                                  } else {
-                                    val.isNull();
-                                  }
-                                }),
-                            satisfies(
-                                maybeStable(DB_OPERATION),
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isNull();
-                                  } else {
-                                    val.isInstanceOf(String.class);
-                                  }
-                                }),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "Value")));
-
-          } else {
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(INTERNAL)
-                        .hasNoParent()
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("Session." + action + " " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), maybeStableDbSystemName(H2)),
-                            equalTo(maybeStable(DB_NAME), "db1"),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : "sa"),
-                            equalTo(
-                                DB_CONNECTION_STRING,
-                                emitStableDatabaseSemconv() ? null : "h2:mem:"),
-                            satisfies(
-                                maybeStable(DB_STATEMENT), val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isInstanceOf(String.class);
-                                  } else {
-                                    val.isNull();
-                                  }
-                                }),
-                            satisfies(
-                                maybeStable(DB_OPERATION),
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isNull();
-                                  } else {
-                                    val.isInstanceOf(String.class);
-                                  }
-                                }),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "Value")),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))));
-          }
-        });
+    assertImmediateActionTrace(action);
   }
 
-  private static Stream<Arguments> provideArgumentsHibernateActionParameters() {
+  private static Stream<Arguments> immediateActions() {
     return Stream.of(
         Arguments.of(
-            named(
-                "lock",
-                new Parameter(
-                    "lock", true, false, (em, v) -> em.lock(v, LockModeType.PESSIMISTIC_READ)))),
+            "lock",
+            (BiConsumer<EntityManager, Value>)
+                (em, v) -> em.lock(v, LockModeType.PESSIMISTIC_READ)),
+        Arguments.of("refresh", (BiConsumer<EntityManager, Value>) EntityManager::refresh));
+  }
+
+  @Test
+  void testHibernateFind() {
+    EntityManager entityManager = entityManagerFactory.createEntityManager();
+    EntityTransaction entityTransaction = entityManager.getTransaction();
+    entityTransaction.begin();
+
+    Value entity = prepopulated.get(0);
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          entityManager.find(Value.class, entity.getId());
+          entityTransaction.commit();
+          entityManager.close();
+        });
+
+    String version = Version.getVersionString();
+    String action = version.startsWith("4.") || version.startsWith("5.0") ? "get" : "find";
+    assertImmediateActionTrace(action);
+  }
+
+  private static void assertImmediateActionTrace(String action) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("Session." + action + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span -> assertSqlSpan(span, trace.getSpan(1)),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
+  }
+
+  @ParameterizedTest
+  @MethodSource("flushedActions")
+  void testHibernateActionsFlushedOnCommit(
+      String action, int fixtureIndex, BiConsumer<EntityManager, Value> sessionMethodTest) {
+    EntityManager entityManager = entityManagerFactory.createEntityManager();
+    EntityTransaction entityTransaction = entityManager.getTransaction();
+    entityTransaction.begin();
+
+    Value entity =
+        testing.runWithSpan("setup", () -> entityManager.merge(prepopulated.get(fixtureIndex)));
+    testing.clearData();
+
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          sessionMethodTest.accept(entityManager, entity);
+          entityTransaction.commit();
+          entityManager.close();
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("Session." + action + " " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
+            span -> assertSqlSpan(span, trace.getSpan(2))));
+  }
+
+  @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
+  private static void assertSqlSpan(SpanDataAssert span, SpanData parent) {
+    span.hasKind(CLIENT)
+        .hasParent(parent)
+        .hasAttributesSatisfyingExactly(
+            equalTo(DB_SYSTEM_NAME, "h2database"),
+            equalTo(DB_NAMESPACE, "db1"),
+            satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+            satisfies(
+                DB_QUERY_SUMMARY,
+                val -> {
+                  val.isInstanceOf(String.class);
+                }),
+            satisfies(
+                DB_OPERATION_NAME,
+                val -> {
+                  val.isNull();
+                }));
+  }
+
+  private static Stream<Arguments> flushedActions() {
+    // Use separate rows so that changing or deleting one cannot affect another test.
+    return Stream.of(
         Arguments.of(
-            named("refresh", new Parameter("refresh", true, false, EntityManager::refresh))),
-        Arguments.of(
-            named(
-                "find",
-                new Parameter("find", false, false, (em, v) -> em.find(Value.class, v.getId())))),
-        Arguments.of(
-            named(
-                "merge",
-                new Parameter(
-                    "merge",
-                    true,
-                    true,
-                    (em, v) -> {
-                      v.setName("New name");
-                      em.merge(v);
-                    }))),
-        Arguments.of(named("remove", new Parameter("delete", true, true, EntityManager::remove))));
+            "merge",
+            1,
+            (BiConsumer<EntityManager, Value>)
+                (em, v) -> {
+                  v.setName("New name");
+                  em.merge(v);
+                }),
+        Arguments.of("delete", 2, (BiConsumer<EntityManager, Value>) EntityManager::remove));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
@@ -255,95 +215,55 @@ class EntityManagerTest extends AbstractHibernateTest {
           entityManager.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(INTERNAL)
-                        .hasNoParent()
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("Session.persist " + Value.class.getName())
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0)),
-                // persist test has an extra query for getting id of inserted element
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "select Value" : "SELECT db1.Value")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), maybeStableDbSystemName(H2)),
-                            equalTo(maybeStable(DB_NAME), "db1"),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : "sa"),
-                            equalTo(
-                                DB_CONNECTION_STRING,
-                                emitStableDatabaseSemconv() ? null : "h2:mem:"),
-                            satisfies(
-                                maybeStable(DB_STATEMENT), val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isInstanceOf(String.class);
-                                  } else {
-                                    val.isNull();
-                                  }
-                                }),
-                            satisfies(
-                                maybeStable(DB_OPERATION),
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isNull();
-                                  } else {
-                                    val.isInstanceOf(String.class);
-                                  }
-                                }),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "Value")),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)))),
-                span ->
-                    span.hasKind(CLIENT)
-                        .hasParent(trace.getSpan(3))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), maybeStableDbSystemName(H2)),
-                            equalTo(maybeStable(DB_NAME), "db1"),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : "sa"),
-                            equalTo(
-                                DB_CONNECTION_STRING,
-                                emitStableDatabaseSemconv() ? null : "h2:mem:"),
-                            satisfies(
-                                maybeStable(DB_STATEMENT), val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isInstanceOf(String.class);
-                                  } else {
-                                    val.isNull();
-                                  }
-                                }),
-                            satisfies(
-                                maybeStable(DB_OPERATION),
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isNull();
-                                  } else {
-                                    val.isInstanceOf(String.class);
-                                  }
-                                }),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "Value"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName("Session.persist " + Value.class.getName())
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0)),
+            // persist test has an extra query for getting id of inserted element
+            span ->
+                span.hasName("select Value")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            })),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
+            span ->
+                span.hasKind(CLIENT)
+                    .hasParent(trace.getSpan(3))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            }))));
   }
 
   @SuppressWarnings("deprecation") // TODO DB_CONNECTION_STRING deprecation
@@ -361,65 +281,42 @@ class EntityManagerTest extends AbstractHibernateTest {
           entityManager.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(INTERNAL)
-                        .hasNoParent()
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName(parameter.sessionSpanName)
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            experimentalSatisfies(
-                                HIBERNATE_SESSION_ID,
-                                val -> assertThat(val).isInstanceOf(String.class))),
-                span ->
-                    span.hasName(parameter.clientSpanName)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(maybeStable(DB_SYSTEM), maybeStableDbSystemName(H2)),
-                            equalTo(maybeStable(DB_NAME), "db1"),
-                            equalTo(DB_USER, emitStableDatabaseSemconv() ? null : "sa"),
-                            equalTo(
-                                DB_CONNECTION_STRING,
-                                emitStableDatabaseSemconv() ? null : "h2:mem:"),
-                            satisfies(
-                                maybeStable(DB_STATEMENT), val -> val.isInstanceOf(String.class)),
-                            satisfies(
-                                DB_QUERY_SUMMARY,
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isInstanceOf(String.class);
-                                  } else {
-                                    val.isNull();
-                                  }
-                                }),
-                            satisfies(
-                                maybeStable(DB_OPERATION),
-                                val -> {
-                                  if (emitStableDatabaseSemconv()) {
-                                    val.isNull();
-                                  } else {
-                                    val.isInstanceOf(String.class);
-                                  }
-                                }),
-                            equalTo(
-                                maybeStable(DB_SQL_TABLE),
-                                emitStableDatabaseSemconv() ? null : "Value")),
-                span ->
-                    span.hasName("Transaction.commit")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                HIBERNATE_SESSION_ID,
-                                experimental(
-                                    trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasTotalAttributeCount(0),
+            span ->
+                span.hasName(parameter.sessionSpanName)
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        experimentalSatisfies(
+                            stringKey("hibernate.session_id"),
+                            val -> assertThat(val).isInstanceOf(String.class))),
+            span ->
+                span.hasName(parameter.clientSpanName)
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, "db1"),
+                        satisfies(DB_QUERY_TEXT, val -> val.isInstanceOf(String.class)),
+                        satisfies(
+                            DB_QUERY_SUMMARY,
+                            val -> {
+                              val.isInstanceOf(String.class);
+                            }),
+                        satisfies(
+                            DB_OPERATION_NAME,
+                            val -> {
+                              val.isNull();
+                            })),
+            span ->
+                span.hasName("Transaction.commit")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @Test
@@ -430,19 +327,16 @@ class EntityManagerTest extends AbstractHibernateTest {
     assertThatThrownBy(query::getSingleResult).isInstanceOf(NoResultException.class);
     entityManager.close();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "select Value" : "SELECT Value")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.unset())
-                        .hasEvents(emptyList()),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "select Value" : "SELECT db1.Value")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("select Value")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.unset())
+                    .hasEvents(emptyList()),
+            span ->
+                span.hasName("select Value").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   private static Stream<Arguments> provideArgumentsAttachesState() {
@@ -451,41 +345,19 @@ class EntityManagerTest extends AbstractHibernateTest {
             named(
                 "createQuery",
                 new QueryParameter(
-                    emitStableDatabaseSemconv() ? "select Value" : "SELECT Value",
-                    emitStableDatabaseSemconv() ? "select Value" : "SELECT db1.Value",
-                    em -> em.createQuery("from Value")))),
+                    "select Value", "select Value", em -> em.createQuery("from Value")))),
         Arguments.of(
             named(
                 "getNamedQuery",
                 new QueryParameter(
-                    emitStableDatabaseSemconv() ? "select Value" : "SELECT Value",
-                    emitStableDatabaseSemconv() ? "select Value" : "SELECT db1.Value",
-                    em -> em.createNamedQuery("TestNamedQuery")))),
+                    "select Value", "select Value", em -> em.createNamedQuery("TestNamedQuery")))),
         Arguments.of(
             named(
                 "createSQLQuery",
                 new QueryParameter(
                     "SELECT Value",
-                    emitStableDatabaseSemconv() ? "SELECT Value" : "SELECT db1.Value",
+                    "SELECT Value",
                     em -> em.createNativeQuery("SELECT * FROM Value")))));
-  }
-
-  private static class Parameter {
-    final String methodName;
-    final boolean attach;
-    final boolean flushOnCommit;
-    final BiConsumer<EntityManager, Value> sessionMethodTest;
-
-    Parameter(
-        String methodName,
-        boolean attach,
-        boolean flushOnCommit,
-        BiConsumer<EntityManager, Value> sessionMethodTest) {
-      this.methodName = methodName;
-      this.attach = attach;
-      this.flushOnCommit = flushOnCommit;
-      this.sessionMethodTest = sessionMethodTest;
-    }
   }
 
   private static class QueryParameter {

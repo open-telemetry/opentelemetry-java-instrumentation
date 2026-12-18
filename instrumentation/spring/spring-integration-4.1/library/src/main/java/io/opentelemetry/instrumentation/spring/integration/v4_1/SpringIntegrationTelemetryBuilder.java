@@ -7,22 +7,23 @@ package io.opentelemetry.instrumentation.spring.integration.v4_1;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingProcessExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSendExceptionEventExtractor;
-import static java.util.Collections.emptyList;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingOperationType;
+import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingProducerMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingProcessInstrumenterFactory;
+import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 /** A builder of {@link SpringIntegrationTelemetry}. */
@@ -37,7 +38,7 @@ public final class SpringIntegrationTelemetryBuilder {
   private final List<AttributesExtractor<MessageWithChannel, Void>> additionalAttributeExtractors =
       new ArrayList<>();
 
-  private List<String> capturedHeaders = emptyList();
+  private IncludeExclude headers = IncludeExclude.builder().build();
   private boolean producerSpanEnabled = false;
 
   SpringIntegrationTelemetryBuilder(OpenTelemetry openTelemetry) {
@@ -56,13 +57,20 @@ public final class SpringIntegrationTelemetryBuilder {
   }
 
   /**
-   * Configures the messaging headers that will be captured as span attributes.
+   * Configures which message headers are captured as span attributes.
    *
-   * @param capturedHeaders A list of messaging header names.
+   * <p>Header values are captured under the {@code messaging.header.<name>} attribute key. The
+   * {@code <name>} part in the attribute key is the header name with its original spelling,
+   * including dashes.
+   *
+   * <p>Matching is case-sensitive. {@code ?} matches one character and {@code *} matches any number
+   * of characters, including none. Excluded patterns take precedence over included patterns. A
+   * selector with no included patterns captures every header that is not excluded, and an
+   * {@linkplain IncludeExclude#isEmpty() empty} selector captures no headers.
    */
   @CanIgnoreReturnValue
-  public SpringIntegrationTelemetryBuilder setCapturedHeaders(Collection<String> capturedHeaders) {
-    this.capturedHeaders = new ArrayList<>(capturedHeaders);
+  public SpringIntegrationTelemetryBuilder setHeaders(IncludeExclude headers) {
+    this.headers = headers;
     return this;
   }
 
@@ -81,44 +89,42 @@ public final class SpringIntegrationTelemetryBuilder {
    * SpringIntegrationTelemetryBuilder}.
    */
   public SpringIntegrationTelemetry build() {
-    SpringMessagingAttributesGetter consumerGetter = new SpringMessagingAttributesGetter(false);
-    SpringMessagingAttributesGetter consumerNameGetter = new SpringMessagingAttributesGetter(true);
+    SpringMessagingAttributesGetter consumerGetter = new SpringMessagingAttributesGetter();
     InstrumenterBuilder<MessageWithChannel, Void> consumerBuilder =
         Instrumenter.<MessageWithChannel, Void>builder(
                 openTelemetry,
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(
-                    consumerNameGetter, MessagingOperationType.PROCESS, PROCESS_OPERATION_NAME))
+                    consumerGetter, MessagingOperationType.PROCESS, PROCESS_OPERATION_NAME))
+            .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractors(additionalAttributeExtractors)
             .addAttributesExtractor(
                 buildMessagingAttributesExtractor(
                     consumerGetter,
                     MessagingOperationType.PROCESS,
                     PROCESS_OPERATION_NAME,
-                    capturedHeaders));
+                    headers))
+            .addOperationMetrics(SpringIntegrationConsumerMetrics::new);
     setMessagingProcessExceptionEventExtractor(consumerBuilder);
     Instrumenter<MessageWithChannel, Void> consumerInstrumenter =
         MessagingProcessInstrumenterFactory.create(
             consumerBuilder,
             openTelemetry.getPropagators().getTextMapPropagator(),
-            MessageHeadersGetter.INSTANCE,
-            false);
+            new MessageHeadersGetter());
 
-    SpringMessagingAttributesGetter producerGetter = new SpringMessagingAttributesGetter(false);
-    SpringMessagingAttributesGetter producerNameGetter = new SpringMessagingAttributesGetter(true);
+    SpringMessagingAttributesGetter producerGetter = new SpringMessagingAttributesGetter();
     InstrumenterBuilder<MessageWithChannel, Void> producerBuilder =
         Instrumenter.<MessageWithChannel, Void>builder(
                 openTelemetry,
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(
-                    producerNameGetter, MessagingOperationType.SEND, SEND_OPERATION_NAME))
+                    producerGetter, MessagingOperationType.SEND, SEND_OPERATION_NAME))
+            .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractors(additionalAttributeExtractors)
             .addAttributesExtractor(
                 buildMessagingAttributesExtractor(
-                    producerGetter,
-                    MessagingOperationType.SEND,
-                    SEND_OPERATION_NAME,
-                    capturedHeaders));
+                    producerGetter, MessagingOperationType.SEND, SEND_OPERATION_NAME, headers))
+            .addOperationMetrics(MessagingProducerMetrics.get());
     setMessagingSendExceptionEventExtractor(producerBuilder);
     Instrumenter<MessageWithChannel, Void> producerInstrumenter =
         producerBuilder.buildInstrumenter(SpanKindExtractor.alwaysProducer());
@@ -133,9 +139,9 @@ public final class SpringIntegrationTelemetryBuilder {
       MessagingAttributesGetter<MessageWithChannel, Void> getter,
       MessagingOperationType operationType,
       String operationName,
-      List<String> capturedHeaders) {
+      IncludeExclude headers) {
     return MessagingAttributesExtractor.builder(getter, operationType, operationName)
-        .setCapturedHeaders(capturedHeaders)
+        .setHeaders(headers)
         .build();
   }
 }

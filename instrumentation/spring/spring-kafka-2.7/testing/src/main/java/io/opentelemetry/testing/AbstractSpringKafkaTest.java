@@ -5,12 +5,16 @@
 
 package io.opentelemetry.testing;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.LinkData;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -61,6 +65,8 @@ public abstract class AbstractSpringKafkaTest {
   @SuppressWarnings("unchecked")
   @BeforeEach
   void setUpApp() {
+    SingleRecordListener.runOnNextNestedRecord(null);
+    BatchRecordListener.runOnNextNestedRecord(null);
     Map<String, Object> props = new HashMap<>();
     props.put("spring.jmx.enabled", false);
     props.put("spring.main.web-application-type", "none");
@@ -104,7 +110,7 @@ public abstract class AbstractSpringKafkaTest {
                     "send",
                     MethodType.methodType(
                         CompletableFuture.class, String.class, Object.class, Object.class));
-      } catch (NoSuchMethodException | IllegalAccessException e) {
+      } catch (ReflectiveOperationException e) {
         failure = e;
       }
     } catch (IllegalAccessException e) {
@@ -124,6 +130,14 @@ public abstract class AbstractSpringKafkaTest {
     }
   }
 
+  protected void runOnNextNestedRecord(Runnable callback) {
+    SingleRecordListener.runOnNextNestedRecord(callback);
+  }
+
+  protected void runOnNextNestedBatch(Runnable callback) {
+    BatchRecordListener.runOnNextNestedRecord(callback);
+  }
+
   protected void sendBatchMessages(Map<String, String> keyToData) throws InterruptedException {
     // This test assumes that messages are sent and received as a batch. Occasionally it happens
     // that the messages are not received as a batch, but one by one. This doesn't match what the
@@ -137,11 +151,10 @@ public abstract class AbstractSpringKafkaTest {
           .runWithSpan(
               "producer",
               () -> {
-                kafkaTemplate.executeInTransaction(
-                    ops -> {
-                      keyToData.forEach((key, data) -> send("testBatchTopic", key, data));
-                      return 0;
-                    });
+                kafkaTemplate.executeInTransaction(ops -> {
+                  keyToData.forEach((key, data) -> send("testBatchTopic", key, data));
+                  return 0;
+                });
               });
 
       BatchRecordListener.waitForMessages();
@@ -157,22 +170,42 @@ public abstract class AbstractSpringKafkaTest {
     assertThat(BatchRecordListener.getLastBatchSize()).isEqualTo(keyToData.size());
   }
 
-  protected static Consumer<List<? extends LinkData>> links(SpanContext... spanContexts) {
+  protected static Consumer<List<? extends LinkData>> links(SpanData... producerSpans) {
     return links -> {
-      assertThat(links).hasSize(spanContexts.length);
-      for (SpanContext spanContext : spanContexts) {
+      assertThat(links).hasSize(producerSpans.length);
+      for (SpanData producerSpan : producerSpans) {
         assertThat(links)
-            .anySatisfy(
-                link -> {
-                  assertThat(link.getSpanContext().getTraceId())
-                      .isEqualTo(spanContext.getTraceId());
-                  assertThat(link.getSpanContext().getSpanId()).isEqualTo(spanContext.getSpanId());
-                  assertThat(link.getSpanContext().getTraceFlags())
-                      .isEqualTo(spanContext.getTraceFlags());
-                  assertThat(link.getSpanContext().getTraceState())
-                      .isEqualTo(spanContext.getTraceState());
-                });
+            .anySatisfy(link -> {
+              assertThat(link.getSpanContext().getTraceId())
+                  .isEqualTo(producerSpan.getSpanContext().getTraceId());
+              assertThat(link.getSpanContext().getSpanId())
+                  .isEqualTo(producerSpan.getSpanContext().getSpanId());
+              assertThat(link.getSpanContext().getTraceFlags())
+                  .isEqualTo(producerSpan.getSpanContext().getTraceFlags());
+              assertThat(link.getSpanContext().getTraceState())
+                  .isEqualTo(producerSpan.getSpanContext().getTraceState());
+              assertThat(link.getAttributes().asMap())
+                  .containsOnlyKeys(stringKey("kafka.message.key"), longKey("kafka.offset"));
+              assertThat(link.getAttributes().get(stringKey("kafka.message.key")))
+                  .isEqualTo(producerSpan.getAttributes().get(stringKey("kafka.message.key")));
+              assertThat(link.getAttributes().get(longKey("kafka.offset")))
+                  .isEqualTo(producerSpan.getAttributes().get(longKey("kafka.offset")));
+            });
       }
     };
+  }
+
+  // the offset and the message key stay on the links even when the batch carries a single record,
+  // because they are only recommended on spans that describe a single message operation
+  protected static LinkData recordLink(SpanData producerSpan) {
+
+    return LinkData.create(
+        asRemote(producerSpan.getSpanContext()),
+        Attributes.builder()
+            .put(longKey("kafka.offset"), producerSpan.getAttributes().get(longKey("kafka.offset")))
+            .put(
+                stringKey("kafka.message.key"),
+                producerSpan.getAttributes().get(stringKey("kafka.message.key")))
+            .build());
   }
 }

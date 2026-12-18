@@ -20,13 +20,23 @@ class SpringWebfluxClientInstrumentationTest
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forAgent();
 
   @Override
-  protected WebClient.Builder instrument(WebClient.Builder builder) {
-    return builder;
+  protected boolean supportsUriTemplates() {
+    return true;
   }
 
   @Override
-  protected boolean hasServicePeerName() {
+  protected boolean includesBasePathInUriTemplate() {
     return true;
+  }
+
+  @Override
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.0";
+  }
+
+  @Override
+  protected WebClient.Builder instrument(WebClient.Builder builder) {
+    return builder;
   }
 
   @Override

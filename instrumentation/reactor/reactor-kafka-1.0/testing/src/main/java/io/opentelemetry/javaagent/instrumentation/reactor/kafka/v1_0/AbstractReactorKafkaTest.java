@@ -7,28 +7,26 @@ package io.opentelemetry.javaagent.instrumentation.reactor.kafka.v1_0;
 
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldMessagingSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
+import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetrics;
+import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertProcessMetricsWithConsumedMessages;
+import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMessagingMetricsAssertions.assertReceiveMetrics;
+import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
+import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanEnabledSupplier;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_CLIENT_ID;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_CONSUMER_GROUP_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_PARTITION_ID;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_KAFKA_CONSUMER_GROUP;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_KAFKA_MESSAGE_KEY;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_KAFKA_MESSAGE_OFFSET;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_KAFKA_OFFSET;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_BODY_SIZE;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
-import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -36,7 +34,6 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
-import java.lang.reflect.InvocationTargetException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -52,6 +49,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.assertj.core.api.AbstractLongAssert;
 import org.assertj.core.api.AbstractStringAssert;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,19 +59,21 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
+import reactor.core.scheduler.Scheduler;
+import reactor.core.scheduler.Schedulers;
 import reactor.kafka.receiver.KafkaReceiver;
 import reactor.kafka.receiver.ReceiverOptions;
 import reactor.kafka.sender.KafkaSender;
 import reactor.kafka.sender.SenderOptions;
 import reactor.kafka.sender.SenderRecord;
 
-@SuppressWarnings("deprecation") // using deprecated semconv
 public abstract class AbstractReactorKafkaTest {
 
   private static final Logger logger = LoggerFactory.getLogger(AbstractReactorKafkaTest.class);
 
   private static final boolean RECEIVE_TELEMETRY_ENABLED =
-      Boolean.getBoolean("otel.instrumentation.messaging.experimental.receive-telemetry.enabled");
+      Boolean.getBoolean(
+          "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled");
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.kafka.experimental-span-attributes");
   private static final boolean HAS_CONSUMER_GROUP = Boolean.getBoolean("hasConsumerGroup");
@@ -116,7 +116,7 @@ public abstract class AbstractReactorKafkaTest {
       // linkage error
       return (SenderOptions<String, String>)
           SenderOptions.class.getMethod("create", Properties.class).invoke(null, props);
-    } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
@@ -143,7 +143,7 @@ public abstract class AbstractReactorKafkaTest {
           ReceiverOptions.class
               .getMethod("subscription", Collection.class)
               .invoke(receiverOptions, singleton("testTopic"));
-    } catch (InvocationTargetException | IllegalAccessException | NoSuchMethodException e) {
+    } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
   }
@@ -151,7 +151,10 @@ public abstract class AbstractReactorKafkaTest {
   protected void testSingleRecordProcess(
       Function<Consumer<ConsumerRecord<String, String>>, Disposable> subscriptionFunction) {
     Disposable disposable =
-        subscriptionFunction.apply(record -> testing.runWithSpan("consumer", () -> {}));
+        subscriptionFunction.apply(record -> {
+          assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
+          testing.runWithSpan("consumer", () -> {});
+        });
     cleanup.deferCleanup(disposable::dispose);
 
     SenderRecord<String, String, Object> record =
@@ -166,192 +169,171 @@ public abstract class AbstractReactorKafkaTest {
     }
   }
 
+  @Test
+  void testReceiveAutoAckAfterAsyncHandoff() {
+    Scheduler scheduler = Schedulers.newSingle("kafka-handoff");
+    cleanup.deferCleanup(scheduler::dispose);
+    testSingleRecordProcess(recordConsumer ->
+        receiver
+            .receiveAutoAck()
+            .publishOn(scheduler)
+            .concatMap(records -> records)
+            .subscribe(recordConsumer));
+  }
+
   private static void assertWithReceiveTelemetry(SenderRecord<String, String, Object> record) {
     AtomicReference<SpanData> producerSpan = new AtomicReference<>();
 
-    if (emitStableMessagingSemconv()) {
-      testing.waitAndAssertSortedTraces(
-          orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CLIENT),
-          trace -> {
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("producer"),
-                span ->
-                    span.hasName(spanName("testTopic", "publish", "send"))
-                        .hasKind(SpanKind.PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(sendAttributes(record)),
-                span ->
-                    span.hasName(spanName("testTopic", "process", "process"))
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(1))
-                        .hasLinks(LinkData.create(trace.getSpan(1).getSpanContext()))
-                        .hasAttributesSatisfyingExactly(processAttributes(record)),
-                span -> span.hasName("consumer").hasParent(trace.getSpan(2)));
-
-            producerSpan.set(trace.getSpan(1));
-          },
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  span ->
-                      span.hasName(spanName("testTopic", "receive", "poll"))
-                          .hasKind(SpanKind.CLIENT)
-                          .hasNoParent()
-                          .hasLinks(LinkData.create(producerSpan.get().getSpanContext()))
-                          .hasAttributesSatisfyingExactly(receiveAttributes("testTopic"))));
-      return;
-    }
-
     testing.waitAndAssertSortedTraces(
-        orderByRootSpanKind(SpanKind.INTERNAL, receiveKind()),
+        orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CLIENT),
         trace -> {
           trace.hasSpansSatisfyingExactly(
               span -> span.hasName("producer"),
               span ->
-                  span.hasName(spanName("testTopic", "publish", "send"))
+                  span.hasName("send testTopic")
                       .hasKind(SpanKind.PRODUCER)
                       .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(sendAttributes(record)));
+                      .hasAttributesSatisfyingExactly(sendAttributes(record)),
+              span ->
+                  span.hasName("process testTopic")
+                      .hasKind(SpanKind.CONSUMER)
+                      .hasParent(trace.getSpan(1))
+                      .hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())))
+                      .hasAttributesSatisfyingExactly(processAttributes(record)),
+              span -> span.hasName("consumer").hasParent(trace.getSpan(2)));
 
           producerSpan.set(trace.getSpan(1));
         },
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(spanName("testTopic", "receive", "poll"))
-                        .hasKind(receiveKind())
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(receiveAttributes("testTopic")),
-                span ->
-                    span.hasName(spanName("testTopic", "process", "process"))
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(0))
-                        .hasLinks(LinkData.create(producerSpan.get().getSpanContext()))
-                        .hasAttributesSatisfyingExactly(processAttributes(record)),
-                span -> span.hasName("consumer").hasParent(trace.getSpan(1))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("poll testTopic")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasLinks(receiveRecordLink(producerSpan.get()))
+                    .hasAttributesSatisfyingExactly(receiveAttributes("testTopic"))));
+    assertReceiveAndProcessMetrics();
   }
 
   private static void assertWithoutReceiveTelemetry(SenderRecord<String, String, Object> record) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("producer"),
-                span ->
-                    span.hasName(spanName("testTopic", "publish", "send"))
-                        .hasKind(SpanKind.PRODUCER)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(sendAttributes(record)),
-                span -> {
-                  span.hasName(spanName("testTopic", "process", "process"))
-                      .hasKind(SpanKind.CONSUMER)
-                      .hasParent(trace.getSpan(1))
-                      .hasAttributesSatisfyingExactly(processAttributes(record));
-                  if (emitStableMessagingSemconv()) {
-                    span.hasLinks(LinkData.create(trace.getSpan(1).getSpanContext()));
-                  }
-                },
-                span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("producer"),
+            span ->
+                span.hasName("send testTopic")
+                    .hasKind(SpanKind.PRODUCER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(sendAttributes(record)),
+            span -> {
+              span.hasName("process testTopic")
+                  .hasKind(SpanKind.CONSUMER)
+                  .hasParent(trace.getSpan(1))
+                  .hasAttributesSatisfyingExactly(processAttributes(record));
+              span.hasLinks(LinkData.create(asRemote(trace.getSpan(1).getSpanContext())));
+            },
+            span -> span.hasName("consumer").hasParent(trace.getSpan(2))));
+    assertProcessMetricsWithConsumedMessages(
+        testing,
+        "io.opentelemetry.reactor-kafka-1.0",
+        "testTopic",
+        HAS_CONSUMER_GROUP ? "test" : null,
+        "0",
+        1,
+        1,
+        null);
+  }
+
+  private static void assertReceiveAndProcessMetrics() {
+    String group = HAS_CONSUMER_GROUP ? "test" : null;
+    assertReceiveMetrics(
+        testing, "io.opentelemetry.kafka-clients-0.11", "testTopic", group, "0", 1, 1, null);
+    assertProcessMetrics(
+        testing, "io.opentelemetry.reactor-kafka-1.0", "testTopic", group, "0", 1, null);
   }
 
   private static List<AttributeAssertion> sendAttributes(ProducerRecord<String, String> record) {
     List<AttributeAssertion> assertions =
-        messagingAttributes(record.topic(), "publish", "send", "send", "producer");
+        messagingAttributes(record.topic(), "send", "send", "producer");
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     addOffsetAssertion(assertions);
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          equalTo(stringKey("messaging.kafka.bootstrap.servers"), kafka.getBootstrapServers()));
-    }
+    assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
+    assertions.add(
+        equalTo(
+            stringKey("kafka.bootstrap.servers"),
+            EXPERIMENTAL_ATTRIBUTES ? kafka.getBootstrapServers() : null));
     String messageKey = record.key();
     if (messageKey != null) {
-      assertions.add(equalTo(MESSAGING_KAFKA_MESSAGE_KEY, messageKey));
+      assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
     }
     return assertions;
   }
 
   private static List<AttributeAssertion> receiveAttributes(String topic) {
-    List<AttributeAssertion> assertions =
-        messagingAttributes(topic, "receive", "poll", "receive", "consumer");
+    List<AttributeAssertion> assertions = messagingAttributes(topic, "poll", "receive", "consumer");
     assertions.add(equalTo(MESSAGING_BATCH_MESSAGE_COUNT, 1));
+    assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
     if (HAS_CONSUMER_GROUP) {
       addGroupAssertions(assertions);
     }
+    assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     return assertions;
+  }
+
+  // the offset and the message key stay on the link even when the batch carries a single record,
+  // because they are only recommended on spans that describe an operation on a single message
+  private static LinkData receiveRecordLink(SpanData producerSpan) {
+
+    return LinkData.create(
+        asRemote(producerSpan.getSpanContext()),
+        Attributes.builder()
+            .put(longKey("kafka.offset"), producerSpan.getAttributes().get(longKey("kafka.offset")))
+            .put(
+                stringKey("kafka.message.key"),
+                producerSpan.getAttributes().get(stringKey("kafka.message.key")))
+            .build());
   }
 
   private static List<AttributeAssertion> processAttributes(ProducerRecord<String, String> record) {
     List<AttributeAssertion> assertions =
-        messagingAttributes(record.topic(), "process", "process", "process", "consumer");
+        messagingAttributes(record.topic(), "process", "process", "consumer");
     assertions.add(satisfies(MESSAGING_DESTINATION_PARTITION_ID, AbstractStringAssert::isNotEmpty));
     addOffsetAssertion(assertions);
     if (HAS_CONSUMER_GROUP) {
       addGroupAssertions(assertions);
     }
-    if (EXPERIMENTAL_ATTRIBUTES) {
-      assertions.add(
-          satisfies(longKey("kafka.record.queue_time_ms"), AbstractLongAssert::isNotNegative));
-    }
+    assertions.add(satisfies(stringKey("kafka.cluster.id"), val -> val.isNotEmpty()));
+    assertions.add(
+        satisfies(
+            longKey("kafka.record.queue_time_ms"),
+            EXPERIMENTAL_ATTRIBUTES ? val -> val.isNotNegative() : val -> val.isNull()));
     String messageKey = record.key();
     if (messageKey != null) {
-      assertions.add(equalTo(MESSAGING_KAFKA_MESSAGE_KEY, messageKey));
+      assertions.add(equalTo(stringKey("kafka.message.key"), messageKey));
     }
-    String messageValue = record.value();
-    if (messageValue != null && emitOldMessagingSemconv()) {
-      assertions.add(equalTo(MESSAGING_MESSAGE_BODY_SIZE, messageValue.getBytes(UTF_8).length));
-    }
+
     return assertions;
   }
 
   private static List<AttributeAssertion> messagingAttributes(
-      String topic,
-      String oldOperation,
-      String operationName,
-      String operationType,
-      String clientIdPrefix) {
+      String topic, String operationName, String operationType, String clientIdPrefix) {
     List<AttributeAssertion> assertions =
         new ArrayList<>(
             asList(
-                equalTo(MESSAGING_SYSTEM, "kafka"),
+                equalTo(stringKey("messaging.system.name"), "kafka"),
                 equalTo(MESSAGING_DESTINATION_NAME, topic),
-                equalTo(MESSAGING_OPERATION, emitOldMessagingSemconv() ? oldOperation : null),
-                equalTo(
-                    MESSAGING_OPERATION_NAME, emitStableMessagingSemconv() ? operationName : null),
-                equalTo(
-                    MESSAGING_OPERATION_TYPE,
-                    emitStableMessagingSemconv() ? operationType : null)));
-    if (emitOldMessagingSemconv()) {
-      assertions.add(
-          satisfies(stringKey("messaging.client_id"), val -> val.startsWith(clientIdPrefix)));
-    }
-    if (emitStableMessagingSemconv()) {
-      assertions.add(
-          satisfies(stringKey("messaging.client.id"), val -> val.startsWith(clientIdPrefix)));
-    }
+                equalTo(MESSAGING_OPERATION_NAME, operationName),
+                equalTo(MESSAGING_OPERATION_TYPE, operationType)));
+
+    assertions.add(satisfies(MESSAGING_CLIENT_ID, val -> val.startsWith(clientIdPrefix)));
     return assertions;
   }
 
   private static void addOffsetAssertion(List<AttributeAssertion> assertions) {
-    if (emitOldMessagingSemconv()) {
-      assertions.add(satisfies(MESSAGING_KAFKA_MESSAGE_OFFSET, AbstractLongAssert::isNotNegative));
-    }
-    if (emitStableMessagingSemconv()) {
-      assertions.add(satisfies(MESSAGING_KAFKA_OFFSET, AbstractLongAssert::isNotNegative));
-    }
+
+    assertions.add(satisfies(longKey("kafka.offset"), AbstractLongAssert::isNotNegative));
   }
 
   private static void addGroupAssertions(List<AttributeAssertion> assertions) {
-    if (emitOldMessagingSemconv()) {
-      assertions.add(equalTo(MESSAGING_KAFKA_CONSUMER_GROUP, "test"));
-    }
-    if (emitStableMessagingSemconv()) {
-      assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
-    }
-  }
 
-  private static String spanName(String topic, String oldOperation, String operationName) {
-    return emitStableMessagingSemconv() ? operationName + " " + topic : topic + " " + oldOperation;
-  }
-
-  private static SpanKind receiveKind() {
-    return emitStableMessagingSemconv() ? SpanKind.CLIENT : SpanKind.CONSUMER;
+    assertions.add(equalTo(MESSAGING_CONSUMER_GROUP_NAME, "test"));
   }
 }

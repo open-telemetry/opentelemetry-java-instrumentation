@@ -10,9 +10,11 @@ import static io.opentelemetry.api.common.AttributeKey.doubleKey;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFileAndLineAssertions;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFunctionAssertions;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FILE_PATH;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_LINE_NUMBER;
 import static java.util.Arrays.asList;
 
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
@@ -75,14 +77,13 @@ class Slf4j2Test {
         .addKeyValue("otel.event.name", "MyEventName")
         .log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasResource(resource)
-                .hasInstrumentationScope(instrumentationScopeInfo)
-                .hasBody("log message 1")
-                .hasEventName("MyEventName")
-                .hasAttributesSatisfyingExactly(assertions));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasResource(resource)
+            .hasInstrumentationScope(instrumentationScopeInfo)
+            .hasBody("log message 1")
+            .hasEventName("MyEventName")
+            .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -97,14 +98,13 @@ class Slf4j2Test {
         .addKeyValue("key1", "val1")
         .log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasResource(resource)
-                .hasInstrumentationScope(instrumentationScopeInfo)
-                .hasBody("log message 1")
-                .hasEventName("MyEventName")
-                .hasAttributesSatisfyingExactly(assertions));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasResource(resource)
+            .hasInstrumentationScope(instrumentationScopeInfo)
+            .hasBody("log message 1")
+            .hasEventName("MyEventName")
+            .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -137,13 +137,12 @@ class Slf4j2Test {
         .addMarker(MarkerFactory.getMarker(markerName2))
         .log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasResource(resource)
-                .hasInstrumentationScope(instrumentationScopeInfo)
-                .hasBody("log message 1")
-                .hasAttributesSatisfyingExactly(assertions));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasResource(resource)
+            .hasInstrumentationScope(instrumentationScopeInfo)
+            .hasBody("log message 1")
+            .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -169,20 +168,20 @@ class Slf4j2Test {
         .addArgument(Long.MAX_VALUE)
         .log();
 
-    testing.waitAndAssertLogRecords(
-        logRecord ->
-            logRecord
-                .hasResource(resource)
-                .hasInstrumentationScope(instrumentationScopeInfo)
-                .hasBody(
-                    "log message 'world' and 3.141592653589793, bool true, long 9223372036854775807")
-                .hasAttributesSatisfyingExactly(assertions));
+    testing.waitAndAssertLogRecords(logRecord ->
+        logRecord
+            .hasResource(resource)
+            .hasInstrumentationScope(instrumentationScopeInfo)
+            .hasBody(
+                "log message 'world' and 3.141592653589793, bool true, long 9223372036854775807")
+            .hasAttributesSatisfyingExactly(assertions));
   }
 
   private static List<AttributeAssertion> codeAssertions(String methodName) {
     List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.addAll(codeFileAndLineAssertions(Slf4j2Test.class.getSimpleName() + ".java"));
-    assertions.addAll(codeFunctionAssertions(Slf4j2Test.class, methodName));
+    assertions.add(equalTo(CODE_FILE_PATH, Slf4j2Test.class.getSimpleName() + ".java"));
+    assertions.add(satisfies(CODE_LINE_NUMBER, val -> val.isPositive()));
+    assertions.add(equalTo(CODE_FUNCTION_NAME, Slf4j2Test.class.getName() + "." + methodName));
     return assertions;
   }
 }

@@ -12,7 +12,7 @@ plugins {
 }
 
 dependencies {
-  implementation("com.linecorp.armeria:armeria-grpc:1.41.0")
+  implementation("com.linecorp.armeria:armeria-grpc:1.43.1")
   implementation("io.opentelemetry.proto:opentelemetry-proto")
   runtimeOnly("org.slf4j:slf4j-simple")
 }
@@ -22,9 +22,14 @@ val extraTag = findProperty("extraTag")
 
 val repo = System.getenv("GITHUB_REPOSITORY") ?: "open-telemetry/opentelemetry-java-instrumentation"
 
+java {
+  sourceCompatibility = JavaVersion.VERSION_11
+  targetCompatibility = JavaVersion.VERSION_11
+}
+
 jib {
   from {
-    image = "eclipse-temurin:21-jre"
+    image = "eclipse-temurin:21-jre@sha256:6685f53f44eb3e4878625c6995e05384066e9d400df2eb18fcc7888740492ec7"
     platforms {
       platform {
         architecture = "amd64"
@@ -59,6 +64,11 @@ tasks {
   }
 
   shadowJar {
+    // avoid warning about duplicate kotlin module files being silently dropped
+    filesMatching("META-INF/*.kotlin_module") {
+      duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+
     manifest {
       attributes("Main-Class" to "io.opentelemetry.smoketest.fakebackend.FakeBackendMain")
     }

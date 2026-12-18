@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -15,38 +18,29 @@ dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
-  implementation(project(":instrumentation:rxjava:rxjava-1.0:library"))
+  implementation(project(":instrumentation:rxjava:rxjava-common-1.0:javaagent"))
 
   library("com.netflix.hystrix:hystrix-core:1.4.0")
   library("io.reactivex:rxjava:1.0.8")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    // Disable so failure testing below doesn't inadvertently change the behavior.
-    jvmArgs("-Dhystrix.command.default.circuitBreaker.enabled=false")
+testing.suites {
+  executions("test") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
 
-    systemProperty("collectMetadata", otelProps.collectMetadata)
+      // Disable so failure testing below doesn't inadvertently change the behavior.
+      jvmArgs("-Dhystrix.command.default.circuitBreaker.enabled=false")
 
-    // Uncomment for debugging:
-    // jvmArgs("-Dhystrix.command.default.execution.timeout.enabled=false")
-  }
+      jvmArgs("-Dotel.instrumentation.hystrix.enabled=true")
 
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.hystrix.experimental-span-attributes=true")
-    systemProperty("metadataConfig", "otel.instrumentation.hystrix.experimental-span-attributes=true")
-  }
-
-  check {
-    dependsOn(testExperimental)
-  }
-
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
+      // Uncomment for debugging:
+      // jvmArgs("-Dhystrix.command.default.execution.timeout.enabled=false")
+    }
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.hystrix.experimental-span-attributes", "true")
     }
   }
 }

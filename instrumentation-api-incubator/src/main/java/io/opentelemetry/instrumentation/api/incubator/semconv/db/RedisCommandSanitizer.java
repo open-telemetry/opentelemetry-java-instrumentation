@@ -5,9 +5,9 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 
+import static io.opentelemetry.instrumentation.api.internal.StringUtils.truncate;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableMap;
 
 import java.util.HashMap;
 import java.util.List;
@@ -39,7 +39,7 @@ public final class RedisCommandSanitizer {
   private static final Map<String, CommandSanitizer> SANITIZERS;
   private static final CommandSanitizer DEFAULT = new CommandAndNumArgs(0);
 
-  // max length of the sanitized command, command longer than that will be truncated to this length
+  // maximum sanitized command length
   // visible for testing
   static final int LIMIT = 32 * 1024;
 
@@ -60,7 +60,10 @@ public final class RedisCommandSanitizer {
     sanitizers.put("AUTH", DEFAULT);
     // HELLO can contain AUTH data
     sanitizers.put("HELLO", keepTwoArgs);
-    for (String command : asList("CLIENT", "ECHO", "PING", "QUIT", "RESET", "SELECT")) {
+    // ECHO and PING can pass arbitrary messages
+    sanitizers.put("ECHO", DEFAULT);
+    sanitizers.put("PING", DEFAULT);
+    for (String command : asList("CLIENT", "QUIT", "RESET", "SELECT")) {
       sanitizers.put(command, KeepAllArgs.INSTANCE);
     }
 
@@ -77,13 +80,14 @@ public final class RedisCommandSanitizer {
             "GEORADIUSBYMEMBER_RO",
             "GEOSEARCH",
             "GEOSEARCHSTORE")) {
-      sanitizers.put(command, KeepAllArgs.INSTANCE);
+      sanitizers.put(command, keepOneArg);
     }
 
     // Hashes
     sanitizers.put("HMSET", setMultiHashField);
     sanitizers.put("HSET", setMultiHashField);
     sanitizers.put("HSETNX", keepTwoArgs);
+    sanitizers.put("HSCAN", keepTwoArgs);
     for (String command :
         asList(
             "HDEL",
@@ -96,7 +100,6 @@ public final class RedisCommandSanitizer {
             "HLEN",
             "HMGET",
             "HRANDFIELD",
-            "HSCAN",
             "HSTRLEN",
             "HVALS")) {
       sanitizers.put(command, KeepAllArgs.INSTANCE);
@@ -112,6 +115,7 @@ public final class RedisCommandSanitizer {
     // MIGRATE can contain AUTH data
     sanitizers.put("MIGRATE", new CommandAndNumArgs(6));
     sanitizers.put("RESTORE", keepTwoArgs);
+    sanitizers.put("SCAN", keepOneArg);
     for (String command :
         asList(
             "COPY",
@@ -132,7 +136,6 @@ public final class RedisCommandSanitizer {
             "RANDOMKEY",
             "RENAME",
             "RENAMENX",
-            "SCAN",
             "SORT",
             "SORT_RO",
             "TOUCH",
@@ -173,12 +176,12 @@ public final class RedisCommandSanitizer {
 
     // Pub/Sub
     sanitizers.put("PUBLISH", keepOneArg);
+    sanitizers.put("SPUBLISH", keepOneArg);
     for (String command :
         asList(
             "PSUBSCRIBE",
             "PUBSUB",
             "PUNSUBSCRIBE",
-            "SPUBLISH",
             "SSUBSCRIBE",
             "SUBSCRIBE",
             "SUNSUBSCRIBE",
@@ -187,11 +190,11 @@ public final class RedisCommandSanitizer {
     }
 
     // Scripting
-    sanitizers.put("EVAL", Eval.INSTANCE);
-    sanitizers.put("EVAL_RO", Eval.INSTANCE);
-    sanitizers.put("EVALSHA", Eval.INSTANCE);
-    sanitizers.put("EVALSHA_RO", Eval.INSTANCE);
-    sanitizers.put("SCRIPT", KeepAllArgs.INSTANCE);
+    sanitizers.put("EVAL", Eval.SCRIPT);
+    sanitizers.put("EVAL_RO", Eval.SCRIPT);
+    sanitizers.put("EVALSHA", Eval.SHA);
+    sanitizers.put("EVALSHA_RO", Eval.SHA);
+    sanitizers.put("SCRIPT", keepOneArg);
 
     // Server
     // CONFIG SET can set any property, including the master password
@@ -233,6 +236,7 @@ public final class RedisCommandSanitizer {
     sanitizers.put("SMISMEMBER", keepOneArg);
     sanitizers.put("SMOVE", keepTwoArgs);
     sanitizers.put("SREM", keepOneArg);
+    sanitizers.put("SSCAN", keepTwoArgs);
     for (String command :
         asList(
             "SCARD",
@@ -244,7 +248,6 @@ public final class RedisCommandSanitizer {
             "SMEMBERS",
             "SPOP",
             "SRANDMEMBER",
-            "SSCAN",
             "SUNION",
             "SUNIONSTORE")) {
       sanitizers.put(command, KeepAllArgs.INSTANCE);
@@ -266,6 +269,7 @@ public final class RedisCommandSanitizer {
     sanitizers.put("ZREVRANGEBYSCORE", keepOneArg);
     sanitizers.put("ZREVRANK", keepOneArg);
     sanitizers.put("ZSCORE", keepOneArg);
+    sanitizers.put("ZSCAN", keepTwoArgs);
     for (String command :
         asList(
             "BZMPOP",
@@ -285,14 +289,13 @@ public final class RedisCommandSanitizer {
             "ZRANGESTORE",
             "ZREMRANGEBYRANK",
             "ZREVRANGE",
-            "ZSCAN",
             "ZUNION",
             "ZUNIONSTORE")) {
       sanitizers.put(command, KeepAllArgs.INSTANCE);
     }
 
     // Streams
-    sanitizers.put("XADD", new MultiKeyValue(2));
+    sanitizers.put("XADD", keepOneArg);
     for (String command :
         asList(
             "XACK",
@@ -321,6 +324,7 @@ public final class RedisCommandSanitizer {
     sanitizers.put("SETEX", keepTwoArgs);
     sanitizers.put("SETNX", keepOneArg);
     sanitizers.put("SETRANGE", keepOneArg);
+    sanitizers.put("STRALGO", keepTwoArgs);
     for (String command :
         asList(
             "BITCOUNT",
@@ -341,7 +345,6 @@ public final class RedisCommandSanitizer {
             "LCS",
             "MGET",
             "SETBIT",
-            "STRALGO",
             "STRLEN")) {
       sanitizers.put(command, KeepAllArgs.INSTANCE);
     }
@@ -351,7 +354,7 @@ public final class RedisCommandSanitizer {
       sanitizers.put(command, KeepAllArgs.INSTANCE);
     }
 
-    SANITIZERS = unmodifiableMap(sanitizers);
+    SANITIZERS = sanitizers;
   }
 
   public static RedisCommandSanitizer create(boolean querySanitizationEnabled) {
@@ -378,9 +381,7 @@ public final class RedisCommandSanitizer {
   }
 
   private static String limit(StringBuilder builder) {
-    if (builder.length() > LIMIT) {
-      builder.delete(LIMIT, builder.length());
-    }
+    truncate(builder, LIMIT);
     return builder.toString();
   }
 
@@ -464,7 +465,14 @@ public final class RedisCommandSanitizer {
   }
 
   enum Eval implements CommandSanitizer {
-    INSTANCE;
+    SCRIPT(true),
+    SHA(false);
+
+    private final boolean maskScript;
+
+    Eval(boolean maskScript) {
+      this.maskScript = maskScript;
+    }
 
     @Override
     public String sanitize(String command, List<?> args) {
@@ -481,9 +489,13 @@ public final class RedisCommandSanitizer {
       }
 
       int i = 0;
-      // log the script, number of keys and all keys
+      // Mask the script source, but keep the number of keys and all keys.
       for (; i < (numberOfKeys + 2) && i < args.size(); ++i) {
-        sanitized.append(" ").append(argToString(args.get(i)));
+        if (i == 0 && maskScript) {
+          sanitized.append(" ?");
+        } else {
+          sanitized.append(" ").append(argToString(args.get(i)));
+        }
         if (isOverLimit(sanitized)) {
           return limit(sanitized);
         }

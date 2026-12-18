@@ -6,12 +6,12 @@
 package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
-import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import javax.annotation.Nullable;
 
-class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisRequest, Void> {
+final class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisRequest, Void> {
 
   @Override
   public String getDbSystemName(JedisRequest request) {
@@ -23,12 +23,6 @@ class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisRequest, 
   public String getDbNamespace(JedisRequest request) {
     Long databaseIndex = request.getDatabaseIndex();
     return databaseIndex != null ? String.valueOf(databaseIndex) : null;
-  }
-
-  @Override
-  @Nullable
-  public String getDbName(JedisRequest request) {
-    return null;
   }
 
   @Override
@@ -49,24 +43,39 @@ class JedisDbAttributesGetter implements DbClientAttributesGetter<JedisRequest, 
 
   @Override
   @Nullable
+  public String getErrorType(
+      JedisRequest request, @Nullable Void unused, @Nullable Throwable error) {
+    String errorType = request.isServerError(error) ? JedisServerError.errorType(error) : null;
+    if (errorType != null) {
+      return errorType;
+    }
+    return error != null ? error.getClass().getName() : null;
+  }
+
+  @Override
+  @Nullable
+  public String getDbResponseStatusCode(
+      JedisRequest request, @Nullable Void unused, @Nullable Throwable error) {
+    return request.isServerError(error) ? JedisServerError.responseStatusCode(error) : null;
+  }
+
+  @Override
+  @Nullable
   public String getServerAddress(JedisRequest request) {
-    return request.getServerAddress();
+    RedisServerTarget target = request.getServerTarget();
+    return target != null ? target.getAddress() : null;
   }
 
   @Override
   @Nullable
   public Integer getServerPort(JedisRequest request) {
-    return request.getServerPort();
+    RedisServerTarget target = request.getServerTarget();
+    return target != null ? target.getPort() : null;
   }
 
   @Override
   @Nullable
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
-      JedisRequest request, @Nullable Void unused) {
-    SocketAddress address = request.getRemoteSocketAddress();
-    if (address instanceof InetSocketAddress) {
-      return (InetSocketAddress) address;
-    }
-    return null;
+  public SocketAddress getNetworkPeerSocketAddress(JedisRequest request, @Nullable Void unused) {
+    return request.getRemoteSocketAddress();
   }
 }

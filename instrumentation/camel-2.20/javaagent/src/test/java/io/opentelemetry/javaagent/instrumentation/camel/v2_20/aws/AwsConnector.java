@@ -28,7 +28,6 @@ import com.amazonaws.services.sqs.model.PurgeQueueRequest;
 import com.amazonaws.services.sqs.model.ReceiveMessageRequest;
 import com.amazonaws.services.sqs.model.ReceiveMessageResult;
 import com.amazonaws.services.sqs.model.SendMessageRequest;
-import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import java.util.EnumSet;
 import org.elasticmq.rest.sqs.SQSRestServer;
 import org.elasticmq.rest.sqs.SQSRestServerBuilder;
@@ -54,9 +53,9 @@ class AwsConnector {
   }
 
   static AwsConnector elasticMq() {
-    int sqsPort = PortUtils.findOpenPort();
     SQSRestServer sqsRestServer =
-        SQSRestServerBuilder.withPort(sqsPort).withInterface("localhost").start();
+        SQSRestServerBuilder.withPort(0).withInterface("localhost").start();
+    int sqsPort = sqsRestServer.waitUntilStarted().localAddress().getPort();
 
     AWSStaticCredentialsProvider credentials =
         new AWSStaticCredentialsProvider(new BasicAWSCredentials("x", "x"));
@@ -147,11 +146,21 @@ class AwsConnector {
     sqsClient.sendMessage(send);
   }
 
-  void receiveMessage(String queueUrl) {
+  Message receiveMessage(String queueUrl) {
     logger.info("Receive message from queue {}", queueUrl);
     ReceiveMessageResult receiveMessageResult =
-        sqsClient.receiveMessage(new ReceiveMessageRequest(queueUrl).withWaitTimeSeconds(20));
-    for (Message ignored : receiveMessageResult.getMessages()) {}
+        sqsClient.receiveMessage(
+            new ReceiveMessageRequest(queueUrl)
+                .withWaitTimeSeconds(20)
+                .withMessageAttributeNames("All"));
+    Message receivedMessage = null;
+    for (Message message : receiveMessageResult.getMessages()) {
+      receivedMessage = message;
+    }
+    if (receivedMessage == null) {
+      throw new IllegalStateException("No message received from " + queueUrl);
+    }
+    return receivedMessage;
   }
 
   void disconnect() {

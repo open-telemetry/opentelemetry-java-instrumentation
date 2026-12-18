@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
-import static io.opentelemetry.instrumentation.micrometer.v1_5.MaxGaugeAssertions.assertMaxGauge;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 
 import io.micrometer.core.instrument.DistributionSummary;
@@ -52,31 +51,12 @@ public abstract class AbstractDistributionSummaryTest {
                     .hasName("testSummary")
                     .hasDescription("This is a test distribution summary")
                     .hasUnit("things")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(7)
-                                        .hasCount(3)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value"))
-                                        .hasBucketBoundaries(NO_BUCKETS))));
-    assertMaxGauge(
-        testing(),
-        "testSummary.max",
-        metric ->
-            metric
-                .hasName("testSummary.max")
-                .hasDescription("This is a test distribution summary")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(4)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(7)
+                            .hasCount(3)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))
+                            .hasBucketBoundaries(NO_BUCKETS)));
 
     // micrometer gauge histogram is not emitted
     testing()
@@ -87,23 +67,18 @@ public abstract class AbstractDistributionSummaryTest {
     Metrics.globalRegistry.remove(summary);
 
     // then
-    // Histogram is synchronous and returns previous value after removal, max is asynchronous and is
-    // removed completely.
+    // The synchronous histogram returns its previous value after removal.
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("testSummary")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(7)
-                                        .hasCount(3)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(7)
+                            .hasCount(3)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
   }
 
   @Test
@@ -133,16 +108,19 @@ public abstract class AbstractDistributionSummaryTest {
                     .hasName("testSummaryWithCustomBuckets")
                     .hasDescription("This is a test distribution summary")
                     .hasUnit("things")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                points ->
-                                    points
-                                        .hasSum(555.5)
-                                        .hasCount(4)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value"))
-                                        .hasBucketBoundaries(1, 10, 100, 1000)
-                                        .hasBucketCounts(1, 1, 1, 1, 0))));
+                    .hasHistogramPointsSatisfying(points ->
+                        points
+                            .hasSum(555.5)
+                            .hasCount(4)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))
+                            .hasBucketBoundaries(1, 10, 100, 1000)
+                            .hasBucketCounts(1, 1, 1, 1, 0)));
+
+    // micrometer gauge histogram is not emitted
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            "testSummaryWithCustomBuckets.histogram",
+            AbstractIterableAssert::isEmpty);
   }
 }

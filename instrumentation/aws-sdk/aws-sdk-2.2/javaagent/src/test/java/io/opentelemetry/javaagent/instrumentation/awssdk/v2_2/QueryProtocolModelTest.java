@@ -13,7 +13,8 @@ import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 
 class QueryProtocolModelTest extends AbstractQueryProtocolModelTest {
   @RegisterExtension
-  private final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.create();
 
   @Override
   protected ClientOverrideConfiguration.Builder createClientOverrideConfigurationBuilder() {

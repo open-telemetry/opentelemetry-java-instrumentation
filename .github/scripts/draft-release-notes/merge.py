@@ -2,20 +2,17 @@
 """Merge per-PR decision.json files into a CHANGELOG Unreleased section.
 
 Reads build/changelog-bundle/prs/<N>/decision.json for every PR that has
-one, groups kept entries by section, sorts each section by ascending PR
+one, groups kept entries by section, sorts new entries by ascending PR
 number, and prints the Unreleased markdown block to stdout.
 
 The output contains only the `## Unreleased` heading and section bullets;
 the SDK-version preamble is inserted at release time by
 .github/scripts/update-changelog-for-release.sh.
 
-Any entry in state other than `include`/`omit`, or `include` without a
-section and bullet, is reported on stderr and excluded.
+By default writes to stdout. Use --splice to replace the existing Unreleased
+block in CHANGELOG.md.
 
-By default writes to stdout. Use --splice to rewrite CHANGELOG.md in
-place, replacing the entire `## Unreleased` block. Any hand-written
-content in that block is discarded; review the resulting diff to recover
-anything worth keeping.
+Invalid decisions must be reclassified before generating the changelog.
 """
 
 from __future__ import annotations
@@ -27,11 +24,14 @@ import sys
 import textwrap
 from pathlib import Path
 
+from classify import load_release_revisions, validate
+
 BUNDLE_ROOT = Path("build/changelog-bundle/prs")
 CHANGELOG = Path("CHANGELOG.md")
 
 SECTION_ORDER = [
-    ("breaking", "### ⚠️ Breaking changes to non-stable APIs"),
+    ("breaking-stable", "### ⚠️ Breaking changes"),
+    ("breaking-non-stable", "### ⚠️ Breaking changes to non-stable APIs and experimental telemetry"),
     ("deprecations", "### 🚫 Deprecations"),
     ("new-javaagent", "### 🌟 New javaagent instrumentation"),
     ("new-library", "### 🌟 New library instrumentation"),
@@ -43,9 +43,8 @@ PR_URL = "https://github.com/open-telemetry/opentelemetry-java-instrumentation/p
 
 
 def load_decisions() -> list[dict]:
+    revisions = load_release_revisions(BUNDLE_ROOT)
     out = []
-    if not BUNDLE_ROOT.is_dir():
-        sys.exit(f"{BUNDLE_ROOT} not found")
     for d in sorted(BUNDLE_ROOT.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
         if not d.is_dir() or not d.name.isdigit():
             continue
@@ -55,8 +54,12 @@ def load_decisions() -> list[dict]:
         try:
             obj = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            print(f"#{d.name}: decision.json unreadable: {e}", file=sys.stderr)
-            continue
+            sys.exit(f"#{d.name}: decision.json unreadable: {e}; rerun classify.py")
+        errors = validate(obj)
+        if errors:
+            sys.exit(f"#{d.name}: invalid decision.json: {'; '.join(errors)}; rerun classify.py")
+        if not revisions.items() <= obj.items():
+            sys.exit(f"#{d.name}: decision.json does not match the release range; rerun classify.py")
         obj.setdefault("pr", int(d.name))
         out.append(obj)
     return out
@@ -91,6 +94,30 @@ def format_bullet(bullet: str, pr: int) -> str:
     return f"{wrapped}\n  ([#{pr}]({PR_URL.format(pr=pr)}))"
 
 
+def render_generated_block(grouped: dict[str, list[dict]]) -> str:
+    out_lines = [
+        "## Unreleased",
+        "",
+    ]
+    for key, header in SECTION_ORDER:
+        items = sorted(grouped[key], key=lambda d: d["pr"])
+        if not items:
+            continue
+        out_lines.append(header)
+        out_lines.append("")
+        for d in items:
+            out_lines.append(format_bullet(d["bullet"], d["pr"]))
+        out_lines.append("")
+    return "\n".join(out_lines).rstrip() + "\n"
+
+
+def splice_unreleased(changelog: str, block: str) -> str:
+    match = re.search(r"^## Unreleased\n.*?(?=^## |\Z)", changelog, re.S | re.M)
+    if match is None:
+        raise ValueError("## Unreleased section not found in CHANGELOG.md")
+    return changelog[: match.start()] + block + "\n" + changelog[match.end():]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--missing-ok", action="store_true",
@@ -98,7 +125,7 @@ def main() -> int:
     ap.add_argument("--report", action="store_true",
                     help="also print a section-count summary on stderr")
     ap.add_argument("--splice", action="store_true",
-                    help="rewrite CHANGELOG.md in place (otherwise write to stdout)")
+                    help="replace Unreleased in CHANGELOG.md (otherwise write to stdout)")
     args = ap.parse_args()
 
     decisions = load_decisions()
@@ -117,58 +144,26 @@ def main() -> int:
             )
 
     grouped: dict[str, list[dict]] = {key: [] for key, _ in SECTION_ORDER}
-    errors = 0
     for d in decisions:
-        pr = d.get("pr")
-        decision = d.get("decision")
-        section = d.get("section")
-        if decision == "omit":
-            continue
-        reason: str | None = None
-        if decision != "include":
-            reason = f"unknown decision {decision!r}"
-        elif section not in grouped:
-            reason = f"unknown section {section!r}"
-        elif not d.get("bullet"):
-            reason = "empty bullet"
-        if reason is not None:
-            print(f"#{pr}: skipping, {reason}", file=sys.stderr)
-            errors += 1
-            continue
-        grouped[section].append(d)
+        for entry in d["entries"]:
+            grouped[entry["section"]].append({"pr": d["pr"], "bullet": entry["bullet"]})
 
-    out_lines = [
-        "## Unreleased",
-        "",
-    ]
-
-    for key, header in SECTION_ORDER:
-        items = sorted(grouped[key], key=lambda d: d["pr"])
-        if not items:
-            continue
-        out_lines.append(header)
-        out_lines.append("")
-        for d in items:
-            out_lines.append(format_bullet(d["bullet"], d["pr"]))
-        out_lines.append("")
-
-    block = "\n".join(out_lines)
-    if not block.endswith("\n"):
-        block += "\n"
+    block = render_generated_block(grouped)
+    added = sum(len(values) for values in grouped.values())
 
     if args.splice:
         if not CHANGELOG.exists():
             sys.exit(f"{CHANGELOG} not found")
         text = CHANGELOG.read_text(encoding="utf-8")
-        # Match `## Unreleased` through the next `## ` heading, or end of file
-        # if Unreleased is the final heading.
-        m = re.search(r"^## Unreleased\n.*?(?=^## |\Z)", text, re.S | re.M)
-        if not m:
-            sys.exit("## Unreleased section not found in CHANGELOG.md")
-        new_text = text[: m.start()] + block + "\n" + text[m.end():]
+        try:
+            new_text = splice_unreleased(text, block)
+        except ValueError as error:
+            sys.exit(str(error))
         CHANGELOG.write_text(new_text, encoding="utf-8")
-        bullet_count = sum(len(v) for v in grouped.values())
-        print(f"Rewrote {CHANGELOG} ({bullet_count} PR-linked bullets)", file=sys.stderr)
+        print(
+            f"Updated {CHANGELOG} ({added} PR-linked bullets generated)",
+            file=sys.stderr,
+        )
     else:
         sys.stdout.write(block)
 
@@ -177,7 +172,7 @@ def main() -> int:
         for key, header in SECTION_ORDER:
             print(f"  {key}: {len(grouped[key])}", file=sys.stderr)
 
-    return 1 if errors else 0
+    return 0
 
 
 if __name__ == "__main__":

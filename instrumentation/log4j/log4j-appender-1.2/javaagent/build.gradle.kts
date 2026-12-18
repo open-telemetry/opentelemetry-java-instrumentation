@@ -1,5 +1,8 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {
@@ -20,29 +23,31 @@ dependencies {
 
 configurations {
   // In order to test the real log4j library we need to remove the log4j transitive
-  // dependency 'log4j-over-slf4j' brought in by :testing-common which would shadow
+  // dependency 'log4j-over-slf4j' brought in by :testing:testing-common which would shadow
   // the log4j module under test using a proxy to slf4j instead.
   testImplementation {
     exclude("org.slf4j", "log4j-over-slf4j")
   }
 }
 
-tasks.withType<Test>().configureEach {
-  // TODO run tests both with and without experimental log attributes
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-mdc-attributes=*")
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
-  jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
-}
+testing.suites {
+  executions("test") {
+    configureEach {
+      // TODO run tests both with and without experimental log attributes
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
+    }
+    configureDefault {
+      jvmArgs(
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
+      )
+    }
+    register("MdcAttributeExclusionsOnly") {
+      filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
-tasks {
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.semconv-stability.opt-in=code")
-  }
-
-  check {
-    dependsOn(testStableSemconv)
+      jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")
+      systemProperty("test.mdcExclusionsOnly", "true")
+    }
   }
 }

@@ -1,6 +1,7 @@
 plugins {
   id("otel.library-instrumentation")
   id("otel.nullaway-conventions")
+  id("otel.testcontainers-testing")
 }
 
 dependencies {
@@ -26,11 +27,6 @@ dependencies {
   } else {
     testLibrary("org.springframework.boot:spring-boot-starter:2.5.3")
   }
-}
-
-tasks.test {
-  usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
 }
 
 // spring 6 (which spring-kafka 3.+ uses) requires java 17

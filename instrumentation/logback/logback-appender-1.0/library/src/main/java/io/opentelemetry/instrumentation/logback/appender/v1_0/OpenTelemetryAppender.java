@@ -5,8 +5,7 @@
 
 package io.opentelemetry.instrumentation.logback.appender.v1_0;
 
-import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
+import static io.opentelemetry.instrumentation.logback.appender.v1_0.internal.AttributeSelectors.split;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
@@ -15,10 +14,14 @@ import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.UnsynchronizedAppenderBase;
 import ch.qos.logback.core.spi.AppenderAttachable;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
+import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,6 +29,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -35,13 +39,17 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   private boolean captureExperimentalAttributes = false;
   private boolean captureCodeAttributes = false;
   private boolean captureMarkerAttribute = false;
-  private boolean captureKeyValuePairAttributes = false;
-  private boolean captureLoggerContext = false;
   private boolean captureTemplate = false;
   private boolean captureArguments = false;
-  private boolean captureLogstashMarkerAttributes = false;
-  private boolean captureLogstashStructuredArguments = false;
-  private List<String> captureMdcAttributes = emptyList();
+  @Nullable private IncludeExclude mdcAttributes;
+  @Nullable private String mdcAttributesIncluded;
+  @Nullable private String mdcAttributesExcluded;
+  @Nullable private IncludeExclude structuredAttributes;
+  @Nullable private String structuredAttributesIncluded;
+  @Nullable private String structuredAttributesExcluded;
+  @Nullable private IncludeExclude loggerContextAttributes;
+  @Nullable private String loggerContextAttributesIncluded;
+  @Nullable private String loggerContextAttributesExcluded;
 
   private volatile OpenTelemetry openTelemetry;
   private LoggingEventMapper mapper;
@@ -50,6 +58,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   private BlockingQueue<LoggingEventToReplay> eventsToReplay =
       new ArrayBlockingQueue<>(numLogsCapturedBeforeOtelInstall);
   private final AtomicBoolean replayLimitWarningLogged = new AtomicBoolean();
+  private final AtomicBoolean asyncAppenderWarningLogged = new AtomicBoolean();
 
   private final ReadWriteLock lock = new ReentrantReadWriteLock();
 
@@ -63,6 +72,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     forEachAppender(appender -> appender.setOpenTelemetry(openTelemetry));
   }
 
+  // only used by tests
   static void resetForTest() {
     forEachAppender(OpenTelemetryAppender::resetAppenderForTest);
   }
@@ -95,19 +105,97 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   public void start() {
     mapper =
         LoggingEventMapper.builder()
+            .setMdcReader(event -> MdcContext.getApplicationMdc(event.getMDCPropertyMap()))
             .setCaptureExperimentalAttributes(captureExperimentalAttributes)
-            .setCaptureMdcAttributes(captureMdcAttributes)
+            .setMdcAttributes(resolveMdcAttributes())
             .setCaptureCodeAttributes(captureCodeAttributes)
             .setCaptureMarkerAttribute(captureMarkerAttribute)
-            .setCaptureKeyValuePairAttributes(captureKeyValuePairAttributes)
-            .setCaptureLoggerContext(captureLoggerContext)
+            .setStructuredAttributes(resolveStructuredAttributes())
+            .setLoggerContextAttributes(resolveLoggerContextAttributes())
             .setCaptureTemplate(captureTemplate)
             .setCaptureArguments(captureArguments)
-            .setCaptureLogstashMarkerAttributes(captureLogstashMarkerAttributes)
-            .setCaptureLogstashStructuredArguments(captureLogstashStructuredArguments)
             .build();
     eventsToReplay = new ArrayBlockingQueue<>(numLogsCapturedBeforeOtelInstall);
     super.start();
+  }
+
+  private void checkAsyncAppenderConfiguration() {
+    if (asyncAppenderWarningLogged.get() || !(getContext() instanceof LoggerContext)) {
+      return;
+    }
+    LoggerContext loggerContext = (LoggerContext) getContext();
+    Set<Appender<?>> path = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Logger logger : loggerContext.getLoggerList()) {
+      logger
+          .iteratorForAppenders()
+          .forEachRemaining(appender -> checkAsyncAppenderConfiguration(appender, null, path));
+    }
+  }
+
+  private void checkAsyncAppenderConfiguration(
+      Appender<?> appender, @Nullable Appender<?> asyncAppender, Set<Appender<?>> path) {
+    if (!path.add(appender)) {
+      return;
+    }
+    if (appender == this && asyncAppender != null) {
+      if (asyncAppenderWarningLogged.compareAndSet(false, true)) {
+        addWarn(
+            "OpenTelemetryAppender '"
+                + getName()
+                + "' is downstream of AsyncAppender '"
+                + asyncAppender.getName()
+                + "'. This loses trace/span correlation because OpenTelemetry context is not"
+                + " propagated to the async worker. Attach OpenTelemetryAppender directly to the"
+                + " logger and use SDK batch export instead; keep console/file appenders async"
+                + " separately.");
+      }
+    } else if (appender instanceof AppenderAttachable) {
+      Appender<?> boundary = isAsyncAppender(appender) ? appender : asyncAppender;
+      ((AppenderAttachable<?>) appender)
+          .iteratorForAppenders()
+          .forEachRemaining(child -> checkAsyncAppenderConfiguration(child, boundary, path));
+    }
+    path.remove(appender);
+  }
+
+  private static boolean isAsyncAppender(Appender<?> appender) {
+    // AsyncAppenderBase is absent in the earliest supported Logback versions.
+    for (Class<?> type = appender.getClass(); type != null; type = type.getSuperclass()) {
+      if (type.getName().equals("ch.qos.logback.core.AsyncAppenderBase")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private IncludeExclude resolveMdcAttributes() {
+    if (mdcAttributes != null && !mdcAttributes.isEmpty()) {
+      return mdcAttributes;
+    }
+    return IncludeExclude.builder()
+        .setIncluded(split(mdcAttributesIncluded))
+        .setExcluded(split(mdcAttributesExcluded))
+        .build();
+  }
+
+  private IncludeExclude resolveStructuredAttributes() {
+    if (structuredAttributes != null && !structuredAttributes.isEmpty()) {
+      return structuredAttributes;
+    }
+    return IncludeExclude.builder()
+        .setIncluded(split(structuredAttributesIncluded))
+        .setExcluded(split(structuredAttributesExcluded))
+        .build();
+  }
+
+  private IncludeExclude resolveLoggerContextAttributes() {
+    if (loggerContextAttributes != null && !loggerContextAttributes.isEmpty()) {
+      return loggerContextAttributes;
+    }
+    return IncludeExclude.builder()
+        .setIncluded(split(loggerContextAttributesIncluded))
+        .setExcluded(split(loggerContextAttributesExcluded))
+        .build();
   }
 
   @SuppressWarnings("SystemOut")
@@ -120,25 +208,27 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
       return;
     }
 
+    LoggingEventToReplay logEventToReplay =
+        new LoggingEventToReplay(event, captureExperimentalAttributes, captureCodeAttributes);
+    boolean logReplayLimitWarning = false;
     Lock readLock = lock.readLock();
     readLock.lock();
     try {
       openTelemetry = this.openTelemetry;
-      if (openTelemetry != null) {
-        emit(openTelemetry, event);
-        return;
-      }
-
-      LoggingEventToReplay logEventToReplay =
-          new LoggingEventToReplay(event, captureExperimentalAttributes, captureCodeAttributes);
-
-      if (!eventsToReplay.offer(logEventToReplay) && !replayLimitWarningLogged.getAndSet(true)) {
-        String message =
-            "numLogsCapturedBeforeOtelInstall value of the OpenTelemetry appender is too small.";
-        System.err.println(message);
+      if (openTelemetry == null) {
+        logReplayLimitWarning =
+            !eventsToReplay.offer(logEventToReplay) && !replayLimitWarningLogged.getAndSet(true);
       }
     } finally {
       readLock.unlock();
+    }
+    if (logReplayLimitWarning) {
+      String message =
+          "numLogsCapturedBeforeOtelInstall value of the OpenTelemetry appender is too small.";
+      System.err.println(message);
+    }
+    if (openTelemetry != null) {
+      emit(openTelemetry, event);
     }
   }
 
@@ -173,21 +263,117 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   }
 
   /**
-   * Sets whether the key value pair attributes should be set to logs.
+   * Configures the structured attributes copied from SLF4J key value pairs, Logstash markers, and
+   * Logstash structured arguments.
    *
-   * @param captureKeyValuePairAttributes To enable or disable capturing key value pairs
+   * <p>Keys and selector patterns are matched case-sensitively. {@code ?} matches any single
+   * character and {@code *} matches any number of characters, including none. Excluded patterns
+   * take precedence over included patterns. A selector with only excluded patterns captures every
+   * structured attribute that it does not exclude. Excluding {@code *} captures none.
+   *
+   * <p>A {@code null} or empty selector leaves this appender without a programmatic selector, in
+   * which case attributes are selected by {@link #setStructuredAttributesIncluded(String)} and
+   * {@link #setStructuredAttributesExcluded(String)}. When these are also absent or empty, all
+   * structured attributes are captured. Only a non-empty selector configured with this method takes
+   * precedence over the XML settings. MDC and logger context attributes are configured separately.
+   *
+   * <p>Captured structured attributes may contain sensitive information. Configure included and
+   * excluded patterns to limit the data exported as log attributes.
    */
-  public void setCaptureKeyValuePairAttributes(boolean captureKeyValuePairAttributes) {
-    this.captureKeyValuePairAttributes = captureKeyValuePairAttributes;
+  public void setStructuredAttributes(@Nullable IncludeExclude structuredAttributes) {
+    this.structuredAttributes = structuredAttributes;
   }
 
   /**
-   * Sets whether the logger context properties should be set to logs.
+   * Configures the comma-separated structured attribute key patterns that will be copied to logs.
    *
-   * @param captureLoggerContext To enable or disable capturing logger context properties
+   * <p>This setter backs the {@code structuredAttributesIncluded} element in {@code logback.xml}.
+   * It is ignored when a non-empty selector is configured with {@link
+   * #setStructuredAttributes(IncludeExclude)}.
+   *
+   * <p>Keys and patterns are matched case-sensitively. {@code ?} matches any single character and
+   * {@code *} matches any number of characters, including none, so {@code *} captures all
+   * structured attributes. Excluded patterns take precedence over included patterns. Absent or
+   * empty pattern settings capture all structured attributes.
    */
-  public void setCaptureLoggerContext(boolean captureLoggerContext) {
-    this.captureLoggerContext = captureLoggerContext;
+  public void setStructuredAttributesIncluded(@Nullable String structuredAttributesIncluded) {
+    this.structuredAttributesIncluded = structuredAttributesIncluded;
+  }
+
+  /**
+   * Configures the comma-separated structured attribute key patterns that will not be copied to
+   * logs.
+   *
+   * <p>This setter backs the {@code structuredAttributesExcluded} element in {@code logback.xml}.
+   * It is ignored when a non-empty selector is configured with {@link
+   * #setStructuredAttributes(IncludeExclude)}.
+   *
+   * <p>Keys and patterns are matched case-sensitively. {@code ?} matches any single character and
+   * {@code *} matches any number of characters, including none. Excluded patterns take precedence
+   * over included patterns, so configuring only excluded patterns captures every structured
+   * attribute that they do not exclude. Excluding {@code *} captures none. Absent or empty pattern
+   * settings capture all structured attributes.
+   */
+  public void setStructuredAttributesExcluded(@Nullable String structuredAttributesExcluded) {
+    this.structuredAttributesExcluded = structuredAttributesExcluded;
+  }
+
+  /**
+   * Configures the logger context properties that will be copied to logs.
+   *
+   * <p>Logger context property keys and selector patterns are matched case-sensitively. {@code ?}
+   * matches any single character and {@code *} matches any number of characters, including none, so
+   * {@code *} captures all logger context properties. Excluded patterns take precedence over
+   * included patterns, so a selector with only excluded patterns captures every logger context
+   * property that it does not exclude.
+   *
+   * <p>A {@code null} or empty selector leaves this appender without a programmatic selector, in
+   * which case the logger context properties are selected by {@link
+   * #setLoggerContextAttributesIncluded(String)} and {@link
+   * #setLoggerContextAttributesExcluded(String)}. No logger context properties are captured when
+   * these are absent or empty.
+   *
+   * <p>Captured logger context properties may contain sensitive information. Configure included and
+   * excluded patterns to limit the data exported as log attributes.
+   */
+  public void setLoggerContextAttributes(@Nullable IncludeExclude loggerContextAttributes) {
+    this.loggerContextAttributes = loggerContextAttributes;
+  }
+
+  /**
+   * Configures the comma-separated logger context property key patterns that will be copied to
+   * logs.
+   *
+   * <p>This setter backs the {@code loggerContextAttributesIncluded} element in {@code
+   * logback.xml}. A non-empty selector set with {@link #setLoggerContextAttributes(IncludeExclude)}
+   * overrides both pattern settings. When both pattern settings are absent or empty, no logger
+   * context properties are captured.
+   *
+   * <p>Logger context property keys and patterns are matched case-sensitively. {@code ?} matches
+   * any single character and {@code *} matches any number of characters, including none, so {@code
+   * *} captures all logger context properties. Excluded patterns take precedence over included
+   * patterns.
+   */
+  public void setLoggerContextAttributesIncluded(@Nullable String loggerContextAttributesIncluded) {
+    this.loggerContextAttributesIncluded = loggerContextAttributesIncluded;
+  }
+
+  /**
+   * Configures the comma-separated logger context property key patterns that will not be copied to
+   * logs.
+   *
+   * <p>This setter backs the {@code loggerContextAttributesExcluded} element in {@code
+   * logback.xml}. A non-empty selector set with {@link #setLoggerContextAttributes(IncludeExclude)}
+   * overrides both pattern settings. When both pattern settings are absent or empty, no logger
+   * context properties are captured.
+   *
+   * <p>Logger context property keys and patterns are matched case-sensitively. {@code ?} matches
+   * any single character and {@code *} matches any number of characters, including none. Excluded
+   * patterns take precedence over included patterns, so configuring only excluded patterns captures
+   * every logger context property that they do not exclude.
+   */
+  public void setLoggerContextAttributesExcluded(@Nullable String loggerContextAttributesExcluded) {
+    this.loggerContextAttributesExcluded = loggerContextAttributesExcluded;
   }
 
   /**
@@ -209,23 +395,56 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     this.captureArguments = captureArguments;
   }
 
-  /** Sets whether the Logstash marker attributes should be captured. */
-  public void setCaptureLogstashMarkerAttributes(boolean captureLogstashMarkerAttributes) {
-    this.captureLogstashMarkerAttributes = captureLogstashMarkerAttributes;
+  /**
+   * Configures the {@link MDC} attributes that will be copied to logs.
+   *
+   * <p>MDC keys and selector patterns are matched case-sensitively. {@code ?} matches any single
+   * character and {@code *} matches any number of characters, including none, so {@code *} captures
+   * all MDC attributes. Excluded patterns take precedence over included patterns, so a selector
+   * with only excluded patterns captures every MDC attribute that it does not exclude.
+   *
+   * <p>A {@code null} or empty selector leaves this appender without a programmatic selector, in
+   * which case the MDC attributes are selected by {@link #setMdcAttributesIncluded(String)} and
+   * {@link #setMdcAttributesExcluded(String)}. No MDC attributes are captured when these are absent
+   * or empty. Only a non-empty selector configured with this method takes precedence over the other
+   * settings.
+   *
+   * <p>Captured MDC attributes may contain sensitive information. Configure included and excluded
+   * patterns to limit the data exported as log attributes.
+   */
+  public void setMdcAttributes(@Nullable IncludeExclude mdcAttributes) {
+    this.mdcAttributes = mdcAttributes == null || mdcAttributes.isEmpty() ? null : mdcAttributes;
   }
 
-  /** Sets whether the Logstash StructuredArguments should be captured. */
-  public void setCaptureLogstashStructuredArguments(boolean captureLogstashStructuredArguments) {
-    this.captureLogstashStructuredArguments = captureLogstashStructuredArguments;
+  /**
+   * Configures the comma-separated {@link MDC} key patterns that will be copied to logs.
+   *
+   * <p>This setter backs the {@code mdcAttributesIncluded} element in {@code logback.xml}. A
+   * non-empty selector set with {@link #setMdcAttributes(IncludeExclude)} overrides both pattern
+   * settings. When both pattern settings are absent or empty, no MDC attributes are captured.
+   *
+   * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
+   * and {@code *} matches any number of characters, including none, so {@code *} captures all MDC
+   * attributes. Excluded patterns take precedence over included patterns.
+   */
+  public void setMdcAttributesIncluded(@Nullable String mdcAttributesIncluded) {
+    this.mdcAttributesIncluded = mdcAttributesIncluded;
   }
 
-  /** Configures the {@link MDC} attributes that will be copied to logs. */
-  public void setCaptureMdcAttributes(String attributes) {
-    if (attributes != null) {
-      captureMdcAttributes = filterBlanksAndNulls(attributes.split(","));
-    } else {
-      captureMdcAttributes = emptyList();
-    }
+  /**
+   * Configures the comma-separated {@link MDC} key patterns that will not be copied to logs.
+   *
+   * <p>This setter backs the {@code mdcAttributesExcluded} element in {@code logback.xml}. A
+   * non-empty selector set with {@link #setMdcAttributes(IncludeExclude)} overrides both pattern
+   * settings. When both pattern settings are absent or empty, no MDC attributes are captured.
+   *
+   * <p>MDC keys and patterns are matched case-sensitively. {@code ?} matches any single character
+   * and {@code *} matches any number of characters, including none. Excluded patterns take
+   * precedence over included patterns, so configuring only excluded patterns captures every MDC
+   * attribute that they do not exclude.
+   */
+  public void setMdcAttributesExcluded(@Nullable String mdcAttributesExcluded) {
+    this.mdcAttributesExcluded = mdcAttributesExcluded;
   }
 
   /**
@@ -242,6 +461,7 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
    * to function. See {@link #install(OpenTelemetry)} for simple installation option.
    */
   public void setOpenTelemetry(OpenTelemetry openTelemetry) {
+    checkAsyncAppenderConfiguration();
     List<LoggingEventToReplay> eventsToReplay = new ArrayList<>();
     Lock writeLock = lock.writeLock();
     writeLock.lock();
@@ -275,10 +495,5 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
 
   private void emit(OpenTelemetry openTelemetry, ILoggingEvent event) {
     mapper.emit(openTelemetry.getLogsBridge(), event, -1);
-  }
-
-  // copied from SDK's DefaultConfigProperties
-  private static List<String> filterBlanksAndNulls(String[] values) {
-    return Arrays.stream(values).map(String::trim).filter(s -> !s.isEmpty()).collect(toList());
   }
 }

@@ -16,9 +16,11 @@ import javax.annotation.Nullable;
 public class SmokeTestOptions<T> {
 
   Function<T, String> getImage;
+  String[] entrypoint;
   String[] command;
   String jvmArgsEnvVarName = "JAVA_TOOL_OPTIONS";
   boolean setServiceName = true;
+  boolean logOutput = true;
   final Map<String, String> extraEnv = new HashMap<>();
   List<ResourceMapping> extraResources = List.of();
   TargetWaitStrategy waitStrategy;
@@ -35,11 +37,10 @@ public class SmokeTestOptions<T> {
   /** Configure test for spring boot test app. */
   @CanIgnoreReturnValue
   public SmokeTestOptions<T> springBoot() {
-    image(
-        jdk ->
-            String.format(
-                "ghcr.io/open-telemetry/opentelemetry-java-instrumentation/smoke-test-spring-boot:jdk%s-%s",
-                jdk, TestImageVersions.SPRING_BOOT_VERSION));
+    image(jdk ->
+        String.format(
+            "ghcr.io/open-telemetry/opentelemetry-java-instrumentation/smoke-test-spring-boot:jdk%s-%s",
+            jdk, TestImageVersions.SPRING_BOOT_VERSION));
     waitStrategy(
         new TargetWaitStrategy.Log(Duration.ofMinutes(1), ".*Started SpringbootApplication in.*"));
     return this;
@@ -49,6 +50,13 @@ public class SmokeTestOptions<T> {
   @CanIgnoreReturnValue
   public SmokeTestOptions<T> command(String... command) {
     this.command = command;
+    return this;
+  }
+
+  /** Sets the entrypoint to run in the target container. */
+  @CanIgnoreReturnValue
+  public SmokeTestOptions<T> entrypoint(String... entrypoint) {
+    this.entrypoint = entrypoint;
     return this;
   }
 
@@ -63,6 +71,13 @@ public class SmokeTestOptions<T> {
   @CanIgnoreReturnValue
   public SmokeTestOptions<T> setServiceName(boolean setServiceName) {
     this.setServiceName = setServiceName;
+    return this;
+  }
+
+  /** Enables or disables logging the target container output while retaining it for assertions. */
+  @CanIgnoreReturnValue
+  public SmokeTestOptions<T> logOutput(boolean logOutput) {
+    this.logOutput = logOutput;
     return this;
   }
 

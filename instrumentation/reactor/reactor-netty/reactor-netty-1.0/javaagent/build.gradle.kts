@@ -1,3 +1,7 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -34,7 +38,6 @@ dependencies {
   testInstrumentation(project(":instrumentation:reactor:reactor-netty:reactor-netty-0.9:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:reactor:reactor-3.1:javaagent"))
-  testInstrumentation(project(":instrumentation:reactor:reactor-3.4:javaagent"))
 
   // using 3.4.3 to avoid the "Spec. Rule 1.3" issue in reactor-core during tests
   // https://github.com/reactor/reactor-core/issues/2579
@@ -43,46 +46,29 @@ dependencies {
   testImplementation(project(":instrumentation-annotations"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testConnectionSpan = register<Test>("testConnectionSpan") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    filter {
-      includeTestsMatching("ReactorNettyConnectionSpanTest")
-      includeTestsMatching("ReactorNettyClientSslTest")
-    }
-    include("**/ReactorNettyConnectionSpanTest.*", "**/ReactorNettyClientSslTest.*")
-    jvmArgs("-Dotel.instrumentation.netty.ssl-telemetry.enabled=true")
-    jvmArgs("-Dotel.instrumentation.reactor-netty.connection-telemetry.enabled=true")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.netty.ssl-telemetry.enabled=true,otel.instrumentation.reactor-netty.connection-telemetry.enabled=true",
-    )
-  }
-
-  test {
-    filter {
-      excludeTestsMatching("ReactorNettyConnectionSpanTest")
-      excludeTestsMatching("ReactorNettyClientSslTest")
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("io.projectreactor.netty:reactor-netty-http:1.0.0")
     }
   }
 
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.semconv-stability.opt-in=service.peer")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=service.peer")
-    filter {
-      excludeTestsMatching("ReactorNettyConnectionSpanTest")
-      excludeTestsMatching("ReactorNettyClientSslTest")
+  executions("test") {
+    configureDefault {
+      filter {
+        excludeTestsMatching("ReactorNettyConnectionSpanTest")
+        excludeTestsMatching("ReactorNettyClientSslTest")
+      }
     }
-  }
-
-  check {
-    dependsOn(testConnectionSpan, testStableSemconv)
+    register("ConnectionSpan") {
+      filter {
+        includeTestsMatching("ReactorNettyConnectionSpanTest")
+        includeTestsMatching("ReactorNettyClientSslTest")
+      }
+      include("**/ReactorNettyConnectionSpanTest.*", "**/ReactorNettyClientSslTest.*")
+      telemetryConfig("otel.instrumentation.reactor-netty.connection-telemetry.enabled", "true")
+      // Enable SSL spans without adding this Netty-only setting to Reactor Netty's metadata profile.
+      systemProperty("otel.instrumentation.netty.ssl-telemetry.enabled", "true")
+    }
   }
 }

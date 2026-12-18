@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.nats.v2_17;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
 import static io.opentelemetry.instrumentation.nats.v2_17.NatsTestHelper.assertTraceparentHeader;
 import static io.opentelemetry.instrumentation.nats.v2_17.NatsTestHelper.messagingAttributes;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -54,17 +53,17 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
     // then
     assertThat(message).isNull();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasNoParent(),
-                    span ->
-                        span.hasName(emitStableMessagingSemconv() ? "request sub" : "sub publish")
-                            .hasKind(SpanKind.PRODUCER)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                messagingAttributes("request", "sub", clientId))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasNoParent(),
+                span ->
+                    span.hasName("request sub")
+                        .hasKind(SpanKind.PRODUCER)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            messagingAttributes("request", "sub", clientId))));
     assertTraceparentHeader(subscription);
+    assertProducerMetrics("request", "sub", null);
   }
 
   @Test
@@ -242,6 +241,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
     assertCancellationPublishSpan();
     assertTraceparentHeader(subscription);
     assertThat(message).isCompletedExceptionally();
+    assertProducerMetrics("request", "sub", CancellationException.class.getName());
   }
 
   @Test
@@ -298,46 +298,37 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
 
   private void assertPublishReceiveSpansSameTrace() {
     testing()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> asserts =
-                  new ArrayList<>(
-                      asList(
-                          // publisher: parent + publish
-                          span -> span.hasName("parent").hasNoParent(),
-                          span ->
-                              span.hasName(
-                                      emitStableMessagingSemconv() ? "request sub" : "sub publish")
-                                  .hasKind(SpanKind.PRODUCER)
-                                  .hasParent(trace.getSpan(0))
-                                  .hasAttributesSatisfyingExactly(
-                                      messagingAttributes("request", "sub", clientId)),
-                          // subscriber: process + publish(response)
-                          span ->
-                              span.hasName(
-                                      emitStableMessagingSemconv() ? "process sub" : "sub process")
-                                  .hasKind(SpanKind.CONSUMER)
-                                  .hasParent(trace.getSpan(1)),
-                          span ->
-                              span.hasName(
-                                      emitStableMessagingSemconv()
-                                          ? "publish _INBOX."
-                                          : "(temporary) publish")
-                                  .hasKind(SpanKind.PRODUCER)
-                                  .hasParent(trace.getSpan(2)),
-                          // publisher: process
-                          span ->
-                              span.hasName(
-                                      emitStableMessagingSemconv()
-                                          ? "process _INBOX."
-                                          : "(temporary) process")
-                                  .hasKind(SpanKind.CONSUMER)
-                                  .hasParent(trace.getSpan(3))
-                                  .hasAttributesSatisfyingExactly(
-                                      messagingAttributes("process", "(temporary)", clientId))));
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> asserts =
+              new ArrayList<>(
+                  asList(
+                      // publisher: parent + publish
+                      span -> span.hasName("parent").hasNoParent(),
+                      span ->
+                          span.hasName("request sub")
+                              .hasKind(SpanKind.PRODUCER)
+                              .hasParent(trace.getSpan(0))
+                              .hasAttributesSatisfyingExactly(
+                                  messagingAttributes("request", "sub", clientId)),
+                      // subscriber: process + publish(response)
+                      span ->
+                          span.hasName("process sub")
+                              .hasKind(SpanKind.CONSUMER)
+                              .hasParent(trace.getSpan(1)),
+                      span ->
+                          span.hasName("publish _INBOX.")
+                              .hasKind(SpanKind.PRODUCER)
+                              .hasParent(trace.getSpan(2)),
+                      // publisher: process
+                      span ->
+                          span.hasName("process _INBOX.")
+                              .hasKind(SpanKind.CONSUMER)
+                              .hasParent(trace.getSpan(3))
+                              .hasAttributesSatisfyingExactly(
+                                  messagingAttributes("process", "(temporary)", clientId))));
 
-              trace.hasSpansSatisfyingExactly(asserts);
-            });
+          trace.hasSpansSatisfyingExactly(asserts);
+        });
   }
 
   private void assertCancellationPublishSpan() {
@@ -348,24 +339,19 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
 
   private void assertExceptionPublishSpan(Throwable exception) {
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasNoParent(),
-                    span ->
-                        span.hasName(emitStableMessagingSemconv() ? "request sub" : "sub publish")
-                            .hasKind(SpanKind.PRODUCER)
-                            .hasParent(trace.getSpan(0))
-                            .hasException(exception)
-                            .hasAttributesSatisfyingExactly(
-                                messagingAttributes(
-                                    "request",
-                                    "sub",
-                                    clientId,
-                                    equalTo(
-                                        ERROR_TYPE,
-                                        emitStableMessagingSemconv()
-                                            ? exception.getClass().getName()
-                                            : null)))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasNoParent(),
+                span ->
+                    span.hasName("request sub")
+                        .hasKind(SpanKind.PRODUCER)
+                        .hasParent(trace.getSpan(0))
+                        .hasException(exception)
+                        .hasAttributesSatisfyingExactly(
+                            messagingAttributes(
+                                "request",
+                                "sub",
+                                clientId,
+                                equalTo(ERROR_TYPE, exception.getClass().getName())))));
   }
 }

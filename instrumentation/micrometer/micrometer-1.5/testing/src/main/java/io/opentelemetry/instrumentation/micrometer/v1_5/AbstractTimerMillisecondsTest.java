@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
-import static io.opentelemetry.instrumentation.micrometer.v1_5.MaxGaugeAssertions.assertMaxGauge;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -18,11 +17,11 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PreferJavaTimeOverload")
 public abstract class AbstractTimerMillisecondsTest {
 
   protected abstract InstrumentationExtension testing();
 
+  @SuppressWarnings("PreferJavaTimeOverload")
   @Test
   void testTimerWithBaseUnitMilliseconds() {
     // given
@@ -46,31 +45,11 @@ public abstract class AbstractTimerMillisecondsTest {
                     .hasName("testTimerMilliseconds")
                     .hasDescription("This is a test timer")
                     .hasUnit("ms")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(23_345)
-                                        .hasCount(3)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
-    assertMaxGauge(
-        testing(),
-        "testTimerMilliseconds.max",
-        metric ->
-            metric
-                .hasName("testTimerMilliseconds.max")
-                .hasDescription("This is a test timer")
-                .hasUnit("ms")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(12_345)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(23_345)
+                            .hasCount(3)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
 
     // when
     Metrics.globalRegistry.remove(timer);

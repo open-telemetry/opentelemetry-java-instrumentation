@@ -9,122 +9,151 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
 import com.openai.models.embeddings.CreateEmbeddingResponse;
-import com.openai.models.embeddings.EmbeddingCreateParams;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesGetter;
 import java.util.List;
 import javax.annotation.Nullable;
 
 final class EmbeddingAttributesGetter
-    implements GenAiAttributesGetter<EmbeddingCreateParams, CreateEmbeddingResponse> {
+    implements GenAiAttributesGetter<EmbeddingRequest, CreateEmbeddingResponse> {
 
   EmbeddingAttributesGetter() {}
 
   @Override
-  public String getOperationName(EmbeddingCreateParams request) {
+  public String getOperationName(EmbeddingRequest request) {
     return GenAiAttributes.GenAiOperationNameIncubatingValues.EMBEDDINGS;
   }
 
   @Override
-  public String getSystem(EmbeddingCreateParams request) {
+  public String getSystem(EmbeddingRequest request) {
     return GenAiAttributes.GenAiProviderNameIncubatingValues.OPENAI;
   }
 
+  @Nullable
   @Override
-  public String getRequestModel(EmbeddingCreateParams request) {
-    return request.model().asString();
+  public String getErrorType(
+      EmbeddingRequest request,
+      @Nullable CreateEmbeddingResponse response,
+      @Nullable Throwable error) {
+    return OpenAiErrorType.getErrorType(error);
   }
 
   @Nullable
   @Override
-  public Long getRequestSeed(EmbeddingCreateParams request) {
+  public String getRequestModel(EmbeddingRequest request) {
+    return request
+        .getRequest()
+        ._model()
+        .asKnown()
+        .flatMap(model -> model._value().asString())
+        .orElse(null);
+  }
+
+  @Override
+  public boolean isRequestStreaming(EmbeddingRequest request) {
+    return false;
+  }
+
+  @Nullable
+  @Override
+  public Long getRequestSeed(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public List<String> getRequestEncodingFormats(EmbeddingCreateParams request) {
-    return request.encodingFormat().map(f -> singletonList(f.asString())).orElse(null);
+  public List<String> getRequestEncodingFormats(EmbeddingRequest request) {
+    return request
+        .getRequest()
+        ._encodingFormat()
+        .asKnown()
+        .flatMap(format -> format._value().asString())
+        .map(format -> singletonList(format))
+        .orElse(null);
   }
 
   @Nullable
   @Override
-  public Double getRequestFrequencyPenalty(EmbeddingCreateParams request) {
+  public Double getRequestFrequencyPenalty(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public Long getRequestMaxTokens(EmbeddingCreateParams request) {
+  public Long getRequestMaxTokens(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public Double getRequestPresencePenalty(EmbeddingCreateParams request) {
+  public Double getRequestPresencePenalty(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public List<String> getRequestStopSequences(EmbeddingCreateParams request) {
+  public List<String> getRequestStopSequences(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public Double getRequestTemperature(EmbeddingCreateParams request) {
+  public Double getRequestTemperature(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public Double getRequestTopK(EmbeddingCreateParams request) {
+  public Double getRequestTopK(EmbeddingRequest request) {
     return null;
   }
 
   @Nullable
   @Override
-  public Double getRequestTopP(EmbeddingCreateParams request) {
+  public Double getRequestTopP(EmbeddingRequest request) {
     return null;
   }
 
   @Override
   public List<String> getResponseFinishReasons(
-      EmbeddingCreateParams request, @Nullable CreateEmbeddingResponse response) {
+      EmbeddingRequest request, @Nullable CreateEmbeddingResponse response) {
     return emptyList();
   }
 
   @Nullable
   @Override
   public String getResponseId(
-      EmbeddingCreateParams request, @Nullable CreateEmbeddingResponse response) {
+      EmbeddingRequest request, @Nullable CreateEmbeddingResponse response) {
     return null;
   }
 
   @Nullable
   @Override
   public String getResponseModel(
-      EmbeddingCreateParams request, @Nullable CreateEmbeddingResponse response) {
+      EmbeddingRequest request, @Nullable CreateEmbeddingResponse response) {
     if (response == null) {
       return null;
     }
-    return response.model();
+    return response._model().asKnown().orElse(null);
   }
 
   @Nullable
   @Override
   public Long getUsageInputTokens(
-      EmbeddingCreateParams request, @Nullable CreateEmbeddingResponse response) {
+      EmbeddingRequest request, @Nullable CreateEmbeddingResponse response) {
     if (response == null) {
       return null;
     }
-    return response.usage().promptTokens();
+    return response
+        ._usage()
+        .asKnown()
+        .flatMap(usage -> usage._promptTokens().asKnown())
+        .orElse(null);
   }
 
   @Nullable
   @Override
   public Long getUsageOutputTokens(
-      EmbeddingCreateParams request, @Nullable CreateEmbeddingResponse response) {
+      EmbeddingRequest request, @Nullable CreateEmbeddingResponse response) {
     return null;
   }
 }

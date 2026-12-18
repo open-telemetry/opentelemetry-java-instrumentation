@@ -22,6 +22,12 @@ class SqsTracingTest extends AbstractSqsTracingTest {
   }
 
   @Override
+  protected boolean receiveTelemetryEnabled() {
+    return Boolean.getBoolean(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled");
+  }
+
+  @Override
   public AmazonSQSAsyncClientBuilder configureClient(AmazonSQSAsyncClientBuilder client) {
     return client;
   }

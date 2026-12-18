@@ -11,6 +11,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -32,7 +33,7 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
   public void transform(TypeTransformer transformer) {
     // available since jboss-logmanager 1.1
     transformer.applyAdviceToMethod(
-        isPublic().and(named("getMdc")).and(takesArguments(1)).and(takesArgument(0, String.class)),
+        isPublic().and(named("getMdc")).and(takesArgument(0, String.class)),
         getClass().getName() + "$GetMdcAdvice");
 
     // available since jboss-logmanager 1.3
@@ -50,7 +51,8 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
     public static String onExit(
         @Advice.This ExtLogRecord record,
         @Advice.Argument(0) String key,
-        @Advice.Return @Nullable String value) {
+        @Advice.Return @Nullable String value,
+        @Advice.FieldValue("mdcCopy") @Nullable Map<String, String> mdcCopy) {
 
       boolean traceId = AgentCommonConfig.get().getTraceIdKey().equals(key);
       boolean spanId = AgentCommonConfig.get().getSpanIdKey().equals(key);
@@ -59,58 +61,64 @@ class JbossExtLogRecordInstrumentation implements TypeInstrumentation {
       if (!traceId && !spanId && !traceFlags) {
         return value;
       }
-      if (value != null) {
-        // Assume already instrumented event if traceId/spanId/sampled is present.
-        return value;
-      }
-
       SpanContext spanContext = JbossLogManagerHelper.getSpanContext(record);
       if (!spanContext.isValid()) {
         return value;
       }
 
-      if (traceId) {
-        return spanContext.getTraceId();
+      CallDepth callDepth = CallDepth.forClass(JbossLogManagerHelper.class);
+      if (callDepth.getAndIncrement() > 0) {
+        callDepth.decrementAndGet();
+        return value;
       }
-      if (spanId) {
-        return spanContext.getSpanId();
+      try {
+        // Without a trace ID, the other correlation fields don't identify a trace.
+        // Check only the trace ID to avoid extra lookups on the logging hot path.
+        // The nested getMdc call must return the original value, not an instrumented trace ID.
+        String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
+        boolean hasExistingTraceCorrelation;
+        if (mdcCopy != null) {
+          hasExistingTraceCorrelation = mdcCopy.containsKey(traceIdKey);
+        } else {
+          hasExistingTraceCorrelation = traceId ? value != null : record.getMdc(traceIdKey) != null;
+        }
+        if (hasExistingTraceCorrelation) {
+          return value;
+        }
+        if (traceId) {
+          return spanContext.getTraceId();
+        }
+        if (spanId) {
+          return spanContext.getSpanId();
+        }
+        return spanContext.getTraceFlags().asHex();
+      } finally {
+        callDepth.decrementAndGet();
       }
-      // traceFlags == true
-      return spanContext.getTraceFlags().asHex();
     }
   }
 
   @SuppressWarnings("unused")
   public static class GetMdcCopyAdvice {
 
-    @AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static Map<String, String> onExit(
+    public static void onExit(
         @Advice.This ExtLogRecord record, @Advice.Return Map<String, String> value) {
 
-      if (value.containsKey(AgentCommonConfig.get().getTraceIdKey())
-          && value.containsKey(AgentCommonConfig.get().getSpanIdKey())
-          && value.containsKey(AgentCommonConfig.get().getTraceFlagsKey())) {
-        return value;
+      String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
+      boolean hasExistingTraceCorrelation = value.containsKey(traceIdKey);
+      if (hasExistingTraceCorrelation) {
+        return;
       }
 
       SpanContext spanContext = JbossLogManagerHelper.getSpanContext(record);
       if (!spanContext.isValid()) {
-        return value;
+        return;
       }
 
-      if (!value.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
-        value.put(AgentCommonConfig.get().getTraceIdKey(), spanContext.getTraceId());
-      }
-
-      if (!value.containsKey(AgentCommonConfig.get().getSpanIdKey())) {
-        value.put(AgentCommonConfig.get().getSpanIdKey(), spanContext.getSpanId());
-      }
-
-      if (!value.containsKey(AgentCommonConfig.get().getTraceFlagsKey())) {
-        value.put(AgentCommonConfig.get().getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
-      }
-      return value;
+      value.put(AgentCommonConfig.get().getTraceIdKey(), spanContext.getTraceId());
+      value.put(AgentCommonConfig.get().getSpanIdKey(), spanContext.getSpanId());
+      value.put(AgentCommonConfig.get().getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
     }
   }
 }

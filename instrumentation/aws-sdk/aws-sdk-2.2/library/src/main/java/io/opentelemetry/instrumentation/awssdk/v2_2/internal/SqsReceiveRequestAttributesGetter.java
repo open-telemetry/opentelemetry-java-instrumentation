@@ -6,8 +6,10 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.StreamSupport;
 import javax.annotation.Nullable;
@@ -17,7 +19,7 @@ class SqsReceiveRequestAttributesGetter
     implements MessagingAttributesGetter<SqsReceiveRequest, Response> {
 
   // copied from MessagingIncubatingAttributes.MessagingSystemIncubatingValues
-  private static final String AWS_SQS = "aws_sqs";
+  private static final String AWS_SQS = "aws.sqs";
 
   @Override
   public String getSystem(SqsReceiveRequest request) {
@@ -60,18 +62,6 @@ class SqsReceiveRequestAttributesGetter
     return null;
   }
 
-  @Nullable
-  @Override
-  public Long getMessageBodySize(SqsReceiveRequest request) {
-    return null;
-  }
-
-  @Nullable
-  @Override
-  public Long getMessageEnvelopeSize(SqsReceiveRequest request) {
-    return null;
-  }
-
   @Override
   @Nullable
   public String getMessageId(SqsReceiveRequest request, @Nullable Response response) {
@@ -95,5 +85,12 @@ class SqsReceiveRequestAttributesGetter
         .map(message -> message.getMessageAttribute(name))
         .filter(value -> value != null)
         .collect(toList());
+  }
+
+  @Override
+  public Collection<String> getMessageHeaderNames(SqsReceiveRequest request) {
+    return StreamSupport.stream(request.getMessages().spliterator(), false)
+        .flatMap(message -> message.getMessageAttributeNames().stream())
+        .collect(toSet());
   }
 }

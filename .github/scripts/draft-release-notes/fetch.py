@@ -4,11 +4,13 @@
 This script is the source of truth for release-note draft generation. It emits
 the raw markdown scaffold on stdout and prepares a local bundle of per-PR
 patches and metadata under build/changelog-bundle/.
+Missing discussion references are recorded as unavailable in the bundle.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import shutil
@@ -24,6 +26,12 @@ from typing import Any, Callable
 REPO = "open-telemetry/opentelemetry-java-instrumentation"
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_BUNDLE_DIR = REPO_ROOT / "build" / "changelog-bundle"
+RELEASE_CONFIG_SPEC = importlib.util.spec_from_file_location(
+    "release_config", REPO_ROOT / ".github" / "scripts" / "release-config.py"
+)
+release_config = importlib.util.module_from_spec(RELEASE_CONFIG_SPEC)
+assert RELEASE_CONFIG_SPEC.loader is not None
+RELEASE_CONFIG_SPEC.loader.exec_module(release_config)
 AUTHOR_FILTER = r"^(?!renovate\[bot\] )"
 SRC_MAIN_JAVA_PATHSPEC = "*/src/main/**/*.java"
 PR_SUFFIX_RE = re.compile(r"\s*\(#(\d+)\)$")
@@ -101,6 +109,7 @@ def run_command(args: list[str], check: bool = True) -> subprocess.CompletedProc
         encoding="utf-8",
         errors="replace",
         check=check,
+        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
     )
 
 
@@ -109,13 +118,24 @@ def load_json(args: list[str]) -> Any:
     return json.loads(result.stdout)
 
 
-def load_json_with_retry(args: list[str]) -> Any:
-    """Run a `gh` command with retries to absorb transient API failures."""
+def load_json_with_retry(args: list[str], *, optional_ref: int | None = None) -> Any:
+    """Retry transient API failures and retain missing optional references."""
     last_error: subprocess.CalledProcessError | None = None
     for attempt in range(1, GH_FETCH_RETRIES + 1):
         try:
             return load_json(args)
         except subprocess.CalledProcessError as e:
+            if optional_ref is not None and (
+                f"Could not resolve to an issue or pull request with the number of {optional_ref}."
+                in (e.stderr or "")
+            ):
+                warn(f"Reference #{optional_ref} is unavailable; retaining a placeholder in the bundle.")
+                return {
+                    "number": optional_ref,
+                    "title": f"Unavailable reference #{optional_ref}",
+                    "url": f"https://github.com/{REPO}/issues/{optional_ref}",
+                    "unavailable": True,
+                }
             last_error = e
             if attempt == GH_FETCH_RETRIES:
                 break
@@ -150,23 +170,13 @@ def compute_default_range(version: str) -> str:
     if match is None:
         raise RuntimeError(f"unexpected version: {version}")
 
-    major = int(match.group(1))
-    minor = int(match.group(2))
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-
-    if minor == 0:
-        prior_major = major - 1
-        prior_minor_match = re.search(
-            rf"^## Version {prior_major}\.(\d+)\..*$",
-            changelog,
-            re.MULTILINE,
-        )
-        if prior_minor_match is None:
+    prior_version = release_config.prior_release_version(version, changelog)
+    if prior_version is None:
+        if int(match.group(2)) == 0:
             return "HEAD"
-        prior_minor = int(prior_minor_match.group(1))
-        return f"v{prior_major}.{prior_minor}.0..HEAD"
-
-    return f"v{major}.{minor - 1}.0..HEAD"
+        raise RuntimeError(f"no previous release found for {version}")
+    return f"v{prior_version}..HEAD"
 
 
 def get_commit_hashes(range_spec: str) -> list[str]:
@@ -195,10 +205,6 @@ def get_commit_files(commit_hash: str) -> list[str]:
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
-def is_module_cleanup_commit(subject: str) -> bool:
-    return subject.startswith("Cleanup for ")
-
-
 # A file is "user-facing runtime" iff it sits under `/src/main/` and is not
 # inside a testing, smoke-test, or docs module. Everything else (tests, docs,
 # build scripts, CI config, gradle wrappers, top-level properties, etc.) has
@@ -218,6 +224,7 @@ def touches_user_facing_src_main(files: list[str]) -> bool:
         "/src/main/" in f
         and not f.startswith(_NON_USER_FACING_PREFIXES)
         and not any(s in f for s in _NON_USER_FACING_SUBSTRINGS)
+        and not any(part.startswith("test-") for part in f.split("/src/main/", 1)[0].split("/"))
         for f in files
     )
 
@@ -267,9 +274,6 @@ def build_candidates(range_spec: str) -> list[Candidate]:
     warn(f"Inspecting {len(hashes)} commit(s) in {range_spec}...")
     for commit_hash in hashes:
         subject = get_commit_subject(commit_hash)
-        if is_module_cleanup_commit(subject):
-            continue
-
         files = get_commit_files(commit_hash)
         added_count, removed_count = count_deprecated_deltas(commit_hash)
         candidates.append(
@@ -286,57 +290,10 @@ def build_candidates(range_spec: str) -> list[Candidate]:
     return candidates
 
 
-def get_since_date(range_spec: str) -> str:
-    if range_spec == "HEAD":
-        # Use the unfiltered oldest commit so we don't miss PRs merged before
-        # the oldest non-renovate commit in a first-release scenario.
-        result = run_command(["git", "rev-list", "--max-parents=0", "HEAD"])
-        oldest_commit = result.stdout.strip().splitlines()[0]
-    else:
-        match = re.fullmatch(r"(.+)\.\.(.+)", range_spec)
-        if match is None:
-            raise RuntimeError(f"Invalid range format: {range_spec}")
-        oldest_commit = run_command(["git", "rev-parse", match.group(1)]).stdout.strip()
-
-    result = run_command(["git", "show", "-s", "--format=%ci", oldest_commit])
-    return result.stdout.strip().split(" ", 1)[0]
-
-
-def fetch_labeled_prs(range_spec: str, label: str) -> list[dict[str, Any]]:
-    since_date = get_since_date(range_spec)
-    data = load_json(
-        [
-            "gh",
-            "pr",
-            "list",
-            "--repo",
-            REPO,
-            "--label",
-            label,
-            "--state",
-            "merged",
-            "--search",
-            f"merged:>={since_date}",
-            "--json",
-            "number,title",
-        ]
-    )
-    return [item for item in data if isinstance(item, dict)]
-
-
-def render_labeled_prs(title: str, items: list[dict[str, Any]]) -> list[str]:
-    if not items:
-        return []
-    lines = [title, ""]
-    for item in items:
-        pr_number = item.get("number")
-        pr_title = str(item.get("title", "")).strip()
-        if not isinstance(pr_number, int) or not pr_title:
-            continue
-        lines.append(f"- {pr_title}")
-        lines.append(f"  ([#{pr_number}](https://github.com/{REPO}/pull/{pr_number}))")
-    lines.append("")
-    return lines
+def resolve_revision(ref: str) -> str:
+    return run_command(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"]
+    ).stdout.strip()
 
 
 def get_patch_from_git(commit_hash: str) -> str:
@@ -407,6 +364,7 @@ def render_discussion_markdown(title: str, items: Any, item_type: str) -> str:
 def extract_reference_numbers(texts: list[str], excluded_numbers: set[int]) -> list[int]:
     references: set[int] = set()
     for text in texts:
+        text = re.sub(r"\[[^\]]*\]\((https?://[^\s)]+)\)", r"\1", text)
         for match in ISSUE_REF_RE.finditer(text):
             number = match.group(1) or match.group(2)
             if number is None:
@@ -461,7 +419,8 @@ def fetch_ref_data(ref_number: int) -> dict[str, Any]:
             REPO,
             "--json",
             "number,title,author,body,comments,labels,state,url",
-        ]
+        ],
+        optional_ref=ref_number,
     )
 
 
@@ -481,16 +440,20 @@ def _is_candidate_fresh(candidate_dir: Path, candidate: Candidate) -> bool:
     existing = _load_existing_meta(meta_path)
     if not isinstance(existing, dict):
         return False
-    return existing.get("commit_hash") == candidate.commit_hash
+    return (
+        existing.get("commit_hash") == candidate.commit_hash
+        and "deprecated_added" in existing
+        and "deprecated_removed" in existing
+    )
 
 
 def prepare_bundle(
     bundle_dir: Path,
     version: str,
     range_spec: str,
+    previous_release_revision: str | None,
+    release_revision: str,
     candidates: list[Candidate],
-    breaking_prs: list[dict[str, Any]],
-    deprecation_prs: list[dict[str, Any]],
     refetch: bool = False,
 ) -> None:
     (bundle_dir / "prs").mkdir(parents=True, exist_ok=True)
@@ -576,12 +539,12 @@ def prepare_bundle(
     manifest = {
         "bundle_dir": str(bundle_dir.relative_to(REPO_ROOT)).replace("\\", "/"),
         "candidates": manifest_candidates,
-        "deprecation_prs": deprecation_prs,
         "generated_by": ".github/scripts/draft-release-notes/fetch.py",
         "range": range_spec,
+        "previous_release_revision": previous_release_revision,
+        "release_revision": release_revision,
         "repo": REPO,
         "version": version,
-        "breaking_change_prs": breaking_prs,
     }
     write_json(bundle_dir / "manifest.json", manifest)
     write_text(bundle_dir / "index.md", "\n".join(index_lines) + "\n")
@@ -789,17 +752,15 @@ def _append_index_entry(
     ])
 
 
-def render_draft_output(
-    breaking_prs: list[dict[str, Any]],
-    deprecation_prs: list[dict[str, Any]],
-    candidates: list[Candidate],
-) -> str:
+def render_draft_output(candidates: list[Candidate]) -> str:
     lines = ["# Changelog", "", "## Unreleased", ""]
-    lines.extend(render_labeled_prs("### ⚠️ Breaking changes to non-stable APIs", breaking_prs))
-    lines.extend(render_labeled_prs("### 🚫 Deprecations", deprecation_prs))
 
     lines.extend(
         [
+            "### ⚠️ Breaking changes to non-stable APIs",
+            "",
+            "### 🚫 Deprecations",
+            "",
             "### 🌟 New javaagent instrumentation",
             "",
             "### 🌟 New library instrumentation",
@@ -860,24 +821,31 @@ def do_draft(
 ) -> int:
     version = get_version()
     actual_range = range_spec or compute_default_range(version)
-    candidates = build_candidates(actual_range)
-    breaking_prs = fetch_labeled_prs(actual_range, "breaking change")
-    deprecation_prs = fetch_labeled_prs(actual_range, "deprecation")
+    start, separator, end = actual_range.rpartition("..")
+    if actual_range != "HEAD" and not (start and separator and end):
+        raise RuntimeError(f"Invalid range format: {actual_range}")
+    previous_release_revision = resolve_revision(start) if start else None
+    release_revision = resolve_revision(end)
+    pinned_range = (
+        f"{previous_release_revision}..{release_revision}"
+        if previous_release_revision else release_revision
+    )
+    candidates = build_candidates(pinned_range)
 
     if not skip_bundle:
         prepare_bundle(
             bundle_dir,
             version,
             actual_range,
+            previous_release_revision,
+            release_revision,
             candidates,
-            breaking_prs,
-            deprecation_prs,
             refetch=refetch,
         )
         relative_bundle = bundle_dir.relative_to(REPO_ROOT).as_posix()
         warn(f"Prepared changelog bundle at {relative_bundle}")
 
-    sys.stdout.write(render_draft_output(breaking_prs, deprecation_prs, candidates))
+    sys.stdout.write(render_draft_output(candidates))
     return 0
 
 

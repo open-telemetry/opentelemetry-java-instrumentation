@@ -1,5 +1,9 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -20,24 +24,14 @@ dependencies {
   testImplementation(project(":instrumentation:mongo:mongo-common:testing"))
 
   testInstrumentation(project(":instrumentation:mongo:mongo-3.1:javaagent"))
-  testInstrumentation(project(":instrumentation:mongo:mongo-3.7:javaagent"))
   testInstrumentation(project(":instrumentation:mongo:mongo-4.0:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.semconv-stability.opt-in=database")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=database")
-  }
-
-  check {
-    dependsOn(testStableSemconv)
+testing.suites {
+  executions("test") {
+    register("QueryText") {
+      filter.includeTestsMatching("*MongoAsyncClientTest")
+      telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
+    }
   }
 }

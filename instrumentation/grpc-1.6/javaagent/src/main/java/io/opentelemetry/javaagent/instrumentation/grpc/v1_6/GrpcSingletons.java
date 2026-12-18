@@ -5,20 +5,20 @@
 
 package io.opentelemetry.javaagent.instrumentation.grpc.v1_6;
 
-import static java.util.Collections.emptyList;
-
-import io.grpc.ClientInterceptor;
 import io.grpc.Context;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.ServerBuilder;
-import io.grpc.ServerInterceptor;
 import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.grpc.v1_6.GrpcTelemetry;
+import io.opentelemetry.instrumentation.grpc.v1_6.GrpcTelemetryBuilder;
 import io.opentelemetry.instrumentation.grpc.v1_6.internal.ContextStorageBridge;
-import java.util.List;
+import io.opentelemetry.instrumentation.grpc.v1_6.internal.Experimental;
+import io.opentelemetry.instrumentation.grpc.v1_6.internal.GrpcConfig;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 
@@ -32,49 +32,34 @@ public class GrpcSingletons {
   public static final VirtualField<ServerBuilder<?>, Boolean> SERVER_BUILDER_INSTRUMENTED =
       VirtualField.find(ServerBuilder.class, Boolean.class);
 
-  private static final ClientInterceptor clientInterceptor;
-
-  private static final ServerInterceptor serverInterceptor;
+  private static final GrpcTelemetry telemetry;
 
   private static final AtomicReference<Context.Storage> storageReference = new AtomicReference<>();
 
   static {
+    OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
     DeclarativeConfigProperties config =
-        DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "grpc");
+        DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "grpc");
+    GrpcConfig grpcConfig = GrpcConfig.create(openTelemetry);
     boolean emitMessageEvents = config.getBoolean("emit_message_events", true);
 
     boolean experimentalSpanAttributes =
         config.getBoolean("experimental_span_attributes/development", false);
 
-    List<String> clientRequestMetadata =
-        config
-            .get("capture_metadata")
-            .get("client")
-            .getScalarList("request", String.class, emptyList());
-    List<String> serverRequestMetadata =
-        config
-            .get("capture_metadata")
-            .get("server")
-            .getScalarList("request", String.class, emptyList());
-
-    GrpcTelemetry telemetry =
-        GrpcTelemetry.builder(GlobalOpenTelemetry.get())
+    GrpcTelemetryBuilder telemetryBuilder =
+        GrpcTelemetry.builder(openTelemetry)
             .setEmitMessageEvents(emitMessageEvents)
-            .setCaptureExperimentalSpanAttributes(experimentalSpanAttributes)
-            .setCapturedClientRequestMetadata(clientRequestMetadata)
-            .setCapturedServerRequestMetadata(serverRequestMetadata)
-            .build();
+            .setCaptureExperimentalSpanAttributes(experimentalSpanAttributes);
+    IncludeExclude clientRequestHeaders = grpcConfig.getClientRequestHeaders();
+    if (clientRequestHeaders != null) {
+      telemetryBuilder.setClientRequestHeaders(clientRequestHeaders);
+    }
 
-    clientInterceptor = telemetry.createClientInterceptor();
-    serverInterceptor = telemetry.createServerInterceptor();
-  }
-
-  public static ClientInterceptor clientInterceptor() {
-    return clientInterceptor;
-  }
-
-  public static ServerInterceptor serverInterceptor() {
-    return serverInterceptor;
+    IncludeExclude serverRequestHeaders = grpcConfig.getServerRequestHeaders();
+    if (serverRequestHeaders != null) {
+      telemetryBuilder.setServerRequestHeaders(serverRequestHeaders);
+    }
+    telemetry = telemetryBuilder.build();
   }
 
   @Nullable
@@ -82,9 +67,17 @@ public class GrpcSingletons {
     return storageReference.get();
   }
 
+  public static void addClientInterceptor(ManagedChannelBuilder<?> builder) {
+    Experimental.addClientInterceptor(telemetry, builder);
+  }
+
   public static Context.Storage setStorage(Context.Storage storage) {
     storageReference.compareAndSet(null, new ContextStorageBridge(storage));
     return storage();
+  }
+
+  public static void configureServerBuilder(ServerBuilder<?> serverBuilder) {
+    telemetry.configureServerBuilder(serverBuilder);
   }
 
   private GrpcSingletons() {}

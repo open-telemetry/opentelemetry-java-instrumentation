@@ -5,8 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v3_3;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
@@ -30,6 +28,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class SessionTest extends AbstractHibernateTest {
+
   @ParameterizedTest
   @MethodSource("provideArguments")
   void testHibernateAction(Parameter parameter) {
@@ -79,22 +78,18 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session." + parameter.methodName + " " + parameter.resource),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Transaction.commit",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)),
-                span -> assertClientSpan(span, trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span ->
+                assertSpanWithSessionId(
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
+            span -> assertClientSpan(span, trace.getSpan(2))));
   }
 
   @ParameterizedTest
@@ -110,25 +105,19 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session." + parameter.methodName + " " + parameter.resource),
-                span ->
-                    assertClientSpan(
-                        span, trace.getSpan(1), emitStableDatabaseSemconv() ? "select" : "SELECT"),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Transaction.commit",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)),
-                span -> assertClientSpan(span, trace.getSpan(3))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span -> assertClientSpan(span, trace.getSpan(1), "select"),
+            span ->
+                assertSpanWithSessionId(
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
+            span -> assertClientSpan(span, trace.getSpan(3))));
   }
 
   @Test
@@ -147,29 +136,22 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    assertSessionSpan(span, trace.getSpan(0), "Session.replicate java.lang.Long")
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("exception")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(EXCEPTION_TYPE, "org.hibernate.MappingException"),
-                                        equalTo(
-                                            EXCEPTION_MESSAGE, "Unknown entity: java.lang.Long"),
-                                        satisfies(
-                                            EXCEPTION_STACKTRACE,
-                                            val -> val.isInstanceOf(String.class)))),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Transaction.commit",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(span, trace.getSpan(0), "Session.replicate java.lang.Long")
+                    .hasEventsSatisfyingExactly(event ->
+                        event
+                            .hasName("exception")
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(EXCEPTION_TYPE, "org.hibernate.MappingException"),
+                                equalTo(EXCEPTION_MESSAGE, "Unknown entity: java.lang.Long"),
+                                satisfies(
+                                    EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)))),
+            span ->
+                assertSpanWithSessionId(
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1))));
   }
 
   @ParameterizedTest
@@ -185,22 +167,18 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session." + parameter.methodName + " " + parameter.resource),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Transaction.commit",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)),
-                span -> assertClientSpan(span, trace.getSpan(2))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session." + parameter.methodName + " " + parameter.resource),
+            span ->
+                assertSpanWithSessionId(
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
+            span -> assertClientSpan(span, trace.getSpan(2))));
   }
 
   @ParameterizedTest
@@ -217,18 +195,14 @@ class SessionTest extends AbstractHibernateTest {
           session.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertSessionSpan(span, trace.getSpan(0), parameter.resource),
-                span -> assertClientSpan(span, trace.getSpan(1)),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Transaction.commit",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span -> assertSessionSpan(span, trace.getSpan(0), parameter.resource),
+            span -> assertClientSpan(span, trace.getSpan(1)),
+            span ->
+                assertSpanWithSessionId(
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1))));
   }
 
   @Test
@@ -258,45 +232,35 @@ class SessionTest extends AbstractHibernateTest {
           session3.close();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("overlapping Sessions"),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session.save io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session.insert io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"),
-                span ->
-                    assertSessionSpan(
-                        span,
-                        trace.getSpan(0),
-                        "Session.save io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Session.delete io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)),
-                span ->
-                    assertSpanWithSessionId(
-                        span,
-                        trace.getSpan(0),
-                        "Transaction.commit",
-                        trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)),
-                span ->
-                    assertClientSpan(
-                        span, trace.getSpan(5), emitStableDatabaseSemconv() ? "insert" : "INSERT"),
-                span ->
-                    assertClientSpan(
-                        span,
-                        trace.getSpan(5),
-                        emitStableDatabaseSemconv() ? "delete" : "DELETE")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("overlapping Sessions"),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session.save io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session.insert io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"),
+            span ->
+                assertSessionSpan(
+                    span,
+                    trace.getSpan(0),
+                    "Session.save io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"),
+            span ->
+                assertSpanWithSessionId(
+                    span,
+                    trace.getSpan(0),
+                    "Session.delete io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value",
+                    trace.getSpan(1)),
+            span ->
+                assertSpanWithSessionId(
+                    span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)),
+            span -> assertClientSpan(span, trace.getSpan(5), "insert"),
+            span -> assertClientSpan(span, trace.getSpan(5), "delete")));
   }
 
   private static Stream<Arguments> provideArguments() {
@@ -537,9 +501,7 @@ class SessionTest extends AbstractHibernateTest {
                 "createQuery",
                 new Parameter(
                     "createQuery",
-                    emitStableDatabaseSemconv()
-                        ? "select io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value"
-                        : "SELECT io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value",
+                    "select io.opentelemetry.javaagent.instrumentation.hibernate.v3_3.Value",
                     null,
                     null,
                     (Session session) ->
@@ -550,7 +512,7 @@ class SessionTest extends AbstractHibernateTest {
                 "getNamedQuery",
                 new Parameter(
                     "getNamedQuery",
-                    emitStableDatabaseSemconv() ? "select Value" : "SELECT Value",
+                    "select Value",
                     null,
                     null,
                     (Session session) -> session.getNamedQuery("TestNamedQuery")))),
@@ -590,14 +552,9 @@ class SessionTest extends AbstractHibernateTest {
     trace.hasSpansSatisfyingExactly(
         span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
         span -> assertSessionSpan(span, trace.getSpan(0), "Session." + methodName + " " + resource),
-        span ->
-            assertClientSpan(
-                span, trace.getSpan(1), emitStableDatabaseSemconv() ? "select" : "SELECT"),
+        span -> assertClientSpan(span, trace.getSpan(1), "select"),
         span ->
             assertSpanWithSessionId(
-                span,
-                trace.getSpan(0),
-                "Transaction.commit",
-                trace.getSpan(1).getAttributes().get(HIBERNATE_SESSION_ID)));
+                span, trace.getSpan(0), "Transaction.commit", trace.getSpan(1)));
   }
 }

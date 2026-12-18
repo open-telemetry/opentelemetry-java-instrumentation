@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableMessagingSemconv;
 import static io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1.SpringIntegrationTestHelper.messagingAttributes;
 import static java.util.Collections.singletonMap;
 import static java.util.stream.Collectors.toMap;
@@ -80,27 +79,20 @@ abstract class AbstractComplexPropagationTest {
 
     messageHandler.join();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(
-                            emitStableMessagingSemconv()
-                                ? "process application.sendChannel"
-                                : "application.sendChannel process")
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasAttributesSatisfyingExactly(
-                            messagingAttributes("process", "application.sendChannel")),
-                span ->
-                    span.hasName(
-                            emitStableMessagingSemconv()
-                                ? "process application.receiveChannel"
-                                : "application.receiveChannel process")
-                        .hasParent(trace.getSpan(0))
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasAttributesSatisfyingExactly(
-                            messagingAttributes("process", "application.receiveChannel")),
-                span -> span.hasName("handler").hasParent(trace.getSpan(1))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("process application.sendChannel")
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasAttributesSatisfyingExactly(
+                        messagingAttributes("process", "application.sendChannel")),
+            span ->
+                span.hasName("process application.receiveChannel")
+                    .hasParent(trace.getSpan(0))
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasAttributesSatisfyingExactly(
+                        messagingAttributes("process", "application.receiveChannel")),
+            span -> span.hasName("handler").hasParent(trace.getSpan(1))));
 
     receiveChannel.unsubscribe(messageHandler);
   }
@@ -139,17 +131,16 @@ abstract class AbstractComplexPropagationTest {
       sendChannel().subscribe(message -> externalQueue().offer(Payload.from(message)));
 
       consumerThread()
-          .execute(
-              () -> {
-                while (!Thread.interrupted()) {
-                  try {
-                    Payload payload = externalQueue().take();
-                    receiveChannel().send(payload.toMessage());
-                  } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                  }
-                }
-              });
+          .execute(() -> {
+            while (!Thread.interrupted()) {
+              try {
+                Payload payload = externalQueue().take();
+                receiveChannel().send(payload.toMessage());
+              } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+              }
+            }
+          });
     }
   }
 

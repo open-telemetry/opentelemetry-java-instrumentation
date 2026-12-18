@@ -18,6 +18,7 @@ import java.io.IOException;
 public final class NatsTelemetry {
   private final Instrumenter<NatsRequest, NatsRequest> publishInstrumenter;
   private final Instrumenter<NatsRequest, NatsRequest> requestInstrumenter;
+  private final Instrumenter<NatsRequest, NatsRequest> settleInstrumenter;
   private final Instrumenter<NatsRequest, Void> consumerProcessInstrumenter;
 
   /** Returns a new {@link NatsTelemetry} configured with the given {@link OpenTelemetry}. */
@@ -33,9 +34,11 @@ public final class NatsTelemetry {
   NatsTelemetry(
       Instrumenter<NatsRequest, NatsRequest> publishInstrumenter,
       Instrumenter<NatsRequest, NatsRequest> requestInstrumenter,
+      Instrumenter<NatsRequest, NatsRequest> settleInstrumenter,
       Instrumenter<NatsRequest, Void> consumerProcessInstrumenter) {
     this.publishInstrumenter = publishInstrumenter;
     this.requestInstrumenter = requestInstrumenter;
+    this.settleInstrumenter = settleInstrumenter;
     this.consumerProcessInstrumenter = consumerProcessInstrumenter;
   }
 
@@ -46,17 +49,21 @@ public final class NatsTelemetry {
    * {@link #createConnection(Options.Builder, ConnectionFactory)} or {@link
    * #createConnection(Options, ConnectionFactory)} instead.
    */
-  public Connection wrap(Connection connection) {
+  public Connection instrument(Connection connection) {
     return OpenTelemetryConnection.wrap(
-        connection, publishInstrumenter, requestInstrumenter, consumerProcessInstrumenter);
+        connection,
+        publishInstrumenter,
+        requestInstrumenter,
+        settleInstrumenter,
+        consumerProcessInstrumenter);
   }
 
   /**
    * Returns a {@link Options.Builder} configured with telemetry instrumentation.
    *
-   * <p>This method should be used together with {@link #wrap(Connection)}. Consider using {@link
-   * #createConnection(Options.Builder, ConnectionFactory)} or {@link #createConnection(Options,
-   * ConnectionFactory)} instead.
+   * <p>This method should be used together with {@link #instrument(Connection)}. Consider using
+   * {@link #createConnection(Options.Builder, ConnectionFactory)} or {@link
+   * #createConnection(Options, ConnectionFactory)} instead.
    */
   public Options.Builder configure(Options.Builder options) {
     DispatcherFactory factory = options.build().getDispatcherFactory();
@@ -72,14 +79,14 @@ public final class NatsTelemetry {
   /** Returns a {@link Connection} with telemetry instrumentation. */
   public Connection createConnection(Options options, ConnectionFactory<Options> connectionFactory)
       throws IOException, InterruptedException {
-    return wrap(connectionFactory.create(configure(new Options.Builder(options)).build()));
+    return instrument(connectionFactory.create(configure(new Options.Builder(options)).build()));
   }
 
   /** Returns a {@link Connection} with telemetry instrumentation. */
   public Connection createConnection(
       Options.Builder builder, ConnectionFactory<Options.Builder> connectionFactory)
       throws IOException, InterruptedException {
-    return wrap(connectionFactory.create(configure(builder)));
+    return instrument(connectionFactory.create(configure(builder)));
   }
 
   public interface ConnectionFactory<T> {

@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
 class Elasticsearch53NodeClientTest extends AbstractElasticsearchNodeClientTest {
   private static final Logger logger = LoggerFactory.getLogger(Elasticsearch53NodeClientTest.class);
 
-  private static final String clusterName = UUID.randomUUID().toString();
+  private static final String CLUSTER_NAME = UUID.randomUUID().toString();
   private static Node testNode;
   private static Client client;
 
@@ -45,8 +45,8 @@ class Elasticsearch53NodeClientTest extends AbstractElasticsearchNodeClientTest 
             .put("thread_pool.listener.size", 1)
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
-            .put(CLUSTER_NAME_SETTING.getKey(), clusterName)
-            .put("discovery.type", "single-node")
+            .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
+            .put("transport.tcp.port", "0")
             .build();
     testNode =
         new Node(
@@ -75,11 +75,10 @@ class Elasticsearch53NodeClientTest extends AbstractElasticsearchNodeClientTest 
               .updateSettings(
                   new ClusterUpdateSettingsRequest()
                       .transientSettings(
-                          singletonMap(
-                              "cluster.routing.allocation.disk.threshold_enabled", false)));
+                          singletonMap("cluster.routing.allocation.disk.threshold_enabled", false)))
+              .actionGet(TIMEOUT);
         });
     testing.waitForTraces(1);
-    testing.clearData();
   }
 
   @AfterAll

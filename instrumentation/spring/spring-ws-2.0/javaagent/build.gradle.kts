@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -15,55 +18,59 @@ muzzle {
 }
 
 dependencies {
-  compileOnly("org.springframework.ws:spring-ws-core:2.0.0.RELEASE")
+  library("org.springframework.ws:spring-ws-core:2.0.0.RELEASE")
+  latestDepTestLibrary("org.springframework.ws:spring-ws-core:2.0.0.RELEASE") // see test suite below
 
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
-  testLibrary("org.springframework.boot:spring-boot-starter-web-services:2.0.0.RELEASE")
-  testLibrary("org.springframework.boot:spring-boot-starter-web:2.0.0.RELEASE")
-
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-web-services:2.+") // documented limitation
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-web:2.+") // documented limitation
-
-  testImplementation("wsdl4j:wsdl4j:1.6.3")
   testImplementation("com.sun.xml.messaging.saaj:saaj-impl:1.5.2")
-  testImplementation("javax.xml.bind:jaxb-api:2.2.11")
-  testImplementation("com.sun.xml.bind:jaxb-core:2.2.11")
-  testImplementation("com.sun.xml.bind:jaxb-impl:2.2.11")
-  testImplementation("javax.activation:activation:1.1.1")
-  testImplementation("com.google.guava:guava")
-  testImplementation(project(":instrumentation:spring:spring-ws-2.0:testing"))
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    // required on jdk17
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+testing.suites {
+  register<JvmTestSuite>("springBootTest") {
+    dependencies {
+      val springBootVersion = baseVersion("2.0.0.RELEASE").orLatest("2.+")
+      implementation("org.springframework.boot:spring-boot-starter-web-services:$springBootVersion")
+      implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
 
-    systemProperty("collectMetadata", otelProps.collectMetadata)
+      implementation("wsdl4j:wsdl4j:1.6.3")
+      implementation("com.sun.xml.messaging.saaj:saaj-impl:1.5.2")
+      implementation("javax.xml.bind:jaxb-api:2.2.11")
+      implementation("com.sun.xml.bind:jaxb-core:2.2.11")
+      implementation("com.sun.xml.bind:jaxb-impl:2.2.11")
+      implementation("javax.activation:activation:1.1.1")
+      implementation(project(":instrumentation:spring:spring-ws-2.0:test-schema"))
+    }
+    configurations.named(sources.runtimeClasspathConfigurationName) {
+      resolutionStrategy {
+        // requires old logback (and therefore also old slf4j)
+        force("ch.qos.logback:logback-classic:1.2.11")
+        force("org.slf4j:slf4j-api:1.7.36")
+      }
+    }
   }
 
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.common.experimental.controller-telemetry.enabled=true")
-    systemProperty("metadataConfig", "otel.instrumentation.common.experimental.controller-telemetry.enabled=true")
+  executions("test") {
+    configureEach {
+      systemProperty("otel.instrumentation.common.controller-telemetry.enabled", "true")
+    }
   }
 
-  check {
-    dependsOn(testExperimental)
+  executions("springBootTest") {
+    configureEach {
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    }
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
+    }
   }
 }
 
-configurations.testRuntimeClasspath {
-  resolutionStrategy {
-    // requires old logback (and therefore also old slf4j)
-    force("ch.qos.logback:logback-classic:1.2.11")
-    force("org.slf4j:slf4j-api:1.7.36")
-  }
+tasks.check {
+  dependsOn(testing.suites)
 }

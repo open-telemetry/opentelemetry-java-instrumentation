@@ -7,18 +7,21 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
-import static io.opentelemetry.instrumentation.micrometer.v1_5.MaxGaugeAssertions.assertMaxGauge;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.LongTaskTimer;
+import io.micrometer.core.instrument.Measurement;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Statistic;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.config.NamingConvention;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
@@ -64,12 +67,9 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedCounter")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasDoubleSumPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
   }
 
   @Test
@@ -87,24 +87,9 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedSummary")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
-    assertMaxGauge(
-        testing(),
-        "test.renamedSummary.max",
-        metric ->
-            metric
-                .hasName("test.renamedSummary.max")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point.hasAttributesSatisfyingExactly(
-                                    equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
   }
 
   @Test
@@ -119,12 +104,27 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedFunctionCounter")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasDoubleSumPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
+  }
+
+  @Test
+  void renameCustomMeterStatistic() {
+    Meter.builder(
+            "renamedCustomMeter",
+            Meter.Type.COUNTER,
+            singletonList(new Measurement(() -> 42.0, Statistic.COUNT)))
+        .register(Metrics.globalRegistry);
+
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("test.renamedCustomMeter.count")
+                    .hasDoubleSumPointsSatisfying(
+                        point -> point.hasValue(42).hasAttributes(Attributes.empty())));
   }
 
   @Test
@@ -146,24 +146,18 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedFunctionTimer.count")
-                    .hasLongSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasLongSumPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("test.renamedFunctionTimer.sum")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasDoubleSumPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
   }
 
   @Test
@@ -178,12 +172,9 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedGauge")
-                    .hasDoubleGaugeSatisfying(
-                        gauge ->
-                            gauge.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasDoubleGaugePointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
   }
 
   @Test
@@ -201,24 +192,18 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedLongTaskTimer.active")
-                    .hasLongSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasLongSumPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("test.renamedLongTaskTimer.duration")
-                    .hasDoubleSumSatisfying(
-                        sum ->
-                            sum.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasDoubleSumPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
   }
 
   @Test
@@ -236,23 +221,8 @@ public abstract class AbstractNamingConventionTest {
             metric ->
                 metric
                     .hasName("test.renamedTimer")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("test.tag"), "test.value")))));
-    assertMaxGauge(
-        testing(),
-        "test.renamedTimer.max",
-        metric ->
-            metric
-                .hasName("test.renamedTimer.max")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point.hasAttributesSatisfyingExactly(
-                                    equalTo(stringKey("test.tag"), "test.value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point.hasAttributesSatisfyingExactly(
+                            equalTo(stringKey("test.tag"), "test.value"))));
   }
 }

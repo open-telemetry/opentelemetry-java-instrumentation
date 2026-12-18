@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.tomcat.jdbc.v8_5;
 
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -14,7 +13,6 @@ import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetrics
 import java.sql.Connection;
 import java.sql.SQLException;
 import org.apache.tomcat.jdbc.pool.DataSource;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,7 +41,7 @@ class TomcatJdbcInstrumentationTest {
     DataSource dataSource = newDataSource();
     dataSource.setUrl("jdbc:postgresql://db.example:5432/orders");
 
-    assertConnectionPoolMetrics(dataSource, "db.example:5432/orders");
+    assertConnectionPoolMetrics(dataSource, "orders");
   }
 
   @Test
@@ -51,7 +49,7 @@ class TomcatJdbcInstrumentationTest {
     DataSource dataSource = newDataSource();
     dataSource.setUrl("jdbc:postgresql://[2001:db8::1]:5432/orders");
 
-    assertConnectionPoolMetrics(dataSource, "[2001:db8::1]:5432/orders");
+    assertConnectionPoolMetrics(dataSource, "orders");
   }
 
   @Test
@@ -61,7 +59,7 @@ class TomcatJdbcInstrumentationTest {
     dataSource.setConnectionProperties(
         "serverName=properties.example;portNumber=5433;databaseName=inventory");
 
-    assertConnectionPoolMetrics(dataSource, "properties.example:5433/inventory");
+    assertConnectionPoolMetrics(dataSource, "inventory");
   }
 
   @Test
@@ -140,7 +138,7 @@ class TomcatJdbcInstrumentationTest {
   private static void assertConnectionPoolMetrics(String poolName) {
     assertThat(poolName).isNotEmpty();
 
-    DbConnectionPoolMetricsAssertions.create(testing, "io.opentelemetry.tomcat-jdbc", poolName)
+    DbConnectionPoolMetricsAssertions.create(testing, "io.opentelemetry.tomcat-jdbc-8.5", poolName)
         // no timeouts happen during this test
         .disableConnectionTimeouts()
         .disableCreateTime()
@@ -150,31 +148,12 @@ class TomcatJdbcInstrumentationTest {
   }
 
   private static void assertNoConnectionPoolMetrics() {
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc",
-        emitStableDatabaseSemconv() ? "db.client.connection.count" : "db.client.connections.usage",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc",
-        emitStableDatabaseSemconv()
-            ? "db.client.connection.idle.min"
-            : "db.client.connections.idle.min",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc",
-        emitStableDatabaseSemconv()
-            ? "db.client.connection.idle.max"
-            : "db.client.connections.idle.max",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc",
-        emitStableDatabaseSemconv() ? "db.client.connection.max" : "db.client.connections.max",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc",
-        emitStableDatabaseSemconv()
-            ? "db.client.connection.pending_requests"
-            : "db.client.connections.pending_requests",
-        AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric
+                .getInstrumentationScopeInfo()
+                .getName()
+                .equals("io.opentelemetry.tomcat-jdbc-8.5"))
+        .isEmpty();
   }
 }

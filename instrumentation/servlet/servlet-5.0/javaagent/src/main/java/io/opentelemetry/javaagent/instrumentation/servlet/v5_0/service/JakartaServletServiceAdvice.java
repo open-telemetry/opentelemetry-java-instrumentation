@@ -88,7 +88,7 @@ public class JakartaServletServiceAdvice {
       }
     }
 
-    public void exit(
+    public void end(
         HttpServletRequest request, HttpServletResponse response, @Nullable Throwable throwable) {
       boolean topLevel = callDepth.decrementAndGet() == 0;
       helper().end(requestContext, request, response, throwable, topLevel, context, scope);
@@ -145,6 +145,6 @@ public class JakartaServletServiceAdvice {
       return;
     }
 
-    adviceScope.exit((HttpServletRequest) request, (HttpServletResponse) response, throwable);
+    adviceScope.end((HttpServletRequest) request, (HttpServletResponse) response, throwable);
   }
 }

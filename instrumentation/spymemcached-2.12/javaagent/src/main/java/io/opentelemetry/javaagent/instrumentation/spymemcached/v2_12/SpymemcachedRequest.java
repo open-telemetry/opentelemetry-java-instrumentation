@@ -6,8 +6,11 @@
 package io.opentelemetry.javaagent.instrumentation.spymemcached.v2_12;
 
 import com.google.auto.value.AutoValue;
-import java.net.InetSocketAddress;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import java.net.SocketAddress;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.spy.memcached.MemcachedConnection;
 import net.spy.memcached.MemcachedNode;
@@ -15,45 +18,92 @@ import net.spy.memcached.MemcachedNode;
 @AutoValue
 public abstract class SpymemcachedRequest {
 
-  public static SpymemcachedRequest create(MemcachedConnection connection, String queryText) {
-    return new AutoValue_SpymemcachedRequest(connection, queryText);
+  static final ContextKey<AtomicReference<String>> BULK_QUERY_TEXT =
+      ContextKey.named("opentelemetry-spymemcached-bulk-query-text");
+
+  public static SpymemcachedRequest create(MemcachedConnection connection, String methodName) {
+    return create(connection, methodName, "", new Object[0]);
+  }
+
+  public static SpymemcachedRequest create(
+      MemcachedConnection connection, String methodName, String descriptor, Object[] args) {
+    String operationName = operationName(methodName);
+    AtomicReference<String> bulkQueryText =
+        operationName.equals("getBulk") ? Context.current().get(BULK_QUERY_TEXT) : null;
+    String queryText = bulkQueryText == null ? null : bulkQueryText.getAndSet(null);
+    return new AutoValue_SpymemcachedRequest(
+        connection,
+        operationName,
+        queryText != null
+            ? queryText
+            : SpymemcachedQuerySanitizer.sanitize(operationName, descriptor, args),
+        SpymemcachedSingletons.serverTarget(connection));
   }
 
   public abstract MemcachedConnection getConnection();
 
+  public abstract String getOperationName();
+
   public abstract String getQueryText();
 
+  @Nullable
+  public abstract ServerTarget getServerTarget();
+
+  // Sequential single-key retries replace the peer, as recommended by database semantic
+  // conventions. Bulk and optimized retries suppress the address instead of tracking per-key
+  // routing. Capture runs before queue publication, so initial updates cannot overwrite retries.
+  // Once suppressHandlingNodeAddress is true, even an in-progress capture cannot expose a peer.
   @Nullable private MemcachedNode handlingNode;
-  @Nullable private InetSocketAddress handlingNodeAddress;
-  private boolean hasMultipleHandlingNodes;
+  @Nullable private volatile SocketAddress handlingNodeAddress;
+  private volatile boolean suppressHandlingNodeAddress;
 
   public void setHandlingNode(@Nullable MemcachedNode node) {
-    if (node == null || hasMultipleHandlingNodes) {
+    setHandlingNode(node, false);
+  }
+
+  private void setHandlingNode(@Nullable MemcachedNode node, boolean retry) {
+    if (node == null || suppressHandlingNodeAddress) {
       return;
     }
-    if (handlingNode != null && node != handlingNode) {
-      // bulk operations may have multiple nodes, so if we see a different node than the one we
-      // already have, we will not set any node for this request
-      hasMultipleHandlingNodes = true;
+    if (!retry && handlingNode != null && node != handlingNode) {
+      suppressHandlingNodeAddress = true;
       handlingNode = null;
       handlingNodeAddress = null;
       return;
     }
 
     handlingNode = node;
-    SocketAddress socketAddress = node.getSocketAddress();
-    if (socketAddress instanceof InetSocketAddress) {
-      handlingNodeAddress = (InetSocketAddress) socketAddress;
-    }
+    handlingNodeAddress = node.getSocketAddress();
+  }
+
+  public void setRetryHandlingNode(@Nullable MemcachedNode node) {
+    setHandlingNode(node, true);
+  }
+
+  public void suppressHandlingNodeAddress() {
+    suppressHandlingNodeAddress = true;
   }
 
   @Nullable
-  public InetSocketAddress getHandlingNodeAddress() {
-    return handlingNodeAddress;
+  public SocketAddress getHandlingNodeAddress() {
+    return suppressHandlingNodeAddress ? null : handlingNodeAddress;
   }
 
-  public String getOperationName() {
-    String queryText = getQueryText();
+  /** Returns the memcached command that corresponds to the client method. */
+  String getStableOperationName() {
+    String operationName = getOperationName();
+    switch (operationName) {
+      case "getBulk":
+        // getBulk is get with multiple keys.
+        return "get";
+      case "getAndTouch":
+        return "gat";
+      default:
+        return operationName;
+    }
+  }
+
+  private static String operationName(String queryText) {
     if (queryText.startsWith("async")) {
       queryText = queryText.substring("async".length());
     }

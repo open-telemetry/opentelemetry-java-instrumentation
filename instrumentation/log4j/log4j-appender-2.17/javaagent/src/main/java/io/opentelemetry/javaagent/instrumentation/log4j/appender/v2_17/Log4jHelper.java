@@ -5,20 +5,20 @@
 
 package io.opentelemetry.javaagent.instrumentation.log4j.appender.v2_17;
 
-import static java.util.Collections.emptyList;
-
 import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.LoggingConfig;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.log4j.appender.v2_17.internal.ContextDataAccessor;
 import io.opentelemetry.instrumentation.log4j.appender.v2_17.internal.LogEventMapper;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import javax.annotation.Nullable;
@@ -31,39 +31,35 @@ import org.apache.logging.log4j.message.Message;
 public class Log4jHelper {
 
   private static final LogEventMapper<Map<String, String>> mapper;
-  private static final boolean captureExperimentalAttributes;
+  private static final boolean CAPTURE_EXPERIMENTAL_ATTRIBUTES;
   @Nullable private static final MethodHandle stackTraceMethodHandle = getStackTraceMethodHandle();
 
   static {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "log4j_appender");
-    DeclarativeConfigProperties commonConfig =
-        DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "common");
 
-    captureExperimentalAttributes =
+    CAPTURE_EXPERIMENTAL_ATTRIBUTES =
         config.getBoolean("experimental_log_attributes/development", false);
     boolean captureCodeAttributes = config.getBoolean("capture_code_attributes/development", false);
-    boolean captureMapMessageAttributes =
-        config.getBoolean("capture_map_message_attributes/development", false);
+    IncludeExclude mapMessageAttributes =
+        LoggingConfig.resolveStructuredAttributes(GlobalOpenTelemetry.get());
     boolean captureMarkerAttribute =
         config.getBoolean("capture_marker_attribute/development", false);
     boolean captureTemplate = config.getBoolean("capture_template/development", false);
     boolean captureArguments = config.getBoolean("capture_arguments/development", false);
-    List<String> captureContextDataAttributes =
-        config.getScalarList("capture_mdc_attributes/development", String.class, emptyList());
-    boolean v3Preview = commonConfig.getBoolean("v3_preview", false);
+    IncludeExclude contextDataAttributes =
+        SelectorConfig.resolveSelector(config, "log4j-appender", "mdc-attributes");
 
     mapper =
         new LogEventMapper<>(
             new ContextDataAccessorImpl(),
-            captureExperimentalAttributes,
+            CAPTURE_EXPERIMENTAL_ATTRIBUTES,
             captureCodeAttributes,
-            captureMapMessageAttributes,
+            mapMessageAttributes,
             captureMarkerAttribute,
             captureTemplate,
             captureArguments,
-            captureContextDataAttributes,
-            v3Preview);
+            contextDataAttributes);
   }
 
   public static void capture(
@@ -88,7 +84,7 @@ public class Log4jHelper {
 
     String threadName = null;
     long threadId = -1;
-    if (captureExperimentalAttributes) {
+    if (CAPTURE_EXPERIMENTAL_ATTRIBUTES) {
       Thread currentThread = Thread.currentThread();
       threadName = currentThread.getName();
       threadId = currentThread.getId();
@@ -161,7 +157,7 @@ public class Log4jHelper {
     }
 
     @Override
-    public void forEach(Map<String, String> contextData, BiConsumer<String, String> action) {
+    public void forEach(Map<String, String> contextData, BiConsumer<String, Object> action) {
       contextData.forEach(action);
     }
   }

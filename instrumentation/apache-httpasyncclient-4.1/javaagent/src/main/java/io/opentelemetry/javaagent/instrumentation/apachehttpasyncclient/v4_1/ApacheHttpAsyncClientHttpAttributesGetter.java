@@ -62,6 +62,13 @@ final class ApacheHttpAsyncClientHttpAttributesGetter
 
   @Override
   @Nullable
+  public InetSocketAddress getNetworkPeerSocketAddress(
+      ApacheHttpClientRequest request, @Nullable HttpResponse response) {
+    return request.getNetworkPeer();
+  }
+
+  @Override
+  @Nullable
   public String getServerAddress(ApacheHttpClientRequest request) {
     return request.getServerAddress();
   }
@@ -70,12 +77,5 @@ final class ApacheHttpAsyncClientHttpAttributesGetter
   @Nullable
   public Integer getServerPort(ApacheHttpClientRequest request) {
     return HttpConstants.portOrDefaultFromScheme(request.getServerPort(), request.getScheme());
-  }
-
-  @Nullable
-  @Override
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
-      ApacheHttpClientRequest request, @Nullable HttpResponse response) {
-    return request.getNetworkPeerAddress();
   }
 }

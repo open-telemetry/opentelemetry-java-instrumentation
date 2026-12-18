@@ -45,6 +45,7 @@ public class GarbageCollector {
 
   private static final double MILLIS_PER_S = SECONDS.toMillis(1);
 
+  // visible for testing
   public static final List<Double> GC_DURATION_BUCKETS =
       unmodifiableList(asList(0.01, 0.1, 1., 10.));
 
@@ -58,7 +59,7 @@ public class GarbageCollector {
               .equals(GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION);
 
   /** Register observers for java runtime memory metrics. */
-  public static List<AutoCloseable> registerObservers(Meter meter, boolean captureGcCause) {
+  public static List<AutoCloseable> registerObservers(Meter meter) {
     if (!isNotificationClassPresent()) {
       logger.fine(
           "The com.sun.management.GarbageCollectionNotificationInfo class is not available;"
@@ -69,16 +70,14 @@ public class GarbageCollector {
     return registerObservers(
         meter,
         ManagementFactory.getGarbageCollectorMXBeans(),
-        GarbageCollector::extractNotificationInfo,
-        captureGcCause);
+        GarbageCollector::extractNotificationInfo);
   }
 
   // Visible for testing
   public static List<AutoCloseable> registerObservers(
       Meter meter,
       List<GarbageCollectorMXBean> gcBeans,
-      Function<Notification, GarbageCollectionNotificationInfo> notificationInfoExtractor,
-      boolean captureGcCause) {
+      Function<Notification, GarbageCollectionNotificationInfo> notificationInfoExtractor) {
 
     DoubleHistogram gcDuration =
         meter
@@ -95,7 +94,7 @@ public class GarbageCollector {
       }
       NotificationEmitter notificationEmitter = (NotificationEmitter) gcBean;
       GcNotificationListener listener =
-          new GcNotificationListener(gcDuration, notificationInfoExtractor, captureGcCause);
+          new GcNotificationListener(gcDuration, notificationInfoExtractor);
       notificationEmitter.addNotificationListener(listener, GC_FILTER, null);
       result.add(() -> notificationEmitter.removeNotificationListener(listener));
     }
@@ -104,16 +103,13 @@ public class GarbageCollector {
 
   private static final class GcNotificationListener implements NotificationListener {
 
-    private final boolean captureGcCause;
     private final DoubleHistogram gcDuration;
     private final Function<Notification, GarbageCollectionNotificationInfo>
         notificationInfoExtractor;
 
     private GcNotificationListener(
         DoubleHistogram gcDuration,
-        Function<Notification, GarbageCollectionNotificationInfo> notificationInfoExtractor,
-        boolean captureGcCause) {
-      this.captureGcCause = captureGcCause;
+        Function<Notification, GarbageCollectionNotificationInfo> notificationInfoExtractor) {
       this.gcDuration = gcDuration;
       this.notificationInfoExtractor = notificationInfoExtractor;
     }
@@ -129,10 +125,7 @@ public class GarbageCollector {
       AttributesBuilder builder = Attributes.builder();
       builder.put(JVM_GC_NAME, gcName);
       builder.put(JVM_GC_ACTION, gcAction);
-      if (captureGcCause) {
-        String gcCause = notificationInfo.getGcCause();
-        builder.put(JVM_GC_CAUSE, gcCause);
-      }
+      builder.put(JVM_GC_CAUSE, notificationInfo.getGcCause());
       gcDuration.record(duration, builder.build());
     }
   }
@@ -156,7 +149,7 @@ public class GarbageCollector {
           false,
           GarbageCollectorMXBean.class.getClassLoader());
       return true;
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       return false;
     }
   }

@@ -1,5 +1,8 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.testcontainers-testing")
 }
 
 muzzle {
@@ -23,6 +26,7 @@ muzzle {
 
 dependencies {
   implementation(project(":instrumentation:jms:jms-common-1.1:javaagent"))
+  bootstrap(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
 
   compileOnly("javax.jms:jms-api:1.1-rev-1")
 
@@ -31,113 +35,28 @@ dependencies {
   testInstrumentation(project(":instrumentation:jms:jms-3.0:javaagent"))
 }
 
-testing {
-  suites {
-    register<JvmTestSuite>("jms2Test") {
-      dependencies {
-        implementation("org.hornetq:hornetq-jms-client:2.4.7.Final")
-        implementation("org.hornetq:hornetq-jms-server:2.4.7.Final")
-      }
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
+      implementation(project(":instrumentation:jms:jms-common-1.1:javaagent"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("javax.jms:jms-api:1.1-rev-1")
+    }
+  }
 
-      targets {
-        all {
-          testTask.configure {
-            jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-            systemProperty(
-              "metadataConfig",
-              "otel.instrumentation.messaging.experimental.receive-telemetry.enabled=true",
-            )
-          }
-        }
-      }
+  register<JvmTestSuite>("jms2Test") {
+    dependencies {
+      implementation("org.hornetq:hornetq-jms-client:2.4.7.Final")
+      implementation("org.hornetq:hornetq-jms-server:2.4.7.Final")
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testReceiveSpansDisabled = register<Test>("testReceiveSpansDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-
-    filter {
-      includeTestsMatching("Jms1SuppressReceiveSpansTest")
-    }
-    include("**/Jms1SuppressReceiveSpansTest.*")
-  }
-
-  val testMessagingPreviewReceiveSpansDisabled =
-    register<Test>("testMessagingPreviewReceiveSpansDisabled") {
-      testClassesDirs = sourceSets.test.get().output.classesDirs
-      classpath = sourceSets.test.get().runtimeClasspath
-      usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-
-      filter {
-        includeTestsMatching("Jms1SuppressReceiveSpansTest")
-      }
-      include("**/Jms1SuppressReceiveSpansTest.*")
-      jvmArgs("-Dotel.semconv-stability.preview=messaging")
-      systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging")
-    }
-
-  val testMessagingPreview = register<Test>("testMessagingPreview") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    filter {
-      excludeTestsMatching("Jms1SuppressReceiveSpansTest")
-    }
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    jvmArgs("-Dotel.semconv-stability.preview=messaging")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging")
-  }
-
-  val testJms2MessagingPreview = register<Test>("testJms2MessagingPreview") {
-    testClassesDirs = sourceSets["jms2Test"].output.classesDirs
-    classpath = sourceSets["jms2Test"].runtimeClasspath
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    jvmArgs("-Dotel.semconv-stability.preview=messaging")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging")
-  }
-
-  val testBothSemconv = register<Test>("testBothSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    filter {
-      includeTestsMatching("Jms1InstrumentationTest")
-    }
-    include("**/Jms1InstrumentationTest.*")
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    jvmArgs("-Dotel.semconv-stability.preview=messaging/dup")
-    systemProperty("metadataConfig", "otel.semconv-stability.preview=messaging/dup")
-  }
-
-  test {
-    usesService(gradle.sharedServices.registrations["testcontainersBuildService"].service)
-    filter {
-      excludeTestsMatching("Jms1SuppressReceiveSpansTest")
-    }
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.messaging.experimental.receive-telemetry.enabled=true",
-    )
-  }
-
   check {
-    dependsOn(
-      testing.suites,
-      testReceiveSpansDisabled,
-      testMessagingPreview,
-      testMessagingPreviewReceiveSpansDisabled,
-      testJms2MessagingPreview,
-      testBothSemconv,
-    )
+    dependsOn(testing.suites)
   }
 }
 

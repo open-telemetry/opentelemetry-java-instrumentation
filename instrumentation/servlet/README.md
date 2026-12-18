@@ -1,12 +1,19 @@
 # Instrumentation for Java Servlets
 
+When Servlet instrumentation observes a request principal, javaagent capture of its name as
+`user.name` is disabled by default. Enable it with
+`otel.instrumentation.common.capture-user-name=true`.
+
 ## Settings
 
-| System property                                                                | Type    | Default | Description                                                   |
-| ------------------------------------------------------------------------------ | ------- | ------- | ------------------------------------------------------------- |
-| `otel.instrumentation.servlet.experimental-span-attributes`                    | Boolean | `false` | Enable the capture of experimental span attributes.           |
-| `otel.instrumentation.servlet.experimental.capture-request-parameters`         | List    | Empty   | Request parameters to be captured (experimental).             |
-| `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled` | Boolean | `true`  | Enable adding `trace_id` and `span_id` as request attributes. |
+| System property                                                                | Type    | Default | Description                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `otel.instrumentation.servlet.experimental-span-attributes`                    | Boolean | `false` | Enable the capture of experimental span attributes.                                                                                                                                                                                                        |
+| `otel.instrumentation.servlet.experimental.request-parameters.included`        | List    | Empty   | Case-sensitive request parameter name patterns to capture. `?` matches one character and `*` matches zero or more characters. No request parameters are captured unless included or excluded patterns are configured. `*` captures all request parameters. |
+| `otel.instrumentation.servlet.experimental.request-parameters.excluded`        | List    | Empty   | Case-sensitive request parameter name patterns to exclude. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other request parameters are captured, which may expose sensitive information.          |
+| `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled` | Boolean | `false` | Enable adding `trace_id` and `span_id` as request attributes.                                                                                                                                                                                              |
+
+Captured parameter names retain their original casing in `servlet.request.parameter.<name>` attribute keys. For example, `userId` produces `servlet.request.parameter.userId`.
 
 ### A word about version
 

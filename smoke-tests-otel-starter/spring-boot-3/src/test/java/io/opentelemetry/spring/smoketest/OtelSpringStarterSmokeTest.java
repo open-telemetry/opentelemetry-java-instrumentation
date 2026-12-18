@@ -27,18 +27,13 @@ import org.springframework.web.client.RestTemplate;
       "otel.exporter.otlp.headers.c=3",
       "otel.instrumentation.runtime-telemetry.emit-experimental-metrics=true",
       "otel.instrumentation.runtime-telemetry.emit-experimental-jfr-metrics=true",
-      "otel.instrumentation.runtime-telemetry.experimental.prefer-jfr=true",
-      "otel.instrumentation.common.thread_details.enabled=true",
+      "otel.instrumentation.runtime-telemetry.experimental.jfr-metrics.included=*",
+      "otel.spring-starter.capture-thread-attributes=true",
     })
 class OtelSpringStarterSmokeTest extends AbstractOtelSpringStarterSmokeTest {
 
   @Autowired protected TestRestTemplate testRestTemplate;
   @Autowired private RestTemplateBuilder restTemplateBuilder;
-
-  @Override
-  protected boolean preferJfr() {
-    return true;
-  }
 
   @Override
   void makeClientCall() {
@@ -52,7 +47,7 @@ class OtelSpringStarterSmokeTest extends AbstractOtelSpringStarterSmokeTest {
   }
 
   @Override
-  void restTemplateCall(String path) {
+  void httpClientCall(String path) {
     RestTemplate restTemplate = restTemplateBuilder.rootUri("http://localhost:" + port).build();
     restTemplate.getForObject(path, String.class);
   }

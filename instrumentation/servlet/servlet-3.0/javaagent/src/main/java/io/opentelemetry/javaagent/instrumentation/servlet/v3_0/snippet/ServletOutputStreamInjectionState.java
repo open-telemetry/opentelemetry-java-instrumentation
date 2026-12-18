@@ -11,25 +11,21 @@ import javax.annotation.Nullable;
 import javax.servlet.ServletOutputStream;
 
 public class ServletOutputStreamInjectionState {
-  private static final VirtualField<ServletOutputStream, InjectionState> virtualField =
+  private static final VirtualField<ServletOutputStream, InjectionState> INJECTION_STATE =
       VirtualField.find(ServletOutputStream.class, InjectionState.class);
 
   public static void initializeInjectionStateIfNeeded(
       ServletOutputStream servletOutputStream, Servlet3SnippetInjectingResponseWrapper wrapper) {
-    InjectionState state = virtualField.get(servletOutputStream);
-    if (!wrapper.isContentTypeTextHtml()) {
-      virtualField.set(servletOutputStream, null);
-      return;
-    }
+    InjectionState state = INJECTION_STATE.get(servletOutputStream);
     if (state == null || state.getWrapper() != wrapper) {
       state = new InjectionState(wrapper);
-      virtualField.set(servletOutputStream, state);
+      INJECTION_STATE.set(servletOutputStream, state);
     }
   }
 
   @Nullable
   public static InjectionState getInjectionState(ServletOutputStream servletOutputStream) {
-    return virtualField.get(servletOutputStream);
+    return INJECTION_STATE.get(servletOutputStream);
   }
 
   private ServletOutputStreamInjectionState() {}

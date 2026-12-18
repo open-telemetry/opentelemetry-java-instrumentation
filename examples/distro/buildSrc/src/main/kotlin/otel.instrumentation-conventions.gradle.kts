@@ -3,16 +3,16 @@ plugins {
   id("com.gradleup.shadow")
 }
 
-val testInstrumentation by configurations.creating
-val testAgent by configurations.creating
+val testInstrumentation = configurations.create("testInstrumentation")
+val testAgent = configurations.create("testAgent")
 
 dependencies {
   compileOnly("io.opentelemetry:opentelemetry-sdk")
   compileOnly("io.opentelemetry.instrumentation:opentelemetry-instrumentation-api")
   compileOnly("io.opentelemetry.javaagent:opentelemetry-javaagent-extension-api")
 
-  annotationProcessor("com.google.auto.service:auto-service:$autoserviceVersion")
-  compileOnly("com.google.auto.service:auto-service-annotations:$autoserviceVersion")
+  annotationProcessor("com.google.auto.service:auto-service:$AUTOSERVICE_VERSION")
+  compileOnly("com.google.auto.service:auto-service-annotations:$AUTOSERVICE_VERSION")
 
   // the javaagent that is going to be used when running instrumentation unit tests
   testAgent(project(path = ":testing:agent-for-testing", configuration = "shadow"))
@@ -28,6 +28,10 @@ tasks.shadowJar {
   mergeServiceFiles()
   // mergeServiceFiles requires that duplicate strategy is set to include
   filesMatching("META-INF/services/**") {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+  }
+  // avoid warning about duplicate kotlin module files being silently dropped
+  filesMatching("META-INF/*.kotlin_module") {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
   }
 

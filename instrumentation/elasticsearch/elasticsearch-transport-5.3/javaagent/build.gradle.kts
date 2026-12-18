@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -29,16 +32,12 @@ if (otelProps.testLatestDeps) {
 }
 
 dependencies {
-  compileOnly("org.elasticsearch.client:transport:5.3.0") {
-    isTransitive = false
-  }
-  compileOnly("org.elasticsearch:elasticsearch:5.3.0") {
-    // We don't need all its transitive dependencies when compiling and run tests against 5.5.0
-    isTransitive = false
-  }
+  library("org.elasticsearch.client:transport:5.3.0")
 
   implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:javaagent"))
 
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.0:javaagent"))
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpasyncclient-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:spring:spring-data:spring-data-1.8:javaagent"))
@@ -46,52 +45,43 @@ dependencies {
   testImplementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
   testImplementation("org.apache.logging.log4j:log4j-core:2.11.0")
   testImplementation("org.apache.logging.log4j:log4j-api:2.11.0")
-  testImplementation("com.google.guava:guava")
-
-  // Unfortunately spring-data-elasticsearch requires 5.5.0
-  testLibrary("org.elasticsearch.client:transport:5.5.0")
-  testLibrary("org.elasticsearch.plugin:transport-netty3-client:5.3.0")
-
-  testLibrary("org.springframework.data:spring-data-elasticsearch:3.0.0.RELEASE")
 
   latestDepTestLibrary("org.elasticsearch.client:transport:5.+") // see elasticsearch-transport-6.0 module
-  latestDepTestLibrary("org.springframework.data:spring-data-elasticsearch:3.0.+") // see elasticsearch-transport-6.0 module
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-
-    // required on jdk17
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.semconv-stability.opt-in=database")
-    systemProperty("metadataConfig", "otel.semconv-stability.opt-in=database")
-  }
-
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    jvmArgs("-Dotel.instrumentation.elasticsearch.experimental-span-attributes=true")
-    systemProperty("metadataConfig", "otel.instrumentation.elasticsearch.experimental-span-attributes=true")
-  }
-
-  check {
-    dependsOn(testStableSemconv, testExperimental)
-  }
-
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
+testing.suites {
+  register<JvmTestSuite>("springDataTest") {
+    dependencies {
+      // Spring Data Elasticsearch 3.0.0 uses Elasticsearch 5.5.0.
+      implementation("org.springframework.data:spring-data-elasticsearch:${baseVersion("3.0.0.RELEASE").orLatest("3.0.+")}")
+      implementation("org.elasticsearch.client:transport:${baseVersion("5.5.0").orLatest("5.+")}")
+      implementation("org.apache.logging.log4j:log4j-core:2.11.0")
+      implementation("org.apache.logging.log4j:log4j-api:2.11.0")
     }
   }
+
+  executions("test") {
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
+    }
+  }
+
+  executions("springDataTest") {
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
+    }
+  }
+}
+
+tasks.withType<Test>().configureEach {
+  if (otelProps.denyUnsafe) {
+    enabled = false
+  }
+  // required on jdk17
+  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

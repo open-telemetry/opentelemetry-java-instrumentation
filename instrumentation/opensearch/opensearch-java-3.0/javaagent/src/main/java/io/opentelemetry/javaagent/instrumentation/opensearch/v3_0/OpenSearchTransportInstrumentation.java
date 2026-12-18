@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.opensearch.v3_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.opensearch.v3_0.OpenSearchSingletons.CAPTURE_SEARCH_QUERY;
+import static io.opentelemetry.javaagent.instrumentation.opensearch.v3_0.OpenSearchSingletons.SANITIZE_SEARCH_QUERY;
 import static io.opentelemetry.javaagent.instrumentation.opensearch.v3_0.OpenSearchSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -15,6 +15,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.concurrent.CompletableFuture;
@@ -72,19 +73,21 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
 
     @Nullable
     public static AdviceScope start(
-        Object request, Endpoint<Object, Object, Object> endpoint, JsonpMapper jsonpMapper) {
+        OpenSearchTransport transport,
+        Object request,
+        Endpoint<Object, Object, Object> endpoint,
+        JsonpMapper jsonpMapper) {
       Context parentContext = Context.current();
 
       String queryBody = null;
 
-      if (CAPTURE_SEARCH_QUERY
-          && (request instanceof SearchRequest || request instanceof MsearchRequest)) {
-        queryBody = OpenSearchBodyExtractor.extractSanitized(jsonpMapper, request);
+      if (request instanceof SearchRequest || request instanceof MsearchRequest) {
+        queryBody = OpenSearchBodyExtractor.extract(jsonpMapper, request, SANITIZE_SEARCH_QUERY);
       }
 
       OpenSearchRequest otelRequest =
           OpenSearchRequest.create(
-              endpoint.method(request), endpoint.requestUrl(request), queryBody);
+              endpoint.method(request), queryBody, OpenSearchServerTargets.get(transport));
 
       if (!instrumenter().shouldStart(parentContext, otelRequest)) {
         return null;
@@ -94,25 +97,8 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
     }
 
     public CompletableFuture<Object> wrapFuture(CompletableFuture<Object> future) {
-      return wrapFuture(
-          future.whenComplete(new OpenSearchResponseHandler(context, otelRequest)), parentContext);
-    }
-
-    private static <T> CompletableFuture<T> wrapFuture(
-        CompletableFuture<T> future, Context context) {
-      CompletableFuture<T> result = new CompletableFuture<>();
-      future.whenComplete(
-          (T value, Throwable throwable) -> {
-            try (Scope ignored = context.makeCurrent()) {
-              if (throwable != null) {
-                result.completeExceptionally(throwable);
-              } else {
-                result.complete(value);
-              }
-            }
-          });
-
-      return result;
+      return CompletableFutureBridge.wrap(
+          future, parentContext, new OpenSearchResponseHandler(context, otelRequest));
     }
 
     public void end(@Nullable Throwable throwable) {
@@ -138,7 +124,8 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
         @Advice.This OpenSearchTransport openSearchTransport,
         @Advice.Argument(0) Object request,
         @Advice.Argument(1) Endpoint<Object, Object, Object> endpoint) {
-      return AdviceScope.start(request, endpoint, openSearchTransport.jsonpMapper());
+      return AdviceScope.start(
+          openSearchTransport, request, endpoint, openSearchTransport.jsonpMapper());
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -160,7 +147,8 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
         @Advice.This OpenSearchTransport openSearchTransport,
         @Advice.Argument(0) Object request,
         @Advice.Argument(1) Endpoint<Object, Object, Object> endpoint) {
-      return AdviceScope.start(request, endpoint, openSearchTransport.jsonpMapper());
+      return AdviceScope.start(
+          openSearchTransport, request, endpoint, openSearchTransport.jsonpMapper());
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

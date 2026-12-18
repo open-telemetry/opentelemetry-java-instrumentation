@@ -6,11 +6,12 @@
 package io.opentelemetry.instrumentation.log4j.appender.v2_17;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFileAndLineAssertions;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFunctionAssertions;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FILE_PATH;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_LINE_NUMBER;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
@@ -19,7 +20,6 @@ import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THR
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
@@ -45,9 +45,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 public abstract class AbstractLog4j2Test {
 
   private static final Logger logger = LogManager.getLogger("abc");
-
-  private static final boolean V3_PREVIEW =
-      Boolean.getBoolean("otel.instrumentation.common.v3-preview");
 
   protected abstract InstrumentationExtension testing();
 
@@ -75,7 +72,6 @@ public abstract class AbstractLog4j2Test {
     test(Logger::warn, Logger::warn, logException, withParent, "abc", Severity.WARN, "WARN");
     testing().clearData();
     test(Logger::error, Logger::error, logException, withParent, "abc", Severity.ERROR, "ERROR");
-    testing().clearData();
   }
 
   private void test(
@@ -106,38 +102,36 @@ public abstract class AbstractLog4j2Test {
 
     if (expectedSeverity != null) {
       testing()
-          .waitAndAssertLogRecords(
-              logRecord -> {
-                logRecord
-                    .hasBody("xyz: 123")
-                    .hasInstrumentationScope(
-                        InstrumentationScopeInfo.builder(expectedLoggerName).build())
-                    .hasSeverity(expectedSeverity)
-                    .hasSeverityText(expectedSeverityText)
-                    .hasSpanContext(
-                        withParent
-                            ? testing().spans().get(0).getSpanContext()
-                            : SpanContext.getInvalid());
+          .waitAndAssertLogRecords(logRecord -> {
+            logRecord
+                .hasBody("xyz: 123")
+                .hasInstrumentationScope(
+                    InstrumentationScopeInfo.builder(expectedLoggerName).build())
+                .hasSeverity(expectedSeverity)
+                .hasSeverityText(expectedSeverityText)
+                .hasSpanContext(
+                    withParent
+                        ? testing().spans().get(0).getSpanContext()
+                        : SpanContext.getInvalid());
 
-                List<AttributeAssertion> attributeAsserts =
-                    addCodeLocationAttributes("performLogging");
-                attributeAsserts.addAll(threadAttributesAssertions());
+            List<AttributeAssertion> attributeAsserts = addCodeLocationAttributes("performLogging");
+            attributeAsserts.addAll(threadAttributesAssertions());
 
-                if (logException) {
-                  attributeAsserts.addAll(
-                      asList(
-                          equalTo(EXCEPTION_TYPE, IllegalStateException.class.getName()),
-                          equalTo(EXCEPTION_MESSAGE, "hello"),
-                          satisfies(
-                              EXCEPTION_STACKTRACE,
-                              val -> val.contains(AbstractLog4j2Test.class.getName()))));
-                }
-                logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
+            if (logException) {
+              attributeAsserts.addAll(
+                  asList(
+                      equalTo(EXCEPTION_TYPE, IllegalStateException.class.getName()),
+                      equalTo(EXCEPTION_MESSAGE, "hello"),
+                      satisfies(
+                          EXCEPTION_STACKTRACE,
+                          val -> val.contains(AbstractLog4j2Test.class.getName()))));
+            }
+            logRecord.hasAttributesSatisfyingExactly(attributeAsserts);
 
-                assertThat(logRecord.actual().getTimestampEpochNanos())
-                    .isGreaterThanOrEqualTo(MILLISECONDS.toNanos(start.toEpochMilli()))
-                    .isLessThanOrEqualTo(MILLISECONDS.toNanos(Instant.now().toEpochMilli()));
-              });
+            assertThat(logRecord.actual().getTimestampEpochNanos())
+                .isGreaterThanOrEqualTo(MILLISECONDS.toNanos(start.toEpochMilli()))
+                .isLessThanOrEqualTo(MILLISECONDS.toNanos(Instant.now().toEpochMilli()));
+          });
     } else {
       Thread.sleep(500); // sleep a bit just to make sure no log is captured
       assertThat(testing().logRecords()).isEmpty();
@@ -161,15 +155,14 @@ public abstract class AbstractLog4j2Test {
     assertions.add(equalTo(stringKey("key2"), "val2"));
 
     testing()
-        .waitAndAssertLogRecords(
-            logRecord ->
-                logRecord
-                    .hasBody("xyz: 123")
-                    .hasEventName("MyEventName")
-                    .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
-                    .hasSeverity(Severity.INFO)
-                    .hasSeverityText("INFO")
-                    .hasAttributesSatisfyingExactly(assertions));
+        .waitAndAssertLogRecords(logRecord ->
+            logRecord
+                .hasBody("xyz: 123")
+                .hasEventName("MyEventName")
+                .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
+                .hasSeverity(Severity.INFO)
+                .hasSeverityText("INFO")
+                .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -181,18 +174,17 @@ public abstract class AbstractLog4j2Test {
 
     List<AttributeAssertion> assertions = addCodeLocationAttributes("testStringMapMessage");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
-    assertions.add(equalTo(mapMessageKey("key2"), "val2"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key2"), "val2"));
 
     testing()
-        .waitAndAssertLogRecords(
-            logRecord ->
-                logRecord
-                    .hasBody((Value<?>) null)
-                    .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
-                    .hasSeverity(Severity.INFO)
-                    .hasSeverityText("INFO")
-                    .hasAttributesSatisfyingExactly(assertions));
+        .waitAndAssertLogRecords(logRecord ->
+            logRecord
+                .hasBody((Value<?>) null)
+                .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
+                .hasSeverity(Severity.INFO)
+                .hasSeverityText("INFO")
+                .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -205,17 +197,16 @@ public abstract class AbstractLog4j2Test {
     List<AttributeAssertion> assertions =
         addCodeLocationAttributes("testStringMapMessageWithSpecialAttribute");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
 
     testing()
-        .waitAndAssertLogRecords(
-            logRecord ->
-                logRecord
-                    .hasBody("val2")
-                    .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
-                    .hasSeverity(Severity.INFO)
-                    .hasSeverityText("INFO")
-                    .hasAttributesSatisfyingExactly(assertions));
+        .waitAndAssertLogRecords(logRecord ->
+            logRecord
+                .hasBody("val2")
+                .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
+                .hasSeverity(Severity.INFO)
+                .hasSeverityText("INFO")
+                .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -227,18 +218,17 @@ public abstract class AbstractLog4j2Test {
 
     List<AttributeAssertion> assertions = addCodeLocationAttributes("testStructuredDataMapMessage");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
-    assertions.add(equalTo(mapMessageKey("key2"), "val2"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key2"), "val2"));
 
     testing()
-        .waitAndAssertLogRecords(
-            logRecord ->
-                logRecord
-                    .hasBody("a message")
-                    .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
-                    .hasSeverity(Severity.INFO)
-                    .hasSeverityText("INFO")
-                    .hasAttributesSatisfyingExactly(assertions));
+        .waitAndAssertLogRecords(logRecord ->
+            logRecord
+                .hasBody("a message")
+                .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
+                .hasSeverity(Severity.INFO)
+                .hasSeverityText("INFO")
+                .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -252,26 +242,19 @@ public abstract class AbstractLog4j2Test {
       ThreadContext.clearMap();
     }
 
-    // currently, context data uses "key1" while MapMessage uses "log4j.map_message.key1"
-    // once the "log4j.map_message" prefix is removed, both will share the same key "key1"
-    // and the MapMessage value should win (context data is captured first, MapMessage second)
     List<AttributeAssertion> assertions =
         addCodeLocationAttributes("testStringMapMessageWinsOverContextData");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "message-value"));
-    if (!V3_PREVIEW) {
-      assertions.add(equalTo(stringKey("key1"), "context-value"));
-    }
+    assertions.add(equalTo(stringKey("key1"), "message-value"));
 
     testing()
-        .waitAndAssertLogRecords(
-            logRecord ->
-                logRecord
-                    .hasBody((Value<?>) null)
-                    .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
-                    .hasSeverity(Severity.INFO)
-                    .hasSeverityText("INFO")
-                    .hasAttributesSatisfyingExactly(assertions));
+        .waitAndAssertLogRecords(logRecord ->
+            logRecord
+                .hasBody((Value<?>) null)
+                .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
+                .hasSeverity(Severity.INFO)
+                .hasSeverityText("INFO")
+                .hasAttributesSatisfyingExactly(assertions));
   }
 
   @Test
@@ -299,18 +282,17 @@ public abstract class AbstractLog4j2Test {
     List<AttributeAssertion> assertions =
         addCodeLocationAttributes("testOtelEventNameInMapMessage");
     assertions.addAll(threadAttributesAssertions());
-    assertions.add(equalTo(mapMessageKey("key1"), "val1"));
+    assertions.add(equalTo(stringKey("key1"), "val1"));
 
     testing()
-        .waitAndAssertLogRecords(
-            logRecord ->
-                logRecord
-                    .hasBody((Value<?>) null)
-                    .hasEventName("MyEventName")
-                    .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
-                    .hasSeverity(Severity.INFO)
-                    .hasSeverityText("INFO")
-                    .hasAttributesSatisfyingExactly(assertions));
+        .waitAndAssertLogRecords(logRecord ->
+            logRecord
+                .hasBody((Value<?>) null)
+                .hasEventName("MyEventName")
+                .hasInstrumentationScope(InstrumentationScopeInfo.builder("abc").build())
+                .hasSeverity(Severity.INFO)
+                .hasSeverityText("INFO")
+                .hasAttributesSatisfyingExactly(assertions));
   }
 
   private static void performLogging(
@@ -326,13 +308,10 @@ public abstract class AbstractLog4j2Test {
 
   protected List<AttributeAssertion> addCodeLocationAttributes(String methodName) {
     List<AttributeAssertion> result = new ArrayList<>();
-    result.addAll(codeFunctionAssertions(AbstractLog4j2Test.class, methodName));
-    result.addAll(codeFileAndLineAssertions("AbstractLog4j2Test.java"));
+    result.add(equalTo(CODE_FUNCTION_NAME, AbstractLog4j2Test.class.getName() + "." + methodName));
+    result.add(equalTo(CODE_FILE_PATH, "AbstractLog4j2Test.java"));
+    result.add(satisfies(CODE_LINE_NUMBER, val -> val.isPositive()));
     return result;
-  }
-
-  static AttributeKey<String> mapMessageKey(String key) {
-    return stringKey(V3_PREVIEW ? key : "log4j.map_message." + key);
   }
 
   @FunctionalInterface

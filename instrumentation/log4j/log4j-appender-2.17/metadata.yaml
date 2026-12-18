@@ -5,6 +5,34 @@ library_link: https://logging.apache.org/log4j/2.x/
 features:
   - LOGGING_BRIDGE
 configurations:
+  - name: otel.instrumentation.log4j-appender.context-data-injector.delegate
+    description: >
+      When using `OpenTelemetryAppenderContextDataInjector`, specifies the fully qualified class
+      name of the Log4j `ContextDataInjector` to invoke before adding the OpenTelemetry context.
+      Set this via a system property or `log4j2.component.properties`. When unset or the delegate
+      cannot be created, Log4j's default injector selection for the current thread context map applies.
+    type: string
+  - name: otel.instrumentation.common.logging.structured-attributes.included
+    declarative_name: java.common.logging.structured_attributes.included
+    description: >
+      Comma-separated list of case-sensitive glob patterns for event-local structured log attribute
+      keys to capture. Applies to Log4j MapMessage entries, SLF4J key-value pairs, Logback Logstash
+      markers, and Logstash structured arguments. "*" matches any number of characters and "?"
+      matches one character. All structured attributes are captured unless included or excluded
+      patterns are configured. MDC and logger-context attributes remain separate and opt-in.
+    type: list
+    default: ''
+  - name: otel.instrumentation.common.logging.structured-attributes.excluded
+    declarative_name: java.common.logging.structured_attributes.excluded
+    description: >
+      Comma-separated list of case-sensitive glob patterns for event-local structured log attribute
+      keys not to capture. Applies to Log4j MapMessage entries, SLF4J key-value pairs, Logback
+      Logstash markers, and Logstash structured arguments. Excluded patterns take precedence over
+      included patterns. If only excluded patterns are configured, all other structured attributes
+      are captured. "*" captures no structured attributes. This does not affect otel.event.name,
+      MDC, or logger context.
+    type: list
+    default: ''
   - name: otel.instrumentation.log4j-appender.experimental-log-attributes
     declarative_name: java.log4j_appender.experimental_log_attributes/development
     description: >
@@ -16,12 +44,6 @@ configurations:
     description: >
       Enables the capture of code location attributes, including file path, class name, method
       name, and line number.
-    type: boolean
-    default: false
-  - name: otel.instrumentation.log4j-appender.experimental.capture-map-message-attributes
-    declarative_name: java.log4j_appender.capture_map_message_attributes/development
-    description: >
-      Enables the capture of attributes from Log4j MapMessage instances.
     type: boolean
     default: false
   - name: otel.instrumentation.log4j-appender.experimental.capture-marker-attribute
@@ -42,13 +64,27 @@ configurations:
       Enables the capture of the log message arguments.
     type: boolean
     default: false
-  - name: otel.instrumentation.log4j-appender.experimental.capture-mdc-attributes
-    declarative_name: java.log4j_appender.capture_mdc_attributes/development
+  - name: otel.instrumentation.log4j-appender.experimental.mdc-attributes.included
+    declarative_name: java.log4j_appender.mdc_attributes/development.included
     description: >
-      Controls which MDC attributes to capture. Use "*" to capture all MDC attributes or provide a
-      comma-separated list of specific keys.
+      Comma-separated list of case-sensitive glob patterns for context data keys to capture as log
+      attributes. "*" matches any number of characters and "?" matches one character. No context
+      data attributes are captured unless included or excluded patterns are configured. "*"
+      captures all context data attributes.
     type: list
-    examples:
-      - "*"
-      - "key1,key2"
     default: ''
+    examples:
+      - "custom-context-key"
+      - "request-*,user-?"
+  - name: otel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded
+    declarative_name: java.log4j_appender.mdc_attributes/development.excluded
+    description: >
+      Comma-separated list of case-sensitive glob patterns for context data keys not to capture as
+      log attributes. "*" matches any number of characters and "?" matches one character. Excluded
+      patterns take precedence over included patterns. If only excluded patterns are configured, all
+      other context data attributes are captured, which may expose sensitive information.
+    type: list
+    default: ''
+    examples:
+      - "*-secret"
+      - "password,token"

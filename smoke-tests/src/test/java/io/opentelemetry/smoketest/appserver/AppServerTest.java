@@ -6,10 +6,10 @@
 package io.opentelemetry.smoketest.appserver;
 
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ClientAttributes.CLIENT_ADDRESS;
+import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.TelemetryAttributes.TELEMETRY_DISTRO_VERSION;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
@@ -37,7 +37,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-public abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
+abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
   protected boolean isWindows;
   protected String serverVersion;
 
@@ -51,8 +51,13 @@ public abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
     var jdk = appServer.jdk();
     isWindows = TestContainerManager.useWindowsContainers();
 
-    // ibm-semeru-runtimes doesn't publish windows images
-    // adoptopenjdk is deprecated and doesn't publish Windows 2022 images
+    // An unset property runs the full matrix.
+    // Otherwise, true selects the limited matrix and false selects the additional variants.
+    String inLimitedMatrix = System.getProperty("inLimitedMatrix");
+    assumeTrue(
+        inLimitedMatrix == null
+            || appServer.inLimitedMatrix() == Boolean.parseBoolean(inLimitedMatrix));
+    // OpenJ9 images are unavailable for supported Windows containers.
     assumeFalse(isWindows && jdk.endsWith("-openj9"));
 
     serverVersion = appServer.version();
@@ -94,24 +99,22 @@ public abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
   }
 
   private void assertFullTrace(String path, String responseBody, boolean captureHeader) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> {
-                  assertServerSpan(span, path);
-                  if (captureHeader) {
-                    span.hasAttribute(
-                        stringArrayKey("http.request.header.x-test-request"), List.of("test"));
-                  }
-                },
-                span ->
-                    assertSpan(span)
-                        .hasName("GET")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttribute(URL_FULL, "http://localhost:8080/app/headers"),
-                span ->
-                    assertServerSpan(span, "/app/headers")
-                        .hasAttribute(CLIENT_ADDRESS, "127.0.0.1")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> {
+              assertServerSpan(span, path);
+              if (captureHeader) {
+                span.hasAttribute(
+                    stringArrayKey("http.request.header.x-test-request"), List.of("test"));
+              }
+            },
+            span ->
+                assertSpan(span)
+                    .hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttribute(URL_FULL, "http://localhost:8080/app/headers"),
+            span ->
+                assertServerSpan(span, "/app/headers").hasAttribute(CLIENT_ADDRESS, "127.0.0.1")));
 
     // trace id is present in the HTTP headers as reported by the called endpoint
     assertThat(responseBody).contains(getSpanTraceIds().iterator().next());
@@ -158,13 +161,10 @@ public abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
 
     assertThat(response.status().code()).isEqualTo(500);
 
-    getAndAssertServerSpan(
-        span ->
-            assertServerSpan(span, path)
-                .hasEventsSatisfyingExactly(
-                    event ->
-                        event.hasAttributesSatisfying(
-                            equalTo(stringKey("exception.message"), "This is expected"))));
+    getAndAssertServerSpan(span ->
+        assertServerSpan(span, path)
+            .hasEventsSatisfyingExactly(event ->
+                event.hasAttributesSatisfying(equalTo(EXCEPTION_MESSAGE, "This is expected"))));
   }
 
   @Test
@@ -221,11 +221,10 @@ public abstract class AppServerTest extends AbstractSmokeTest<AppServerImage> {
   }
 
   private SpanDataAssert assertSpan(SpanDataAssert span) {
-    return span.hasResourceSatisfying(
-            resource ->
-                resource
-                    .hasAttribute(OS_TYPE, getExpectedOsType())
-                    .hasAttribute(TELEMETRY_DISTRO_VERSION, getAgentVersion()))
+    return span.hasResourceSatisfying(resource ->
+            resource
+                .hasAttribute(OS_TYPE, getExpectedOsType())
+                .hasAttribute(TELEMETRY_DISTRO_VERSION, getAgentVersion()))
         .hasAttribute(NETWORK_PROTOCOL_VERSION, "1.1");
   }
 

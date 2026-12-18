@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.library-instrumentation")
 }
@@ -20,45 +23,29 @@ dependencies {
   testLibrary("com.amazonaws:aws-java-sdk-sqs:1.11.106")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
-    systemProperty("otel.instrumentation.messaging.experimental.capture-headers", "Test-Message-Header")
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-
-  val testReceiveSpansDisabled = register<Test>("testReceiveSpansDisabled") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      includeTestsMatching("SqsSuppressReceiveSpansTest")
+testing.suites {
+  executions("test") {
+    configureEach {
+      systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-Header")
     }
-    include("**/SqsSuppressReceiveSpansTest.*")
-  }
-
-  val testStableSemconv = register<Test>("testStableSemconv") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-
-    filter {
-      excludeTestsMatching("SqsSuppressReceiveSpansTest")
+    configureDefault {
+      filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
     }
-    jvmArgs(
-      "-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true",
-      "-Dotel.semconv-stability.opt-in=database",
-    )
-  }
-
-  test {
-    filter {
-      excludeTestsMatching("SqsSuppressReceiveSpansTest")
+    register("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+      filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
     }
-    jvmArgs("-Dotel.instrumentation.messaging.experimental.receive-telemetry.enabled=true")
-  }
-
-  check {
-    dependsOn(testReceiveSpansDisabled, testStableSemconv)
+    register("ReceiveTelemetry") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      filter.includeTestsMatching("SqsTracingTest")
+    }
+    register("ReceiveSpansDisabled") {
+      filter {
+        includeTestsMatching("SqsSuppressReceiveSpansTest")
+      }
+      include("**/SqsSuppressReceiveSpansTest.*")
+    }
   }
 }
 

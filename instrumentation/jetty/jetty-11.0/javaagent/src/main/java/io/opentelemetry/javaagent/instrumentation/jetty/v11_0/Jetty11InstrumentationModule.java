@@ -28,7 +28,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 public class Jetty11InstrumentationModule extends InstrumentationModule {
 
   public Jetty11InstrumentationModule() {
-    super("jetty", "jetty-11.0");
+    super("jetty-11.0", "jetty");
   }
 
   @Override
@@ -73,9 +73,9 @@ public class Jetty11InstrumentationModule extends InstrumentationModule {
           return null;
         }
         Context context = helper().start(parentContext, requestContext);
-        Scope scope = context.makeCurrent();
         // Must be set here since Jetty handlers can use startAsync outside of servlet scope.
         helper().setAsyncListenerResponse(context, response);
+        Scope scope = context.makeCurrent();
         HttpServerResponseCustomizerHolder.getCustomizer()
             .customize(context, response, Jetty11ResponseMutator.INSTANCE);
         return new AdviceScope(requestContext, context, scope);

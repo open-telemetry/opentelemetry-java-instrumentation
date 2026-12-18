@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class ByteArrayUrlTest {
 
   @Test
-  public void testUrlCreation() throws Exception {
+  void testUrlCreation() throws Exception {
     byte[] content = new byte[] {1, 2, 3, 4};
 
     URL url = ByteArrayUrl.create("my.data$foo", content);

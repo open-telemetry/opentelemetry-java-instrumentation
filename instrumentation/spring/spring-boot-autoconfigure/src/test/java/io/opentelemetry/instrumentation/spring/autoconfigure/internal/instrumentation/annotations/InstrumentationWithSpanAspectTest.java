@@ -8,20 +8,18 @@ package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumen
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil.codeFunctionAssertions;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.annotations.SpanAttribute;
 import io.opentelemetry.instrumentation.annotations.WithSpan;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
-import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,16 +78,15 @@ class InstrumentationWithSpanAspectTest {
     testing.runWithSpan("parent", withSpanTester::testWithSpan);
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testWithSpan")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionAssertions(unproxiedTesterClassName, "testWithSpan"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+            span ->
+                span.hasName(unproxiedTesterSimpleClassName + ".testWithSpan")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(CODE_FUNCTION_NAME, unproxiedTesterClassName + ".testWithSpan"))));
   }
 
   @Test
@@ -100,17 +97,17 @@ class InstrumentationWithSpanAspectTest {
     testing.runWithSpan("parent", () -> withSpanTester.testWithSpanWithValue());
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                span ->
-                    span.hasName("greatestSpanEver")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionAssertions(
-                                unproxiedTesterClassName, "testWithSpanWithValue"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+            span ->
+                span.hasName("greatestSpanEver")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            unproxiedTesterClassName + ".testWithSpanWithValue"))));
   }
 
   @Test
@@ -120,16 +117,15 @@ class InstrumentationWithSpanAspectTest {
     assertThatThrownBy(() -> withSpanTester.testWithSpanWithException())
         .isInstanceOf(Exception.class);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testWithSpanWithException")
-                        .hasKind(INTERNAL)
-                        .hasStatus(StatusData.error())
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionAssertions(
-                                unproxiedTesterClassName, "testWithSpanWithException"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(unproxiedTesterSimpleClassName + ".testWithSpanWithException")
+                .hasKind(INTERNAL)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        unproxiedTesterClassName + ".testWithSpanWithException"))));
   }
 
   @Test
@@ -140,17 +136,17 @@ class InstrumentationWithSpanAspectTest {
     testing.runWithSpan("parent", () -> withSpanTester.testWithClientSpan());
 
     // then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testWithClientSpan")
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionAssertions(
-                                unproxiedTesterClassName, "testWithClientSpan"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+            span ->
+                span.hasName(unproxiedTesterSimpleClassName + ".testWithClientSpan")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            unproxiedTesterClassName + ".testWithClientSpan"))));
   }
 
   @Test
@@ -160,21 +156,19 @@ class InstrumentationWithSpanAspectTest {
         "parent", () -> withSpanTester.withSpanAttributes("foo", "bar", "baz", null, "fizz"));
 
     // then
-    List<AttributeAssertion> assertions =
-        codeFunctionAssertions(unproxiedTesterClassName, "withSpanAttributes");
-    assertions.add(equalTo(stringKey("discoveredName"), "foo"));
-    assertions.add(equalTo(stringKey("implicitName"), "bar"));
-    assertions.add(equalTo(stringKey("explicitName"), "baz"));
-
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".withSpanAttributes")
-                        .hasKind(INTERNAL)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(assertions)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+            span ->
+                span.hasName(unproxiedTesterSimpleClassName + ".withSpanAttributes")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME, unproxiedTesterClassName + ".withSpanAttributes"),
+                        equalTo(stringKey("discoveredName"), "foo"),
+                        equalTo(stringKey("implicitName"), "bar"),
+                        equalTo(stringKey("explicitName"), "baz"))));
   }
 
   @Test
@@ -189,14 +183,14 @@ class InstrumentationWithSpanAspectTest {
         orderByRootSpanName("parent", unproxiedTesterSimpleClassName + ".testWithoutParentSpan"),
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(unproxiedTesterSimpleClassName + ".testWithoutParentSpan")
-                        .hasKind(INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            codeFunctionAssertions(
-                                unproxiedTesterClassName, "testWithoutParentSpan"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(unproxiedTesterSimpleClassName + ".testWithoutParentSpan")
+                    .hasKind(INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            unproxiedTesterClassName + ".testWithoutParentSpan"))));
   }
 
   static class InstrumentationWithSpanTester {
@@ -260,27 +254,26 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletionStage(future));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace
-                  .hasSize(1)
-                  .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
+      testing.waitAndAssertTraces(trace ->
+          trace
+              .hasSize(1)
+              .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
 
       // when
       future.complete("DONE");
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletionStage")
-                          .hasKind(INTERNAL)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletionStage"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletionStage")
+                      .hasKind(INTERNAL)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletionStage"))));
     }
 
     @Test
@@ -292,28 +285,27 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletionStage(future));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace
-                  .hasSize(1)
-                  .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
+      testing.waitAndAssertTraces(trace ->
+          trace
+              .hasSize(1)
+              .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
 
       // when
       future.completeExceptionally(new Exception("Test @WithSpan With completeExceptionally"));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletionStage")
-                          .hasKind(INTERNAL)
-                          .hasStatus(StatusData.error())
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletionStage"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletionStage")
+                      .hasKind(INTERNAL)
+                      .hasStatus(StatusData.error())
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletionStage"))));
     }
 
     @Test
@@ -323,17 +315,17 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletionStage(null));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletionStage")
-                          .hasKind(INTERNAL)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletionStage"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletionStage")
+                      .hasKind(INTERNAL)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletionStage"))));
     }
   }
 
@@ -350,27 +342,26 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletableFuture(future));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace
-                  .hasSize(1)
-                  .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
+      testing.waitAndAssertTraces(trace ->
+          trace
+              .hasSize(1)
+              .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
 
       // when
       future.complete("DONE");
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
-                          .hasKind(INTERNAL)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletableFuture"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
+                      .hasKind(INTERNAL)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletableFuture"))));
     }
 
     @Test
@@ -382,28 +373,27 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletableFuture(future));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace
-                  .hasSize(1)
-                  .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
+      testing.waitAndAssertTraces(trace ->
+          trace
+              .hasSize(1)
+              .hasSpansSatisfyingExactly(span -> span.hasName("parent").hasKind(INTERNAL)));
 
       // when
       future.completeExceptionally(new Exception("Test @WithSpan With completeExceptionally"));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
-                          .hasKind(INTERNAL)
-                          .hasStatus(StatusData.error())
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletableFuture"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
+                      .hasKind(INTERNAL)
+                      .hasStatus(StatusData.error())
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletableFuture"))));
     }
 
     @Test
@@ -415,17 +405,17 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletableFuture(future));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
-                          .hasKind(INTERNAL)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletableFuture"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
+                      .hasKind(INTERNAL)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletableFuture"))));
     }
 
     @Test
@@ -438,18 +428,18 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletableFuture(future));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
-                          .hasKind(INTERNAL)
-                          .hasStatus(StatusData.error())
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletableFuture"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
+                      .hasKind(INTERNAL)
+                      .hasStatus(StatusData.error())
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletableFuture"))));
     }
 
     @Test
@@ -459,17 +449,17 @@ class InstrumentationWithSpanAspectTest {
       testing.runWithSpan("parent", () -> withSpanTester.testAsyncCompletableFuture(null));
 
       // then
-      testing.waitAndAssertTraces(
-          trace ->
-              trace.hasSpansSatisfyingExactly(
-                  parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
-                  span ->
-                      span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
-                          .hasKind(INTERNAL)
-                          .hasParent(trace.getSpan(0))
-                          .hasAttributesSatisfyingExactly(
-                              codeFunctionAssertions(
-                                  unproxiedTesterClassName, "testAsyncCompletableFuture"))));
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              parentSpan -> parentSpan.hasName("parent").hasKind(INTERNAL),
+              span ->
+                  span.hasName(unproxiedTesterSimpleClassName + ".testAsyncCompletableFuture")
+                      .hasKind(INTERNAL)
+                      .hasParent(trace.getSpan(0))
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(
+                              CODE_FUNCTION_NAME,
+                              unproxiedTesterClassName + ".testAsyncCompletableFuture"))));
     }
   }
 }

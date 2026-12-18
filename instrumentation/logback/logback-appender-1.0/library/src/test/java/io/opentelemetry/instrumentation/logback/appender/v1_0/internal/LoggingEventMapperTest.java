@@ -10,14 +10,25 @@ import static io.opentelemetry.api.common.AttributeKey.doubleArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.longArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.incubating.UserIncubatingAttributes.USER_NAME;
+import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.singletonMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.opentelemetry.api.logs.LogRecordBuilder;
+import io.opentelemetry.api.logs.Logger;
+import io.opentelemetry.api.logs.LoggerBuilder;
+import io.opentelemetry.api.logs.LoggerProvider;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -43,10 +54,54 @@ class LoggingEventMapperTest {
   }
 
   @Test
+  void defaultMdcReaderUsesLoggingEventGetter() {
+    ILoggingEvent event = mock(ILoggingEvent.class);
+    when(event.getLoggerName()).thenReturn("test");
+    when(event.getMDCPropertyMap()).thenReturn(singletonMap("key", "value"));
+
+    LoggerProvider loggerProvider = mock(LoggerProvider.class);
+    LoggerBuilder loggerBuilder = mock(LoggerBuilder.class);
+    Logger logger = mock(Logger.class);
+    LogRecordBuilder recordBuilder = mock(LogRecordBuilder.class);
+    when(loggerProvider.loggerBuilder(anyString())).thenReturn(loggerBuilder);
+    when(loggerBuilder.build()).thenReturn(logger);
+    when(logger.logRecordBuilder()).thenReturn(recordBuilder);
+
+    LoggingEventMapper mapper =
+        LoggingEventMapper.builder().setMdcAttributes(include("key")).build();
+    mapper.emit(loggerProvider, event, -1);
+
+    verify(event).getMDCPropertyMap();
+    verify(recordBuilder).setAttribute(stringKey("key"), "value");
+    verify(recordBuilder).emit();
+  }
+
+  @Test
+  void emptyLoggerContextSelectorDoesNotReadContext() {
+    ILoggingEvent event = mock(ILoggingEvent.class);
+    when(event.getLoggerName()).thenReturn("test");
+    when(event.getMDCPropertyMap()).thenReturn(singletonMap("key", "value"));
+
+    LoggerProvider loggerProvider = mock(LoggerProvider.class);
+    LoggerBuilder loggerBuilder = mock(LoggerBuilder.class);
+    Logger logger = mock(Logger.class);
+    when(loggerProvider.loggerBuilder(anyString())).thenReturn(loggerBuilder);
+    when(loggerBuilder.build()).thenReturn(logger);
+    when(logger.logRecordBuilder()).thenReturn(mock(LogRecordBuilder.class));
+
+    LoggingEventMapper.builder()
+        .setLoggerContextAttributes(IncludeExclude.builder().build())
+        .build()
+        .emit(loggerProvider, event, -1);
+
+    verify(event, never()).getLoggerContextVO();
+  }
+
+  @Test
   void testSome() {
     // given
     LoggingEventMapper mapper =
-        LoggingEventMapper.builder().setCaptureMdcAttributes(singletonList("key2")).build();
+        LoggingEventMapper.builder().setMdcAttributes(include("key2")).build();
     Map<String, String> contextData = new HashMap<>();
     contextData.put("key1", "value1");
     contextData.put("key2", "value2");
@@ -63,8 +118,7 @@ class LoggingEventMapperTest {
   @Test
   void testAll() {
     // given
-    LoggingEventMapper mapper =
-        LoggingEventMapper.builder().setCaptureMdcAttributes(singletonList("*")).build();
+    LoggingEventMapper mapper = LoggingEventMapper.builder().setMdcAttributes(include("*")).build();
     Map<String, String> contextData = new HashMap<>();
     contextData.put("key1", "value1");
     contextData.put("key2", "value2");
@@ -80,10 +134,79 @@ class LoggingEventMapperTest {
   }
 
   @Test
+  void testWildcardPatterns() {
+    LoggingEventMapper mapper =
+        LoggingEventMapper.builder().setMdcAttributes(include("request-?d", "user.*")).build();
+    Map<String, String> contextData = new HashMap<>();
+    contextData.put("request-id", "123");
+    contextData.put("request-name", "ignored");
+    contextData.put("user.name", "alice");
+    LogRecordBuilder builder = mock(LogRecordBuilder.class);
+
+    mapper.captureMdcAttributes(builder, contextData);
+
+    verify(builder).setAttribute(stringKey("request-id"), "123");
+    verify(builder).setAttribute(USER_NAME, "alice");
+    verifyNoMoreInteractions(builder);
+  }
+
+  @Test
+  void testExcludeOnly() {
+    LoggingEventMapper mapper =
+        LoggingEventMapper.builder()
+            .setMdcAttributes(
+                IncludeExclude.builder().setExcluded(singletonList("*secret*")).build())
+            .build();
+    Map<String, String> contextData = new HashMap<>();
+    contextData.put("request-id", "123");
+    contextData.put("client-secret", "ignored");
+    LogRecordBuilder builder = mock(LogRecordBuilder.class);
+
+    mapper.captureMdcAttributes(builder, contextData);
+
+    verify(builder).setAttribute(stringKey("request-id"), "123");
+    verifyNoMoreInteractions(builder);
+  }
+
+  @Test
+  void testExclusionsTakePrecedence() {
+    LoggingEventMapper mapper =
+        LoggingEventMapper.builder()
+            .setMdcAttributes(
+                IncludeExclude.builder()
+                    .setIncluded(singletonList("request-*"))
+                    .setExcluded(singletonList("*-secret"))
+                    .build())
+            .build();
+    Map<String, String> contextData = new HashMap<>();
+    contextData.put("request-id", "123");
+    contextData.put("request-secret", "ignored");
+    LogRecordBuilder builder = mock(LogRecordBuilder.class);
+
+    mapper.captureMdcAttributes(builder, contextData);
+
+    verify(builder).setAttribute(stringKey("request-id"), "123");
+    verifyNoMoreInteractions(builder);
+  }
+
+  @Test
+  void testEmptySelectorCapturesNothing() {
+    LoggingEventMapper mapper =
+        LoggingEventMapper.builder().setMdcAttributes(IncludeExclude.builder().build()).build();
+    Map<String, String> contextData = new HashMap<>();
+    contextData.put("key1", "value1");
+    LogRecordBuilder builder = mock(LogRecordBuilder.class);
+
+    mapper.captureMdcAttributes(builder, contextData);
+
+    verifyNoInteractions(builder);
+  }
+
+  @Test
   void testEventNameMdc() {
     // given
     LoggingEventMapper mapper =
-        LoggingEventMapper.builder().setCaptureMdcAttributes(singletonList("key1")).build();
+        LoggingEventMapper.builder().setMdcAttributes(include("key1")).build();
     Map<String, String> contextData = new HashMap<>();
     contextData.put("key1", "value1");
     contextData.put("otel.event.name", "MyEventName");
@@ -101,8 +224,7 @@ class LoggingEventMapperTest {
   @Test
   void testEventNameMdcWithCaptureAll() {
     // given
-    LoggingEventMapper mapper =
-        LoggingEventMapper.builder().setCaptureMdcAttributes(singletonList("*")).build();
+    LoggingEventMapper mapper = LoggingEventMapper.builder().setMdcAttributes(include("*")).build();
     Map<String, String> contextData = new HashMap<>();
     contextData.put("key1", "value1");
     contextData.put("otel.event.name", "MyEventName");
@@ -180,5 +302,9 @@ class LoggingEventMapperTest {
     verify(builder).setAttribute(stringArrayKey("List"), singletonList("test"));
     verify(builder).setAttribute(stringArrayKey("Set"), singletonList("test"));
     verifyNoMoreInteractions(builder);
+  }
+
+  private static IncludeExclude include(String... patterns) {
+    return IncludeExclude.builder().setIncluded(asList(patterns)).build();
   }
 }

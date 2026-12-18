@@ -35,20 +35,25 @@ import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.OperationListener;
+import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.sdk.metrics.SdkMeterProvider;
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class HttpServerMetricsTest {
 
   static final double[] DURATION_BUCKETS =
       HttpMetricsAdvice.DURATION_SECONDS_BUCKETS.stream().mapToDouble(d -> d).toArray();
 
+  @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
   @Test
   void collectsMetrics() {
     InMemoryMetricReader metricReader = InMemoryMetricReader.create();
     SdkMeterProvider meterProvider =
         SdkMeterProvider.builder().registerMetricReader(metricReader).build();
+    cleanup.deferCleanup(meterProvider);
 
     OperationListener listener = HttpServerMetrics.get().create(meterProvider.get("test"));
 
@@ -100,50 +105,40 @@ class HttpServerMetricsTest {
     listener.onEnd(context1, responseAttributes, nanos(250));
 
     assertThat(metricReader.collectAllMetrics())
-        .satisfiesExactlyInAnyOrder(
-            metric ->
-                assertThat(metric)
-                    .hasName("http.server.request.duration")
-                    .hasDescription("Duration of HTTP server requests.")
-                    .hasUnit("s")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(0.15 /* seconds */)
-                                        .hasAttributesSatisfying(
-                                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                                            equalTo(ERROR_TYPE, "500"),
-                                            equalTo(NETWORK_PROTOCOL_NAME, "http"),
-                                            equalTo(NETWORK_PROTOCOL_VERSION, "2.0"),
-                                            equalTo(URL_SCHEME, "https"))
-                                        .hasExemplarsSatisfying(
-                                            exemplar ->
-                                                exemplar
-                                                    .hasTraceId(spanContext1.getTraceId())
-                                                    .hasSpanId(spanContext1.getSpanId()))
-                                        .hasBucketBoundaries(DURATION_BUCKETS))));
+        .satisfiesExactlyInAnyOrder(metric ->
+            assertThat(metric)
+                .hasName("http.server.request.duration")
+                .hasDescription("Duration of HTTP server requests.")
+                .hasUnit("s")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasSum(0.15 /* seconds */)
+                        .hasAttributesSatisfying(
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                            equalTo(ERROR_TYPE, "500"),
+                            equalTo(NETWORK_PROTOCOL_NAME, "http"),
+                            equalTo(NETWORK_PROTOCOL_VERSION, "2.0"),
+                            equalTo(URL_SCHEME, "https"))
+                        .hasExemplarsSatisfying(exemplar ->
+                            exemplar
+                                .hasTraceId(spanContext1.getTraceId())
+                                .hasSpanId(spanContext1.getSpanId()))
+                        .hasBucketBoundaries(DURATION_BUCKETS)));
 
     listener.onEnd(context2, responseAttributes, nanos(300));
 
     assertThat(metricReader.collectAllMetrics())
-        .satisfiesExactlyInAnyOrder(
-            metric ->
-                assertThat(metric)
-                    .hasName("http.server.request.duration")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(0.3 /* seconds */)
-                                        .hasExemplarsSatisfying(
-                                            exemplar ->
-                                                exemplar
-                                                    .hasTraceId(spanContext2.getTraceId())
-                                                    .hasSpanId(spanContext2.getSpanId())))));
+        .satisfiesExactlyInAnyOrder(metric ->
+            assertThat(metric)
+                .hasName("http.server.request.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasSum(0.3 /* seconds */)
+                        .hasExemplarsSatisfying(exemplar ->
+                            exemplar
+                                .hasTraceId(spanContext2.getTraceId())
+                                .hasSpanId(spanContext2.getSpanId()))));
   }
 
   @Test
@@ -152,6 +147,7 @@ class HttpServerMetricsTest {
     InMemoryMetricReader metricReader = InMemoryMetricReader.create();
     SdkMeterProvider meterProvider =
         SdkMeterProvider.builder().registerMetricReader(metricReader).build();
+    cleanup.deferCleanup(meterProvider);
 
     OperationListener listener = HttpServerMetrics.get().create(meterProvider.get("test"));
 
@@ -168,20 +164,15 @@ class HttpServerMetricsTest {
 
     // then
     assertThat(metricReader.collectAllMetrics())
-        .anySatisfy(
-            metric ->
-                assertThat(metric)
-                    .hasName("http.server.request.duration")
-                    .hasUnit("s")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(0.100 /* seconds */)
-                                        .hasAttributesSatisfying(
-                                            equalTo(URL_SCHEME, "https"),
-                                            equalTo(HTTP_ROUTE, "/test/{id}")))));
+        .anySatisfy(metric ->
+            assertThat(metric)
+                .hasName("http.server.request.duration")
+                .hasUnit("s")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasSum(0.100 /* seconds */)
+                        .hasAttributesSatisfying(
+                            equalTo(URL_SCHEME, "https"), equalTo(HTTP_ROUTE, "/test/{id}"))));
   }
 
   private static long nanos(int millis) {

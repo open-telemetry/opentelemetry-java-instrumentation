@@ -27,6 +27,12 @@ public final class UrlParser {
       return null;
     }
 
+    if (url.charAt(startIndex) == '[') {
+      // strip the square brackets enclosing an IPv6 address
+      return endIndexExclusive - startIndex > 2
+          ? url.substring(startIndex + 1, endIndexExclusive - 1)
+          : null;
+    }
     return url.substring(startIndex, endIndexExclusive);
   }
 
@@ -99,10 +105,31 @@ public final class UrlParser {
       return -1;
     }
 
-    return schemeEndIndex + 3;
+    // the host follows the user info, which ends at the last '@' in the authority
+    // (https://www.rfc-editor.org/rfc/rfc3986#section-3.2)
+    int authorityStartIndex = schemeEndIndex + 3;
+    int authorityEndIndexExclusive =
+        getEndIndexExclusive(url, authorityStartIndex, c -> (c == '/' || c == '?' || c == '#'));
+    int userInfoEndIndex = url.lastIndexOf('@', authorityEndIndexExclusive - 1);
+    return userInfoEndIndex < authorityStartIndex ? authorityStartIndex : userInfoEndIndex + 1;
   }
 
   private static int getHostEndIndexExclusive(String url, int startIndex) {
+    // an IPv6 address is enclosed in square brackets and contains ':' characters, so the host ends
+    // after the closing ']' (https://www.rfc-editor.org/rfc/rfc3986#section-3.2.2)
+    if (startIndex < url.length() && url.charAt(startIndex) == '[') {
+      for (int index = startIndex + 1; index < url.length(); index++) {
+        char c = url.charAt(index);
+        if (c == ']') {
+          return index + 1;
+        }
+        if (c == '/' || c == '?' || c == '#') {
+          break;
+        }
+      }
+      // no ']' before the path, query or fragment: treat the host as missing
+      return startIndex;
+    }
     // look for the end of the host:
     //   ':' ==> start of port, or
     //   '/', '?', '#' ==> start of path
@@ -139,7 +166,7 @@ public final class UrlParser {
   private static Integer safeParse(String port) {
     try {
       return Integer.valueOf(port);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       return null;
     }
   }

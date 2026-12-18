@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.akkahttp.v10_0.server;
 import static io.opentelemetry.javaagent.instrumentation.akkahttp.v10_0.server.AkkaHttpServerSingletons.errorResponse;
 import static io.opentelemetry.javaagent.instrumentation.akkahttp.v10_0.server.AkkaHttpServerSingletons.instrumenter;
 
-import akka.http.javadsl.model.HttpHeader;
 import akka.http.scaladsl.model.HttpRequest;
 import akka.http.scaladsl.model.HttpResponse;
 import akka.stream.Attributes;
@@ -24,11 +23,10 @@ import akka.stream.stage.OutHandler;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource;
-import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
 import io.opentelemetry.javaagent.instrumentation.akkahttp.v10_0.server.route.AkkaRouteHolder;
+import java.net.InetSocketAddress;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.List;
 import javax.annotation.Nullable;
 
 public class AkkaFlowWrapper
@@ -44,6 +42,16 @@ public class AkkaFlowWrapper
   public static Flow<HttpRequest, HttpResponse, ?> wrap(
       Flow<HttpRequest, HttpResponse, ?> handler) {
     return handler.join(new AkkaFlowWrapper());
+  }
+
+  public static Flow<HttpRequest, HttpResponse, ?> wrap(
+      Flow<HttpRequest, HttpResponse, ?> handler, InetSocketAddress remoteAddress) {
+    return wrap(handler).addAttributes(withRemoteAddress(Attributes.none(), remoteAddress));
+  }
+
+  public static Attributes withRemoteAddress(
+      Attributes attributes, InetSocketAddress remoteAddress) {
+    return attributes.and(new AkkaHttpServerRemoteAddress(remoteAddress));
   }
 
   @Nullable
@@ -70,14 +78,18 @@ public class AkkaFlowWrapper
 
   @Override
   public GraphStageLogic createLogic(Attributes attributes) {
-    return new TracingLogic();
+    AkkaHttpServerRemoteAddress remoteAddress =
+        attributes.getAttribute(AkkaHttpServerRemoteAddress.class).orElse(null);
+    return new TracingLogic(remoteAddress == null ? null : remoteAddress.remoteAddress());
   }
 
   private class TracingLogic extends GraphStageLogic {
     private final Deque<TracingRequest> requests = new ArrayDeque<>();
+    @Nullable private final InetSocketAddress remoteAddress;
 
-    TracingLogic() {
+    TracingLogic(@Nullable InetSocketAddress remoteAddress) {
       super(shape);
+      this.remoteAddress = remoteAddress;
 
       // server pulls response, pass response from user code to server
       setHandler(
@@ -120,6 +132,9 @@ public class AkkaFlowWrapper
 
               TracingRequest tracingRequest = TracingRequest.EMPTY;
               Context parentContext = Context.current();
+              if (TracingLogic.this.remoteAddress != null) {
+                AkkaHttpServerRequestPeer.set(request, TracingLogic.this.remoteAddress);
+              }
               if (instrumenter().shouldStart(parentContext, request)) {
                 Context context = instrumenter().start(parentContext, request);
                 context = AkkaRouteHolder.init(context);
@@ -153,15 +168,8 @@ public class AkkaFlowWrapper
 
               TracingRequest tracingRequest = requests.poll();
               if (tracingRequest != null && tracingRequest != TracingRequest.EMPTY) {
-                // akka response is immutable so the customizer just captures the added headers
-                AkkaHttpResponseMutator responseMutator = new AkkaHttpResponseMutator();
-                HttpServerResponseCustomizerHolder.getCustomizer()
-                    .customize(tracingRequest.context, response, responseMutator);
-                // build a new response with the added headers
-                List<HttpHeader> headers = responseMutator.getHeaders();
-                if (!headers.isEmpty()) {
-                  response = (HttpResponse) response.addHeaders(headers);
-                }
+                response =
+                    AkkaHttpResponseMutator.customizeResponse(tracingRequest.context, response);
 
                 AkkaRouteHolder routeHolder = AkkaRouteHolder.get(tracingRequest.context);
                 if (routeHolder != null) {

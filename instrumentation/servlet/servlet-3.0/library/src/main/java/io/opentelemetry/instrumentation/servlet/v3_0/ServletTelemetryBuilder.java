@@ -11,6 +11,7 @@ import static io.opentelemetry.instrumentation.api.internal.InstrumenterUtil.con
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHttpServerInstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
@@ -47,10 +48,10 @@ public final class ServletTelemetryBuilder {
         (builder, emit) -> builder.builder.setEmitExperimentalHttpServerTelemetry(emit));
     Experimental.internalSetAddTraceIdRequestAttribute(
         (builder, value) -> builder.addTraceIdRequestAttribute = value);
-    Experimental.internalSetCapturedRequestParameters(
-        (builder, params) -> builder.servletBuilder.setCaptureRequestParameters(params));
-    Experimental.internalSetCaptureEnduserId(
-        (builder, value) -> builder.servletBuilder.setCaptureEnduserId(value));
+    Experimental.internalSetRequestParameters((builder, requestParameters) ->
+        builder.servletBuilder.setRequestParameters(requestParameters));
+    Experimental.internalSetCaptureUserName(
+        (builder, value) -> builder.servletBuilder.setCaptureUserName(value));
   }
 
   ServletTelemetryBuilder(OpenTelemetry openTelemetry) {
@@ -89,24 +90,38 @@ public final class ServletTelemetryBuilder {
   }
 
   /**
-   * Configures HTTP request headers to capture as span attributes.
+   * Configures which HTTP request headers are captured as span attributes.
    *
-   * @param requestHeaders HTTP header names to capture.
+   * <p>Header values are captured under the {@code http.request.header.<key>} attribute key. The
+   * {@code <key>} part in the attribute key is the lowercase header name.
+   *
+   * <p>Selector patterns are matched case-insensitively, since HTTP header names are
+   * case-insensitive. {@code ?} matches one character and {@code *} matches any number of
+   * characters, including none. Excluded patterns take precedence over included patterns. A
+   * selector with no included patterns captures every header that is not excluded, and an
+   * {@linkplain IncludeExclude#isEmpty() empty} selector captures no headers.
    */
   @CanIgnoreReturnValue
-  public ServletTelemetryBuilder setCapturedRequestHeaders(Collection<String> requestHeaders) {
-    builder.setCapturedRequestHeaders(requestHeaders);
+  public ServletTelemetryBuilder setRequestHeaders(IncludeExclude requestHeaders) {
+    builder.setRequestHeaders(requestHeaders);
     return this;
   }
 
   /**
-   * Configures HTTP response headers to capture as span attributes.
+   * Configures which HTTP response headers are captured as span attributes.
    *
-   * @param responseHeaders HTTP header names to capture.
+   * <p>Header values are captured under the {@code http.response.header.<key>} attribute key. The
+   * {@code <key>} part in the attribute key is the lowercase header name.
+   *
+   * <p>Selector patterns are matched case-insensitively, since HTTP header names are
+   * case-insensitive. {@code ?} matches one character and {@code *} matches any number of
+   * characters, including none. Excluded patterns take precedence over included patterns. A
+   * selector with no included patterns captures every header that is not excluded, and an
+   * {@linkplain IncludeExclude#isEmpty() empty} selector captures no headers.
    */
   @CanIgnoreReturnValue
-  public ServletTelemetryBuilder setCapturedResponseHeaders(Collection<String> responseHeaders) {
-    builder.setCapturedResponseHeaders(responseHeaders);
+  public ServletTelemetryBuilder setResponseHeaders(IncludeExclude responseHeaders) {
+    builder.setResponseHeaders(responseHeaders);
     return this;
   }
 
@@ -114,8 +129,9 @@ public final class ServletTelemetryBuilder {
    * Configures recognized HTTP request methods.
    *
    * <p>By default, recognizes methods from <a
-   * href="https://www.rfc-editor.org/rfc/rfc9110.html#name-methods">RFC9110</a> and PATCH from <a
-   * href="https://www.rfc-editor.org/rfc/rfc5789.html">RFC5789</a>.
+   * href="https://www.rfc-editor.org/rfc/rfc9110.html#name-methods">RFC9110</a>, PATCH from <a
+   * href="https://www.rfc-editor.org/rfc/rfc5789.html">RFC5789</a> and QUERY from <a
+   * href="https://www.rfc-editor.org/rfc/rfc10008.html">RFC10008</a>.
    *
    * <p><b>Note:</b> This <b>overrides</b> defaults completely; it does not supplement them.
    *

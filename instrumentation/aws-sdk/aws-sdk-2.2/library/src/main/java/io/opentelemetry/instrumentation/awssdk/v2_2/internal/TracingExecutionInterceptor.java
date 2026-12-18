@@ -6,7 +6,10 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.AwsSdkRequestType.DYNAMODB;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.AwsSdkRequestType.RDS_DATA;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.joining;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -19,13 +22,16 @@ import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.contrib.awsxray.propagator.AwsXrayPropagator;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterUtil;
+import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.api.internal.Timer;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.nio.charset.Charset;
-import java.time.Instant;
+import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.auth.signer.AwsSignerExecutionAttribute;
@@ -68,8 +74,14 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".SdkHttpRequest");
   static final ExecutionAttribute<SdkRequest> SDK_REQUEST_ATTRIBUTE =
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".SdkRequest");
+  private static final ExecutionAttribute<List<io.opentelemetry.context.Context>>
+      BATCH_MESSAGE_CONTEXTS_ATTRIBUTE =
+          new ExecutionAttribute<>(
+              TracingExecutionInterceptor.class.getName() + ".BatchMessageContexts");
   private static final ExecutionAttribute<RequestSpanFinisher> REQUEST_FINISHER_ATTRIBUTE =
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".RequestFinisher");
+  private static final ExecutionAttribute<Timer> REQUEST_TIMER_ATTRIBUTE =
+      new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".RequestTimer");
   static final ExecutionAttribute<TracingList> TRACING_MESSAGES_ATTRIBUTE =
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".TracingMessages");
   private static final RequestHeaderSetter requestHeaderSetter = new RequestHeaderSetter();
@@ -77,14 +89,19 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   private final Instrumenter<ExecutionAttributes, Response> requestInstrumenter;
   private final Instrumenter<SqsReceiveRequest, Response> consumerReceiveInstrumenter;
   private final Instrumenter<SqsProcessRequest, Response> consumerProcessInstrumenter;
+  private final Instrumenter<SqsCreateRequest, Void> producerCreateInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> producerInstrumenter;
+  private final Instrumenter<ExecutionAttributes, Response> settleInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter;
+  private final Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter;
   private final Logger eventLogger;
 
   static final AttributeKey<String> HTTP_ERROR_MSG =
       AttributeKey.stringKey("aws.http.error_message");
   static final String HTTP_FAILURE_EVENT = "HTTP request failure";
+  // only this many bytes of an error response body are recorded in the span event
+  static final int ERROR_SIZE_LIMIT = 32 * 1024;
 
   Instrumenter<SqsReceiveRequest, Response> getConsumerReceiveInstrumenter() {
     return consumerReceiveInstrumenter;
@@ -103,10 +120,24 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     return useXrayPropagator;
   }
 
+  static void setBatchMessageContexts(
+      ExecutionAttributes executionAttributes,
+      List<io.opentelemetry.context.Context> creationContexts) {
+    executionAttributes.putAttribute(BATCH_MESSAGE_CONTEXTS_ATTRIBUTE, creationContexts);
+  }
+
+  static List<io.opentelemetry.context.Context> getBatchMessageContexts(
+      ExecutionAttributes executionAttributes) {
+    List<io.opentelemetry.context.Context> creationContexts =
+        executionAttributes.getAttribute(BATCH_MESSAGE_CONTEXTS_ATTRIBUTE);
+    return creationContexts != null ? creationContexts : emptyList();
+  }
+
   @Nullable private final TextMapPropagator messagingPropagator;
   private final boolean useXrayPropagator;
   private final boolean recordIndividualHttpError;
   private final boolean genAiCaptureMessageContent;
+  private final boolean messageCreateSpansEnabled;
   private final FieldMapper fieldMapper;
 
   @SuppressWarnings("TooManyParameters") // internal method
@@ -114,26 +145,34 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Instrumenter<ExecutionAttributes, Response> requestInstrumenter,
       Instrumenter<SqsReceiveRequest, Response> consumerReceiveInstrumenter,
       Instrumenter<SqsProcessRequest, Response> consumerProcessInstrumenter,
+      Instrumenter<SqsCreateRequest, Void> producerCreateInstrumenter,
       Instrumenter<ExecutionAttributes, Response> producerInstrumenter,
+      Instrumenter<ExecutionAttributes, Response> settleInstrumenter,
       Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter,
+      Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter,
       Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter,
       Logger eventLogger,
       boolean captureExperimentalSpanAttributes,
       TextMapPropagator messagingPropagator,
       boolean useXrayPropagator,
       boolean recordIndividualHttpError,
-      boolean genAiCaptureMessageContent) {
+      boolean genAiCaptureMessageContent,
+      boolean messageCreateSpansEnabled) {
     this.requestInstrumenter = requestInstrumenter;
     this.consumerReceiveInstrumenter = consumerReceiveInstrumenter;
     this.consumerProcessInstrumenter = consumerProcessInstrumenter;
+    this.producerCreateInstrumenter = producerCreateInstrumenter;
     this.producerInstrumenter = producerInstrumenter;
+    this.settleInstrumenter = settleInstrumenter;
     this.dynamoDbInstrumenter = dynamoDbInstrumenter;
+    this.rdsDataInstrumenter = rdsDataInstrumenter;
     this.bedrockRuntimeInstrumenter = bedrockRuntimeInstrumenter;
     this.eventLogger = eventLogger;
     this.messagingPropagator = messagingPropagator;
     this.useXrayPropagator = useXrayPropagator;
     this.recordIndividualHttpError = recordIndividualHttpError;
     this.genAiCaptureMessageContent = genAiCaptureMessageContent;
+    this.messageCreateSpansEnabled = messageCreateSpansEnabled;
     this.fieldMapper = new FieldMapper(captureExperimentalSpanAttributes);
   }
 
@@ -160,11 +199,24 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return request;
     }
 
+    SdkRequest preparedRequest =
+        SqsAccess.prepareBatchRequest(
+            request,
+            executionAttributes,
+            parentOtelContext,
+            producerCreateInstrumenter,
+            useXrayPropagator,
+            messagingPropagator,
+            messageCreateSpansEnabled);
+    if (preparedRequest != null) {
+      request = preparedRequest;
+    }
+
     executionAttributes.putAttribute(SDK_REQUEST_ATTRIBUTE, request);
     AwsSdkRequest awsSdkRequest = AwsSdkRequest.ofSdkRequest(request);
     executionAttributes.putAttribute(AWS_SDK_REQUEST_ATTRIBUTE, awsSdkRequest);
     Instrumenter<ExecutionAttributes, Response> instrumenter =
-        getInstrumenter(request, awsSdkRequest);
+        getInstrumenter(parentOtelContext, request, awsSdkRequest);
 
     if (!instrumenter.shouldStart(parentOtelContext, executionAttributes)) {
       // NB: We also skip injection in case we don't start.
@@ -175,7 +227,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
     RequestSpanFinisher requestFinisher;
     io.opentelemetry.context.Context otelContext;
-    Instant requestStart = Instant.now();
+    Timer requestTimer = Timer.start();
     // Skip creating request span for SqsClient.receiveMessage if there is no parent span and also
     // suppress the span from the underlying http client. Request/http client span appears in a
     // separate trace from message producer/consumer spans if there is no parent span just having
@@ -196,8 +248,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
                   finisherExecutionAttributes,
                   response,
                   exception,
-                  requestStart,
-                  Instant.now());
+                  requestTimer.startTime(),
+                  requestTimer.now());
             }
           };
     } else {
@@ -208,6 +260,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     executionAttributes.putAttribute(PARENT_CONTEXT_ATTRIBUTE, parentOtelContext);
     executionAttributes.putAttribute(CONTEXT_ATTRIBUTE, otelContext);
     executionAttributes.putAttribute(REQUEST_FINISHER_ATTRIBUTE, requestFinisher);
+    executionAttributes.putAttribute(REQUEST_TIMER_ATTRIBUTE, requestTimer);
 
     Span span = Span.fromContext(otelContext);
 
@@ -346,9 +399,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Context.ModifyHttpResponse context, ExecutionAttributes executionAttributes) {
     Optional<InputStream> responseBody = context.responseBody();
     if (recordIndividualHttpError) {
-      String errorMsg = extractHttpErrorAsEvent(context, executionAttributes);
-      if (errorMsg != null) {
-        return Optional.of(new ByteArrayInputStream(errorMsg.getBytes(Charset.defaultCharset())));
+      InputStream errorBody = recordHttpErrorAsEvent(context, executionAttributes);
+      if (errorBody != null) {
+        return Optional.of(errorBody);
       }
     }
     return responseBody;
@@ -361,7 +414,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (executionAttributes.getAttribute(SDK_HTTP_REQUEST_ATTRIBUTE) != null) {
       // Other special handling could be shortcut-&&ed after this (false is returned if not
       // handled).
-      Timer timer = Timer.start();
+      Timer timer = executionAttributes.getAttribute(REQUEST_TIMER_ATTRIBUTE);
       SqsAccess.afterReceiveMessageExecution(context, executionAttributes, this, timer);
     }
 
@@ -406,7 +459,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     }
   }
 
-  private static String extractHttpErrorAsEvent(
+  // returns the response body reset to its start so that the SDK can still read it unchanged
+  @Nullable
+  private static InputStream recordHttpErrorAsEvent(
       Context.AfterTransmission context, ExecutionAttributes executionAttributes) {
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
@@ -418,16 +473,31 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
         // we want to record the error message from http response
         Optional<InputStream> responseBody = context.responseBody();
         if (responseBody.isPresent()) {
+          BufferedInputStream errorBody = new BufferedInputStream(responseBody.get());
+          errorBody.mark(ERROR_SIZE_LIMIT);
+          byte[] buffer = new byte[ERROR_SIZE_LIMIT];
+          int size = 0;
+          try {
+            // a single read may return only part of the available bytes
+            int read;
+            while (size < ERROR_SIZE_LIMIT
+                && (read = errorBody.read(buffer, size, ERROR_SIZE_LIMIT - size)) != -1) {
+              size += read;
+            }
+            errorBody.reset();
+          } catch (IOException e) {
+            throw new UncheckedIOException(e);
+          }
           String errorMsg =
               new BufferedReader(
-                      new InputStreamReader(responseBody.get(), Charset.defaultCharset()))
+                      new InputStreamReader(new ByteArrayInputStream(buffer, 0, size), UTF_8))
                   .lines()
                   .collect(joining("\n"));
           Attributes attributes =
               Attributes.of(
                   HTTP_RESPONSE_STATUS_CODE, Long.valueOf(errorCode), HTTP_ERROR_MSG, errorMsg);
           span.addEvent(HTTP_FAILURE_EVENT, attributes);
-          return errorMsg;
+          return errorBody;
         }
       }
     }
@@ -455,6 +525,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     executionAttributes.putAttribute(AWS_SDK_REQUEST_ATTRIBUTE, null);
     executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, null);
     executionAttributes.putAttribute(REQUEST_FINISHER_ATTRIBUTE, null);
+    executionAttributes.putAttribute(REQUEST_TIMER_ATTRIBUTE, null);
     executionAttributes.putAttribute(TRACING_MESSAGES_ATTRIBUTE, null);
   }
 
@@ -470,18 +541,40 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     return attributes.getAttribute(PARENT_CONTEXT_ATTRIBUTE);
   }
 
+  static boolean isDatabaseRequest(ExecutionAttributes attributes) {
+    AwsSdkRequest request = attributes.getAttribute(AWS_SDK_REQUEST_ATTRIBUTE);
+    return request != null && (request.type() == DYNAMODB || request.type() == RDS_DATA);
+  }
+
   private Instrumenter<ExecutionAttributes, Response> getInstrumenter(
-      SdkRequest request, AwsSdkRequest awsSdkRequest) {
+      io.opentelemetry.context.Context otelContext,
+      SdkRequest request,
+      AwsSdkRequest awsSdkRequest) {
     if (SqsAccess.isSqsProducerRequest(request)) {
       return producerInstrumenter;
     }
-    if (BedrockRuntimeAccess.isBedrockRuntimeRequest(request)) {
+    if (SqsAccess.isSqsDeleteRequest(request)) {
+      return settleInstrumenter;
+    }
+    // if there already is an active gen-ai span create a regular aws request span instead of
+    // bedrock gen-ai span
+    if (shouldUseBedrockRuntimeInstrumenter(otelContext, request)) {
       return bedrockRuntimeInstrumenter;
     }
     if (awsSdkRequest != null && awsSdkRequest.type() == DYNAMODB) {
       return dynamoDbInstrumenter;
     }
+    if (awsSdkRequest != null && awsSdkRequest.type() == RDS_DATA) {
+      return rdsDataInstrumenter;
+    }
     return requestInstrumenter;
+  }
+
+  // visible for testing
+  static boolean shouldUseBedrockRuntimeInstrumenter(
+      io.opentelemetry.context.Context otelContext, SdkRequest request) {
+    return BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
+        && SpanKey.GEN_AI_CLIENT.fromContextOrNull(otelContext) == null;
   }
 
   private interface RequestSpanFinisher {

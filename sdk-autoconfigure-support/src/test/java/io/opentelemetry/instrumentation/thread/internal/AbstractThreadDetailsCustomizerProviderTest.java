@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.thread.internal;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.DeclarativeConfiguration;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.DeclarativeConfigurationCustomizer;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.model.OpenTelemetryConfigurationModel;
@@ -42,7 +42,7 @@ class AbstractThreadDetailsCustomizerProviderTest {
       return false;
     }
     return model.getTracerProvider().getProcessors().stream()
-        .anyMatch(processor -> processor.getAdditionalProperties().containsKey("thread_details"));
+        .anyMatch(processor -> processor.getExtensionProperties().containsKey("thread_details"));
   }
 
   private static OpenTelemetryConfigurationModel applyCustomizer(

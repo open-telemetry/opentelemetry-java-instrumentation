@@ -7,38 +7,41 @@ package io.opentelemetry.javaagent.instrumentation.redisson;
 
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitOldDatabaseSemconv;
-import static io.opentelemetry.instrumentation.api.internal.SemconvStability.emitStableDatabaseSemconv;
-import static io.opentelemetry.instrumentation.testing.junit.db.SemconvStabilityUtil.maybeStable;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
+import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
-import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
-import static io.opentelemetry.semconv.NetworkAttributes.NetworkTypeValues.IPV4;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_OPERATION_NAME;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_STATEMENT;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_SYSTEM;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.REDIS;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import java.io.IOException;
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -56,8 +59,12 @@ import org.redisson.api.RBucket;
 import org.redisson.api.RFuture;
 import org.redisson.api.RScheduledExecutorService;
 import org.redisson.api.RScheduledFuture;
+import org.redisson.api.RScript;
 import org.redisson.api.RSet;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.RedisException;
+import org.redisson.client.codec.StringCodec;
+import org.redisson.client.protocol.Decoder;
 import org.redisson.config.Config;
 import org.redisson.config.SingleServerConfig;
 import org.testcontainers.containers.GenericContainer;
@@ -70,6 +77,7 @@ public abstract class AbstractRedissonAsyncClientTest {
   protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   private static final String TEST_RECONNECT = "testReconnect";
+  private static final String TEST_CANCELLED_ACQUISITION = "testCancelledAcquisition";
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
   private final GenericContainer<?> redisServer =
@@ -103,6 +111,12 @@ public abstract class AbstractRedissonAsyncClientTest {
       newAddress = "redis://" + address;
     }
     Config config = new Config();
+    try {
+      // script cache is enabled by default in 3.46.0
+      Config.class.getMethod("setUseScriptCache", boolean.class).invoke(config, false);
+    } catch (NoSuchMethodException ignored) {
+      // ignored
+    }
     SingleServerConfig singleServerConfig = config.useSingleServer();
     singleServerConfig.setAddress(newAddress);
     singleServerConfig.setTimeout(30_000);
@@ -111,12 +125,21 @@ public abstract class AbstractRedissonAsyncClientTest {
       // execution.
       singleServerConfig.setConnectionMinimumIdleSize(0);
     }
+    if (testInfo.getTags().contains(TEST_CANCELLED_ACQUISITION)) {
+      // Use a stable wire format so redis-cli can release the blocking command.
+      config.setCodec(StringCodec.INSTANCE);
+      singleServerConfig
+          .setConnectionMinimumIdleSize(1)
+          .setConnectionPoolSize(1)
+          .setTimeout(5000)
+          .setRetryAttempts(0);
+    }
     try {
       // disable connection ping if it exists
-      singleServerConfig
-          .getClass()
-          .getMethod("setPingConnectionInterval", int.class)
-          .invoke(singleServerConfig, 0);
+      Method method =
+          singleServerConfig.getClass().getMethod("setPingConnectionInterval", int.class);
+      method.setAccessible(true);
+      method.invoke(singleServerConfig, 0);
     } catch (NoSuchMethodException ignored) {
       // ignored
     }
@@ -140,19 +163,113 @@ public abstract class AbstractRedissonAsyncClientTest {
     testing.waitAndAssertSortedTraces(
         orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CLIENT),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "SET " + address : "SET")
-                        .hasKind(CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TYPE, emitOldDatabaseSemconv() ? IPV4 : null),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, port),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_SYSTEM), REDIS),
-                            equalTo(maybeStable(DB_STATEMENT), "SET foo ?"),
-                            equalTo(maybeStable(DB_OPERATION), "SET"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET " + address)
+                    .hasKind(CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, dbNamespace("0")),
+                        equalTo(DB_QUERY_TEXT, "SET foo ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"))));
+  }
+
+  @Test
+  void asyncCustomServerErrorIsRecordedInSpanAndMetrics() {
+    RFuture<?> future =
+        redisson
+            .getScript()
+            .evalAsync(
+                RScript.Mode.READ_WRITE,
+                "return redis.error_reply('CUSTOM diagnostic details')",
+                RScript.ReturnType.VALUE);
+    assertThatThrownBy(() -> future.toCompletableFuture().get(TIMEOUT.toMillis(), MILLISECONDS))
+        .hasCauseInstanceOf(RedisException.class);
+
+    AtomicReference<String> instrumentationName = new AtomicReference<>();
+    testing.waitAndAssertTraces(trace -> {
+      instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      trace.hasSpansSatisfyingExactly(span ->
+          span.hasKind(CLIENT)
+              .hasAttributesSatisfying(
+                  equalTo(ERROR_TYPE, "CUSTOM"), equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM")));
+    });
+
+    testing.waitAndAssertMetrics(
+        instrumentationName.get(),
+        metrics ->
+            metrics
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point.hasAttributesSatisfying(
+                        equalTo(ERROR_TYPE, "CUSTOM"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM"))));
+  }
+
+  @Test
+  void asyncWrongTypeErrorIsRecordedInSpanAndMetrics() throws IOException, InterruptedException {
+    assertThat(
+            redisServer
+                .execInContainer("redis-cli", "lpush", "async-wrong-type", "value")
+                .getExitCode())
+        .isZero();
+    assertThatThrownBy(() ->
+            redisson.<String>getBucket("async-wrong-type").getAsync().toCompletableFuture().join())
+        .hasRootCauseInstanceOf(RedisException.class);
+    assertErrorTypeOnSpanAndMetric("WRONGTYPE");
+
+    assertThat(
+            redisson
+                .getScript()
+                .evalAsync(RScript.Mode.READ_ONLY, "return 1", RScript.ReturnType.VALUE)
+                .toCompletableFuture()
+                .join())
+        .isEqualTo(1L);
+    assertErrorTypeOnSpanAndMetric(null);
+  }
+
+  @Test
+  void asyncFailedBatchErrorPrefixIsRecordedInSpanAndMetrics() {
+    RBatch batch = createBatch(redisson);
+    batch
+        .getScript()
+        .evalAsync(
+            RScript.Mode.READ_WRITE,
+            "return redis.error_reply('Batch.Code! diagnostic')",
+            RScript.ReturnType.VALUE);
+
+    assertThatThrownBy(() -> batch.executeAsync().toCompletableFuture().join())
+        .hasRootCauseInstanceOf(RedisException.class);
+
+    assertErrorTypeOnSpanAndMetric("Batch.Code!");
+  }
+
+  @Test
+  void asyncClientSideDecodeFailureKeepsExceptionClassFallback()
+      throws IOException, InterruptedException {
+    assertThat(
+            redisServer
+                .execInContainer("redis-cli", "set", "async-client-side-decode-error", "value")
+                .getExitCode())
+        .isZero();
+    RBucket<String> bucket =
+        redisson.getBucket(
+            "async-client-side-decode-error",
+            new StringCodec() {
+              @Override
+              public Decoder<Object> getValueDecoder() {
+                return (buffer, state) -> {
+                  throw new RedisException("ERR client-side decode failure");
+                };
+              }
+            });
+    assertThatThrownBy(() -> bucket.getAsync().toCompletableFuture().join())
+        .hasRootCauseInstanceOf(RedisException.class);
+
+    assertErrorTypeOnSpanAndMetric(RedisException.class.getName());
   }
 
   @Test
@@ -164,33 +281,106 @@ public abstract class AbstractRedissonAsyncClientTest {
             "parent",
             () -> {
               RFuture<Boolean> future = set.addAsync("s1");
-              return future.thenApply(
-                  res -> {
-                    assertThat(Span.current().getSpanContext().isValid()).isTrue();
-                    testing.runWithSpan("callback", () -> {});
-                    return res;
-                  });
+              return future.thenApply(res -> {
+                testing.runWithSpan("callback", () -> {});
+                return res;
+              });
             });
     assertThat(result.toCompletableFuture()).succeedsWithin(TIMEOUT);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "SADD " + address : "SADD")
-                        .hasKind(CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TYPE, emitOldDatabaseSemconv() ? IPV4 : null),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, port),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_SYSTEM), REDIS),
-                            equalTo(maybeStable(DB_STATEMENT), "SADD set1 ?"),
-                            equalTo(maybeStable(DB_OPERATION), "SADD"))
-                        .hasParent(trace.getSpan(0)),
-                span -> span.hasName("callback").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("SADD " + address)
+                    .hasKind(CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, dbNamespace("0")),
+                        equalTo(DB_QUERY_TEXT, "SADD set1 ?"),
+                        equalTo(DB_OPERATION_NAME, "SADD"))
+                    .hasParent(trace.getSpan(0)),
+            span -> span.hasName("callback").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
+  }
+
+  private static void assertErrorTypeOnSpanAndMetric(String expectedErrorType) {
+    AtomicReference<String> instrumentationName = new AtomicReference<>();
+    testing.waitAndAssertTraces(trace -> {
+      instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
+      trace.hasSpansSatisfyingExactly(span ->
+          span.hasKind(CLIENT)
+              .hasAttributesSatisfying(attributes -> {
+                if (expectedErrorType == null) {
+                  assertThat(attributes.asMap()).doesNotContainKey(ERROR_TYPE);
+                } else {
+                  assertThat(attributes.asMap()).containsEntry(ERROR_TYPE, expectedErrorType);
+                }
+              }));
+    });
+    testing.waitAndAssertMetrics(
+        instrumentationName.get(),
+        metrics ->
+            metrics
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfying(attributes -> {
+                          if (expectedErrorType == null) {
+                            assertThat(attributes.asMap()).doesNotContainKey(ERROR_TYPE);
+                          } else {
+                            assertThat(attributes.asMap())
+                                .containsEntry(ERROR_TYPE, expectedErrorType);
+                          }
+                        })));
+    testing.clearData();
+  }
+
+  // regression test for
+  // https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/19332
+  @Test
+  @Tag(TEST_CANCELLED_ACQUISITION)
+  void cancelledConnectionAcquisitionReleasesPoolPermit() throws IOException, InterruptedException {
+    CompletableFuture<Object> blocker =
+        testing.runWithSpan(
+            "blocking-command",
+            () ->
+                redisson
+                    .<Object>getBlockingQueue("permit-leak-blocker")
+                    .pollAsync(10, SECONDS)
+                    .toCompletableFuture());
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(() ->
+            assertThat(redisServer.execInContainer("redis-cli", "client", "list").getStdout())
+                .contains("cmd=blpop"));
+
+    CompletableFuture<Object> cancelled =
+        testing.runWithSpan(
+            "cancelled-command",
+            () ->
+                redisson
+                    .<Object>getBucket("cancelled-while-waiting-for-connection")
+                    .getAsync()
+                    .toCompletableFuture());
+    assertThat(cancelled).isNotDone();
+    assertThat(cancelled.cancel(false)).isTrue();
+
+    assertThat(
+            redisServer
+                .execInContainer("redis-cli", "rpush", "permit-leak-blocker", "release")
+                .getExitCode())
+        .isZero();
+    assertThat(blocker).succeedsWithin(Duration.ofSeconds(5)).isEqualTo("release");
+
+    CompletableFuture<Object> probe =
+        redisson.<Object>getBucket("probe-after-cancellation").getAsync().toCompletableFuture();
+
+    assertThat(probe).succeedsWithin(Duration.ofSeconds(5));
   }
 
   // regression test for
@@ -239,71 +429,75 @@ public abstract class AbstractRedissonAsyncClientTest {
               batch.getBucket("batch2").setAsync("v2");
               RFuture<?> batchResultFuture = batch.executeAsync();
 
-              return batchResultFuture.whenComplete(
-                  (res, throwable) -> {
-                    assertThat(Span.current().getSpanContext().isValid()).isTrue();
-                    testing.runWithSpan("callback", () -> {});
-                  });
+              return batchResultFuture.whenComplete((res, throwable) -> {
+                testing.runWithSpan("callback", () -> {});
+              });
             });
     assertThat(result.toCompletableFuture()).succeedsWithin(TIMEOUT);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "MULTI SET " + address : "DB Query")
-                        .hasKind(CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TYPE, emitOldDatabaseSemconv() ? IPV4 : null),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, port),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_SYSTEM), REDIS),
-                            equalTo(
-                                DB_OPERATION_NAME,
-                                emitStableDatabaseSemconv() ? "MULTI SET" : null),
-                            // db.operation.batch.size is not emitted because MULTI transaction
-                            // telemetry is split across wrapper and command spans, so this span
-                            // does not represent the full logical batch.
-                            equalTo(
-                                maybeStable(DB_STATEMENT),
-                                emitStableDatabaseSemconv()
-                                    ? "MULTI; SET batch1 ?"
-                                    : "MULTI;SET batch1 ?"))
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "SET " + address : "SET")
-                        .hasKind(CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TYPE, emitOldDatabaseSemconv() ? IPV4 : null),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, port),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_SYSTEM), REDIS),
-                            equalTo(maybeStable(DB_STATEMENT), "SET batch2 ?"),
-                            equalTo(maybeStable(DB_OPERATION), "SET"))
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName(emitStableDatabaseSemconv() ? "EXEC " + address : "EXEC")
-                        .hasKind(CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(NETWORK_TYPE, emitOldDatabaseSemconv() ? IPV4 : null),
-                            equalTo(NETWORK_PEER_ADDRESS, ip),
-                            equalTo(NETWORK_PEER_PORT, port),
-                            equalTo(SERVER_ADDRESS, host),
-                            equalTo(SERVER_PORT, port),
-                            equalTo(maybeStable(DB_SYSTEM), REDIS),
-                            equalTo(maybeStable(DB_STATEMENT), "EXEC"),
-                            equalTo(maybeStable(DB_OPERATION), "EXEC"))
-                        .hasParent(trace.getSpan(0)),
-                span -> span.hasName("callback").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("MULTI SET " + address)
+                    .hasKind(CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, dbNamespace("0")),
+                        equalTo(DB_OPERATION_NAME, "MULTI SET"),
+                        // db.operation.batch.size is not emitted because MULTI transaction
+                        // telemetry is split across wrapper and command spans, so this span
+                        // does not represent the full logical batch.
+                        equalTo(DB_QUERY_TEXT, "MULTI; SET batch1 ?"))
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("SET " + address)
+                    .hasKind(CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, dbNamespace("0")),
+                        equalTo(DB_QUERY_TEXT, "SET batch2 ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"))
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("EXEC " + address)
+                    .hasKind(CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PEER_ADDRESS, ip),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(SERVER_ADDRESS, host),
+                        equalTo(SERVER_PORT, port),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, dbNamespace("0")),
+                        equalTo(DB_QUERY_TEXT, "EXEC"),
+                        equalTo(DB_OPERATION_NAME, "EXEC"))
+                    .hasParent(trace.getSpan(0)),
+            span -> span.hasName("callback").hasKind(INTERNAL).hasParent(trace.getSpan(0))));
   }
 
   protected boolean useRedisProtocol() {
     return testLatestDeps();
+  }
+
+  /** Whether the instrumented redisson version can report the Redis database index. */
+  protected boolean hasDatabaseIndex() {
+    return false;
+  }
+
+  private String dbNamespace(String databaseIndex) {
+    return hasDatabaseIndex() ? databaseIndex : null;
+  }
+
+  protected RBatch createBatch(RedissonClient redisson) {
+    return redisson.createBatch(BatchOptions.defaults());
   }
 
   private static class MyCallable implements Serializable, Callable<Object> {

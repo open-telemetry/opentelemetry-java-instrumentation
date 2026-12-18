@@ -5,20 +5,16 @@
 
 package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
 
-import static java.util.Collections.emptyList;
-
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 
 /** A builder of {@link RocketMqTelemetry}. */
 public final class RocketMqTelemetryBuilder {
 
   private final OpenTelemetry openTelemetry;
 
-  private List<String> capturedHeaders = emptyList();
+  private IncludeExclude headers = IncludeExclude.builder().build();
   private boolean captureExperimentalSpanAttributes;
 
   RocketMqTelemetryBuilder(OpenTelemetry openTelemetry) {
@@ -38,13 +34,20 @@ public final class RocketMqTelemetryBuilder {
   }
 
   /**
-   * Configures the messaging headers that will be captured as span attributes.
+   * Configures which message headers are captured as span attributes.
    *
-   * @param capturedHeaders A list of messaging header names.
+   * <p>Header values are captured under the {@code messaging.header.<name>} attribute key. The
+   * {@code <name>} part in the attribute key is the header name with its original spelling,
+   * including dashes.
+   *
+   * <p>Matching is case-sensitive. {@code ?} matches one character and {@code *} matches any number
+   * of characters, including none. Excluded patterns take precedence over included patterns. A
+   * selector with no included patterns captures every header that is not excluded, and an
+   * {@linkplain IncludeExclude#isEmpty() empty} selector captures no headers.
    */
   @CanIgnoreReturnValue
-  public RocketMqTelemetryBuilder setCapturedHeaders(Collection<String> capturedHeaders) {
-    this.capturedHeaders = new ArrayList<>(capturedHeaders);
+  public RocketMqTelemetryBuilder setHeaders(IncludeExclude headers) {
+    this.headers = headers;
     return this;
   }
 
@@ -53,6 +56,6 @@ public final class RocketMqTelemetryBuilder {
    * RocketMqTelemetryBuilder}.
    */
   public RocketMqTelemetry build() {
-    return new RocketMqTelemetry(openTelemetry, capturedHeaders, captureExperimentalSpanAttributes);
+    return new RocketMqTelemetry(openTelemetry, headers, captureExperimentalSpanAttributes);
   }
 }

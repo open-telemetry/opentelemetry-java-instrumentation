@@ -11,8 +11,6 @@ import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
-import akka.actor.ActorSystem;
-import akka.http.scaladsl.HttpExt;
 import akka.http.scaladsl.model.HttpRequest;
 import akka.http.scaladsl.model.HttpResponse;
 import io.opentelemetry.context.Context;
@@ -25,6 +23,7 @@ import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
+import scala.concurrent.ExecutionContext;
 import scala.concurrent.Future;
 
 class HttpExtClientInstrumentation implements TypeInstrumentation {
@@ -48,10 +47,12 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
     public static class AdviceScope {
       private final Context context;
       private final Scope scope;
+      private final HttpRequest request;
 
-      private AdviceScope(Context context, Scope scope) {
+      private AdviceScope(Context context, Scope scope, HttpRequest request) {
         this.context = context;
         this.scope = scope;
+        this.request = request;
       }
 
       @Nullable
@@ -61,32 +62,24 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
           return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        // Making context current is required for header context propagation to work as expected
-        // because it implicitly relies on the current context when injecting headers.
+        // Request is immutable, so we have to assign a new value once we update headers.
+        HttpRequest modifiedRequest = setter().inject(context, request);
         Scope scope = context.makeCurrent();
-        return new AdviceScope(context, scope);
-      }
-
-      public HttpRequest injectHeaders(HttpRequest request) {
-        // Request is immutable, so we have to assign a new value once we update headers
-        return setter().inject(request);
+        return new AdviceScope(context, scope, modifiedRequest);
       }
 
       public Future<HttpResponse> end(
-          @Nullable ActorSystem actorSystem,
           HttpRequest request,
           @Nullable Future<HttpResponse> responseFuture,
           @Nullable Throwable throwable) {
 
         scope.close();
-        if (actorSystem != null) {
-          if (throwable == null) {
-            responseFuture.onComplete(
-                new OnCompleteHandler(context, request), actorSystem.dispatcher());
-            return FutureWrapper.wrap(responseFuture, actorSystem.dispatcher(), Context.current());
-          } else {
-            instrumenter().end(context, request, null, throwable);
-          }
+        if (throwable != null) {
+          instrumenter().end(context, request, null, throwable);
+        } else if (responseFuture != null) {
+          ExecutionContext executionContext = DirectExecutionContext.INSTANCE;
+          responseFuture.onComplete(new OnCompleteHandler(context, request), executionContext);
+          return FutureWrapper.wrap(responseFuture, executionContext, Context.current());
         }
         return responseFuture;
       }
@@ -103,15 +96,12 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       with way of continuing to reusing it.
        */
       AdviceScope adviceScope = AdviceScope.start(request);
-      return new Object[] {
-        adviceScope, adviceScope == null ? request : adviceScope.injectHeaders(request)
-      };
+      return new Object[] {adviceScope, adviceScope == null ? request : adviceScope.request};
     }
 
     @AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Future<HttpResponse> methodExit(
-        @Advice.This HttpExt thiz,
         @Advice.Return @Nullable Future<HttpResponse> responseFuture,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter Object[] enterResult) {
@@ -120,8 +110,7 @@ class HttpExtClientInstrumentation implements TypeInstrumentation {
       if (adviceScope == null) {
         return responseFuture;
       }
-      ActorSystem actorSystem = AkkaHttpClientUtil.getActorSystem(thiz);
-      return adviceScope.end(actorSystem, (HttpRequest) enterResult[1], responseFuture, throwable);
+      return adviceScope.end((HttpRequest) enterResult[1], responseFuture, throwable);
     }
   }
 }

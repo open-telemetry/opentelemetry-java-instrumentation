@@ -1,5 +1,6 @@
 plugins {
   id("otel.javaagent-instrumentation")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {
@@ -21,22 +22,4 @@ dependencies {
   library("com.github.oshi:oshi-core:5.0.0")
 
   testImplementation(project(":instrumentation:oshi-5.0:testing"))
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("collectMetadata", otelProps.collectMetadata)
-  }
-
-  val testExperimental = register<Test>("testExperimental") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    jvmArgs("-Dotel.instrumentation.oshi.experimental-metrics.enabled=true")
-    systemProperty("testExperimental", "true")
-    systemProperty("metadataConfig", "otel.instrumentation.oshi.experimental-metrics.enabled=true")
-  }
-
-  check {
-    dependsOn(testExperimental)
-  }
 }

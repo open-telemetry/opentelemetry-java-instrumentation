@@ -5,11 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.external.annotations;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.instrumentation.testing.junit.code.SemconvCodeStabilityUtil;
 import io.opentracing.contrib.dropwizard.Trace;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -25,38 +26,29 @@ class TracedMethodsExclusionTest {
     // Baseline and assumption validation
     assertThat(new TestClass().annotated()).isEqualTo("Hello!");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("TestClass.annotated")
-                        .hasAttributesSatisfyingExactly(
-                            SemconvCodeStabilityUtil.codeFunctionAssertions(
-                                TestClass.class, "annotated"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("TestClass.annotated")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, TestClass.class.getName() + ".annotated"))));
   }
 
   @Test
-  void testNotExplicitlyConfiguredMethodShouldNotBeTraced() throws InterruptedException {
+  void testNotExplicitlyConfiguredMethodShouldNotBeTraced() {
     assertThat(new TestClass().notMentioned()).isEqualTo("Hello!");
 
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void testMethodWhichBothAnnotatedAndExcludedForTracingShouldNotBeTraced()
-      throws InterruptedException {
-
+  void testMethodWhichBothAnnotatedAndExcludedForTracingShouldNotBeTraced() {
     assertThat(new TestClass().excluded()).isEqualTo("Hello!");
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 
   @Test
-  void testMethodExclusionShouldOverrideTracingAnnotations() throws InterruptedException {
-
+  void testMethodExclusionShouldOverrideTracingAnnotations() {
     assertThat(new TestClass().annotatedButExcluded()).isEqualTo("Hello!");
-    Thread.sleep(500); // sleep a bit just to make sure no span is captured
     assertThat(testing.spans()).isEmpty();
   }
 

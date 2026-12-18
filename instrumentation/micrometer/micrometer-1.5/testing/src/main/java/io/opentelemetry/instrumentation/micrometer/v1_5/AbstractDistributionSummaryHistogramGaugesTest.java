@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.micrometer.v1_5.AbstractCounterTest.INSTRUMENTATION_NAME;
-import static io.opentelemetry.instrumentation.micrometer.v1_5.MaxGaugeAssertions.assertMaxGauge;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 
 import io.micrometer.core.instrument.DistributionSummary;
@@ -52,63 +51,42 @@ public abstract class AbstractDistributionSummaryHistogramGaugesTest {
                     .hasName("testSummary")
                     .hasDescription("This is a test distribution summary")
                     .hasUnit("things")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                points ->
-                                    points
-                                        .hasSum(555.5)
-                                        .hasCount(4)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
-    assertMaxGauge(
-        testing(),
-        "testSummary.max",
-        metric ->
-            metric
-                .hasName("testSummary.max")
-                .hasDescription("This is a test distribution summary")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(500)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(points ->
+                        points
+                            .hasSum(555.5)
+                            .hasCount(4)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("testSummary.histogram")
-                    .hasDoubleGaugeSatisfying(
-                        gauge ->
-                            gauge.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasValue(1)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("le"), "1"),
-                                            equalTo(stringKey("tag"), "value")),
-                                point ->
-                                    point
-                                        .hasValue(2)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("le"), "10"),
-                                            equalTo(stringKey("tag"), "value")),
-                                point ->
-                                    point
-                                        .hasValue(3)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("le"), "100"),
-                                            equalTo(stringKey("tag"), "value")),
-                                point ->
-                                    point
-                                        .hasValue(4)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("le"), "1000"),
-                                            equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleGaugePointsSatisfying(
+                        point ->
+                            point
+                                .hasValue(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(stringKey("le"), "1"),
+                                    equalTo(stringKey("tag"), "value")),
+                        point ->
+                            point
+                                .hasValue(2)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(stringKey("le"), "10"),
+                                    equalTo(stringKey("tag"), "value")),
+                        point ->
+                            point
+                                .hasValue(3)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(stringKey("le"), "100"),
+                                    equalTo(stringKey("tag"), "value")),
+                        point ->
+                            point
+                                .hasValue(4)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(stringKey("le"), "1000"),
+                                    equalTo(stringKey("tag"), "value"))));
   }
 
   @Test
@@ -135,50 +113,29 @@ public abstract class AbstractDistributionSummaryHistogramGaugesTest {
                     .hasName("testSummary")
                     .hasDescription("This is a test distribution summary")
                     .hasUnit("things")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasSum(150)
-                                        .hasCount(2)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(stringKey("tag"), "value")))));
-    assertMaxGauge(
-        testing(),
-        "testSummary.max",
-        metric ->
-            metric
-                .hasName("testSummary.max")
-                .hasDescription("This is a test distribution summary")
-                .hasDoubleGaugeSatisfying(
-                    gauge ->
-                        gauge.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasValue(100)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSum(150)
+                            .hasCount(2)
+                            .hasAttributesSatisfyingExactly(equalTo(stringKey("tag"), "value"))));
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
             metric ->
                 metric
                     .hasName("testSummary.percentile")
-                    .hasDoubleGaugeSatisfying(
-                        gauge ->
-                            gauge.hasPointsSatisfying(
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("phi"), "0.5"),
-                                        equalTo(stringKey("tag"), "value")),
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("phi"), "0.95"),
-                                        equalTo(stringKey("tag"), "value")),
-                                point ->
-                                    point.hasAttributesSatisfyingExactly(
-                                        equalTo(stringKey("phi"), "0.99"),
-                                        equalTo(stringKey("tag"), "value")))));
+                    .hasDoubleGaugePointsSatisfying(
+                        point ->
+                            point.hasAttributesSatisfyingExactly(
+                                equalTo(stringKey("phi"), "0.5"),
+                                equalTo(stringKey("tag"), "value")),
+                        point ->
+                            point.hasAttributesSatisfyingExactly(
+                                equalTo(stringKey("phi"), "0.95"),
+                                equalTo(stringKey("tag"), "value")),
+                        point ->
+                            point.hasAttributesSatisfyingExactly(
+                                equalTo(stringKey("phi"), "0.99"),
+                                equalTo(stringKey("tag"), "value"))));
   }
 }

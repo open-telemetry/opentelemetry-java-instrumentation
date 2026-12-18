@@ -20,7 +20,6 @@
 
 package io.opentelemetry.instrumentation.reactor.v3_1;
 
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Scope;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
@@ -29,10 +28,8 @@ import org.reactivestreams.Subscription;
 import reactor.core.CoreSubscriber;
 import reactor.util.context.Context;
 
-/**
- * Based on OpenTracing code.
- * https://github.com/opentracing-contrib/java-reactor/blob/master/src/main/java/io/opentracing/contrib/reactor/TracedSubscriber.java
- */
+// Based on OpenTracing's TracedSubscriber, adapted for OpenTelemetry context. Comparison source:
+// https://github.com/opentracing-contrib/java-reactor/blob/79752079162f1569779ba8d8fe33a16e4d91e984/src/main/java/io/opentracing/contrib/reactor/TracedSubscriber.java
 public class TracingSubscriber<T> implements CoreSubscriber<T> {
   @Nullable private static final Class<?> fluxRetrySubscriberClass = getFluxRetrySubscriberClass();
 
@@ -56,7 +53,7 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
     this.context = ctx;
     this.traceContext = ContextPropagationOperator.getOpenTelemetryContext(ctx, contextToPropagate);
     this.hasContextToPropagate =
-        traceContext != null && Span.fromContext(traceContext).getSpanContext().isValid();
+        traceContext != null && traceContext != io.opentelemetry.context.Context.root();
   }
 
   @Override
