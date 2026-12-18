@@ -25,12 +25,6 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("testLoggingKeys") {
-    dependencies {
-      implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
-    }
-  }
-
   executions("test") {
     configureEach {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
@@ -39,6 +33,7 @@ testing.suites {
     configureDefault {
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
+        excludeTestsMatching("AutoLog4jLoggingKeysTest")
       }
       // Threadlocals are always false if is.webapp is true, so we make sure to override it because as of
       // now testing-common includes jetty / servlet.
@@ -50,6 +45,7 @@ testing.suites {
     register("DisableThreadLocals") {
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
+        excludeTestsMatching("AutoLog4jLoggingKeysTest")
       }
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
@@ -81,10 +77,11 @@ testing.suites {
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
       jvmArgs("-Dlog4j2.garbagefreeThreadContextMap=true")
     }
-  }
 
-  executions("testLoggingKeys") {
-    configureEach {
+    register("LoggingKeys") {
+      filter {
+        includeTestsMatching("AutoLog4jLoggingKeysTest")
+      }
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=trace_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=span_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=trace_flags_test")
@@ -96,9 +93,5 @@ testing.suites {
 tasks {
   withType<Test>().configureEach {
     jvmArgs("-Dlog4j2.is.webapp=false")
-  }
-
-  named("check") {
-    dependsOn(testing.suites)
   }
 }
