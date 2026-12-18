@@ -71,6 +71,6 @@ class SpringRmiServerRequestTest {
 
   private static SpringRmiServerRequest createRequest(
       Class<?> serviceInterface, String methodName, Class<?>... parameterTypes) {
-    return new SpringRmiServerRequest(serviceInterface, methodName, parameterTypes);
+    return new SpringRmiServerRequest(serviceInterface, methodName, parameterTypes, null);
   }
 }

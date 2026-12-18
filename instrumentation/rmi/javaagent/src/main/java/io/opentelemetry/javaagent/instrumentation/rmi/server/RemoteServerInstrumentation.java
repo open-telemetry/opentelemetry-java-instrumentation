@@ -60,8 +60,9 @@ class RemoteServerInstrumentation implements TypeInstrumentation {
         if (dispatch == null) {
           return null;
         }
-        Context parentContext = dispatch.parentContext();
-        RmiServerRequest request = new RmiServerRequest(server.getClass(), method);
+        Context parentContext = Context.current();
+        RmiServerRequest request =
+            new RmiServerRequest(server.getClass(), method, dispatch.payload());
         if (!instrumenter().shouldStart(parentContext, request)) {
           return null;
         }

@@ -40,6 +40,7 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.rmi.NotBoundException;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
@@ -54,6 +55,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import rmi.app.ChildValue;
@@ -243,16 +245,10 @@ class RmiTest {
 
   @Test
   void unpropagatedCallUsesAmbientServerContext() throws Exception {
-    AmbientGreeter service = new AmbientService();
-    UnicastRemoteObject.exportObject(service, 0);
-    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
-    serverRegistry.rebind("ambient", service);
-    autoCleanup.deferCleanup(() -> serverRegistry.unbind("ambient"));
-
-    AmbientGreeter client = (AmbientGreeter) clientRegistry.lookup("ambient");
+    AmbientGreeter client = bindAmbientGreeter();
     suppressInstrumentation(() ->
         assertThatCode(
-                () -> assertThat(client.call(new AmbientCall()).serverValue).isEqualTo("local"))
+                () -> assertThat(client.call(new AmbientCall(false)).serverValue).isEqualTo("local"))
             .doesNotThrowAnyException());
     await()
         .untilAsserted(() ->
@@ -262,6 +258,37 @@ class RmiTest {
                         .hasKind(SpanKind.SERVER)
                         .hasTraceId(AmbientCall.PARENT.getTraceId())
                         .hasParentSpanId(AmbientCall.PARENT.getSpanId())));
+  }
+
+  @ParameterizedTest
+  @EnumSource(ParentSelection.class)
+  void serverParentSelectionUsesInvocationContext(ParentSelection selection) throws Exception {
+    AmbientGreeter client = bindAmbientGreeter();
+    AmbientCall call = new AmbientCall(selection == ParentSelection.SUPPRESSED_SERVER);
+    assertThat(client.call(call).serverValue).isEqualTo("local");
+    testing.waitAndAssertTraces(trace -> {
+      if (selection == ParentSelection.SUPPRESSED_SERVER) {
+        trace.hasSpansSatisfyingExactly(span -> span.hasKind(SpanKind.CLIENT).hasNoParent());
+      } else {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasKind(SpanKind.CLIENT).hasNoParent(),
+            span -> span.hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0)));
+      }
+    });
+  }
+
+  enum ParentSelection {
+    PROPAGATED,
+    SUPPRESSED_SERVER
+  }
+
+  private static AmbientGreeter bindAmbientGreeter() throws RemoteException, NotBoundException {
+    AmbientGreeter service = new AmbientService();
+    UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    serverRegistry.rebind("ambient", service);
+    autoCleanup.deferCleanup(() -> serverRegistry.unbind("ambient"));
+    return (AmbientGreeter) clientRegistry.lookup("ambient");
   }
 
   public interface AmbientGreeter extends Remote {
@@ -286,15 +313,25 @@ class RmiTest {
             TraceFlags.getSampled(),
             TraceState.getDefault());
 
+    private final boolean suppressServer;
     private boolean reply;
     private String serverValue;
     private transient Scope ambientScope;
 
+    private AmbientCall(boolean suppressServer) {
+      this.suppressServer = suppressServer;
+    }
+
     private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
       input.defaultReadObject();
-      if (!reply) {
-        ambientScope = Context.current().with(Span.wrap(PARENT)).with(KEY, "local").makeCurrent();
+      if (reply) {
+        return;
       }
+      Context[] base = {Context.current()};
+      if (suppressServer) {
+        suppressInstrumentation(() -> base[0] = Context.current());
+      }
+      ambientScope = base[0].with(Span.wrap(PARENT)).with(KEY, "local").makeCurrent();
     }
 
     private void writeObject(ObjectOutputStream output) throws IOException {
