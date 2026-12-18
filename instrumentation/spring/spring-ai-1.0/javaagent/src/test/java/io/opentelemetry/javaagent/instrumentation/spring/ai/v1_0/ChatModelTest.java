@@ -390,10 +390,7 @@ class ChatModelTest {
     assertThat(cancellationContexts)
         .singleElement()
         .satisfies(current -> assertCurrentSpanContext(current, spanContext));
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    assertTraceWithoutResponseMetadata(true, singletonList("stop"));
   }
 
   @Test
@@ -470,6 +467,21 @@ class ChatModelTest {
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
     assertTraces("test", true);
     assertMessageEvents(spanContext);
+  }
+
+  @Test
+  void streamCompletionOmitsMissingFinishReasonsWithUsageOnlyFinalChunk() {
+    ChatResponse textChunk =
+        response(
+            singletonList(generation(RESPONSE, null)),
+            ChatResponseMetadata.builder().id("response-id").model(MODEL).build());
+    ChatResponse usageChunk =
+        response(emptyList(), ChatResponseMetadata.builder().usage(new DefaultUsage(3, 2)).build());
+    chatModel.setStreamPublisher(Flux.just(textChunk, usageChunk));
+
+    testing.runWithSpan("parent", () -> chatModel.stream(prompt()).blockLast());
+
+    assertTraces("test", true, null);
   }
 
   @Test
@@ -555,6 +567,16 @@ class ChatModelTest {
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                         equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
     assertMetricsWithoutTokenUsage();
+  }
+
+  @Test
+  void callOmitsFinishReasonsWhenAllAreMissing() {
+    chatModel.setCallResponse(
+        new ChatResponse(asList(generation("one", null), generation("two", ""))));
+
+    testing.runWithSpan("parent", () -> chatModel.call(prompt()));
+
+    assertTraceWithoutResponseMetadata(false, null);
   }
 
   @Test
@@ -806,6 +828,10 @@ class ChatModelTest {
   }
 
   private static void assertTraces(String provider, boolean streaming) {
+    assertTraces(provider, streaming, singletonList("stop"));
+  }
+
+  private static void assertTraces(String provider, boolean streaming, List<String> finishReasons) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
@@ -813,6 +839,7 @@ class ChatModelTest {
                 span.hasName("chat " + MODEL)
                     .hasKind(CLIENT)
                     .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset())
                     .hasAttributesSatisfyingExactly(
                         equalTo(GEN_AI_PROVIDER_NAME, provider),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
@@ -825,7 +852,7 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
                         equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons),
                         equalTo(GEN_AI_RESPONSE_ID, "response-id"),
                         equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
                         equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3L),

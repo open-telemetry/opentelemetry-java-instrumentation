@@ -7,9 +7,9 @@ package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues.CHAT;
 import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesGetter;
+import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
@@ -102,15 +102,20 @@ class SpringAiAttributesGetter implements GenAiAttributesGetter<SpringAiRequest,
     if (response == null) {
       return emptyList();
     }
-    return response.response().getResults().stream()
-        .map(Generation::getMetadata)
-        .map(SpringAiAttributesGetter::finishReason)
-        .collect(toList());
-  }
-
-  private static String finishReason(@Nullable ChatGenerationMetadata metadata) {
-    String reason = metadata == null ? null : metadata.getFinishReason();
-    return reason == null || reason.isEmpty() ? "error" : reason;
+    List<Generation> generations = response.response().getResults();
+    List<String> reasons = new ArrayList<>(generations.size());
+    boolean hasFinishReason = false;
+    for (Generation generation : generations) {
+      ChatGenerationMetadata metadata = generation.getMetadata();
+      String reason = metadata == null ? null : metadata.getFinishReason();
+      if (reason == null || reason.isEmpty()) {
+        reasons.add("error");
+      } else {
+        reasons.add(reason);
+        hasFinishReason = true;
+      }
+    }
+    return hasFinishReason || response.streamInterrupted() ? reasons : emptyList();
   }
 
   @Override

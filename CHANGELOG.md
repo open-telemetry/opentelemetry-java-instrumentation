@@ -561,9 +561,6 @@
   the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
   should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
-- Spring AI chat spans report one `gen_ai.response.finish_reasons` entry per observed generation.
-  A missing reason appears as `"error"` rather than being skipped. Use span status, not this
-  placeholder, to determine whether the chat operation failed.
 - RPC attribute getters return the final `error.type`; returning `null` omits it even when an
   exception exists.
 - Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
