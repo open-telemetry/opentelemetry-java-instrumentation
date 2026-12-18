@@ -63,7 +63,7 @@ testing.suites {
     }
     register("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
-      filter.includeTestsMatching("ChatModelTest.callErrorEmitsConfiguredExceptionSignal")
+      filter.includeTestsMatching("ChatModelTest.errorEmitsConfiguredExceptionSignal")
     }
   }
 }

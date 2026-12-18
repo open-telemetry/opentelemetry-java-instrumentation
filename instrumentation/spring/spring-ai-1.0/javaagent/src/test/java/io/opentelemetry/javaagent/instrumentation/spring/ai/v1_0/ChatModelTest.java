@@ -670,16 +670,22 @@ class ChatModelTest {
     assertErrorTrace(error, false);
   }
 
-  @Test
-  void callErrorEmitsConfiguredExceptionSignal() {
-    IllegalStateException error = new IllegalStateException("call failed");
-    chatModel.setCallFailure(error);
-
-    assertThatThrownBy(() -> chatModel.call(prompt())).isSameAs(error);
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void errorEmitsConfiguredExceptionSignal(boolean streaming) {
+    IllegalStateException error = new IllegalStateException("chat failed");
+    if (streaming) {
+      chatModel.setStreamPublisher(Flux.error(error));
+      assertThatThrownBy(() -> chatModel.stream(prompt()).blockLast()).isSameAs(error);
+    } else {
+      chatModel.setCallFailure(error);
+      assertThatThrownBy(() -> chatModel.call(prompt())).isSameAs(error);
+    }
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("chat " + MODEL)
+                .hasKind(CLIENT)
                 .hasStatus(StatusData.error())
                 .hasAttribute(ERROR_TYPE, error.getClass().getName())
                 .hasException(emitExceptionAsSpanEvents() ? error : null)));
