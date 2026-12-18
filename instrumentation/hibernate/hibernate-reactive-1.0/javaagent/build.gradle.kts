@@ -30,6 +30,9 @@ dependencies {
 
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
+// Older Vert.x PostgreSQL clients are affected by JDK-8320431.
+val olderVertxMaxJavaVersion = if (otelProps.testLatestDeps) null else JavaVersion.VERSION_21
+
 testing.suites {
   register<JvmTestSuite>("hibernateReactive1Test") {
     dependencies {
@@ -67,6 +70,7 @@ testing.suites {
   }
 
   executions("hibernateReactive1Test") {
+    maxJavaVersion = olderVertxMaxJavaVersion
     configureEach {
       if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
         enabled = false
@@ -75,6 +79,7 @@ testing.suites {
   }
 
   executions("hibernateReactive2Test") {
+    maxJavaVersion = olderVertxMaxJavaVersion
     configureEach {
       if (testJavaVersion.isJava8) {
         enabled = false
@@ -94,12 +99,5 @@ testing.suites {
 tasks {
   check {
     dependsOn(testing.suites)
-  }
-}
-
-if (!otelProps.testLatestDeps) {
-  // https://bugs.openjdk.org/browse/JDK-8320431
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_21)
   }
 }

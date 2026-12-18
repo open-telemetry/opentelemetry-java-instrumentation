@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.sdk-extension")
   id("otel.osgi-conventions")
@@ -80,6 +82,10 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-sdk-common")
       implementation("io.opentelemetry.semconv:opentelemetry-semconv-incubating")
     }
+  }
+
+  executions("testSecurityManager") {
+    maxJavaVersion = JavaVersion.VERSION_11
   }
 }
 

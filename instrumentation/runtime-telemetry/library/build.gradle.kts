@@ -144,6 +144,9 @@ testing.suites {
   }
 
   executions("testJava21") {
+    // JEP 491 removed pinning caused by synchronized blocks in Java 24.
+    maxJavaVersion = JavaVersion.VERSION_23
+
     configureEach {
       systemProperty("metadataConfig", "Java21")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
