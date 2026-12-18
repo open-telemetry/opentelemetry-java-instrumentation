@@ -69,6 +69,8 @@ import org.testcontainers.containers.GenericContainer;
 @SuppressWarnings("deprecation") // using deprecated semconv
 class VertxRedisClientTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.vertx-redis-client-4.0";
+  // Newer Vert.x versions resolve Command.create("sEt") to the built-in lowercase command.
+  private static final String MIXED_CASE_SET_OPERATION = testLatestDeps() ? "set" : "sEt";
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -120,9 +122,9 @@ class VertxRedisClientTest {
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("SET " + host + ":" + port)
+            span.hasName("set " + host + ":" + port)
                 .hasKind(SpanKind.CLIENT)
-                .hasAttributesSatisfyingExactly(redisSpanAttributes("SET", "SET foo ?"))));
+                .hasAttributesSatisfyingExactly(redisSpanAttributes("set", "set foo ?"))));
 
     assertDurationMetric(
         testing,
@@ -137,6 +139,26 @@ class VertxRedisClientTest {
   }
 
   @Test
+  void mixedCaseCommand() throws Exception {
+    Response response =
+        connection
+            .send(Request.cmd(Command.create("sEt")).arg("foo").arg("bar"))
+            .toCompletionStage()
+            .toCompletableFuture()
+            .get(30, SECONDS);
+
+    assertThat(response.toString()).isEqualTo("OK");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(MIXED_CASE_SET_OPERATION + " " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttributesSatisfyingExactly(
+                    redisSpanAttributes(
+                        MIXED_CASE_SET_OPERATION, MIXED_CASE_SET_OPERATION + " foo ?"))));
+  }
+
+  @Test
   void setCommandOnDefaultDatabase() throws Exception {
     defaultDbRedis
         .set(asList("foo", "bar"))
@@ -146,12 +168,12 @@ class VertxRedisClientTest {
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("SET " + host + ":" + port)
+            span.hasName("set " + host + ":" + port)
                 .hasKind(SpanKind.CLIENT)
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_QUERY_TEXT, "SET foo ?"),
-                    equalTo(DB_OPERATION_NAME, "SET"),
+                    equalTo(DB_QUERY_TEXT, "set foo ?"),
+                    equalTo(DB_OPERATION_NAME, "set"),
                     equalTo(DB_NAMESPACE, "0"),
                     equalTo(SERVER_ADDRESS, host),
                     equalTo(SERVER_PORT, port),
@@ -182,14 +204,14 @@ class VertxRedisClientTest {
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("SET " + host + ":" + port)
+                span.hasName("set " + host + ":" + port)
                     .hasKind(SpanKind.CLIENT)
-                    .hasAttributesSatisfyingExactly(redisSpanAttributes("SET", "SET foo ?"))),
+                    .hasAttributesSatisfyingExactly(redisSpanAttributes("set", "set foo ?"))),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("GET " + host + ":" + port)
+                span.hasName("get " + host + ":" + port)
                     .hasKind(SpanKind.CLIENT)
-                    .hasAttributesSatisfyingExactly(redisSpanAttributes("GET", "GET foo"))));
+                    .hasAttributesSatisfyingExactly(redisSpanAttributes("get", "get foo"))));
   }
 
   @Test
@@ -211,7 +233,7 @@ class VertxRedisClientTest {
             .get(30, SECONDS);
 
     assertThat(result).isInstanceOf(ErrorType.class);
-    assertErrorTypeTelemetry("WRONGTYPE", "WRONGTYPE", "GET", "GET wrong-type", null);
+    assertErrorTypeTelemetry("WRONGTYPE", "WRONGTYPE", "get", "get wrong-type", null);
   }
 
   @Test
@@ -239,8 +261,8 @@ class VertxRedisClientTest {
     assertErrorTypeTelemetry(
         testLatestDeps() ? ErrorType.class.getName() : "WRONGTYPE",
         testLatestDeps() ? null : "WRONGTYPE",
-        "PIPELINE GET",
-        "GET batch-wrong-type; GET batch-wrong-type",
+        "PIPELINE get",
+        "get batch-wrong-type; get batch-wrong-type",
         2L);
   }
 
@@ -261,7 +283,7 @@ class VertxRedisClientTest {
             .get(30, SECONDS);
 
     assertThat(result).isInstanceOf(ErrorType.class);
-    assertErrorTypeTelemetry(expectedErrorType, expectedStatusCode, "EVAL", "EVAL ? 0 ?", null);
+    assertErrorTypeTelemetry(expectedErrorType, expectedStatusCode, "eval", "eval ? 0 ?", null);
   }
 
   private static Stream<Arguments> serverErrorReplyPrefixCases() {
@@ -328,17 +350,17 @@ class VertxRedisClientTest {
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("SET " + host + ":" + port)
+                span.hasName("set " + host + ":" + port)
                     .hasKind(SpanKind.CLIENT)
-                    .hasAttributesSatisfyingExactly(redisSpanAttributes("SET", "SET foo ?"))),
+                    .hasAttributesSatisfyingExactly(redisSpanAttributes("set", "set foo ?"))),
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL),
                 span ->
-                    span.hasName("GET " + host + ":" + port)
+                    span.hasName("get " + host + ":" + port)
                         .hasKind(SpanKind.CLIENT)
                         .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(redisSpanAttributes("GET", "GET foo")),
+                        .hasAttributesSatisfyingExactly(redisSpanAttributes("get", "get foo")),
                 span ->
                     span.hasName("callback")
                         .hasKind(SpanKind.INTERNAL)
@@ -357,15 +379,15 @@ class VertxRedisClientTest {
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("SET " + host + ":" + port)
+                span.hasName("set " + host + ":" + port)
                     .hasKind(SpanKind.CLIENT)
-                    .hasAttributesSatisfyingExactly(redisSpanAttributes("SET", "SET foo ?"))),
+                    .hasAttributesSatisfyingExactly(redisSpanAttributes("set", "set foo ?"))),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName("RANDOMKEY " + host + ":" + port)
+                span.hasName("randomkey " + host + ":" + port)
                     .hasKind(SpanKind.CLIENT)
                     .hasAttributesSatisfyingExactly(
-                        redisSpanAttributes("RANDOMKEY", "RANDOMKEY"))));
+                        redisSpanAttributes("randomkey", "randomkey"))));
   }
 
   @Test
@@ -429,7 +451,7 @@ class VertxRedisClientTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().startsWith("SET "))
+                  .filter(span -> span.getName().startsWith("set "))
                   .collect(toList());
           assertThat(spans)
               .extracting(span -> span.getAttributes().get(SERVER_ADDRESS))
@@ -477,7 +499,7 @@ class VertxRedisClientTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().startsWith("SET"))
+                  .filter(span -> span.getName().startsWith("set"))
                   .collect(toList());
           assertThat(spans).hasSize(1);
           assertThat(spans.get(0).getAttributes().get(SERVER_ADDRESS)).isEqualTo(null);
@@ -523,7 +545,7 @@ class VertxRedisClientTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().equals("SET " + configuredTarget))
+                  .filter(span -> span.getName().equals("set " + configuredTarget))
                   .collect(toList());
           assertThat(spans).hasSize(1);
           assertThat(spans.get(0).getAttributes().get(SERVER_ADDRESS)).isEqualTo(configuredTarget);
@@ -576,18 +598,18 @@ class VertxRedisClientTest {
     // and times out before asserting instrumentation.
     return Stream.of(
         argumentSet(
-            "single",
-            singletonList(Request.cmd(Command.SET).arg("batch1").arg("v1")),
-            "SET",
-            "SET batch1 ?",
+            "singleMixedCase",
+            singletonList(Request.cmd(Command.create("sEt")).arg("batch1").arg("v1")),
+            MIXED_CASE_SET_OPERATION,
+            MIXED_CASE_SET_OPERATION + " batch1 ?",
             null),
         argumentSet(
-            "twoSameOperation",
+            "twoSameOperationsWithDifferentCasing",
             asList(
-                Request.cmd(Command.SET).arg("batch1").arg("v1"),
+                Request.cmd(Command.create("sEt")).arg("batch1").arg("v1"),
                 Request.cmd(Command.SET).arg("batch2").arg("v2")),
-            "PIPELINE SET",
-            "SET batch1 ?; SET batch2 ?",
+            "PIPELINE " + MIXED_CASE_SET_OPERATION,
+            MIXED_CASE_SET_OPERATION + " batch1 ?; set batch2 ?",
             2L),
         argumentSet(
             "twoDifferentOperations",
@@ -595,15 +617,15 @@ class VertxRedisClientTest {
                 Request.cmd(Command.SET).arg("batch1").arg("v1"),
                 Request.cmd(Command.GET).arg("batch1")),
             "PIPELINE",
-            "SET batch1 ?; GET batch1",
+            "set batch1 ?; get batch1",
             2L),
         argumentSet(
             "truncatedQueryText",
             Stream.generate(() -> Request.cmd(Command.GET).arg(longBatchKey))
                 .limit(batchSize)
                 .collect(toList()),
-            "PIPELINE GET",
-            String.join("; ", nCopies(truncatedQueryTextCommandCount, "GET " + longBatchKey)),
+            "PIPELINE get",
+            String.join("; ", nCopies(truncatedQueryTextCommandCount, "get " + longBatchKey)),
             (long) batchSize));
   }
 
