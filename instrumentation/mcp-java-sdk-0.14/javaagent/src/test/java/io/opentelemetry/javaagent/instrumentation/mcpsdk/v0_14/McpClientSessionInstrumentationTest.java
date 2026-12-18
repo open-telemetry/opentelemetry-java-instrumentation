@@ -44,6 +44,8 @@ import reactor.core.scheduler.Schedulers;
 
 class McpClientSessionInstrumentationTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.mcp-java-sdk-0.14";
+  private static final String MCP_SCHEMA_URL =
+      "https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev";
   private static final TypeRef<McpSchema.CallToolResult> CALL_TOOL_RESULT_TYPE =
       new TypeRef<McpSchema.CallToolResult>() {};
   private static final TypeRef<McpSchema.InitializeResult> INITIALIZE_RESULT_TYPE =
@@ -392,7 +394,8 @@ class McpClientSessionInstrumentationTest {
                     .hasStatus(StatusData.error())
                     .hasException(thrown)
                     .satisfies(spanData ->
-                        assertThat(spanData.getInstrumentationScopeInfo().getSchemaUrl()).isNull())
+                        assertThat(spanData.getInstrumentationScopeInfo().getSchemaUrl())
+                            .isEqualTo(MCP_SCHEMA_URL))
                     .hasAttributesSatisfyingExactly(
                         equalTo(MCP_METHOD_NAME, "tools/call"),
                         equalTo(GEN_AI_OPERATION_NAME, EXECUTE_TOOL),
@@ -406,7 +409,8 @@ class McpClientSessionInstrumentationTest {
             metric
                 .hasName("mcp.client.operation.duration")
                 .satisfies(metricData ->
-                    assertThat(metricData.getInstrumentationScopeInfo().getSchemaUrl()).isNull())
+                    assertThat(metricData.getInstrumentationScopeInfo().getSchemaUrl())
+                        .isEqualTo(MCP_SCHEMA_URL))
                 .hasHistogramPointsSatisfying(point ->
                     point.hasAttributesSatisfyingExactly(
                         equalTo(MCP_METHOD_NAME, "tools/call"),
