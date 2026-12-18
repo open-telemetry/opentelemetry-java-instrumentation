@@ -159,13 +159,13 @@ testing.suites {
         "AwsSdkTelemetryBuilder.setCaptureExperimentalSpanAttributes(true)",
       )
     }
+  }
 
-    executions("testBedrockRuntime") {
-      register("ExceptionSignalLogs") {
-        jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
-        systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
-        filter.includeTestsMatching("Aws2BedrockRuntimeTest.converseErrorEmitsConfiguredExceptionSignal")
-      }
+  executions("testBedrockRuntime") {
+    register("ExceptionSignalLogs") {
+      jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
+      systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
+      filter.includeTestsMatching("Aws2BedrockRuntimeTest.converseErrorEmitsConfiguredExceptionSignal")
     }
   }
 }
