@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.gradle
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.gradle.api.DomainObjectCollection
+import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ProjectDependency
@@ -241,6 +242,54 @@ class TestSuiteExecutionsTest {
     }
 
     assertThat(owners).containsEntry("unitTests", "unitTests").containsEntry("unitTestsVariant", "unitTests")
+  }
+
+  @JunitTest
+  fun `suite Java version caps apply to realized defaults and variants`() {
+    val executionsPlugin = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
+    val realizedDefault = test("test")
+    suite("test").executions {
+      maxJavaVersion = JavaVersion.VERSION_23
+      register("Variant") {}
+    }
+
+    assertThat(executionsPlugin.maxJavaVersionFor(realizedDefault, null))
+      .isEqualTo(JavaVersion.VERSION_23)
+    assertThat(executionsPlugin.maxJavaVersionFor(test("testVariant"), null))
+      .isEqualTo(JavaVersion.VERSION_23)
+  }
+
+  @JunitTest
+  fun `Java test version selection combines suite and project limits`() {
+    assertThat(defaultTestJavaVersion(JavaVersion.VERSION_23, JavaVersion.VERSION_25))
+      .isEqualTo(JavaVersion.VERSION_23)
+    assertThat(defaultTestJavaVersion(JavaVersion.VERSION_25, JavaVersion.VERSION_25)).isNull()
+    assertThat(defaultTestJavaVersion(null, JavaVersion.VERSION_25)).isNull()
+
+    assertThat(
+      isTestJavaVersionAllowed(JavaVersion.VERSION_17, JavaVersion.VERSION_1_8, JavaVersion.VERSION_23)
+    ).isTrue()
+    assertThat(
+      isTestJavaVersionAllowed(JavaVersion.VERSION_25, JavaVersion.VERSION_1_8, JavaVersion.VERSION_23)
+    ).isFalse()
+    assertThat(
+      isTestJavaVersionAllowed(JavaVersion.VERSION_17, JavaVersion.VERSION_1_8, JavaVersion.VERSION_17)
+    ).isTrue()
+    assertThat(
+      isTestJavaVersionAllowed(JavaVersion.VERSION_17, JavaVersion.VERSION_21, JavaVersion.VERSION_23)
+    ).isFalse()
+
+    val suite = suites().register("limitedTest", JvmTestSuite::class.java).get()
+    suite.executions {
+      maxJavaVersion = JavaVersion.VERSION_23
+    }
+    val task = test(suite.name)
+    val executionsPlugin = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
+    assertThat(executionsPlugin.maxJavaVersionFor(task, JavaVersion.VERSION_21))
+      .isEqualTo(JavaVersion.VERSION_21)
+    assertThat(executionsPlugin.maxJavaVersionFor(task, JavaVersion.VERSION_25))
+      .isEqualTo(JavaVersion.VERSION_23)
+    assertThat(executionsPlugin.maxJavaVersionFor(task, null)).isEqualTo(JavaVersion.VERSION_23)
   }
 
   @JunitTest
