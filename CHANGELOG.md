@@ -527,8 +527,6 @@
   in `logback.xml`.
 - Remove deprecated `otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes`
   in favor of `otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included`.
-  In declarative YAML, replace `capture_mdc_attributes/development` with
-  `mdc_attributes/development.included` under `java.jboss_logmanager`.
   The replacement treats `*` and `?` as glob wildcards and cannot match them literally.
 - MongoDB spans in standalone library instrumentation capture query text only when opted in.
   Call `MongoTelemetryBuilder.setCaptureQueryText(true)` to enable capture.
