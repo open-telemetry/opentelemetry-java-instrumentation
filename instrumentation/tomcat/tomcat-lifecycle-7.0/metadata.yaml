@@ -1,0 +1,6 @@
+display_name: Apache Tomcat lifecycle
+description: >
+  This instrumentation emits internal spans covering the startup and the shutdown of the Tomcat
+  server, and the deployment and undeployment of web applications.
+library_link: https://tomcat.apache.org/
+disabled_by_default: true
