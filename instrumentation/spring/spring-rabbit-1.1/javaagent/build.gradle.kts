@@ -28,7 +28,7 @@ testing.suites {
   unitTests {
     dependencies {
       implementation(project(":javaagent-extension-api"))
-      implementation("org.springframework.amqp:spring-rabbit:${baseVersion("2.1.7.RELEASE").orLatest()}")
+      implementation("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE")
     }
   }
 
