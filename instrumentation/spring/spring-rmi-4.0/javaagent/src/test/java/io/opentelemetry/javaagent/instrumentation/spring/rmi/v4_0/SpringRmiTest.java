@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD_ORIGINAL;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static java.util.Arrays.asList;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -28,6 +29,7 @@ import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.io.File;
+import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import javax.ejb.EJBException;
 import javax.ejb.embeddable.EJBContainer;
 import org.junit.jupiter.api.BeforeAll;
@@ -49,9 +52,9 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
+import org.springframework.remoting.rmi.RmiInvocationHandler;
 import org.springframework.remoting.rmi.RmiProxyFactoryBean;
 import org.springframework.remoting.rmi.RmiServiceExporter;
-import org.springframework.remoting.support.RemoteExporter;
 import org.springframework.remoting.support.RemoteInvocation;
 import org.springframework.stereotype.Component;
 import springrmi.app.SpringRmiGreeter;
@@ -74,16 +77,31 @@ class SpringRmiTest {
   @Component
   private static class ServerConfig {
     @Bean
-    static RemoteExporter registerRmiExporter() {
+    static TestRmiServiceExporter registerRmiExporter() {
       SpringRmiGreeter greeter = new SpringRmiGreeterImpl();
 
-      RmiServiceExporter exporter = new RmiServiceExporter();
+      TestRmiServiceExporter exporter = new TestRmiServiceExporter();
       exporter.setServiceName("springRmiGreeter");
       exporter.setServiceInterface(SpringRmiGreeter.class);
       exporter.setService(greeter);
       exporter.setRegistryPort(registryPort);
 
       return exporter;
+    }
+  }
+
+  private static class TestRmiServiceExporter extends RmiServiceExporter {
+    @Nullable private RmiInvocationHandler handler;
+
+    @Override
+    protected Remote getObjectToExport() {
+      RmiInvocationHandler handler = (RmiInvocationHandler) super.getObjectToExport();
+      this.handler = handler;
+      return handler;
+    }
+
+    RmiInvocationHandler getLocalHandler() {
+      return requireNonNull(handler);
     }
   }
 
@@ -211,6 +229,17 @@ class SpringRmiTest {
                               equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
                               equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
     }
+  }
+
+  @Test
+  void localWrapperCallDoesNotCreateServerSpan() throws Exception {
+    RmiInvocationHandler local =
+        serverAppContext.getBean(TestRmiServiceExporter.class).getLocalHandler();
+    RemoteInvocation invocation =
+        new RemoteInvocation("hello", new Class<?>[] {String.class}, new Object[] {"you"});
+
+    assertThat(local.invoke(invocation)).isEqualTo("Hello you");
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
