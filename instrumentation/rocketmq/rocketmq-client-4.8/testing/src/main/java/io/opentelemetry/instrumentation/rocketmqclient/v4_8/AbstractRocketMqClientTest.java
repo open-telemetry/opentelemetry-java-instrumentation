@@ -13,6 +13,9 @@ import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testL
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_CONSUMER_GROUP_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
@@ -189,7 +192,9 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_OPERATION_TYPE, "send"),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            equalTo(NETWORK_PEER_PORT, BaseConf.getBrokerPort()),
                             experimental().equalTo(stringKey("rocketmq.send_result"), "SEND_OK")),
                 span ->
                     span.hasName("process " + sharedTopic)
@@ -205,7 +210,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                             experimental().present(longKey("rocketmq.queue_id")),
                             experimental().present(longKey("rocketmq.queue_offset"))),
                 span ->
@@ -331,7 +336,9 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_OPERATION_TYPE, "send"),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            equalTo(NETWORK_PEER_PORT, BaseConf.getBrokerPort()),
                             experimental().equalTo(stringKey("rocketmq.send_result"), "SEND_OK")),
                 span ->
                     span.hasName("process " + sharedTopic)
@@ -347,7 +354,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                             experimental().present(longKey("rocketmq.queue_id")),
                             experimental().present(longKey("rocketmq.queue_offset"))),
                 span ->
@@ -491,6 +498,7 @@ abstract class AbstractRocketMqClientTest {
                               equalTo(stringKey("messaging.system.name"), "rocketmq"),
                               equalTo(MESSAGING_DESTINATION_NAME, sharedTopic),
                               equalTo(stringKey("rocketmq.namespace"), NAMESPACE),
+                              equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                               equalTo(MESSAGING_OPERATION_NAME, "create"),
                               equalTo(MESSAGING_OPERATION_TYPE, "create"),
                               satisfies(
@@ -509,7 +517,9 @@ abstract class AbstractRocketMqClientTest {
                         equalTo(MESSAGING_OPERATION_NAME, "send"),
                         equalTo(MESSAGING_OPERATION_TYPE, "send"),
                         equalTo(MESSAGING_MESSAGE_ID, null),
-                        experimental().present(stringKey("rocketmq.broker_address")),
+                        equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        equalTo(NETWORK_PEER_PORT, BaseConf.getBrokerPort()),
                         experimental().equalTo(stringKey("rocketmq.send_result"), "SEND_OK"));
                 if (hasBatchCreateSpans) {
                   span.hasLinksSatisfying(
@@ -533,6 +543,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_CONSUMER_GROUP_NAME, CONSUMER_GROUP),
                             equalTo(MESSAGING_DESTINATION_NAME, sharedTopic),
                             equalTo(MESSAGING_BATCH_MESSAGE_COUNT, 2L),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                             equalTo(MESSAGING_OPERATION_NAME, "process"),
                             equalTo(MESSAGING_OPERATION_TYPE, "process"),
                             equalTo(
@@ -585,7 +596,9 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_OPERATION_TYPE, "send"),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            equalTo(NETWORK_PEER_PORT, BaseConf.getBrokerPort()),
                             experimental().equalTo(stringKey("rocketmq.send_result"), "SEND_OK"),
                             equalTo(
                                 stringArrayKey("messaging.header.Test-Message-Header"),
@@ -604,7 +617,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                             experimental().present(longKey("rocketmq.queue_id")),
                             experimental().present(longKey("rocketmq.queue_offset")),
                             equalTo(
@@ -637,7 +650,9 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_OPERATION_NAME, "send"),
                             equalTo(MESSAGING_OPERATION_TYPE, "send"),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address"))),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            equalTo(NETWORK_PEER_PORT, BaseConf.getBrokerPort())),
                 span ->
                     span.hasName("process " + sharedTopic)
                         .hasKind(SpanKind.CONSUMER)
@@ -652,7 +667,7 @@ abstract class AbstractRocketMqClientTest {
                             equalTo(MESSAGING_MESSAGE_BODY_SIZE, null),
                             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
                             experimental().equalTo(stringKey("rocketmq.message.tag"), "TagA"),
-                            experimental().present(stringKey("rocketmq.broker_address")),
+                            equalTo(SERVER_ADDRESS, BaseConf.NS_ADDR),
                             experimental().present(longKey("rocketmq.queue_id")),
                             experimental().present(longKey("rocketmq.queue_offset"))),
                 span ->
