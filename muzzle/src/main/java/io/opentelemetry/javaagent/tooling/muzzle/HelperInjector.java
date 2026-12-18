@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.tooling;
+package io.opentelemetry.javaagent.tooling.muzzle;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -31,7 +31,6 @@ import io.opentelemetry.javaagent.instrumentation.rmi.client.RmiClientLookupSupp
 import io.opentelemetry.javaagent.instrumentation.rmi.context.RmiContextLookupSupplier;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.server.RmiContextServerLookupSupplier;
 import io.opentelemetry.javaagent.instrumentation.rmi.server.RmiServerLookupSupplier;
-import io.opentelemetry.javaagent.tooling.muzzle.HelperResource;
 import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;

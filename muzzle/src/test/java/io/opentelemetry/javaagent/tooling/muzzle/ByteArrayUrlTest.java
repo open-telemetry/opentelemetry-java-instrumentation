@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.tooling;
+package io.opentelemetry.javaagent.tooling.muzzle;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 

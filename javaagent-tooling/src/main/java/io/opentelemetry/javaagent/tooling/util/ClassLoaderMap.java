@@ -10,7 +10,7 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
-import io.opentelemetry.javaagent.tooling.HelperInjector;
+import io.opentelemetry.javaagent.tooling.muzzle.HelperInjector;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.util.Map;
