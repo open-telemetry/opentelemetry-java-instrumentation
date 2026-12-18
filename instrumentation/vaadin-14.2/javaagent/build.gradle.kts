@@ -70,12 +70,8 @@ testing.suites {
     }
   }
 
-  val executionSuites = buildList {
-    add("vaadin14Test")
-    if (otelProps.testLatestDeps) {
-      add("vaadinLatestTest")
-    }
-  }
+  val executionSuites =
+    listOfNotNull("vaadin14Test", "vaadinLatestTest".takeIf { otelProps.testLatestDeps })
   executions(*executionSuites.toTypedArray()) {
     register("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
