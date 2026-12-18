@@ -52,8 +52,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings;
  *   <li>Check for bootstrap.yaml on the classpath
  * </ul>
  *
- * <p>Note: The spring starter already includes provider in
- * io.opentelemetry.instrumentation.spring.autoconfigure.resources.SpringResourceProvider
+ * <p>The Spring Boot starter uses {@code SpringResourceProvider} for {@code service.name}.
  */
 @AutoService(ResourceProvider.class)
 public class SpringBootServiceNameDetector implements ConditionalResourceProvider {

@@ -11,7 +11,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import com.mongodb.client.MongoClient;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.spring.autoconfigure.OpenTelemetryAutoConfiguration;
+import io.opentelemetry.instrumentation.spring.boot.autoconfigure.OpenTelemetryAutoConfiguration;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;

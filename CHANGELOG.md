@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Spring Boot starter auto-configuration classes now use the
+  `io.opentelemetry.instrumentation.spring.boot.autoconfigure` package prefix. Update fully
+  qualified class names in exclusions, ordering rules, and other class-name-based settings.
+
 - DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
   omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
   match an absent `server.port` for these operations.
@@ -742,6 +746,10 @@
   `instrument(MetricsTrackerFactory)` or `instrument(MetricsTrackerFactory, Attributes)` instead.
 
 ### 🚫 Deprecations
+
+- For explicit imports, replace
+  `io.opentelemetry.instrumentation.spring.autoconfigure.OpenTelemetryAutoConfiguration` with
+  `io.opentelemetry.instrumentation.spring.boot.autoconfigure.OpenTelemetryAutoConfiguration`.
 
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and

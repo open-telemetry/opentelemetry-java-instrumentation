@@ -5,7 +5,7 @@
 
 package io.opentelemetry.spring.smoketest;
 
-import io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.mongo.MongoClientInstrumentationAutoConfiguration;
+import io.opentelemetry.instrumentation.spring.boot.autoconfigure.internal.instrumentation.mongo.MongoClientInstrumentationAutoConfiguration;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration;
 

@@ -20,8 +20,7 @@ import java.util.Properties;
 import java.util.logging.Logger;
 
 /**
- * Note: The spring starter already includes provider in
- * io.opentelemetry.instrumentation.spring.autoconfigure.resources.SpringResourceProvider
+ * The Spring Boot starter uses {@code SpringResourceProvider} for {@code service.version}.
  */
 @AutoService(ResourceProvider.class)
 public class SpringBootServiceVersionDetector implements ResourceProvider {

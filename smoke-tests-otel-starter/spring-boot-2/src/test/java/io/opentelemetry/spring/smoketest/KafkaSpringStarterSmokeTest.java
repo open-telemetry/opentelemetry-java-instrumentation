@@ -5,7 +5,7 @@
 
 package io.opentelemetry.spring.smoketest;
 
-import io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.kafka.ProducerFactoryCustomizerConfiguration;
+import io.opentelemetry.instrumentation.spring.boot.autoconfigure.internal.instrumentation.kafka.ProducerFactoryCustomizerConfiguration;
 import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
 
