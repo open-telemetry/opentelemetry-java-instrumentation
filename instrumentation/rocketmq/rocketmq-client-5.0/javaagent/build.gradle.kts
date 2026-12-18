@@ -23,6 +23,8 @@ dependencies {
 
   // earlier versions have bugs that may make tests flaky.
   testLibrary("org.apache.rocketmq:rocketmq-client-java:5.0.2")
+  // rocketmq52Test covers the latest client.
+  latestDepTestLibrary("org.apache.rocketmq:rocketmq-client-java:5.0.2")
 }
 
 testing.suites {

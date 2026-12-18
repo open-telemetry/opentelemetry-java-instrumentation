@@ -20,6 +20,8 @@ dependencies {
   implementation(project(":instrumentation:okhttp:okhttp-3.0:library"))
 
   library("com.squareup.okhttp3:okhttp:3.0.0")
+  // http2Test covers the latest client.
+  latestDepTestLibrary("com.squareup.okhttp3:okhttp:3.0.0")
 
   testImplementation(project(":instrumentation:okhttp:okhttp-3.0:testing"))
 

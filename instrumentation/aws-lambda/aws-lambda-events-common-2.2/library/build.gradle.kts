@@ -16,6 +16,8 @@ dependencies {
   // NB: 2.2.0 includes a class called SQSEvent but isn't usable due to it returning private classes
   // in public API.
   library("com.amazonaws:aws-lambda-java-events:2.2.1")
+  // version310Test covers the latest events library.
+  latestDepTestLibrary("com.amazonaws:aws-lambda-java-events:2.2.1")
 
   // By default, "aws-lambda-java-serialization" library is enabled in the classpath
   // at the AWS Lambda environment except "java8" runtime which is deprecated.
