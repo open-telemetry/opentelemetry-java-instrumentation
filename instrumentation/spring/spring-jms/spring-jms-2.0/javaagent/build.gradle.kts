@@ -96,6 +96,10 @@ testing.suites {
       // this is just to avoid a bit more copy-pasting
       implementation(sourceSets["test"].output)
     }
+
+    project.configurations.named(sources.implementationConfigurationName) {
+      extendsFrom(configurations["testImplementation"])
+    }
   }
 
   executions("test") {
@@ -110,10 +114,10 @@ testing.suites {
           "*.receivingMessageInSpringListenerGeneratesSpansWithJmsDisabled",
         )
       }
-      telemetryConfig("otel.instrumentation.jms.enabled", "false")
+      systemProperty("otel.instrumentation.jms.enabled", "false")
       // receive telemetry is enabled here because the jms instrumentation that would create the
       // receive operation is disabled, so the process operation owns the messaging telemetry
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      systemProperty("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
 
       systemProperty("testJmsDisabled", "true")
     }
@@ -123,12 +127,6 @@ testing.suites {
     register("ReceiveTelemetryEnabled") {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
-  }
-}
-
-configurations {
-  named("testReceiveSpansDisabledImplementation") {
-    extendsFrom(configurations["testImplementation"])
   }
 }
 

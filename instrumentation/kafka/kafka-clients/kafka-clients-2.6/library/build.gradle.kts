@@ -21,9 +21,6 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
 
     configureDefault {
       filter {

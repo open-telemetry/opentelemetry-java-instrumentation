@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
+  omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
+  match an absent `server.port` for these operations.
+
 - Kafka client metric attribute keys derived from Kafka tags now use underscores instead of dashes,
   for example `client_id` and `node_id` replace `client-id` and `node-id`.
 
@@ -89,7 +93,7 @@
 
 - AWS Lambda spans now use `faas.invocation.id` instead of `faas.invocation_id` for invocation IDs.
 
-- RPC telemetry now uses only the conventions with schema version 1.44.0: `rpc.system.name`,
+- RPC telemetry now uses only the conventions with schema version 1.45.0: `rpc.system.name`,
   fully qualified `rpc.method`, `rpc.status_code`, and `error.type`, with updated span names.
   RPC duration metrics use `rpc.client.call.duration` and `rpc.server.call.duration` in seconds.
   RPC opt-in/preview flags and `general.rpc.semconv` settings no longer select legacy or dual emission.
@@ -105,9 +109,8 @@
   In declarative YAML, replace `rxjava_3_1_1` with `rxjava_3_1` in the Java agent's instrumentation
   `enabled` or `disabled` list.
 
-- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2`,
-  `xxl-job-2.1.2`, and `xxl-job-2.3.0` with `xxl-job-1.9`, `xxl-job-2.1`, and `xxl-job-2.3`,
-  respectively.
+- In XXL-JOB enablement properties and telemetry scope names, replace `xxl-job-1.9.2` and
+  `xxl-job-2.1.2` with `xxl-job-1.9`, and `xxl-job-2.3.0` with `xxl-job-2.3`.
 
 - Spring Boot Java agent resource providers move from
   `io.opentelemetry.instrumentation.spring.resources` to
@@ -313,8 +316,9 @@
   In YAML, replace `java.common.database.sqlcommenter/development.enabled` with
   `java.common.db.sqlcommenter/development.enabled`.
 
-- Apache Wicket resource requests now always use the resource reference class name for `http.route`
-  and the HTTP server span name, instead of the servlet wildcard route.
+- Apache Wicket now uses the matched mount template for `http.route` and the HTTP server span name
+  for mounted pages and resources. Unmounted resources use the resource reference class name instead
+  of the servlet wildcard route.
 
 - The Java agent, Spring Boot setup, and standalone appenders now capture structured log attributes from Log4j
   `MapMessage` entries, SLF4J key-value pairs, Logback Logstash markers, and Logstash structured
@@ -493,6 +497,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
+  text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
   `shenyu.metadata.*`, replacing hyphens in attribute suffixes with underscores.
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
@@ -525,6 +531,9 @@
   In the Spring Boot starter, replace `capture-logger-context-attributes=false` with
   `logger-context-attributes.excluded=*` to continue overriding logger context capture configured
   in `logback.xml`.
+- Remove deprecated `otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes`
+  in favor of `otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included`.
+  The replacement treats `*` and `?` as glob wildcards and cannot match them literally.
 - MongoDB spans in standalone library instrumentation capture query text only when opted in.
   Call `MongoTelemetryBuilder.setCaptureQueryText(true)` to enable capture.
 - Remove the Log4j appender's `captureContextDataAttributes` XML attribute and
@@ -539,8 +548,9 @@
   be expressed.
 - Rename the GraphQL library builders' `setCaptureQuery` to `setCaptureDocument`. Document capture
   is now disabled by default; pass `true` to enable it.
-- Empty selectors passed to `setInternalMetricsSystemFilter` and
-  `setInternalMetricsUnstableMetricsFilter` now select nothing. Use
+- Remove `JmxTelemetryBuilder.setInternalMetricsSystemFilter` and
+  `setInternalMetricsUnstableMetricsFilter`. Use `setBundledMetricsSystemFilter` and
+  `setUnstableBundledMetricsFilter`, respectively. Empty selectors select nothing; use
   `IncludeExclude.builder().setIncluded("*").build()` to select all.
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
@@ -556,6 +566,11 @@
 - Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final
   `error.type` value. Return `null` to omit it, or return `error == null ? null :
   error.getClass().getName()` for exception-class fallback.
+- Remove `setCapturedHeaders(Collection<String>)` from the messaging attribute extractor and the
+  AWS SDK v1 and v2, Kafka, NATS, RocketMQ, Spring Integration, and Spring Kafka builders.
+  Use `setHeaders(IncludeExclude)` with the header names as included patterns. Omit entries
+  containing `*` or `?` to preserve behavior; the old setter ignored them, but the selector
+  treats them as wildcards.
 - `DbClientAttributesGetter.getErrorType()` now returns the final `error.type`; returning `null`
   omits it even with an exception.
 - Rename `io.opentelemetry.javaagent:opentelemetry-agent-for-testing` to
@@ -563,6 +578,9 @@
 - Apache HttpClient 4.3 library instrumentation no longer automatically emits
   `network.peer.address` or `network.peer.port` inferred from the route target.
   Use `server.address` and `server.port` for logical destination grouping.
+- Standalone Lettuce `createTracing()` no longer infers `server.address` or `server.port` from
+  the peer. Pass the configured URI to `createTracing(RedisURI)` or the complete cluster seed
+  list to `createTracing(Iterable<RedisURI>)` to report the configured target.
 - `HttpClientUrlTemplate.with(...)` now returns a context without activating it. Append
   `.makeCurrent()` when using the context in a scope.
 - Rename `OkHttpTelemetry.createCallFactory(...)` to `instrument(...)`.
@@ -645,6 +663,8 @@
   `UserConfig.isScopeEnabled()` from `opentelemetry-instrumentation-api-incubator`.
 - Remove deprecated `Experimental.setCaptureRequestParameters` from Servlet 3.0 and Servlet 5.0
   libraries. Use `Experimental.setRequestParameters` with an `IncludeExclude` selector instead.
+- Remove deprecated `otel.instrumentation.servlet.experimental.capture-request-parameters` in favor of
+  `otel.instrumentation.servlet.experimental.request-parameters.included`.
 - With `otel.instrumentation.spring-webmvc.experimental-span-attributes=true`, replace
   `spring-webmvc.view.name` and `spring-webmvc.view.type` with `spring.webmvc.view.name` and
   `spring.webmvc.view.type`.
@@ -709,26 +729,26 @@
   extractors from `opentelemetry-instrumentation-api-incubator`.
   `MessagingAttributesGetter` no longer requires or exposes `getMessageBodySize()` or
   `getMessageEnvelopeSize()`.
+- Remove `MessageHeaderUtil` from `testing-common`. Replace `headerAttributeKey(headerName)` with
+  `AttributeKey.stringArrayKey("messaging.header." + headerName)`.
+- Remove `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` and `DOUBLE_QUOTES_ARE_IDENTIFIERS`.
+  Use `SqlDialect.UNKNOWN` for string literals. For identifiers, use
+  `SqlDialect.forDbSystemName(dbSystemName)` for a supported database system, or
+  `SqlDialect.builder().setDoubleQuotesAreIdentifiers(true).build()` to select this behavior
+  explicitly.
+- Remove `FailsafeTelemetry.createCircuitBreaker` and `createRetryPolicy`. Use
+  `instrument(CircuitBreaker, String)` and `instrument(RetryPolicy, String)`, respectively.
+- Remove the delegate-taking `HikariTelemetry.createMetricsTrackerFactory` overloads. Use
+  `instrument(MetricsTrackerFactory)` or `instrument(MetricsTrackerFactory, Attributes)` instead.
 
 ### 🚫 Deprecations
 
-- Deprecate `FailsafeTelemetry.createCircuitBreaker(...)`, `FailsafeTelemetry.createRetryPolicy(...)`,
-  and the delegate-taking `HikariTelemetry.createMetricsTrackerFactory(...)` overloads in favor of
-  their `instrument(...)` replacements.
-- Deprecate `JmxTelemetryBuilder.setInternalMetricsSystemFilter` and
-  `setInternalMetricsUnstableMetricsFilter` in favor of `setBundledMetricsSystemFilter` and
-  `setUnstableBundledMetricsFilter`, respectively.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.
 - Deprecate both `Java8BytecodeBridge` classes in `javaagent-extension-api` and `testing-common`
   in favor of direct `Context`, `Span`, and `Baggage` APIs now that non-inline instrumentation
   is the default.
-- Deprecate `MessageHeaderUtil` in `testing-common` in favor of
-  `AttributeKey.stringArrayKey("messaging.header.<key>")`.
-- Deprecate `SqlDialect.DOUBLE_QUOTES_ARE_STRING_LITERALS` in favor of `SqlDialect.UNKNOWN`, and
-  `SqlDialect.DOUBLE_QUOTES_ARE_IDENTIFIERS` in favor of `SqlDialect.forDbSystemName(String)`
-  or `SqlDialect.builder()`.
 
 ## Version 2.32.0 (2026-10-03)
 

@@ -122,10 +122,6 @@ tasks {
   check {
     dependsOn(testing.suites)
   }
-
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 }
 
 configurations.testRuntimeClasspath {

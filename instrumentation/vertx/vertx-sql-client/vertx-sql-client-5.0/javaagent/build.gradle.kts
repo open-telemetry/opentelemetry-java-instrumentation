@@ -13,7 +13,6 @@ muzzle {
     assertInverse.set(true)
   }
 }
-
 otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_11)
 }
@@ -57,11 +56,5 @@ testing.suites {
       implementation(project(":javaagent-extension-api"))
       implementation("io.vertx:vertx-sql-client:5.0.0")
     }
-  }
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 }
