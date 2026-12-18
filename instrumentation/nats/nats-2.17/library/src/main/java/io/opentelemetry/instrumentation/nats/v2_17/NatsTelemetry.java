@@ -76,17 +76,6 @@ public final class NatsTelemetry {
         new OpenTelemetryDispatcherFactory(factory, consumerProcessInstrumenter));
   }
 
-  /**
-   * Returns a {@link Options.Builder} configured with telemetry instrumentation.
-   *
-   * @deprecated Use {@link #instrument(Options.Builder)} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated
-  public Options.Builder configure(Options.Builder options) {
-    return instrument(options);
-  }
-
   /** Returns a {@link Connection} with telemetry instrumentation. */
   public Connection createConnection(Options options, ConnectionFactory<Options> connectionFactory)
       throws IOException, InterruptedException {

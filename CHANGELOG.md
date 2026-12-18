@@ -497,6 +497,7 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Rename `NatsTelemetry.configure(Options.Builder)` to `NatsTelemetry.instrument(Options.Builder)`.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
@@ -743,7 +744,6 @@
 
 ### 🚫 Deprecations
 
-- Deprecate `NatsTelemetry.configure(Options.Builder)` in favor of `instrument(Options.Builder)`.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.
