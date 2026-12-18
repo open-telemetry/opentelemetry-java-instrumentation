@@ -64,7 +64,7 @@ jobs:
 
       - name: Run tests
         working-directory: benchmark-overhead
-        run: ./gradlew test
+        run: ./gradlew test overheadBenchmark
 
       - name: Inspect the results dir
         working-directory: benchmark-overhead
@@ -179,7 +179,7 @@ jobs:
           export TMPDIR="$BENCHMARK_ROOT/tmp" TMP="$BENCHMARK_ROOT/tmp" TEMP="$BENCHMARK_ROOT/tmp"
           cp "$BENCHMARK_ROOT/"{revision.txt,release.txt,scenario.txt,sha256.txt} build/reports/load-benchmark/
           { uname -smr; lscpu; java -version; docker version; } > build/reports/load-benchmark/host.txt 2>&1
-          ./gradlew --no-daemon test --tests io.opentelemetry.OverheadTests \
+          ./gradlew --no-daemon overheadBenchmark \
             "-PloadBenchmarkAgentDir=$BENCHMARK_ROOT" "-PloadBenchmarkScenario=$(cat "$BENCHMARK_ROOT/scenario.txt")"
           docker image inspect --format '{{json .RepoTags}} {{json .RepoDigests}} {{.Id}}' \
             grafana/k6 otel/opentelemetry-collector-contrib:latest > build/reports/load-benchmark/images.txt
@@ -197,9 +197,9 @@ jobs:
         if: failure() && env.BENCHMARK_ROOT != ''
         working-directory: ${{ env.BENCHMARK_ROOT }}/benchmark-overhead
         run: |
-          if [ -d build/reports/tests/test ]; then
+          if [ -d build/reports/tests/overheadBenchmark ]; then
             mkdir -p build/reports/load-benchmark
-            cp -r build/reports/tests/test build/reports/load-benchmark/test-report
+            cp -r build/reports/tests/overheadBenchmark build/reports/load-benchmark/test-report
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -49,16 +49,25 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
-    val scenario = providers.gradleProperty("loadBenchmarkScenario")
-    if (scenario.isPresent) {
-      include("**/OverheadTests.class")
-      systemProperty("load.benchmark.agentDir", providers.gradleProperty("loadBenchmarkAgentDir").get())
-      systemProperty("load.benchmark.scenario", scenario.get())
-      gradle.includedBuilds.find { it.name == "load-benchmark-app" }?.let {
-        dependsOn(it.task(":assemble"))
-      }
-      outputs.upToDateWhen { false }
-      outputs.cacheIf { false }
+    exclude("**/OverheadTests.class")
+  }
+}
+
+tasks.register<Test>("overheadBenchmark") {
+  description = "Measures Java agent overhead with the default configurations or a selected load scenario."
+  group = "verification"
+  testClassesDirs = sourceSets.test.get().output.classesDirs
+  classpath = sourceSets.test.get().runtimeClasspath
+  useJUnitPlatform()
+  include("**/OverheadTests.class")
+  outputs.upToDateWhen { false }
+  outputs.cacheIf { false }
+  val scenario = providers.gradleProperty("loadBenchmarkScenario")
+  if (scenario.isPresent) {
+    systemProperty("load.benchmark.agentDir", providers.gradleProperty("loadBenchmarkAgentDir").get())
+    systemProperty("load.benchmark.scenario", scenario.get())
+    gradle.includedBuilds.find { it.name == "load-benchmark-app" }?.let {
+      dependsOn(it.task(":assemble"))
     }
   }
 }

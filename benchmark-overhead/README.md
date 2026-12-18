@@ -104,9 +104,12 @@ the command line with gradle:
 
 ```
 cd benchmark-overhead
-./gradlew test
+./gradlew overheadBenchmark
 
 ```
+
+The `overheadBenchmark` task is opt-in. Ordinary verification tests remain in `test` and `check`,
+which do not run benchmarks.
 
 To check the k6 name generator without starting Petclinic or PostgreSQL, run
 `k6 run --iterations 1 k6-tests/names-test.js` from `benchmark-overhead` with k6 installed.
@@ -129,7 +132,7 @@ directory:
 
 ```shell
 cd benchmark-overhead
-./gradlew test -PloadBenchmarkScenario=petclinic -PloadBenchmarkAgentDir=/path/to/agents
+./gradlew overheadBenchmark -PloadBenchmarkScenario=petclinic -PloadBenchmarkAgentDir=/path/to/agents
 ```
 
 The default variants compare no agent, latest release, and the dispatched
