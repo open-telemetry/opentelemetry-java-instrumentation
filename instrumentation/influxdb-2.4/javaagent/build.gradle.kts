@@ -16,12 +16,10 @@ muzzle {
   }
 }
 
-val influxDbBaseline = "org.influxdb:influxdb-java:2.4"
-
 dependencies {
-  library(influxDbBaseline)
+  library("org.influxdb:influxdb-java:2.4")
   // version214Test covers the latest client.
-  latestDepTestLibrary(influxDbBaseline)
+  latestDepTestLibrary("org.influxdb:influxdb-java:2.4") // see test suite below
 
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
@@ -32,7 +30,7 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
-      implementation(influxDbBaseline)
+      implementation("org.influxdb:influxdb-java:2.4")
     }
   }
 

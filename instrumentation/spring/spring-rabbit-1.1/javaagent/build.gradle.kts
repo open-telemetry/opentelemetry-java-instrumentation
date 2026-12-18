@@ -16,12 +16,10 @@ muzzle {
   }
 }
 
-val springRabbitBaseline = "org.springframework.amqp:spring-rabbit:1.1.0.RELEASE"
-
 dependencies {
-  library(springRabbitBaseline)
+  library("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE")
   // version21Test covers the latest Spring Rabbit runtime.
-  latestDepTestLibrary(springRabbitBaseline)
+  latestDepTestLibrary("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE") // see test suite below
 
   testInstrumentation(project(":instrumentation:rabbitmq-2.7:javaagent"))
 }
