@@ -181,6 +181,10 @@
   `otel.instrumentation.lettuce-5.0.enabled` takes precedence over
   `otel.instrumentation.lettuce.enabled`.
 
+- Remove `otel.instrumentation.rmi-context-propagation.enabled` and its declarative equivalent.
+  There is no propagation-only switch. `otel.instrumentation.rmi.enabled=false` disables
+  Java RMI instrumentation, including context propagation and client and server telemetry.
+
 - Remove legacy Java agent selectors and implementation-only aliases from
   `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
   selector is listed, there is no implementation-only replacement; the shared selector controls
