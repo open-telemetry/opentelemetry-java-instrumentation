@@ -24,17 +24,73 @@ configurations:
       properties:
         bean:
           type: string
-          description: MBean ObjectName or pattern to match.
+          description: >
+            MBean ObjectName or pattern to match. At least one ObjectName must be supplied through
+            bean or beans; both may be used together.
           example: java.lang:type=Threading
+        beans:
+          type: array
+          description: >
+            List of MBean ObjectNames or patterns to match, in addition to bean. Required to be
+            nonempty when bean is absent.
+          example:
+            - java.lang:type=Threading
+        handler:
+          type: string
+          description: >
+            Registered metric handler name. At least one handler must be supplied through handler
+            or handlers when mapping is absent or empty. Handlers may also be combined with mapping.
+          example: cassandra-compaction-progress
+        handlers:
+          type: array
+          description: >
+            List of registered metric handler names, in addition to handler. Required to be nonempty
+            when neither a nonempty mapping nor handler is supplied.
+          example:
+            - cassandra-compaction-progress
+        prefix:
+          type: string
+          description: Nonempty prefix prepended to metric names in mapping.
+          example: app.
         mapping:
           type: object
-          description: MBean attribute names mapped to metric definitions.
+          description: >
+            MBean attribute names mapped to metric definitions. Required to be nonempty unless
+            handler or nonempty handlers is supplied. Each definition accepts metric and desc,
+            plus overrides for type, metricAttribute, unit, sourceUnit, and dropNegativeValues.
+            A null definition uses the attribute name and rule-level settings.
           example:
             ThreadCount:
               metric: app.thread.count
               type: updowncounter
               desc: The current number of threads
               unit: "1"
+        type:
+          type: string
+          description: Default metric type for mappings; counter, updowncounter, gauge, or state.
+          default: gauge
+        metricAttribute:
+          type: object
+          description: >
+            Default metric attributes for mappings. Values are param(name), beanattr(name), or
+            const(value) expressions, optionally wrapped in lowercase(...), or a state mapping
+            object. Metric-level attributes override rule-level attributes with the same key.
+          example:
+            source: const(jmx)
+        unit:
+          type: string
+          description: Default output unit for mappings, unless overridden by a metric definition.
+          example: "1"
+        sourceUnit:
+          type: string
+          description: Default source unit for mappings, used to convert values to the output unit.
+          example: ms
+        dropNegativeValues:
+          type: boolean
+          description: >
+            Default for discarding negative values in non-state mappings. A metric definition can
+            override this value.
+          default: false
   - name: otel.jmx.discovery.delay
     declarative_name: java.jmx.discovery.delay
     description: Time in milliseconds between JMX MBean detection attempts.

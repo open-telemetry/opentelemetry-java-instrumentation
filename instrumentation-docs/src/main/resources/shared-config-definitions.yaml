@@ -42,11 +42,15 @@ configurations:
           example: payments.example.com
         service_name:
           type: string
-          description: "Logical server service name to record for matching targets."
+          description: >-
+            Logical server service name to record for matching targets. At least one of service_name
+            or service_namespace is required.
           example: payments
         service_namespace:
           type: string
-          description: "Logical server service namespace to record for matching targets."
+          description: >-
+            Logical server service namespace to record for matching targets. At least one of
+            service_name or service_namespace is required.
           example: checkout
 
   http.client.capture-request-headers:
