@@ -128,17 +128,34 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
-      jvmArgs("-Dotel.instrumentation.aws-sdk.experimental-span-attributes=true")
-
-      // required on jdk17
-      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+  register<JvmTestSuite>("testSjmsWithoutCamelJms") {
+    sources {
+      java.setSrcDirs(sourceSets.test.get().java.srcDirs)
+      resources.setSrcDirs(sourceSets.test.get().resources.srcDirs)
+      compileClasspath += sourceSets.main.get().output
     }
+    configurations.named(sources.compileClasspathConfigurationName) {
+      extendsFrom(configurations.testCompileClasspath.get())
+    }
+    configurations.named(sources.runtimeClasspathConfigurationName) {
+      extendsFrom(configurations.testRuntimeClasspath.get())
+      exclude(group = "org.apache.camel", module = "camel-jms")
+    }
+  }
+
+  val camelTestSettings = Action<Test> {
+    if (otelProps.denyUnsafe) {
+      enabled = false
+    }
+    jvmArgs("-Dotel.instrumentation.aws-sdk.experimental-span-attributes=true")
+
+    // required on jdk17
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+  }
+
+  executions("test") {
+    configureEach(camelTestSettings)
 
     register("Experimental") {
       telemetryConfig("otel.instrumentation.camel.experimental-span-attributes", "true")
@@ -173,17 +190,6 @@ testing.suites {
       }
     }
 
-    register("SjmsWithoutCamelJms") {
-      classpath =
-        classpath.filter {
-          !it.name.startsWith("camel-jms-")
-        }
-      filter {
-        includeTestsMatching("*SjmsCamelTest")
-        includeTestsMatching("*SjmsRegisteredListenerTest")
-      }
-    }
-
     register("CamelDisabled") {
       jvmArgs("-Dotel.instrumentation.camel.enabled=false")
       systemProperty("testCamelDisabled", "true")
@@ -207,12 +213,28 @@ testing.suites {
       }
     }
   }
+
+  executions("testSjmsWithoutCamelJms") {
+    configureEach {
+      camelTestSettings.execute(this)
+      filter {
+        includeTestsMatching("*SjmsCamelTest")
+        includeTestsMatching("*SjmsRegisteredListenerTest")
+      }
+    }
+  }
 }
 
-configurations.testRuntimeClasspath {
+configurations.matching {
+  it.name == "testRuntimeClasspath" || it.name == "testSjmsWithoutCamelJmsRuntimeClasspath"
+}.configureEach {
   resolutionStrategy {
     // requires old logback (and therefore also old slf4j)
     force("ch.qos.logback:logback-classic:1.2.11")
     force("org.slf4j:slf4j-api:1.7.36")
   }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

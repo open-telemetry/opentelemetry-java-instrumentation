@@ -28,19 +28,6 @@ dependencies {
   testLibrary("org.influxdb:influxdb-java:2.14")
 }
 
-val test225RuntimeClasspath = configurations.create("test225RuntimeClasspath") {
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.force("org.influxdb:influxdb-java:2.25")
-}
-val test213RuntimeClasspath = configurations.create("test213RuntimeClasspath") {
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.force("org.influxdb:influxdb-java:2.13")
-}
-val test29RuntimeClasspath = configurations.create("test29RuntimeClasspath") {
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.force("org.influxdb:influxdb-java:2.9")
-}
-
 testing.suites {
   unitTests {
     dependencies {
@@ -53,6 +40,24 @@ testing.suites {
       implementation(project())
       implementation("org.influxdb:influxdb-java:2.4")
       implementation("org.testcontainers:testcontainers")
+    }
+  }
+
+  mapOf("test225" to "2.25", "test213" to "2.13", "test29" to "2.9").forEach { (suiteName, version) ->
+    register<JvmTestSuite>(suiteName) {
+      sources {
+        java.setSrcDirs(sourceSets.test.get().java.srcDirs)
+        resources.setSrcDirs(sourceSets.test.get().resources.srcDirs)
+        compileClasspath += sourceSets.main.get().output
+      }
+      // Compile against the baseline test API, including methods unavailable in older runtimes.
+      configurations.named(sources.compileClasspathConfigurationName) {
+        extendsFrom(configurations.testCompileClasspath.get())
+      }
+      configurations.named(sources.runtimeClasspathConfigurationName) {
+        extendsFrom(configurations.testRuntimeClasspath.get())
+        resolutionStrategy.force("org.influxdb:influxdb-java:$version")
+      }
     }
   }
 
@@ -69,25 +74,19 @@ testing.suites {
       }
       telemetryConfig("otel.instrumentation.influxdb.query-sanitization.enabled", "false")
     }
+  }
 
-    register("225") {
-      classpath = sourceSets.test.get().output + test225RuntimeClasspath
+  executions("test225") {
+    configureEach {
       systemProperty("influxdb.test.client-version", "2.25")
       filter {
         includeTestsMatching("InfluxDbQueryLifecycleTest")
       }
     }
+  }
 
-    register("213") {
-      classpath = sourceSets.test.get().output + test213RuntimeClasspath
-      include("**/InfluxDbLegacyQueryLifecycleTest.class")
-      filter {
-        includeTestsMatching("*InfluxDbLegacyQueryLifecycleTest.sameQueryReentrantAsyncQueryDuringChunkedEncodingDoesNotEndOuterQuery")
-      }
-    }
-
-    register("29") {
-      classpath = sourceSets.test.get().output + test29RuntimeClasspath
+  executions("test213", "test29") {
+    configureEach {
       include("**/InfluxDbLegacyQueryLifecycleTest.class")
       filter {
         includeTestsMatching("*InfluxDbLegacyQueryLifecycleTest.sameQueryReentrantAsyncQueryDuringChunkedEncodingDoesNotEndOuterQuery")

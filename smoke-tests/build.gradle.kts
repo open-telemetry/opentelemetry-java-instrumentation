@@ -1,3 +1,4 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import java.time.Duration
 
 plugins {
@@ -135,22 +136,20 @@ tasks {
       )
     }
   }
+}
 
-  register<Test>("testLimitedMatrix") {
-    description = "Runs the limited app-server matrix shared by PRs and main."
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-  }
-  register<Test>("testAdditionalVariants") {
-    description = "Runs app-server cases outside the limited matrix."
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-  }
-
-  if (System.getProperty("os.name").lowercase().contains("windows")) {
-    named<Test>("testAdditionalVariants") {
-      // Concurrent container startup and cleanup can hang in Windows Host Network Service.
-      mustRunAfter(named("testLimitedMatrix"))
+testing.suites {
+  executions("test") {
+    includeInCheck = false
+    register("LimitedMatrix") {
+      description = "Runs the limited app-server matrix shared by PRs and main."
+    }
+    register("AdditionalVariants") {
+      description = "Runs app-server cases outside the limited matrix."
+      if (System.getProperty("os.name").lowercase().contains("windows")) {
+        // Concurrent container startup and cleanup can hang in Windows Host Network Service.
+        mustRunAfter(tasks.named("testLimitedMatrix"))
+      }
     }
   }
 }

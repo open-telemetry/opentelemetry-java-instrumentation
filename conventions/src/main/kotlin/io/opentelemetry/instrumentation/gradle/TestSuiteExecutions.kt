@@ -92,6 +92,9 @@ class TestSuiteExecutions internal constructor(
   private val project: Project,
   private val suite: JvmTestSuite,
 ) {
+  /** Set to false to skip automatic check wiring; existing lifecycle dependencies are unchanged. */
+  var includeInCheck = true
+
   internal val javaagentTestingApplied: Boolean
     get() = project.pluginManager.hasPlugin("io.opentelemetry.instrumentation.javaagent-testing")
 
@@ -128,7 +131,9 @@ class TestSuiteExecutions internal constructor(
     action.execute(this)
 
     // Collect the whole block first so common configuration always precedes variant configuration.
-    includeInCheck()
+    if (includeInCheck) {
+      includeInCheck()
+    }
     suite.targets.configureEach {
       testTask.configure {
         common.forEach { it.execute(this) }
@@ -144,8 +149,10 @@ class TestSuiteExecutions internal constructor(
         common.forEach { it.execute(this) }
         variant.execute(this)
       }
-      project.tasks.named("check").configure {
-        dependsOn(task)
+      if (includeInCheck) {
+        project.tasks.named("check").configure {
+          dependsOn(task)
+        }
       }
     }
   }

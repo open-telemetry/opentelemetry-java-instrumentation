@@ -45,20 +45,6 @@ dependencies {
   testInstrumentation(project(":instrumentation:cassandra:cassandra-4.0:javaagent"))
 }
 
-// Run these tests with the shaded driver because the response-channel instrumentation
-// must also match and work with the driver's relocated Netty classes.
-fun shadedRuntimeClasspath(name: String, version: String) = configurations.create(name) {
-  isCanBeConsumed = false
-  isCanBeResolved = true
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.dependencySubstitution {
-    substitute(module("com.datastax.oss:java-driver-core"))
-      .using(module("com.datastax.oss:java-driver-core-shaded:$version"))
-    substitute(module("org.apache.cassandra:java-driver-core"))
-      .using(module("com.datastax.oss:java-driver-core-shaded:$version"))
-  }
-}
-
 testing.suites {
   unitTests {
     dependencies {
@@ -68,15 +54,38 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    mapOf("Shaded" to "4.4.0", "ShadedLatest" to "4.17.0").forEach { (suffix, version) ->
-      val shadedClasspath = shadedRuntimeClasspath("test${suffix}RuntimeClasspath", version)
-      register(suffix) {
-        classpath = files(sourceSets.test.get().output, shadedClasspath)
-        if (otelProps.denyUnsafe) {
-          systemProperty("com.datastax.oss.driver.shaded.netty.noUnsafe", "true")
+  // The response-channel instrumentation must also match the driver's relocated Netty classes.
+  mapOf("testShaded" to "4.4.0", "testShadedLatest" to "4.17.0").forEach { (suiteName, version) ->
+    register<JvmTestSuite>(suiteName) {
+      sources {
+        java.setSrcDirs(sourceSets.test.get().java.srcDirs)
+        resources.setSrcDirs(sourceSets.test.get().resources.srcDirs)
+        compileClasspath += sourceSets.main.get().output
+      }
+      configurations.named(sources.compileClasspathConfigurationName) {
+        extendsFrom(configurations.testCompileClasspath.get())
+      }
+      configurations.named(sources.runtimeClasspathConfigurationName) {
+        extendsFrom(configurations.testRuntimeClasspath.get())
+        resolutionStrategy.dependencySubstitution {
+          substitute(module("com.datastax.oss:java-driver-core"))
+            .using(module("com.datastax.oss:java-driver-core-shaded:$version"))
+          substitute(module("org.apache.cassandra:java-driver-core"))
+            .using(module("com.datastax.oss:java-driver-core-shaded:$version"))
         }
       }
     }
   }
+
+  executions("testShaded", "testShadedLatest") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        systemProperty("com.datastax.oss.driver.shaded.netty.noUnsafe", "true")
+      }
+    }
+  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
