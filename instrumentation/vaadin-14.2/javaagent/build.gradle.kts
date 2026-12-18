@@ -41,6 +41,7 @@ dependencies {
 
   bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
 
+  compileOnly(project(":muzzle")) // For @NoMuzzle
   compileOnly("com.vaadin:flow-server:2.2.0")
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
