@@ -187,14 +187,15 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Dependencies, classpaths, and naming
 
-- For direct javaagent helper tests in projects applying `otel.javaagent-testing` (including through
-  `otel.javaagent-instrumentation`), use `unitTests()` inside `testing.suites` and put tests under
-  `src/unitTests/java`. `unitTests()` requires the Javaagent testing plugin, adds
-  `implementation(project())`, and wires the suite into `check`. The suite's test task and execution
-  variants run without the agent. For helpers defined in ordinary Java or library projects, put
-  direct tests in that project (normally in `src/test`), even when the agent uses those helpers.
-  Keep test-only dependencies local and reuse convention-provided dependencies and compiler options,
-  such as testing-common and `-parameters`.
+- Put direct helper tests in the project that defines the helper, even when the javaagent uses it.
+  Ordinary Java and library projects normally use `src/test`.
+
+- In projects applying `otel.javaagent-testing` directly or through `otel.javaagent-instrumentation`,
+  use `unitTests()` inside `testing.suites` for direct helper tests. Put them under
+  `src/unitTests/java` so they run without the agent.
+
+- Reuse convention-provided dependencies and compiler options, such as `testing-common` and
+  `-parameters`, instead of declaring them again.
 
 - When helper tests need a separate dependency classpath, use `unitTests("nameUnitTests")` in the
   existing `javaagent` module.
