@@ -43,10 +43,11 @@ Apply these rules to instrumentation modules and packages.
 
 ## Package naming
 
-- Use `io.opentelemetry.instrumentation.<library>...` in library package declarations and
-  `io.opentelemetry.javaagent.instrumentation.<library>...` in javaagent declarations. The
-  [package-name checker](../scripts/check-package-names.sh) checks production Java directories, not
-  package declarations. Honor the layout exceptions listed there.
+- Use `io.opentelemetry.instrumentation.<library>...` in library and library-autoconfigure package
+  declarations and `io.opentelemetry.javaagent.instrumentation.<library>...` in javaagent
+  declarations. The [package-name checker](../scripts/check-package-names.sh) checks production
+  Java directories, including top-level `instrumentation-*` projects, not package declarations.
+  Honor the layout exceptions listed there.
 - Encode each version as one package segment, such as `v4_0`.
 - In library and javaagent common modules, keep `common` in the package prefix and follow the
   module's token order. For example, `couchbase-common-2.0` uses `couchbase.common.v2_0`, and
