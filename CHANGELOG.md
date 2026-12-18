@@ -316,8 +316,9 @@
   In YAML, replace `java.common.database.sqlcommenter/development.enabled` with
   `java.common.db.sqlcommenter/development.enabled`.
 
-- Apache Wicket resource requests now always use the resource reference class name for `http.route`
-  and the HTTP server span name, instead of the servlet wildcard route.
+- Apache Wicket now uses the matched mount template for `http.route` and the HTTP server span name
+  for mounted pages and resources. Unmounted resources use the resource reference class name instead
+  of the servlet wildcard route.
 
 - The Java agent, Spring Boot setup, and standalone appenders now capture structured log attributes from Log4j
   `MapMessage` entries, SLF4J key-value pairs, Logback Logstash markers, and Logstash structured
