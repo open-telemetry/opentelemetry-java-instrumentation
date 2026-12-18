@@ -50,7 +50,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
-import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1056,7 +1055,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   }
 
   protected static Consumer<LogRecordDataAssert> assertConverseUserMessage(
-      SpanContext spanContext, @Nullable String content) {
+      SpanContext spanContext, String content) {
     return assertConverseEvent(
         spanContext,
         "gen_ai.user.message",
@@ -1064,7 +1063,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   }
 
   protected static Consumer<LogRecordDataAssert> assertConverseAssistantMessage(
-      SpanContext spanContext, Value<?> toolCalls, @Nullable String content) {
+      SpanContext spanContext, Value<?> toolCalls, String content) {
     return assertConverseEvent(
         spanContext,
         "gen_ai.assistant.message",
@@ -1072,7 +1071,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   }
 
   protected static Consumer<LogRecordDataAssert> assertConverseToolMessage(
-      SpanContext spanContext, String toolUseId, @Nullable String content) {
+      SpanContext spanContext, String toolUseId, String content) {
     return assertConverseEvent(
         spanContext,
         "gen_ai.tool.message",
@@ -1080,10 +1079,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   }
 
   protected static Consumer<LogRecordDataAssert> assertConverseChoice(
-      SpanContext spanContext,
-      String finishReason,
-      @Nullable Value<?> toolCalls,
-      @Nullable String content) {
+      SpanContext spanContext, String finishReason, Value<?> toolCalls, String content) {
     return assertConverseEvent(
         spanContext,
         "gen_ai.choice",
@@ -1095,7 +1091,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   }
 
   private static Consumer<LogRecordDataAssert> assertConverseEvent(
-      SpanContext spanContext, String eventName, @Nullable Value<?> body) {
+      SpanContext spanContext, String eventName, Value<?> body) {
     return log ->
         log.hasAttributesSatisfyingExactly(
                 equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK), equalTo(EVENT_NAME, eventName))
@@ -1103,11 +1099,11 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .hasBody(body);
   }
 
-  private static KeyValue converseContent(@Nullable String content) {
+  private static KeyValue converseContent(String content) {
     return content == null ? SKIP : KeyValue.of("content", Value.of(content));
   }
 
-  protected static Value<?> converseWeatherToolCall(String toolUseId, @Nullable String arguments) {
+  protected static Value<?> converseWeatherToolCall(String toolUseId, String arguments) {
     return mapValue(
         KeyValue.of("name", Value.of("get_current_weather")),
         arguments == null ? SKIP : KeyValue.of("arguments", Value.of(arguments)),
