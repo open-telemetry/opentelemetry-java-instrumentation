@@ -66,8 +66,6 @@ dependencies {
 
 testing.suites {
   register<JvmTestSuite>("version25Test") {
-    sources.java.srcDir("src/querySanitizationTest/java")
-
     dependencies {
       implementation(project(":instrumentation:couchbase:couchbase-common:testing"))
       implementation("com.couchbase.client:java-client:${baseVersion("2.5.0").orLatest("2.5.+")}")
@@ -77,8 +75,6 @@ testing.suites {
     }
   }
   register<JvmTestSuite>("version26Test") {
-    sources.java.srcDir("src/querySanitizationTest/java")
-
     dependencies {
       implementation(project(":instrumentation:couchbase:couchbase-common:testing"))
       implementation("com.couchbase.client:java-client:${baseVersion("2.6.0").orLatest("2.+")}")
@@ -89,12 +85,12 @@ testing.suites {
     }
   }
 
-  executions("test") {
+  executions("test", "version26Test") {
     register("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
   }
-  executions("version25Test", "version26Test") {
+  executions("version25Test") {
     register("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }

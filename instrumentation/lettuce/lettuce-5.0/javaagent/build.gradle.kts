@@ -80,11 +80,17 @@ testing.suites {
     }
   }
 
-  executions("test", "lettuce65Test") {
+  executions("test") {
     register("Experimental") {
       telemetryConfig("otel.instrumentation.lettuce.experimental-span-attributes", "true")
     }
 
+    register("ConnectionTelemetryEnabled") {
+      telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
+    }
+  }
+
+  executions("lettuce65Test") {
     register("ConnectionTelemetryEnabled") {
       filter {
         excludeTestsMatching("LettuceNativeTracingReactiveTest")

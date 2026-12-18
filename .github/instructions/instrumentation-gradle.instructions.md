@@ -97,8 +97,9 @@ to shared infrastructure and other projects using the same conventions.
   and wire both suites into `check`.
 
 - Let `test` upgrade in latest-deps mode unless its tests require the baseline runtime. When
-  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of
-  dependency-sensitive behavior, including version-gated tests.
+  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of version-specific
+  instrumentation paths and version-gated tests. Do not duplicate configuration variants across
+  runtimes unless they exercise dependency-sensitive behavior.
 
 ## Shared project properties
 
