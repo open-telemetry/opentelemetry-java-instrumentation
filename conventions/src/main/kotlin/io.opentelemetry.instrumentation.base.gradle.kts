@@ -205,10 +205,10 @@ configurations {
       // compilation (e.g. scala-fork-join-2.8 compiles against scala 2.8 APIs,
       // vertx-sql-client-4.0 against generic vertx 4.0 APIs, elasticsearch-transport-5.0
       // against generic ES 5.0 APIs). Overrides must also NOT touch custom JvmTestSuite
-      // source sets (e.g. `play24Test*`, `version20Test*`, `tapirTest*`) which declare
-      // their own explicit older versions; using `contains("test")` here would let the
-      // main suite's `latestDepTestLibrary("...:2.5.+")` upgrade play-mvc-2.4's
-      // `play24Test` classpath off Play 2.4. Use a strict prefix match instead.
+      // source sets (e.g. `version30Test*`, `hibernate7Test*`, `tapirTest*`) which declare
+      // their own runtime versions; matching "test" anywhere in the name would let the
+      // main suite's `latestDepTestLibrary("...:4.1.0.RELEASE")` downgrade
+      // spring-integration's `springCloudStreamTest` classpath. Use a strict prefix match instead.
       val applyOverrides = name.startsWith("test") || name.startsWith("latestDepTest")
       // Pinning of `latest.release`/`+` versions is applied across test-related
       // configurations and the main `compileClasspath`. compileClasspath is included so

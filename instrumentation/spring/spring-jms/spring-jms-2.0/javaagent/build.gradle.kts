@@ -22,28 +22,14 @@ dependencies {
   bootstrap(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
   implementation(project(":instrumentation:jms:jms-common-1.1:javaagent"))
   implementation(project(":instrumentation:jms:jms-1.1:javaagent"))
-  library("org.springframework:spring-jms:2.0")
+  compileOnly("org.springframework:spring-jms:2.0")
   compileOnly("javax.jms:jms-api:1.1-rev-1")
 
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
-  testImplementation(project(":instrumentation:spring:spring-jms:spring-jms-2.0:testing"))
   testInstrumentation(project(":instrumentation:jms:jms-1.1:javaagent"))
   testInstrumentation(project(":instrumentation:spring:spring-jms:spring-jms-6.0:javaagent"))
-
-  testImplementation("org.springframework.boot:spring-boot-starter-activemq:2.5.3")
-  testImplementation("org.springframework.boot:spring-boot-starter-test:2.5.3") {
-    exclude("org.junit.vintage", "junit-vintage-engine")
-  }
-
-  testImplementation("org.hornetq:hornetq-jms-client:2.4.7.Final")
-  testImplementation("org.hornetq:hornetq-jms-server:2.4.7.Final") {
-    // this doesn't exist in maven central, and doesn't seem to be needed anyways
-    exclude("org.jboss.naming", "jnpserver")
-  }
-
-  latestDepTestLibrary("org.springframework:spring-jms:5.+") // see spring-jms-6.0 module
 }
 
 testing.suites {
@@ -58,7 +44,7 @@ testing.suites {
     }
   }
 
-  register<JvmTestSuite>("version20Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:spring:spring-jms:spring-jms-2.0:testing"))
       implementation("org.springframework:spring-jms:2.0")
@@ -74,7 +60,7 @@ testing.suites {
   register<JvmTestSuite>("version30Test") {
     sources {
       java {
-        setSrcDirs(listOf("src/version20Test/java"))
+        setSrcDirs(listOf("src/test/java"))
       }
     }
     dependencies {
@@ -90,15 +76,30 @@ testing.suites {
     }
   }
 
+  register<JvmTestSuite>("springBootTest") {
+    dependencies {
+      implementation(project(":instrumentation:spring:spring-jms:spring-jms-2.0:testing"))
+      implementation("org.springframework:spring-jms:${baseVersion("5.3.9").orLatest("5.+")}")
+      implementation("org.springframework.boot:spring-boot-starter-activemq:2.5.3")
+      implementation("org.springframework.boot:spring-boot-starter-test:2.5.3") {
+        exclude("org.junit.vintage", "junit-vintage-engine")
+      }
+      implementation("org.hornetq:hornetq-jms-client:2.4.7.Final")
+      implementation("org.hornetq:hornetq-jms-server:2.4.7.Final") {
+        exclude("org.jboss.naming", "jnpserver")
+      }
+    }
+  }
+
   register<JvmTestSuite>("testReceiveSpansDisabled") {
     dependencies {
       implementation(project(":instrumentation:spring:spring-jms:spring-jms-2.0:testing"))
       // this is just to avoid a bit more copy-pasting
-      implementation(sourceSets["test"].output)
+      implementation(sourceSets["springBootTest"].output)
     }
   }
 
-  executions("test") {
+  executions("springBootTest") {
     // this does not apply to testReceiveSpansDisabled
     configureDefault {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
@@ -119,7 +120,7 @@ testing.suites {
     }
   }
 
-  executions("version20Test") {
+  executions("test") {
     register("ReceiveTelemetryEnabled") {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
@@ -128,7 +129,7 @@ testing.suites {
 
 configurations {
   named("testReceiveSpansDisabledImplementation") {
-    extendsFrom(configurations["testImplementation"])
+    extendsFrom(configurations["springBootTestImplementation"])
   }
 }
 

@@ -50,7 +50,7 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("vaadin14Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:vaadin-14.2:testing"))
       // 14.12 requires license
@@ -70,7 +70,7 @@ testing.suites {
     }
   }
 
-  executions("vaadin14Test") {
+  executions("test") {
     register("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
@@ -85,7 +85,7 @@ testing.suites {
 }
 
 tasks.check {
-  dependsOn(testing.suites.named("vaadin14Test"))
+  dependsOn(testing.suites.named("test"))
   if (otelProps.testLatestDeps) {
     dependsOn(testing.suites.named("vaadinLatestTest"))
   }

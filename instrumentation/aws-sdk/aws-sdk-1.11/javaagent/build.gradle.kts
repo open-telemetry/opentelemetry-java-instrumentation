@@ -44,41 +44,15 @@ dependencies {
 
   implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:library"))
 
-  library("com.amazonaws:aws-java-sdk-core:1.11.0")
-
-  testLibrary("com.amazonaws:aws-java-sdk-dynamodb:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-ec2:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-kinesis:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-lambda:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-rds:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-s3:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-sns:1.11.106")
-  testLibrary("com.amazonaws:aws-java-sdk-stepfunctions:1.11.106")
-
-  testImplementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:testing"))
+  compileOnly("com.amazonaws:aws-java-sdk-core:1.11.0")
 
   // Include httpclient instrumentation for testing because it is a dependency for aws-sdk.
   testInstrumentation(project(":instrumentation:apache-httpclient:apache-httpclient-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:aws-sdk:aws-sdk-2.2:javaagent"))
-
-  // needed for kinesis:
-  testImplementation("com.fasterxml.jackson.dataformat:jackson-dataformat-cbor")
-
-  // needed for SNS
-  testImplementation("org.testcontainers:testcontainers-localstack")
-
-  // needed by S3
-  testImplementation("javax.xml.bind:jaxb-api:2.3.1")
 }
 
 testing.suites {
-  // Features used in test_1_11_106 (builder) is available since 1.11.84, but
-  // using 1.11.106 because of previous concerns with byte code differences
-  // in 1.11.106, also, the DeleteOptionGroup request generates more spans
-  // in 1.11.106 than 1.11.84.
-  // We test older version in separate test set to test newer version and latest deps in the 'default'
-  // test dir. Otherwise we get strange warnings in Idea.
-  register<JvmTestSuite>("version1_11_0Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:testing"))
 
@@ -90,6 +64,25 @@ testing.suites {
       implementation("com.amazonaws:aws-java-sdk-sns:1.11.0")
 
       // needed by S3
+      implementation("javax.xml.bind:jaxb-api:2.3.1")
+    }
+  }
+
+  // Builders require 1.11.84; 1.11.106 also covers the changed DeleteOptionGroup spans.
+  register<JvmTestSuite>("version1_11_106Test") {
+    dependencies {
+      implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:testing"))
+      implementation("com.amazonaws:aws-java-sdk-core:${baseVersion("1.11.0").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-dynamodb:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-ec2:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-kinesis:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-lambda:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-rds:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-s3:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-sns:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.amazonaws:aws-java-sdk-stepfunctions:${baseVersion("1.11.106").orLatest()}")
+      implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-cbor")
+      implementation("org.testcontainers:testcontainers-localstack")
       implementation("javax.xml.bind:jaxb-api:2.3.1")
     }
   }
@@ -111,8 +104,11 @@ testing.suites {
     }
   }
 
-  if (!otelProps.testLatestDeps) {
-    executions("version1_11_0Test") {
+  executions("test") {
+    configureEach {
+      enabled = !otelProps.testLatestDeps
+    }
+    if (!otelProps.testLatestDeps) {
       register("ExperimentalAttributes") {
         systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       }
@@ -126,7 +122,7 @@ testing.suites {
     }
   }
 
-  executions("test") {
+  executions("version1_11_106Test") {
     register("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
     }
@@ -140,7 +136,11 @@ tasks {
     }
   } else {
     check {
-      dependsOn(testing.suites.named("testSqs"), testing.suites.named("testSqsNoReceiveTelemetry"))
+      dependsOn(
+        testing.suites.named("version1_11_106Test"),
+        testing.suites.named("testSqs"),
+        testing.suites.named("testSqsNoReceiveTelemetry"),
+      )
     }
   }
 
@@ -153,7 +153,7 @@ tasks {
 }
 
 if (!otelProps.testLatestDeps) {
-  configurations.testRuntimeClasspath {
+  configurations.named("version1_11_106TestRuntimeClasspath") {
     resolutionStrategy {
       eachDependency {
         // early versions of aws sdk are not compatible with jackson 2.16.0
