@@ -23,7 +23,8 @@ import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProperties;
 import io.opentelemetry.instrumentation.jmx.internal.ExperimentalJmxMetricHandler;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -42,8 +43,11 @@ class MetricRegistrar implements AutoCloseable {
   private final Object lock = new Object();
   private final IncludeExclude metrics;
   private final IncludeExclude unstableMetrics;
-  // Guarded by lock. Null once closed.
-  @Nullable private Collection<AutoCloseable> instruments = new HashSet<>();
+
+  // Guarded by lock. Null once closed. Use identity to avoid calling handle code under lock.
+  @Nullable
+  private Collection<AutoCloseable> instruments =
+      Collections.newSetFromMap(new IdentityHashMap<>());
 
   MetricRegistrar(
       OpenTelemetry openTelemetry,
