@@ -36,3 +36,15 @@ changes without rebuilding the testing-agent distribution.
 
 See the [javaagent testing convention plugin](../../conventions/src/main/kotlin/io.opentelemetry.instrumentation.javaagent-testing.gradle.kts)
 for the shading and JVM argument wiring.
+
+## Checking span ownership
+
+`AgentInstrumentationExtension` and `LibraryInstrumentationExtension` check the scope name of
+spans in trace assertions. Gradle supplies the default for instrumentation modules and for
+projects that apply `otel.javaagent-testing` and have a `javaagent` sibling. The sibling's
+instrumentation scope is the default regardless of the test project's name.
+
+If the test expects spans from another instrumentation, declare that scope on the test fixture
+with `allowAdditionalSpanScopes(...)` rather than setting a Gradle property. If there is no default
+and the fixture declares no scopes, trace assertions reject instrumentation spans. Spans from the
+shared test helpers are still allowed.
