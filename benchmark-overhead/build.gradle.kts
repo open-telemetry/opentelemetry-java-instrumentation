@@ -11,7 +11,7 @@ spotless {
   java {
     googleJavaFormat()
     licenseHeaderFile(rootProject.file("../buildscripts/spotless.license.java"), "(package|import|public)")
-    target("src/**/*.java", "webflux/src/**/*.java")
+    target("src/**/*.java", "apps/*/src/**/*.java")
   }
 }
 
@@ -49,14 +49,13 @@ tasks {
     useJUnitPlatform()
     exclude("**/AotStartupBenchmark.class")
     exclude("**/AgentStartupBenchmark.class")
-    val agentDir = providers.gradleProperty("loadBenchmarkAgentDir")
-    if (agentDir.isPresent) {
-      val workload = providers.gradleProperty("loadBenchmarkWorkload").getOrElse("petclinic")
-      systemProperty("load.benchmark.agentDir", agentDir.get())
-      systemProperty("load.benchmark.workload", workload)
-      if (workload == "webflux") {
-        dependsOn(gradle.includedBuild("webflux").task(":bootJar"))
-        systemProperty("load.benchmark.webfluxJar", file("webflux/build/libs/webflux-benchmark.jar").absolutePath)
+    val scenario = providers.gradleProperty("loadBenchmarkScenario")
+    if (scenario.isPresent) {
+      include("**/OverheadTests.class")
+      systemProperty("load.benchmark.agentDir", providers.gradleProperty("loadBenchmarkAgentDir").get())
+      systemProperty("load.benchmark.scenario", scenario.get())
+      gradle.includedBuilds.find { it.name == "load-benchmark-app" }?.let {
+        dependsOn(it.task(":assemble"))
       }
       outputs.upToDateWhen { false }
       outputs.cacheIf { false }

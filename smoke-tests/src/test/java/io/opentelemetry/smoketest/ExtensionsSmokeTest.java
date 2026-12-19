@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIf;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -41,11 +42,11 @@ class ExtensionsSmokeTest {
       System.getProperty("io.opentelemetry.smoketest.extension.testapp.path");
 
   private static final String IMAGE =
-      "eclipse-temurin:21@sha256:928e6025be4491872ec701d072bf7a0699a91555b7a346b02b54f3729d832bea";
+      "eclipse-temurin:21@sha256:c861c938f5ca89b5f2c22ac53d1dc270a1b029bace4fbccb6aa7966d569656d0";
 
-  @Test
-  void inlinedExtension() throws InterruptedException {
-
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void inlinedExtension(boolean declarativeConfig) throws InterruptedException {
     List<String> cmd = new ArrayList<>();
     cmd.add("java");
     cmd.add("-javaagent:" + TARGET_AGENT_FILENAME);
@@ -59,6 +60,11 @@ class ExtensionsSmokeTest {
     config.put("otel.javaagent.extensions", TARGET_EXTENSION_FILENAME);
     // toggle debug if needed
     config.put("otel.javaagent.debug", "false");
+    if (declarativeConfig) {
+      config.put("otel.smoketest.declarative", "true");
+      // Falling back to flat configuration must not enable the extension's instrumentation.
+      config.put("otel.instrumentation.common.default-enabled", "false");
+    }
     config.forEach((k, v) -> cmd.add(String.format("-D%s=%s", k, v)));
 
     cmd.add("-jar");

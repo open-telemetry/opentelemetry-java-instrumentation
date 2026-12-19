@@ -11,6 +11,8 @@ import static io.opentelemetry.instrumentation.testing.util.InstrumentationScope
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MAX_TOKENS;
@@ -90,7 +92,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
         ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).build();
 
     Response response = doResponses(params);
-    assertThat(response.id()).startsWith("resp_");
+    assertThat(response._id().asKnown())
+        .hasValueSatisfying(id -> assertThat(id).startsWith("resp_"));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -100,8 +103,12 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
@@ -122,6 +129,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL))),
             metric ->
@@ -135,6 +144,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -144,6 +155,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
@@ -170,11 +183,15 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_MAX_TOKENS, 50L),
                             equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.5),
                             equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
@@ -194,7 +211,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
         events.stream()
             .filter(ResponseStreamEvent::isCompleted)
             .findFirst()
-            .map(event -> event.asCompleted().response().id())
+            .flatMap(event -> event.asCompleted()._response().asKnown())
+            .flatMap(response -> response._id().asKnown())
             .orElseThrow(AssertionError::new);
 
     getTesting()
@@ -205,6 +223,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, responseId),
@@ -248,6 +268,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783stream"),
@@ -275,6 +297,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_MAX_TOKENS, 16L),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
@@ -285,6 +309,36 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L),
                             equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 16L),
                             equalTo(GEN_AI_USAGE_REASONING_OUTPUT_TOKENS, 0L)))));
+  }
+
+  @Test
+  void failed() {
+    ResponseCreateParams params =
+        ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).temperature(0.6).build();
+
+    Response response = doResponses(params);
+    assertThat(response._id().asKnown().orElseThrow(AssertionError::new))
+        .isEqualTo("resp_14783failed");
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    assertResponsesSpan(span)
+                        .hasStatus(StatusData.error())
+                        .hasException(null)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
+                            equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
+                            equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.6),
+                            equalTo(GEN_AI_RESPONSE_ID, "resp_14783failed"),
+                            equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error"))))));
+    assertErrorDuration("server_error", TEST_RESPONSE_MODEL);
   }
 
   @Test
@@ -305,14 +359,18 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasStatus(StatusData.error())
                         .hasException(null)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.2),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamfailed"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("error"))))));
+    assertErrorDuration("server_error", TEST_RESPONSE_MODEL);
   }
 
   @Test
@@ -332,13 +390,63 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasStatus(StatusData.error())
                         .hasException(null)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "server_error"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.4),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, "resp_14783streamerror"),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL)))));
+    assertErrorDuration("server_error", TEST_RESPONSE_MODEL);
+  }
+
+  @Test
+  void streamErrorWithoutCode() {
+    ResponseCreateParams params =
+        ResponseCreateParams.builder().input(TEST_INPUT).model(TEST_MODEL).temperature(0.6).build();
+
+    assertThat(doResponsesStreaming(params))
+        .anySatisfy(event -> assertThat(event.isError()).isTrue());
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    assertResponsesSpan(span)
+                        .hasStatus(StatusData.error())
+                        .hasException(null)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(ERROR_TYPE, "_OTHER"),
+                            equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
+                            equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.6),
+                            equalTo(GEN_AI_REQUEST_STREAM, true)))));
+    assertErrorDuration("_OTHER", null);
+  }
+
+  private void assertErrorDuration(String errorType, String responseModel) {
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.operation.duration")
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(ERROR_TYPE, errorType),
+                                equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, responseModel))));
   }
 
   @Test
@@ -362,6 +470,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(ERROR_TYPE, thrown.getClass().getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.0),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
@@ -417,6 +527,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL)))));
 
     getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
@@ -457,6 +569,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true)))));
 
@@ -484,7 +598,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
             params,
             getClient(),
             getClientAsync());
-    assertThat(response.id()).startsWith("resp_");
+    assertThat(response._id().asKnown())
+        .hasValueSatisfying(id -> assertThat(id).startsWith("resp_"));
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -494,8 +609,12 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 61L),
@@ -521,7 +640,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
         events.stream()
             .filter(ResponseStreamEvent::isCompleted)
             .findFirst()
-            .map(event -> event.asCompleted().response().id())
+            .flatMap(event -> event.asCompleted()._response().asKnown())
+            .flatMap(response -> response._id().asKnown())
             .orElseThrow(AssertionError::new);
 
     getTesting()
@@ -532,6 +652,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_RESPONSE_ID, responseId),
@@ -566,8 +688,12 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
@@ -635,7 +761,9 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                         .hasAttributesSatisfyingExactly(
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                            equalTo(GEN_AI_OPERATION_NAME, CHAT)))));
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT)))));
 
     getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
   }
@@ -684,6 +812,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT),
                             equalTo(GEN_AI_REQUEST_STREAM, true)))));
 
     getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));

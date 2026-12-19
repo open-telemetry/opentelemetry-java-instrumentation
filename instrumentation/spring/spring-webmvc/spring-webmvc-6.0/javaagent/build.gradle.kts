@@ -51,7 +51,6 @@ testing.suites {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.common.view-telemetry.enabled", "true")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.spring-webmvc.experimental-span-attributes", "true")

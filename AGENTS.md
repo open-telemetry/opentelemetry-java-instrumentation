@@ -3,6 +3,9 @@
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It is the source of truth for repository layout,
 build and test commands, style expectations, and scope.
 
+Before proposing or creating multiple PRs for one change, read
+[Splitting pull requests](CONTRIBUTING.md#splitting-pull-requests).
+
 ## Pull request descriptions
 
 - Skip `Summary`, `Details`, and `Testing` headings, validation lists, and checklists unless requested or
@@ -30,6 +33,11 @@ helpers, and configuration when those contracts are part of the task.
 Before introducing weak references, weak-key caches, or another identity-keyed registry for
 javaagent state attached to third-party objects, read
 [instrumentation state](.github/instructions/instrumentation-state.instructions.md).
+
+## Cloud and remote sessions
+
+- If a check needs `mise` and it's missing, install it and the tools pinned in `mise.toml` for
+  this session only.
 
 ## Gradle Execution Rules
 

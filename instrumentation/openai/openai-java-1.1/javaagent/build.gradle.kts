@@ -9,7 +9,7 @@ muzzle {
   pass {
     group.set("com.openai")
     module.set("openai-java")
-    versions.set("[1.1.0,3)")
+    versions.set("[1.1.0,)")
     // TODO: assertInverse after completing instrumentation
   }
 }
@@ -27,7 +27,6 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       // TODO run tests both with and without genai message capture
 
       systemProperty("otel.instrumentation.genai.capture-message-content", "true")

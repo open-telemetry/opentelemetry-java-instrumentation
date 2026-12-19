@@ -1,6 +1,5 @@
 import { check } from "k6";
 import exec from "k6/execution";
-import http from "k6/http";
 import { Counter, Gauge, Trend } from "k6/metrics";
 
 const startTime = new Gauge("load_start_epoch_ms");
@@ -22,20 +21,20 @@ export const options = {
     },
 };
 
-export function runIteration(url) {
+export function runIteration(request, isValid) {
     if (exec.scenario.iterationInTest === 0) {
         startTime.add(exec.scenario.startTime);
     }
     const scenarioStart = exec.scenario.startTime;
     const scenarioEnd = scenarioStart + Number(__ENV.BENCHMARK_SECONDS) * 1000;
-    const response = http.get(url, { timeout: "5s" });
+    const response = request();
     recordWindowCompletion(
         scenarioStart,
         scenarioEnd,
         Date.now(),
         response.timings.duration,
     );
-    check(response, { "seeded owner": isSeededOwner });
+    check(response, { "valid response": isValid });
 }
 
 export function recordWindowCompletion(startMillis, endMillis, completedAtMillis, durationMillis) {
@@ -45,24 +44,6 @@ export function recordWindowCompletion(startMillis, endMillis, completedAtMillis
     windowCompleted.add(1);
     windowRequestDuration.add(durationMillis);
     return true;
-}
-
-function isSeededOwner(response) {
-    if (response.status !== 200) {
-        return false;
-    }
-    let owner;
-    try {
-        owner = response.json();
-    } catch {
-        return false;
-    }
-    return owner?.id === 1
-        && owner.firstName === "George"
-        && owner.lastName === "Franklin"
-        && owner.address === "110 W. Liberty St."
-        && owner.city === "Madison"
-        && owner.telephone === "6085551023";
 }
 
 export function handleSummary(data) {

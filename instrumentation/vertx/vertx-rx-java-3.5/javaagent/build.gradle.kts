@@ -35,7 +35,7 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  register<JvmTestSuite>("version35Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       val version = baseVersion("3.5.0").orLatest("3.+")
       implementation("org.hsqldb:hsqldb:2.3.4")
