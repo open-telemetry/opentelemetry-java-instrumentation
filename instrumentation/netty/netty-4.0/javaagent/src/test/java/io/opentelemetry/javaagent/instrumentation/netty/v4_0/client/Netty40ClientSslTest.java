@@ -21,6 +21,7 @@ import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SER
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.netty.bootstrap.Bootstrap;
@@ -50,6 +51,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -91,6 +93,7 @@ class Netty40ClientSslTest {
     HttpHeaders.setHost(request, uri.getHost() + ":" + uri.getPort());
 
     Throwable thrownException = getThrowable(bootstrap, uri, request);
+    assertThat(thrownException).isInstanceOf(SSLException.class);
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span ->
@@ -117,7 +120,13 @@ class Netty40ClientSslTest {
                   equalTo(NETWORK_TYPE, "ipv4"),
                   equalTo(NETWORK_PEER_PORT, uri.getPort()),
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-            }));
+            },
+            span ->
+                span.hasName("GET")
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(thrownException)));
   }
 
   private static Throwable getThrowable(

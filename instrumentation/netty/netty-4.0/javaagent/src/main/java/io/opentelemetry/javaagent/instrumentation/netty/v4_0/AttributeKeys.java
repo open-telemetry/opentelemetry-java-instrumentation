@@ -24,12 +24,6 @@ public class AttributeKeys {
   public static final AttributeKey<Context> SERVER_CONTEXT =
       attributeKey(AttributeKeys.class.getName() + ".server-context");
 
-  public static final AttributeKey<Context> CLIENT_CONTEXT =
-      attributeKey(AttributeKeys.class.getName() + ".client-context");
-
-  public static final AttributeKey<Context> CLIENT_PARENT_CONTEXT =
-      attributeKey(AttributeKeys.class.getName() + ".client-parent-context");
-
   /**
    * Generate an attribute key or reuse the one existing in the global app map. This implementation
    * creates attributes only once even if the current class is loaded by several class loaders and

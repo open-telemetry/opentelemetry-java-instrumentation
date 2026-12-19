@@ -5,25 +5,20 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v3_8.client;
 
-import static io.opentelemetry.javaagent.instrumentation.netty.v3_8.client.NettyClientSingletons.instrumenter;
-
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.util.VirtualField;
-import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
-import org.jboss.netty.channel.Channel;
+import java.nio.channels.ClosedChannelException;
 import org.jboss.netty.channel.ChannelHandlerContext;
+import org.jboss.netty.channel.ChannelStateEvent;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelUpstreamHandler;
 import org.jboss.netty.handler.codec.http.HttpResponse;
 
 public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandler {
 
-  private static final VirtualField<Channel, NettyClientRequestAndContexts> REQUEST_AND_CONTEXTS =
-      VirtualField.find(Channel.class, NettyClientRequestAndContexts.class);
-
   @Override
   public void messageReceived(ChannelHandlerContext ctx, MessageEvent msg) throws Exception {
-    NettyClientRequestAndContexts requestAndContexts = REQUEST_AND_CONTEXTS.get(ctx.getChannel());
+    NettyClientRequestAndContexts requestAndContexts =
+        NettyClientRequestAndContexts.get(ctx.getChannel());
 
     if (requestAndContexts == null) {
       super.messageReceived(ctx, msg);
@@ -31,18 +26,26 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
     }
 
     if (msg.getMessage() instanceof HttpResponse) {
-      instrumenter()
-          .end(
-              requestAndContexts.context(),
-              requestAndContexts.request(),
-              (HttpResponse) msg.getMessage(),
-              NettyErrorHolder.getOrDefault(requestAndContexts.context(), null));
-      REQUEST_AND_CONTEXTS.set(ctx.getChannel(), null);
+      requestAndContexts.end((HttpResponse) msg.getMessage(), null);
     }
 
     // We want the callback in the scope of the parent, not the client span
     try (Scope ignored = requestAndContexts.parentContext().makeCurrent()) {
       super.messageReceived(ctx, msg);
+    }
+  }
+
+  @Override
+  public void channelClosed(ChannelHandlerContext ctx, ChannelStateEvent event) throws Exception {
+    NettyClientRequestAndContexts requestAndContexts =
+        NettyClientRequestAndContexts.get(ctx.getChannel());
+    if (requestAndContexts == null) {
+      super.channelClosed(ctx, event);
+      return;
+    }
+    requestAndContexts.end(null, new ClosedChannelException());
+    try (Scope ignored = requestAndContexts.parentContext().makeCurrent()) {
+      super.channelClosed(ctx, event);
     }
   }
 }
