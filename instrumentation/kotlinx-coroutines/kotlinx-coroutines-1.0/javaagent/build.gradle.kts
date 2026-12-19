@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -95,6 +96,13 @@ kotlin {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+      implementation(project(":instrumentation-api"))
+    }
+  }
+
   register<JvmTestSuite>("version13Test") {
     dependencies {
       implementation("io.opentelemetry:opentelemetry-extension-kotlin")

@@ -57,7 +57,9 @@ class ScopeHandoff internal constructor() {
 class HandoffContext(private val delegate: Context) : Context {
   override fun <V : Any?> get(key: ContextKey<V>): V? = delegate.get(key)
 
-  override fun <V : Any> with(k1: ContextKey<V>, v1: V): Context = delegate.with(k1, v1)
+  // A context derived from the span's keeps the handoff, as code that adds a value to the context
+  // it reads from the coroutine and installs it again would otherwise drop it.
+  override fun <V : Any> with(k1: ContextKey<V>, v1: V): Context = HandoffContext(delegate.with(k1, v1))
 
   override fun makeCurrent(): Scope {
     val handoff = ScopeHandoff().apply { open() }
