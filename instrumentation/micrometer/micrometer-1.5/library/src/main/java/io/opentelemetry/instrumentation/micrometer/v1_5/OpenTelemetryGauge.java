@@ -15,7 +15,6 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Measurement;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleGauge;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.ToDoubleFunction;
@@ -24,7 +23,7 @@ import javax.annotation.Nullable;
 final class OpenTelemetryGauge<T> extends AbstractMeter
     implements Gauge, RemovableMeter, OpenTelemetryInstrument {
 
-  private final ObservableDoubleGauge observableGauge;
+  private final CallbackRegistration<?> observableGauge;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryGauge(
@@ -38,13 +37,13 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
 
     String name = name(id, namingConvention);
     observableGauge =
-        otelMeter
-            .gaugeBuilder(name)
-            .setDescription(bridging.description(name, id))
-            .setUnit(baseUnit(id))
-            .buildWithCallback(
-                new DoubleMeasurementRecorder<>(
-                    obj, objMetric, tagsAsAttributes(id, namingConvention)));
+        bridging.registerCallback(
+            otelMeter
+                .gaugeBuilder(name)
+                .setDescription(bridging.description(name, id))
+                .setUnit(baseUnit(id))::buildWithCallback,
+            new DoubleMeasurementRecorder<>(
+                obj, objMetric, tagsAsAttributes(id, namingConvention)));
   }
 
   @Override

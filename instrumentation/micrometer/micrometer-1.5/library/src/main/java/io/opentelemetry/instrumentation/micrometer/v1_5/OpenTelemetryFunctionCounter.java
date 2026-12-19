@@ -15,7 +15,6 @@ import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Measurement;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.ToDoubleFunction;
@@ -23,7 +22,7 @@ import java.util.function.ToDoubleFunction;
 final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     implements FunctionCounter, RemovableMeter, OpenTelemetryInstrument {
 
-  private final ObservableDoubleCounter observableCount;
+  private final CallbackRegistration<?> observableCount;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionCounter(
@@ -37,14 +36,14 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
 
     String name = name(id, namingConvention);
     observableCount =
-        otelMeter
-            .counterBuilder(name)
-            .ofDoubles()
-            .setDescription(bridging.description(name, id))
-            .setUnit(baseUnit(id))
-            .buildWithCallback(
-                new DoubleMeasurementRecorder<>(
-                    obj, countFunction, tagsAsAttributes(id, namingConvention)));
+        bridging.registerCallback(
+            otelMeter
+                .counterBuilder(name)
+                .ofDoubles()
+                .setDescription(bridging.description(name, id))
+                .setUnit(baseUnit(id))::buildWithCallback,
+            new DoubleMeasurementRecorder<>(
+                obj, countFunction, tagsAsAttributes(id, namingConvention)));
   }
 
   @Override

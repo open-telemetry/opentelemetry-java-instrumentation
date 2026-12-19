@@ -11,12 +11,25 @@ import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.CallbackFactory;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 final class Bridging {
 
   private final ConcurrentMap<String, String> descriptionsCache = new ConcurrentHashMap<>();
+  private final CallbackFactory callbackFactory;
+
+  Bridging(CallbackFactory callbackFactory) {
+    this.callbackFactory = callbackFactory;
+  }
+
+  <T> CallbackRegistration<T> registerCallback(
+      Function<Consumer<T>, ? extends AutoCloseable> register, Consumer<T> callback) {
+    return new CallbackRegistration<>(register, callback, callbackFactory);
+  }
 
   static Attributes tagsAsAttributes(Meter.Id id, NamingConvention namingConvention) {
     Iterable<Tag> tags = id.getTagsAsIterable();

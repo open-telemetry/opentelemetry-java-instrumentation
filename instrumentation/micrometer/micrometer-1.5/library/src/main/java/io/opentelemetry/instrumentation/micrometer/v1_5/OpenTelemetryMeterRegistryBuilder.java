@@ -14,6 +14,7 @@ import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.metrics.MeterBuilder;
 import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProperties;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.CallbackFactory;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import java.util.concurrent.TimeUnit;
@@ -34,6 +35,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
     Internal.internalSetMetersHiddenFromSearch(
         (builder, hidden) -> builder.metersHiddenFromSearch = hidden);
     Internal.internalSetCloseDisabled((builder, disabled) -> builder.closeDisabled = disabled);
+    Internal.internalSetCallbackFactory((builder, factory) -> builder.callbackFactory = factory);
   }
 
   private final OpenTelemetry openTelemetry;
@@ -43,6 +45,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
   private boolean histogramGaugesEnabled = false;
   private boolean metersHiddenFromSearch = false;
   private boolean closeDisabled = false;
+  private CallbackFactory callbackFactory = new CallbackFactory();
 
   OpenTelemetryMeterRegistryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -81,6 +84,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
         modifier,
         metersHiddenFromSearch,
         closeDisabled,
+        callbackFactory,
         meterBuilder.build());
   }
 }

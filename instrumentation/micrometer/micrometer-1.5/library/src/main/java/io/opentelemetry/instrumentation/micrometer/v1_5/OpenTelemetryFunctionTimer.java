@@ -14,8 +14,6 @@ import io.micrometer.core.instrument.config.NamingConvention;
 import io.micrometer.core.instrument.util.TimeUtils;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleCounter;
-import io.opentelemetry.api.metrics.ObservableLongCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,8 +23,8 @@ import java.util.function.ToLongFunction;
 final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     implements FunctionTimer, RemovableMeter, OpenTelemetryInstrument {
   private final TimeUnit baseTimeUnit;
-  private final ObservableLongCounter observableCount;
-  private final ObservableDoubleCounter observableTotalTime;
+  private final CallbackRegistration<?> observableCount;
+  private final CallbackRegistration<?> observableTotalTime;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryFunctionTimer(
@@ -46,27 +44,26 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     Attributes attributes = Bridging.tagsAsAttributes(id, namingConvention);
 
     this.observableCount =
-        otelMeter
-            .counterBuilder(name + ".count")
-            .setDescription(bridging.description(name + ".count", id))
-            .setUnit("{invocation}")
-            .buildWithCallback(new LongMeasurementRecorder<>(obj, countFunction, attributes));
+        bridging.registerCallback(
+            otelMeter
+                .counterBuilder(name + ".count")
+                .setDescription(bridging.description(name + ".count", id))
+                .setUnit("{invocation}")::buildWithCallback,
+            new LongMeasurementRecorder<>(obj, countFunction, attributes));
 
     this.observableTotalTime =
-        otelMeter
-            .counterBuilder(name + ".sum")
-            .ofDoubles()
-            .setDescription(bridging.description(name + ".sum", id))
-            .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))
-            .buildWithCallback(
-                new DoubleMeasurementRecorder<>(
-                    obj,
-                    val ->
-                        TimeUtils.convert(
-                            totalTimeFunction.applyAsDouble(val),
-                            totalTimeFunctionUnit,
-                            baseTimeUnit),
-                    attributes));
+        bridging.registerCallback(
+            otelMeter
+                .counterBuilder(name + ".sum")
+                .ofDoubles()
+                .setDescription(bridging.description(name + ".sum", id))
+                .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))::buildWithCallback,
+            new DoubleMeasurementRecorder<>(
+                obj,
+                val ->
+                    TimeUtils.convert(
+                        totalTimeFunction.applyAsDouble(val), totalTimeFunctionUnit, baseTimeUnit),
+                attributes));
   }
 
   @Override

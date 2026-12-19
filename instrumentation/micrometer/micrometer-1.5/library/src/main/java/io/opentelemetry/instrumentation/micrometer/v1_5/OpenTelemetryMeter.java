@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class OpenTelemetryMeter extends AbstractMeter
     implements Meter, RemovableMeter, OpenTelemetryInstrument {
 
-  private final List<AutoCloseable> observableInstruments;
+  private final List<CallbackRegistration<?>> observableInstruments;
 
   // Micrometer's DefaultMeter stores measurements to return from measure().
   // This bridge doesn't support that read, but the meter still needs to keep the
@@ -40,7 +40,7 @@ final class OpenTelemetryMeter extends AbstractMeter
     super(id);
     Attributes attributes = tagsAsAttributes(id, namingConvention);
 
-    List<AutoCloseable> observableInstruments = new ArrayList<>();
+    List<CallbackRegistration<?>> observableInstruments = new ArrayList<>();
     for (Measurement measurement : measurements) {
       this.measurements.add(measurement);
       String name =
@@ -56,22 +56,24 @@ final class OpenTelemetryMeter extends AbstractMeter
         case TOTAL_TIME:
         case COUNT:
           observableInstruments.add(
-              otelMeter
-                  .counterBuilder(name)
-                  .ofDoubles()
-                  .setDescription(description)
-                  .setUnit(baseUnit)
-                  .buildWithCallback(callback));
+              bridging.registerCallback(
+                  otelMeter
+                      .counterBuilder(name)
+                      .ofDoubles()
+                      .setDescription(description)
+                      .setUnit(baseUnit)::buildWithCallback,
+                  callback));
           break;
 
         case ACTIVE_TASKS:
           observableInstruments.add(
-              otelMeter
-                  .upDownCounterBuilder(name)
-                  .ofDoubles()
-                  .setDescription(description)
-                  .setUnit(baseUnit)
-                  .buildWithCallback(callback));
+              bridging.registerCallback(
+                  otelMeter
+                      .upDownCounterBuilder(name)
+                      .ofDoubles()
+                      .setDescription(description)
+                      .setUnit(baseUnit)::buildWithCallback,
+                  callback));
           break;
 
         case DURATION:
@@ -80,11 +82,12 @@ final class OpenTelemetryMeter extends AbstractMeter
         case VALUE:
         case UNKNOWN:
           observableInstruments.add(
-              otelMeter
-                  .gaugeBuilder(name)
-                  .setDescription(description)
-                  .setUnit(baseUnit)
-                  .buildWithCallback(callback));
+              bridging.registerCallback(
+                  otelMeter
+                      .gaugeBuilder(name)
+                      .setDescription(description)
+                      .setUnit(baseUnit)::buildWithCallback,
+                  callback));
           break;
       }
     }

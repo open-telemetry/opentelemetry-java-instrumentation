@@ -14,15 +14,19 @@ import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegistry;
 import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegistryBuilder;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.CallbackFactory;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
+import io.opentelemetry.javaagent.bootstrap.WeakRefConsumer;
+import java.lang.ref.WeakReference;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 
 public class MicrometerSingletons {
@@ -37,6 +41,15 @@ public class MicrometerSingletons {
     // The agent exposes this shared registry as a Spring Boot bean.
     // Shutting down one Spring context must not close it for others.
     Internal.setCloseDisabled(builder, true);
+    // The SDK must not retain callbacks defined by the application-specific helper loader.
+    Internal.setCallbackFactory(
+        builder,
+        new CallbackFactory() {
+          @Override
+          public <T> Consumer<T> wrap(Consumer<T> callback) {
+            return new WeakRefConsumer<>(new WeakReference<>(callback));
+          }
+        });
     Experimental.setPrometheusMode(
         builder, config.get("prometheus_mode").getBoolean("enabled", false));
     Experimental.setBaseTimeUnit(

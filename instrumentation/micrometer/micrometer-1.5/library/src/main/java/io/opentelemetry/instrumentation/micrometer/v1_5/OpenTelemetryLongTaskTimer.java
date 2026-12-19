@@ -16,8 +16,6 @@ import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
 import io.micrometer.core.instrument.internal.DefaultLongTaskTimer;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.Meter;
-import io.opentelemetry.api.metrics.ObservableDoubleUpDownCounter;
-import io.opentelemetry.api.metrics.ObservableLongUpDownCounter;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.OpenTelemetryInstrument;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,8 +24,8 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     implements RemovableMeter, OpenTelemetryInstrument {
 
   private final DistributionStatisticConfig distributionStatisticConfig;
-  private final ObservableLongUpDownCounter observableActiveTasks;
-  private final ObservableDoubleUpDownCounter observableDuration;
+  private final CallbackRegistration<?> observableActiveTasks;
+  private final CallbackRegistration<?> observableDuration;
   private final AtomicBoolean removed = new AtomicBoolean();
 
   OpenTelemetryLongTaskTimer(
@@ -46,21 +44,20 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     Attributes attributes = tagsAsAttributes(id, namingConvention);
 
     this.observableActiveTasks =
-        otelMeter
-            .upDownCounterBuilder(name + ".active")
-            .setDescription(bridging.description(name + ".active", id))
-            .setUnit("{tasks}")
-            .buildWithCallback(
-                new LongMeasurementRecorder<>(this, DefaultLongTaskTimer::activeTasks, attributes));
+        bridging.registerCallback(
+            otelMeter
+                .upDownCounterBuilder(name + ".active")
+                .setDescription(bridging.description(name + ".active", id))
+                .setUnit("{tasks}")::buildWithCallback,
+            new LongMeasurementRecorder<>(this, DefaultLongTaskTimer::activeTasks, attributes));
     this.observableDuration =
-        otelMeter
-            .upDownCounterBuilder(name + ".duration")
-            .ofDoubles()
-            .setDescription(bridging.description(name + ".duration", id))
-            .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))
-            .buildWithCallback(
-                new DoubleMeasurementRecorder<>(
-                    this, t -> t.duration(t.baseTimeUnit()), attributes));
+        bridging.registerCallback(
+            otelMeter
+                .upDownCounterBuilder(name + ".duration")
+                .ofDoubles()
+                .setDescription(bridging.description(name + ".duration", id))
+                .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))::buildWithCallback,
+            new DoubleMeasurementRecorder<>(this, t -> t.duration(t.baseTimeUnit()), attributes));
   }
 
   @Override
