@@ -22,7 +22,9 @@ public class StateHolder {
   }
 
   public void closeScope() {
-    scope.close();
+    if (scope != null) {
+      scope.close();
+    }
   }
 
   @Nullable
