@@ -19,26 +19,36 @@ import org.apache.thrift.transport.TTransport;
  */
 public final class ServerOutProtocolDecorator extends TProtocolDecorator {
 
-  private boolean hasException;
+  private final State state;
 
   public ServerOutProtocolDecorator(TProtocol protocol) {
+    this(protocol, new State());
+  }
+
+  public ServerOutProtocolDecorator(TProtocol protocol, State state) {
     super(protocol);
+    this.state = state;
   }
 
   public void resetExceptionState() {
-    hasException = false;
+    state.hasException = false;
   }
 
   @Override
   public void writeMessageBegin(TMessage message) throws TException {
     if (message.type == TMessageType.EXCEPTION) {
-      hasException = true;
+      state.hasException = true;
     }
     super.writeMessageBegin(message);
   }
 
   public boolean hasException() {
-    return hasException;
+    return state.hasException;
+  }
+
+  /** Shared protocol state that does not retain the decorated protocol. */
+  public static final class State {
+    private boolean hasException;
   }
 
   /**

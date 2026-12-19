@@ -94,8 +94,12 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     // this makes connect() promise a good place to start the SSL handshake span
     promise.addListener(future -> {
       // there won't be any SSL handshake if the channel fails to connect
+      if (!future.isSuccess()) {
+        clearHandlerLink();
+        return;
+      }
       // give up when channelRegistered wasn't called and parentContext is null
-      if (!future.isSuccess() || parentContext == null) {
+      if (parentContext == null) {
         return;
       }
       request = NettySslRequest.create(ctx.channel());
@@ -104,6 +108,18 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
       }
     });
     super.connect(ctx, remoteAddress, localAddress, promise);
+  }
+
+  @Override
+  public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+    clearHandlerLink();
+    super.channelInactive(ctx);
+  }
+
+  @Override
+  public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
+    clearHandlerLink();
+    super.handlerRemoved(ctx);
   }
 
   @Override
@@ -121,6 +137,10 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     }
 
     super.userEventTriggered(ctx, evt);
+  }
+
+  private void clearHandlerLink() {
+    INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
   }
 
   @Nullable

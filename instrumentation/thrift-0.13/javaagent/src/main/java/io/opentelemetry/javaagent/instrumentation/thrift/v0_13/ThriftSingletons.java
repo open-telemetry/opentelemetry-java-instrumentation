@@ -26,8 +26,10 @@ import org.apache.thrift.protocol.TProtocol;
 public final class ThriftSingletons {
 
   private static final Logger logger = Logger.getLogger(ThriftSingletons.class.getName());
-  private static final VirtualField<TProtocol, TProtocol> PROTOCOL_DECORATOR =
-      VirtualField.find(TProtocol.class, TProtocol.class);
+  private static final VirtualField<TProtocol, ServerInProtocolDecorator.State> INPUT_STATE =
+      VirtualField.find(TProtocol.class, ServerInProtocolDecorator.State.class);
+  private static final VirtualField<TProtocol, ServerOutProtocolDecorator.State> OUTPUT_STATE =
+      VirtualField.find(TProtocol.class, ServerOutProtocolDecorator.State.class);
   private static final Instrumenter<ThriftRequest, ThriftResponse> clientInstrumenter =
       ThriftInstrumenterFactory.createClientInstrumenter(
           GlobalOpenTelemetry.get(), UnaryOperator.identity(), emptyList(), emptyList());
@@ -91,17 +93,20 @@ public final class ThriftSingletons {
   }
 
   public static TProtocol getProtocolDecorator(TProtocol protocol, boolean isOutput) {
-    TProtocol protocolDecorator = PROTOCOL_DECORATOR.get(protocol);
-    if (protocolDecorator != null) {
-      return protocolDecorator;
+    if (isOutput) {
+      ServerOutProtocolDecorator.State state = OUTPUT_STATE.get(protocol);
+      if (state == null) {
+        state = new ServerOutProtocolDecorator.State();
+        OUTPUT_STATE.set(protocol, state);
+      }
+      return new ServerOutProtocolDecorator(protocol, state);
     }
-
-    protocolDecorator =
-        isOutput
-            ? new ServerOutProtocolDecorator(protocol)
-            : new ServerInProtocolDecorator(protocol, null, serverInstrumenter());
-    PROTOCOL_DECORATOR.set(protocol, protocolDecorator);
-    return protocolDecorator;
+    ServerInProtocolDecorator.State state = INPUT_STATE.get(protocol);
+    if (state == null) {
+      state = new ServerInProtocolDecorator.State();
+      INPUT_STATE.set(protocol, state);
+    }
+    return new ServerInProtocolDecorator(protocol, serverInstrumenter(), state);
   }
 
   private ThriftSingletons() {}
