@@ -5,10 +5,20 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_BEDROCK_GUARDRAIL_ID;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
@@ -29,6 +39,9 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.AWS_BEDROCK;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.OUTPUT;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
@@ -36,17 +49,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 
+import com.google.common.collect.ImmutableMap;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
+import io.opentelemetry.sdk.testing.assertj.HistogramPointAssert;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
 import io.opentelemetry.semconv.SchemaUrls;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -55,6 +72,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
@@ -94,6 +113,7 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
 import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
+import software.amazon.eventstream.HeaderValue;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
 public abstract class AbstractAws2BedrockRuntimeTest {
@@ -2252,9 +2272,19 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                             GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
                         equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
-                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 6),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("MAX_TOKENS")))));
+
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.token.usage")
+                    .hasHistogramPointsSatisfying(
+                        tokenUsagePoint(modelId, INPUT, 5), tokenUsagePoint(modelId, OUTPUT, 10)),
+            metric -> metric.hasName("gen_ai.client.operation.duration"));
   }
 
   @Test
@@ -2314,8 +2344,8 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                             GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
                         equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
-                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("MAX_TOKENS")))));
   }
 
@@ -2369,9 +2399,152 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                             GEN_AI_REQUEST_TEMPERATURE, val -> val.isCloseTo(0.8, within(0.0001))),
                         equalTo(GEN_AI_REQUEST_TOP_P, 1.0),
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, asList("|")),
-                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3),
-                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 4),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 5),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 10),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("length")))));
+  }
+
+  @Test
+  void testInvokeModelWithoutTokenCounts() {
+    String modelId = "mistral.mistral-7b-instruct-v0:2";
+    String body = "{\"outputs\":[{\"text\":\"This is a test\",\"stop_reason\":\"stop\"}]}";
+    recording.stubFor(
+        post(urlEqualTo("/model/mistral.mistral-7b-instruct-v0%3A2/invoke"))
+            .atPriority(1)
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withHeader("X-Amzn-Bedrock-Input-Token-Count", "invalid")
+                    .withBody(body)));
+    BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
+    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+    configureClient(builder);
+    try (BedrockRuntimeClient client = builder.build()) {
+      InvokeModelResponse response =
+          client.invokeModel(request ->
+              request
+                  .modelId(modelId)
+                  .body(SdkBytes.fromUtf8String("{\"prompt\":\"Say this is a test\"}")));
+      assertThat(response.body().asUtf8String()).isEqualTo(body);
+    }
+
+    assertMistralTokenUsageSpan(modelId, false, null, null);
+    assertThat(getTesting().metrics())
+        .filteredOn(
+            metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
+        .extracting(metric -> metric.getName())
+        .contains("gen_ai.client.operation.duration")
+        .doesNotContain("gen_ai.client.token.usage");
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(longs = 7)
+  void testInvokeModelWithResponseStreamTokenCounts(Long inputTokens) {
+    String modelId = "mistral.mistral-7b-instruct-v0:2";
+    long outputTokens = 12;
+    String chunk =
+        "{\"outputs\":[{\"text\":\"This is a test\",\"stop_reason\":\"stop\"}],"
+            + "\"amazon-bedrock-invocationMetrics\":{"
+            + (inputTokens == null ? "" : "\"inputTokenCount\":" + inputTokens + ",")
+            + "\"outputTokenCount\":"
+            + outputTokens
+            + "}}";
+    String payload =
+        "{\"bytes\":\"" + Base64.getEncoder().encodeToString(chunk.getBytes(UTF_8)) + "\"}";
+    ByteArrayOutputStream stream = new ByteArrayOutputStream();
+    new software.amazon.eventstream.Message(
+            ImmutableMap.of(
+                ":event-type", HeaderValue.fromString("chunk"),
+                ":content-type", HeaderValue.fromString("application/json"),
+                ":message-type", HeaderValue.fromString("event")),
+            payload.getBytes(UTF_8))
+        .encode(stream);
+    recording.stubFor(
+        post(urlEqualTo("/model/mistral.mistral-7b-instruct-v0%3A2/invoke-with-response-stream"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/vnd.amazon.eventstream")
+                    .withHeader("X-Amzn-Bedrock-Content-Type", "application/json")
+                    .withBody(stream.toByteArray())));
+    BedrockRuntimeAsyncClientBuilder builder = BedrockRuntimeAsyncClient.builder();
+    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+    configureClient(builder);
+    List<String> chunks = new ArrayList<>();
+    try (BedrockRuntimeAsyncClient client = configureBedrockRuntimeClient(builder.build())) {
+      client
+          .invokeModelWithResponseStream(
+              InvokeModelWithResponseStreamRequest.builder()
+                  .modelId(modelId)
+                  .body(SdkBytes.fromUtf8String("{\"prompt\":\"Say this is a test\"}"))
+                  .build(),
+              InvokeModelWithResponseStreamResponseHandler.builder()
+                  .subscriber(
+                      InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
+                          .onChunk(part -> chunks.add(part.bytes().asUtf8String()))
+                          .build())
+                  .build())
+          .join();
+    }
+    assertThat(chunks).containsExactly(chunk);
+
+    assertMistralTokenUsageSpan(modelId, true, inputTokens, outputTokens);
+    List<Consumer<HistogramPointAssert>> points = new ArrayList<>();
+    if (inputTokens != null) {
+      points.add(tokenUsagePoint(modelId, INPUT, inputTokens));
+    }
+    points.add(tokenUsagePoint(modelId, OUTPUT, outputTokens));
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric.hasName("gen_ai.client.token.usage").hasHistogramPointsSatisfying(points),
+            metric -> metric.hasName("gen_ai.client.operation.duration"));
+  }
+
+  private static Consumer<HistogramPointAssert> tokenUsagePoint(
+      String modelId, String tokenType, long count) {
+    return point ->
+        point
+            .hasSum((double) count)
+            .hasCount(1)
+            .hasAttributesSatisfyingExactly(
+                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                equalTo(GEN_AI_TOKEN_TYPE, tokenType));
+  }
+
+  private void assertMistralTokenUsageSpan(
+      String modelId, boolean streaming, Long inputTokens, Long outputTokens) {
+    String path =
+        "/model/"
+            + modelId.replace(":", "%3A")
+            + (streaming ? "/invoke-with-response-stream" : "/invoke");
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat " + modelId)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, modelId),
+                        equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, streaming ? null : asList("stop")),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, inputTokens),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, outputTokens),
+                        equalTo(AWS_REQUEST_ID, "UNKNOWN"),
+                        equalTo(HTTP_REQUEST_METHOD, "POST"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(
+                            RPC_METHOD,
+                            streaming ? "InvokeModelWithResponseStream" : "InvokeModel"),
+                        equalTo(RPC_SERVICE, "BedrockRuntime"),
+                        equalTo(RPC_SYSTEM, "aws-api"),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, recording.getPort()),
+                        equalTo(URL_FULL, "http://localhost:" + recording.getPort() + path))));
   }
 
   @Test
