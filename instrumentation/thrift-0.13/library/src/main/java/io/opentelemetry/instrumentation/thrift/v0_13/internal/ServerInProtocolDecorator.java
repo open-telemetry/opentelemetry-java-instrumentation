@@ -33,37 +33,37 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
 
   private final TProtocol protocol;
   private final Instrumenter<ThriftRequest, ThriftResponse> instrumenter;
-  private final State state;
+  private boolean isOneway;
+  @Nullable private String serviceName;
+  @Nullable private String methodName;
+  @Nullable private ThriftRequest currentRequest;
+  @Nullable private Context currentContext;
+  @Nullable private Scope currentScope;
+  private int structDepth;
 
   public ServerInProtocolDecorator(
       TProtocol protocol,
       @Nullable String serviceName,
       Instrumenter<ThriftRequest, ThriftResponse> instrumenter) {
-    this(protocol, instrumenter, new State());
-    state.serviceName = serviceName;
-  }
-
-  public ServerInProtocolDecorator(
-      TProtocol protocol, Instrumenter<ThriftRequest, ThriftResponse> instrumenter, State state) {
     super(protocol);
     this.protocol = protocol;
+    this.serviceName = serviceName;
     this.instrumenter = instrumenter;
-    this.state = state;
   }
 
   @Override
   public TMessage readMessageBegin() throws TException {
     TMessage message = super.readMessageBegin();
-    state.methodName = message.name;
-    state.isOneway = message.type == TMessageType.ONEWAY;
-    state.structDepth = 0;
+    this.methodName = message.name;
+    this.isOneway = message.type == TMessageType.ONEWAY;
+    structDepth = 0;
     return message;
   }
 
   @Override
   public TStruct readStructBegin() throws TException {
     TStruct struct = super.readStructBegin();
-    state.structDepth++;
+    structDepth++;
     return struct;
   }
 
@@ -72,14 +72,14 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
     try {
       super.readStructEnd();
     } finally {
-      state.structDepth--;
+      structDepth--;
     }
   }
 
   @Override
   public TField readFieldBegin() throws TException {
     // ignore context propagation fields when the span has already been started
-    if (state.currentRequest != null) {
+    if (currentRequest != null) {
       return readNextField();
     }
 
@@ -90,14 +90,13 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
       Map<String, String> headers = ContextPropagationUtil.readHeaders(protocol);
       super.readFieldEnd();
 
-      ThriftRequest request =
-          new ThriftRequest(state.methodName, state.serviceName, getSocket(), headers);
+      ThriftRequest request = new ThriftRequest(methodName, serviceName, getSocket(), headers);
       Context parentContext = Context.current();
       if (!instrumenter.shouldStart(parentContext, request)) {
         return readNextField();
       }
-      state.currentRequest = request;
-      state.currentContext = instrumenter.start(parentContext, request);
+      currentRequest = request;
+      currentContext = instrumenter.start(parentContext, request);
 
       return readNextField();
     }
@@ -119,18 +118,18 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   public void readMessageEnd() throws TException {
     super.readMessageEnd();
     // message didn't include context propagation field
-    if (state.currentContext == null) {
-      ThriftRequest request = new ThriftRequest(state.methodName, state.serviceName, getSocket());
+    if (currentContext == null) {
+      ThriftRequest request = new ThriftRequest(this.methodName, this.serviceName, getSocket());
       Context parentContext = Context.current();
       if (!instrumenter.shouldStart(parentContext, request)) {
         return;
       }
-      state.currentRequest = request;
-      state.currentContext = instrumenter.start(parentContext, request);
+      currentRequest = request;
+      currentContext = instrumenter.start(parentContext, request);
     }
-    state.currentScope = state.currentContext.makeCurrent();
-    state.methodName = null;
-    state.structDepth = 0;
+    currentScope = currentContext.makeCurrent();
+    methodName = null;
+    structDepth = 0;
   }
 
   @Nullable
@@ -144,54 +143,35 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   }
 
   public void closeScope() {
-    if (state.currentScope != null) {
-      state.currentScope.close();
+    if (currentScope != null) {
+      currentScope.close();
     }
-    state.currentScope = null;
+    currentScope = null;
   }
 
   public void endSpan(@Nullable Throwable throwable, boolean failed) {
-    if (state.currentContext == null || state.currentRequest == null) {
+    if (currentContext == null || currentRequest == null) {
       return;
     }
     instrumenter.end(
-        state.currentContext,
-        state.currentRequest,
-        failed ? ThriftResponse.FAILED : null,
-        throwable);
+        currentContext, currentRequest, failed ? ThriftResponse.FAILED : null, throwable);
     // Avoid duplicate end invocations from exceptions in asynchronous workflows
-    state.currentContext = null;
-    state.currentRequest = null;
+    currentContext = null;
+    currentRequest = null;
   }
 
   private boolean isContextPropagationField(TField field) {
-    return state.structDepth == 1
+    return structDepth == 1
         && field.id == ContextPropagationUtil.TRACE_CONTEXT_FIELD_ID
         && field.type == TType.MAP;
   }
 
   public void setServiceName(String serviceName) {
-    state.serviceName = serviceName;
+    this.serviceName = serviceName;
   }
 
   public boolean isOneway() {
-    return state.isOneway;
-  }
-
-  /**
-   * Shared protocol state that does not retain the decorated protocol.
-   *
-   * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
-   * at any time.
-   */
-  public static final class State {
-    private boolean isOneway;
-    @Nullable private String serviceName;
-    @Nullable private String methodName;
-    @Nullable private ThriftRequest currentRequest;
-    @Nullable private Context currentContext;
-    @Nullable private Scope currentScope;
-    private int structDepth;
+    return isOneway;
   }
 
   /**

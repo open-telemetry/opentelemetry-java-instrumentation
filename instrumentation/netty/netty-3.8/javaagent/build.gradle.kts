@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.unitTests
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -33,14 +31,6 @@ dependencies {
   testLibrary("com.ning:async-http-client:1.8.0")
 
   latestDepTestLibrary("io.netty:netty:3.+") // see netty-4.0 module
-}
-
-testing.suites {
-  unitTests {
-    dependencies {
-      implementation("io.netty:netty:3.8.0.Final")
-    }
-  }
 }
 
 // We need to force the dependency to the earliest supported version because other libraries declare newer versions.

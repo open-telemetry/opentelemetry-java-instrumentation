@@ -22,14 +22,16 @@ import java.lang.reflect.TypeVariable;
 import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
 import org.apache.thrift.protocol.TProtocol;
+import org.apache.thrift.server.AbstractNonblockingServer.AsyncFrameBuffer;
 
 public final class ThriftSingletons {
 
   private static final Logger logger = Logger.getLogger(ThriftSingletons.class.getName());
-  private static final VirtualField<TProtocol, ServerInProtocolDecorator.State> INPUT_STATE =
-      VirtualField.find(TProtocol.class, ServerInProtocolDecorator.State.class);
-  private static final VirtualField<TProtocol, ServerOutProtocolDecorator.State> OUTPUT_STATE =
-      VirtualField.find(TProtocol.class, ServerOutProtocolDecorator.State.class);
+  // The frame buffer owns both protocols. Their memory-backed transports do not retain it.
+  private static final VirtualField<AsyncFrameBuffer, ServerInProtocolDecorator> INPUT_DECORATOR =
+      VirtualField.find(AsyncFrameBuffer.class, ServerInProtocolDecorator.class);
+  private static final VirtualField<AsyncFrameBuffer, ServerOutProtocolDecorator> OUTPUT_DECORATOR =
+      VirtualField.find(AsyncFrameBuffer.class, ServerOutProtocolDecorator.class);
   private static final Instrumenter<ThriftRequest, ThriftResponse> clientInstrumenter =
       ThriftInstrumenterFactory.createClientInstrumenter(
           GlobalOpenTelemetry.get(), UnaryOperator.identity(), emptyList(), emptyList());
@@ -92,21 +94,24 @@ public final class ThriftSingletons {
     return propagators;
   }
 
-  public static TProtocol getProtocolDecorator(TProtocol protocol, boolean isOutput) {
-    if (isOutput) {
-      ServerOutProtocolDecorator.State state = OUTPUT_STATE.get(protocol);
-      if (state == null) {
-        state = new ServerOutProtocolDecorator.State();
-        OUTPUT_STATE.set(protocol, state);
-      }
-      return new ServerOutProtocolDecorator(protocol, state);
+  static ServerInProtocolDecorator getInputProtocolDecorator(
+      AsyncFrameBuffer frameBuffer, TProtocol protocol) {
+    ServerInProtocolDecorator decorator = INPUT_DECORATOR.get(frameBuffer);
+    if (decorator == null) {
+      decorator = new ServerInProtocolDecorator(protocol, null, serverInstrumenter());
+      INPUT_DECORATOR.set(frameBuffer, decorator);
     }
-    ServerInProtocolDecorator.State state = INPUT_STATE.get(protocol);
-    if (state == null) {
-      state = new ServerInProtocolDecorator.State();
-      INPUT_STATE.set(protocol, state);
+    return decorator;
+  }
+
+  static ServerOutProtocolDecorator getOutputProtocolDecorator(
+      AsyncFrameBuffer frameBuffer, TProtocol protocol) {
+    ServerOutProtocolDecorator decorator = OUTPUT_DECORATOR.get(frameBuffer);
+    if (decorator == null) {
+      decorator = new ServerOutProtocolDecorator(protocol);
+      OUTPUT_DECORATOR.set(frameBuffer, decorator);
     }
-    return new ServerInProtocolDecorator(protocol, serverInstrumenter(), state);
+    return decorator;
   }
 
   private ThriftSingletons() {}
