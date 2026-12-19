@@ -1,0 +1,85 @@
+# OpenTelemetry repository security commitment level.
+# Policy: https://github.com/open-telemetry/sig-security/blob/main/docs/security-commitments-level.md
+# Schema: https://raw.githubusercontent.com/open-telemetry/shared-workflows/main/security-posture/schema/otel-security.schema.json
+schema_version: 1
+
+# Security commitment level for this repository:
+#   undeclared - Default for onboarding or non-software/meta repos (no commitment claimed).
+#   baseline   - Public issues, private vulnerability reporting, maintainer Slack IDs in
+#                community/people.yml, README Security section, and covered artifacts in
+#                .github/security-insights.yml.
+#   standard   - Baseline + SHA-pinned GitHub Actions, OpenSSF Scorecard >= 8.0,
+#                attested releases in .github/security-insights.yml, and Standard SLAs.
+#   elevated   - Standard + release governance/approval policy in
+#                .github/security-insights.yml and Elevated SLAs.
+commitment_level: undeclared
+
+# ---------------------------------------------------------------------------
+# Next step: create .github/security-insights.yml (OpenSSF Security Insights v2)
+# ---------------------------------------------------------------------------
+# In addition to this file, create `.github/security-insights.yml` (OpenSSF
+# Security Insights v2) to provide:
+#
+#   1. Covered artifacts / packages (`repository.release.distribution-points`)
+#      -> Lists the packages, binaries, or images this repo publishes (Baseline).
+#   2. Automated release pipeline (`repository.release.automated-pipeline: true`)
+#      and release / SBOM attestations (`repository.release.attestations`)
+#      -> Declares verifiable build provenance (e.g., `actions/attest` /
+#         `gh attestation verify`), SBOMs, or Cosign signatures (Standard).
+#   3. Threat model / self-assessment (`repository.security.assessments.self.evidence`)
+#      -> Links to `THREAT_MODEL.md` or another threat model document (Informational).
+#   4. Release governance & approval policy (`repository.documentation.governance`
+#      or `repository.documentation.review-policy`, or an approval attestation in
+#      `repository.release.attestations`)
+#      -> Links to two-person release approval controls (Elevated).
+#
+# Required when using `header.project-si-source`:
+#   Omit the top-level `project:` block (it is inherited from
+#   `open-telemetry/.github/security-insights.yml`). Put all repo-specific
+#   fields under `repository:` — `project.documentation.*` (`release-process`,
+#   `signature-verification`) and `project.vulnerability-reporting.in-scope` /
+#   `out-of-scope` cannot be set in a child file.
+#
+# Example `.github/security-insights.yml` (OpenSSF Security Insights v2):
+#
+#   header:
+#     schema-version: 2.2.0
+#     last-updated: '2026-12-18'
+#     last-reviewed: '2026-12-18'
+#     url: https://raw.githubusercontent.com/open-telemetry/<repo>/main/.github/security-insights.yml
+#     project-si-source: https://raw.githubusercontent.com/open-telemetry/.github/main/security-insights.yml
+#   repository:
+#     url: https://github.com/open-telemetry/<repo>
+#     status: active
+#     accepts-change-request: true
+#     accepts-automated-change-request: true
+#     core-team:
+#       - name: <Maintainer Name>
+#         primary: true
+#     license:
+#       expression: Apache-2.0
+#       url: https://github.com/open-telemetry/<repo>/blob/main/LICENSE
+#     documentation:
+#       security-policy: https://github.com/open-telemetry/.github/blob/main/SECURITY.md
+#       governance: https://github.com/open-telemetry/<repo>/blob/main/RELEASING.md
+#       review-policy: https://github.com/open-telemetry/<repo>/blob/main/CONTRIBUTING.md
+#     release:
+#       automated-pipeline: true
+#       distribution-points:
+#         - uri: https://github.com/open-telemetry/<repo>/releases
+#           comment: GitHub Releases (binaries, archives, checksums)
+#       attestations:
+#         - name: SLSA Build Provenance
+#           predicate-uri: https://slsa.dev/provenance/v1
+#           location: https://github.com/open-telemetry/<repo>/attestations
+#           comment: Verify with `gh attestation verify <artifact> --repo open-telemetry/<repo>`
+#         - name: Release SBOM
+#           predicate-uri: https://spdx.dev/Document
+#           location: https://github.com/open-telemetry/<repo>/releases
+#           comment: SPDX SBOMs published with release artifacts
+#     security:
+#       assessments:
+#         self:
+#           name: Threat Model
+#           evidence: https://github.com/open-telemetry/<repo>/blob/main/THREAT_MODEL.md
+#           comment: Repository threat model and security self-assessment
