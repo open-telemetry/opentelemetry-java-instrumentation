@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
@@ -56,12 +57,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
 import software.amazon.awssdk.protocols.json.internal.marshall.DocumentTypeJsonMarshaller;
 import software.amazon.awssdk.protocols.json.internal.unmarshall.document.DocumentUnmarshaller;
@@ -125,6 +128,30 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
   protected BedrockRuntimeAsyncClient configureBedrockRuntimeClient(
       BedrockRuntimeAsyncClient client) {
     return telemetry.instrumentBedrockRuntimeClient(client);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "amazon.titan-embed-text-v1, embeddings",
+    "amazon.titan-embed-image-v1, embeddings",
+    "bedrock/amazon.titan-embed-text-v2:0, embeddings",
+    "my-target/us.cohere.embed-v4:0, embeddings",
+    "global.amazon.nova-2-multimodal-embeddings-v1:0, embeddings",
+    "cohere.embed-multilingual-v3, embeddings",
+    "twelvelabs.marengo-embed-3-0-v1:0, embeddings",
+    "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings",
+    "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.cohere.embed-v4:0, embeddings",
+    "amazon.titan-text-lite-v1, text_completion",
+    "cohere.command-r-v1:0, chat"
+  })
+  void classifiesInvokeModelOperation(String model, String operation) {
+    ExecutionAttributes attributes =
+        new ExecutionAttributes()
+            .putAttribute(
+                SDK_REQUEST_ATTRIBUTE, InvokeModelRequest.builder().modelId(model).build());
+
+    assertThat(new BedrockRuntimeAttributesGetter().getOperationName(attributes))
+        .isEqualTo(operation);
   }
 
   @ParameterizedTest

@@ -5,9 +5,12 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2;
 
+import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
+import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_BEDROCK_GUARDRAIL_ID;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
@@ -34,26 +37,31 @@ import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.within;
 
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
+import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.recording.RecordingExtension;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -93,6 +101,7 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolSpecification;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
+import software.amazon.awssdk.services.bedrockruntime.model.ValidationException;
 import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
@@ -124,6 +133,103 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     } else {
       builder.credentialsProvider(
           StaticCredentialsProvider.create(AwsBasicCredentials.create("testing", "testing")));
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "Converse, invalid-model, chat, gen_ai.client.inference.exception",
+    "InvokeModel, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
+    "InvokeModel, amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModelWithResponseStream, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
+    "InvokeModelWithResponseStream, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModelWithResponseStream, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"
+  })
+  void failureEmitsConfiguredExceptionSignal(
+      String api, String model, String operation, String eventName) {
+    Throwable error;
+    if (api.equals("InvokeModelWithResponseStream")) {
+      BedrockRuntimeAsyncClientBuilder builder = BedrockRuntimeAsyncClient.builder();
+      builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+      configureClient(builder);
+      try (BedrockRuntimeAsyncClient client = configureBedrockRuntimeClient(builder.build())) {
+        Throwable completion =
+            catchThrowable(() ->
+                client
+                    .invokeModelWithResponseStream(
+                        request ->
+                            request
+                                .modelId(model)
+                                .contentType("application/json")
+                                .body(SdkBytes.fromUtf8String("{}")),
+                        InvokeModelWithResponseStreamResponseHandler.builder()
+                            .subscriber(
+                                InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
+                                    .onChunk(chunk -> {})
+                                    .build())
+                            .build())
+                    .join());
+        assertThat(completion).isInstanceOf(CompletionException.class);
+        error = completion.getCause();
+      }
+    } else {
+      BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
+      builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+      configureClient(builder);
+      try (BedrockRuntimeClient client = builder.build()) {
+        error =
+            catchThrowable(() -> {
+              if (api.equals("InvokeModel")) {
+                client.invokeModel(request ->
+                    request
+                        .modelId(model)
+                        .contentType("application/json")
+                        .body(SdkBytes.fromUtf8String("{}")));
+              } else {
+                client.converse(request -> request.modelId(model));
+              }
+            });
+      }
+    }
+
+    assertThat(error).isInstanceOf(ValidationException.class);
+    InstrumentationExtension testing = getTesting();
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(operation + " " + model)
+                .hasKind(SpanKind.CLIENT)
+                .hasAttribute(GEN_AI_OPERATION_NAME, operation)
+                .hasAttribute(GEN_AI_REQUEST_MODEL, model)
+                .hasStatus(StatusData.error())
+                .hasException(emitExceptionAsSpanEvents() ? error : null)));
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        metric ->
+            metric
+                .hasName("gen_ai.client.operation.duration")
+                .hasUnit("s")
+                .hasDescription("GenAI operation duration.")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasSumGreaterThan(0.0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                            equalTo(GEN_AI_OPERATION_NAME, operation),
+                            equalTo(GEN_AI_REQUEST_MODEL, model),
+                            equalTo(ERROR_TYPE, ValidationException.class.getName()))));
+    if (emitExceptionAsLogs()) {
+      SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
+      testing.waitAndAssertLogRecords(log ->
+          log.hasEventName(eventName)
+              .hasSeverity(Severity.WARN)
+              .hasSpanContext(spanContext)
+              .hasException(error));
+    } else {
+      testing.waitAndAssertLogRecords();
     }
   }
 

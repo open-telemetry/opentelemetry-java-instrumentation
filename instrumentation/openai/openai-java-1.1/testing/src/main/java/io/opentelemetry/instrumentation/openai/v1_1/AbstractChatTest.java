@@ -1870,7 +1870,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.user.message"))
             .hasSpanContext(spanCtx)
             .hasBody(Value.of(KeyValue.of("content", Value.of(TEST_CHAT_INPUT)))));
-    assertions.addAll(genAiClientExceptionLogs(thrown));
+    assertions.addAll(genAiClientExceptionLogs(thrown, INFERENCE_EXCEPTION_EVENT));
     return assertions;
   }
 
