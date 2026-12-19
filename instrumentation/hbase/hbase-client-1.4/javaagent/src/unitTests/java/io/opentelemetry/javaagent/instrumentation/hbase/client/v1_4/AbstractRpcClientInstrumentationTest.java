@@ -31,7 +31,7 @@ class AbstractRpcClientInstrumentationTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void skippedNestedCallPreservesOuterRequest(boolean exceptionalExit) {
+  void suppressedNestedCallHidesOuterRequest(boolean exceptionalExit) {
     AbstractRpcClient<?> client = mock(AbstractRpcClient.class);
     AdviceScope outer = enter(client);
     try {
@@ -40,11 +40,12 @@ class AbstractRpcClientInstrumentationTest {
       assertThat(outerRequest).isNotNull();
       AdviceScope nested = enter(client);
       try {
-        assertThat(nested).isNull();
+        assertThat(getRequestAndContext()).isNull();
       } finally {
         CallMethodAdvice.onExit(exceptionalExit ? new IOException("nested") : null, nested);
       }
       assertThat(getRequestAndContext()).isSameAs(outerRequest);
+      assertThat(Context.current()).isSameAs(outerRequest.getContext());
     } finally {
       CallMethodAdvice.onExit(null, outer);
     }

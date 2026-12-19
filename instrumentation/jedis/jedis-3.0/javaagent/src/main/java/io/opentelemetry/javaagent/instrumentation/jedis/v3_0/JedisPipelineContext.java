@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v3_0;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v3_0.JedisSingletons.transactionFramingSuppression;
 import static java.util.Collections.emptyList;
 
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,36 +18,20 @@ import redis.clients.jedis.PipelineBase;
 import redis.clients.jedis.Transaction;
 
 public final class JedisPipelineContext {
-  private static final ThreadLocal<PipelineBase> currentPipeline = new ThreadLocal<>();
+  private static final ScopedThreadValue<PipelineBase> currentPipeline = new ScopedThreadValue<>();
   private static final VirtualField<PipelineBase, List<JedisRequest>> CAPTURED_REQUESTS =
       VirtualField.find(PipelineBase.class, List.class);
 
   @Nullable
   public static PipelineBase enter(PipelineBase pipeline) {
-    PipelineBase previous = currentPipeline.get();
-    // Pipeline aggregates at sync(), Transaction at exec(); both capture their queued commands
-    // here.
-    // Other MultiKeyPipelineBase subtypes have no flush point, so leaving them uncaptured keeps
-    // their per-command spans.
-    if (isAggregated(pipeline)) {
-      currentPipeline.set(pipeline);
-    }
-    return previous;
+    // Pipeline aggregates at sync() and Transaction at exec(). Mask any outer pipeline while
+    // queuing on a subtype that is not aggregated (for example, ShardedJedisPipeline).
+    return currentPipeline.set(
+        pipeline instanceof Pipeline || pipeline instanceof Transaction ? pipeline : null);
   }
 
-  public static void exit(PipelineBase pipeline, @Nullable PipelineBase previous) {
-    if (!isAggregated(pipeline)) {
-      return;
-    }
-    if (previous == null) {
-      currentPipeline.remove();
-    } else {
-      currentPipeline.set(previous);
-    }
-  }
-
-  private static boolean isAggregated(PipelineBase pipeline) {
-    return pipeline instanceof Pipeline || pipeline instanceof Transaction;
+  public static void exit(@Nullable PipelineBase previous) {
+    currentPipeline.restore(previous);
   }
 
   public static boolean inTransactionFraming() {

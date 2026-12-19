@@ -84,13 +84,21 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
       HbaseRequest request =
           HbaseRequest.create(operation, getTableName(), HbaseServerTarget.get(client), batchSize);
       Context parentContext = Context.current();
+      RequestAndContext previous = getRequestAndContext();
       if (!instrumenter().shouldStart(parentContext, request)) {
-        return null;
+        if (previous == null) {
+          return null;
+        }
+        // An inline failure callback can start a suppressed RPC whose Call must not pick up
+        // the enclosing request.
+        AdviceScope adviceScope = new AdviceScope(null, previous);
+        resetRequestAndContext();
+        return adviceScope;
       }
       Context context = instrumenter().start(parentContext, request);
       Scope scope = context.makeCurrent();
       RequestAndContext requestAndContext = RequestAndContext.create(request, scope, context);
-      AdviceScope adviceScope = new AdviceScope(requestAndContext, getRequestAndContext());
+      AdviceScope adviceScope = new AdviceScope(requestAndContext, previous);
       setRequestAndContext(requestAndContext);
       return adviceScope;
     }
@@ -109,6 +117,9 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
         setRequestAndContext(adviceScope.previous);
       }
       RequestAndContext requestAndContext = adviceScope.requestAndContext;
+      if (requestAndContext == null) {
+        return;
+      }
       Scope scope = requestAndContext.getScope();
       scope.close();
 
@@ -119,11 +130,11 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
     }
 
     public static class AdviceScope {
-      private final RequestAndContext requestAndContext;
+      @Nullable private final RequestAndContext requestAndContext;
       @Nullable private final RequestAndContext previous;
 
       private AdviceScope(
-          RequestAndContext requestAndContext, @Nullable RequestAndContext previous) {
+          @Nullable RequestAndContext requestAndContext, @Nullable RequestAndContext previous) {
         this.requestAndContext = requestAndContext;
         this.previous = previous;
       }
