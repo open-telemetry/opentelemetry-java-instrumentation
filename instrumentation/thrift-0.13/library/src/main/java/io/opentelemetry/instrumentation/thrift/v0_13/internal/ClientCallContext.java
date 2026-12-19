@@ -9,6 +9,7 @@ import static java.util.Collections.emptyMap;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.thrift.v0_13.ThriftRequest;
 import io.opentelemetry.instrumentation.thrift.v0_13.ThriftResponse;
 import java.net.Socket;
@@ -20,9 +21,10 @@ import javax.annotation.Nullable;
  * any time.
  */
 public final class ClientCallContext {
-  private static final ThreadLocal<ClientCallContext> current = new ThreadLocal<>();
+  private static final ScopedThreadValue<ClientCallContext> current = new ScopedThreadValue<>();
 
   private final Instrumenter<ThriftRequest, ThriftResponse> instrumenter;
+  @Nullable private final ClientCallContext previous;
   @Nullable ThriftRequest request;
   @Nullable Context context;
   boolean contextPropagated;
@@ -49,16 +51,24 @@ public final class ClientCallContext {
     ClientCallContext callContext = new ClientCallContext(instrumenter);
     current.set(callContext);
 
-    Context parentContext = Context.current();
-    ThriftRequest request =
-        new ThriftRequest(
-            name, thriftServiceName(clientClass), localAddress, remoteAddress, emptyMap());
-    if (instrumenter.shouldStart(parentContext, request)) {
-      callContext.request = request;
-      callContext.context = instrumenter.start(parentContext, request);
-    }
+    boolean started = false;
+    try {
+      Context parentContext = Context.current();
+      ThriftRequest request =
+          new ThriftRequest(
+              name, thriftServiceName(clientClass), localAddress, remoteAddress, emptyMap());
+      if (instrumenter.shouldStart(parentContext, request)) {
+        callContext.request = request;
+        callContext.context = instrumenter.start(parentContext, request);
+      }
 
-    return callContext;
+      started = true;
+      return callContext;
+    } finally {
+      if (!started) {
+        callContext.close();
+      }
+    }
   }
 
   /**
@@ -73,6 +83,7 @@ public final class ClientCallContext {
 
   private ClientCallContext(Instrumenter<ThriftRequest, ThriftResponse> instrumenter) {
     this.instrumenter = instrumenter;
+    this.previous = current.get();
   }
 
   @Nullable
@@ -87,6 +98,6 @@ public final class ClientCallContext {
   }
 
   public void close() {
-    current.remove();
+    current.restore(previous);
   }
 }
