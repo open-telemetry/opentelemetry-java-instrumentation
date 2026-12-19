@@ -112,10 +112,13 @@ injected into the application class loader after those provided by the muzzle co
 
 ### Restrict the criteria for applying the instrumentation by extending the `classLoaderMatcher()` method
 
-Different versions of the same library often need completely different instrumentations:
-for example, servlet 3 introduces several new async classes that need to be instrumented to produce
-correct telemetry data. An `InstrumentationModule` can define additional criteria for checking
-whether an instrumentation should be applied:
+[Muzzle](muzzle.md) already skips a module when a class loader is missing a class, method, or field
+that its advice or helpers reference, so most modules don't need extra criteria. Override
+`classLoaderMatcher()` only for a boundary those references can't enforce, such as:
+
+- a version or optional artifact the advice doesn't reference
+- choosing among modules whose references all match
+- avoiding overlap with another module or the library's native instrumentation
 
 ```java
 @Override
@@ -124,8 +127,7 @@ public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
 }
 ```
 
-The above example skips instrumenting the application code if it does not contain the class
-introduced in the version covered by your instrumentation.
+The above example skips instrumenting application code that doesn't contain the class.
 
 ### Define instrumented types with the `typeInstrumentations()` method
 

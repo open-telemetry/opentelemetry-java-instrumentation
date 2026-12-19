@@ -66,7 +66,12 @@ has been made by the `InstrumentationModule#classLoaderMatcher()` and `TypeInstr
 matchers. The result of muzzle matcher is cached per class loader, so that it is only executed
 once for the whole instrumentation module.
 
-The source code of the runtime muzzle matcher is located in the `muzzle` module.
+Mismatches are expected whenever an application doesn't have a compatible library version, so they
+are logged at JUL `FINE`, even when `otel.javaagent.debug=true`. They don't need a
+`classLoaderMatcher()` override; see
+[when to override it](writing-instrumentation-module.md#restrict-the-criteria-for-applying-the-instrumentation-by-extending-the-classloadermatcher-method).
+
+The runtime matcher is in `javaagent-tooling`; reference matching is in the `muzzle` module.
 
 ## `muzzle-check` gradle plugin
 
@@ -172,8 +177,10 @@ instrumented library.
 You SHOULD use `assertInverse.set(true)` when writing instrumentation modules, even for
 very old library versions. The muzzle plugin will ensure that those old versions won't be
 accidentally instrumented when we know that the instrumentation will not work properly for them.
-Having a `fail` directive forces the authors of the instrumentation module to properly specify
-`classLoaderMatcher()` so that only the desired version range is instrumented.
+A `fail` directive passes when muzzle finds mismatched references, so it doesn't require a
+`classLoaderMatcher()` override. An inverse check covers only one coordinate's out-of-range
+versions. Before relying on it as a compatibility boundary, also consider other artifacts that ship
+the same classes and in-range versions where the module still shouldn't apply.
 
 In more complicated scenarios it may be required to use multiple `pass` and `fail` directives
 to cover as many versions as possible.

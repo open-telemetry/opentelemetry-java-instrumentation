@@ -128,10 +128,15 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 
 ## Class-loader version boundaries
 
-- Override `InstrumentationModule.classLoaderMatcher()` only for a real version or optional-artifact
-  boundary. Use it when Muzzle cannot establish the boundary from referenced symbols, or when
-  incompatible sibling modules are loaded together and would otherwise fail runtime Muzzle checks
-  at a verified version boundary. It is not an absence optimization. Most modules use the default
+- Override `InstrumentationModule.classLoaderMatcher()` only for a boundary Muzzle cannot enforce
+  from advice and helper references: a version or optional-artifact boundary those references don't
+  reveal, choosing among modules whose references all match, or avoiding overlap with another module
+  or the library's native instrumentation. Do not add one as an absence optimization or to avoid
+  expected Muzzle rejections, including for method, parameter, field, or package changes Muzzle
+  already sees. Expected rejections from incompatible sibling modules are logged at `FINE` and do
+  not fail installed-agent tests. An inverse check covers only one coordinate's out-of-range
+  versions. Before relying on references alone, also consider other artifacts that ship the same
+  classes and in-range versions where the module still shouldn't apply. Most modules use the default
   matcher.
 
 - Use cheap `hasClassesNamed(...)` checks, not hierarchy inspection. Multiple class arguments require

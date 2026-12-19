@@ -62,8 +62,6 @@ public class AgentTestRunner extends InstrumentationTestRunner {
         .isZero();
     int adviceFailureCount = TestAgentListenerAccess.getAndResetAdviceFailureCount();
     assertThat(adviceFailureCount).as("Advice failures during test").isZero();
-    int muzzleFailureCount = TestAgentListenerAccess.getAndResetMuzzleFailureCount();
-    assertThat(muzzleFailureCount).as("Muzzle failures during test").isZero();
 
     // Generates files in a `.telemetry` directory within the instrumentation module with all
     // captured emitted metadata to be used by the instrumentation-docs Doc generator.
