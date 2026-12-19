@@ -98,7 +98,5 @@ public final class ClientCallContext {
 
   public void close() {
     current.restore(previous);
-    // The async protocol and callback can retain this call context after the thread scope ends.
-    previous = null;
   }
 }

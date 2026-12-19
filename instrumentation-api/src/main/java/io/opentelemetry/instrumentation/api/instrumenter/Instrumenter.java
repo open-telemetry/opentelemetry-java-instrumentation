@@ -190,11 +190,10 @@ public class Instrumenter<REQUEST, RESPONSE> {
   }
 
   private Context doStart(Context parentContext, REQUEST request, @Nullable Instant startTime) {
-    InstrumenterContext previous = InstrumenterContext.start();
     try {
       return doStartImpl(parentContext, request, startTime);
     } finally {
-      InstrumenterContext.restore(previous);
+      InstrumenterContext.reset();
     }
   }
 
