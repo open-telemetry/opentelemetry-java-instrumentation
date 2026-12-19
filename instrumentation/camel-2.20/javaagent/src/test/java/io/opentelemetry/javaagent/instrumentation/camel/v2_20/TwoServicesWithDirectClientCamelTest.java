@@ -203,6 +203,27 @@ class TwoServicesWithDirectClientCamelTest
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"/ITEMS", "/items/"})
+  void jettyPathVariantsUseConfiguredRoute(String path) {
+    String server = "localhost:" + portTwo;
+    assertThat(client.get("h1c://" + server + path).aggregate().join().contentUtf8())
+        .isEqualTo("item");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /items")
+                    .hasKind(SpanKind.SERVER)
+                    .hasAttribute(HTTP_ROUTE, "/items")
+                    .hasAttribute(URL_PATH, path),
+            span ->
+                span.hasName("GET /items")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttribute(URL_FULL, "http://" + server + path)));
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"/items/123", "/items/456"})
   void prefixMatchedRequestPathIsNotARoute(String path) {
     String server = "localhost:" + portTwo;

@@ -42,6 +42,7 @@ import java.util.Set;
 import javax.annotation.Nullable;
 import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
+import org.apache.camel.support.RestConsumerContextPathMatcher;
 
 public class HttpSpanDecorator extends BaseSpanDecorator {
 
@@ -125,18 +126,27 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
     }
     try {
       URI endpointUri = new URI(endpoint.getEndpointUri());
+      String endpointScheme = endpointUri.getScheme();
       if (endpointUri.isOpaque()) {
         // Some components wrap the HTTP URI, e.g. jetty:http://host/path.
         endpointUri = new URI(endpointUri.getRawSchemeSpecificPart());
+      } else if ("restlet".equals(endpointScheme)) {
+        String wrappedUri = endpointUri.getRawSchemeSpecificPart();
+        if (wrappedUri.startsWith("//http://") || wrappedUri.startsWith("//https://")) {
+          endpointUri = new URI(wrappedUri.substring(2));
+        }
       }
       String endpointPath = endpointUri.getRawPath();
-      // Only use the configured path for an exact match. A prefix match may leave a dynamic suffix.
-      if (endpointPath != null
-          && !endpointPath.isEmpty()
-          && endpointPath.equals(new URI(requestUrl).getRawPath())) {
-        return endpointPath;
+      if (endpointPath == null || endpointPath.isEmpty()) {
+        return null;
       }
-      return null;
+      String requestPath = new URI(requestUrl).getRawPath();
+      // Only use the configured path for an exact match. A prefix match may leave a dynamic suffix.
+      boolean exactMatch =
+          "jetty".equals(endpointScheme)
+              ? RestConsumerContextPathMatcher.matchPath(requestPath, endpointPath, false)
+              : endpointPath.equals(requestPath);
+      return exactMatch ? endpointPath : null;
     } catch (URISyntaxException ignored) {
       return null;
     }

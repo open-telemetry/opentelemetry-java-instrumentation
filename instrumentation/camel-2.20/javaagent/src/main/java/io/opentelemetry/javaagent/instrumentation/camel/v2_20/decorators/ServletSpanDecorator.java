@@ -20,7 +20,7 @@ final class ServletSpanDecorator extends HttpSpanDecorator {
   @Nullable
   protected String getRoute(Exchange exchange, Endpoint endpoint) {
     Object request = exchange.getIn().getHeader(Exchange.HTTP_SERVLET_REQUEST);
-    if (request == null) {
+    if (request == null || !ServletApi.isRequest(request)) {
       return null;
     }
     try {
@@ -40,14 +40,29 @@ final class ServletSpanDecorator extends HttpSpanDecorator {
   @Nullable
   private static String getMountedRoute(
       Object request, String endpointPath, String rawEndpointPath) {
-    if (!(request instanceof HttpServletRequest)) {
-      return null;
-    }
     HttpServletRequest servletRequest = (HttpServletRequest) request;
     if (!RestConsumerContextPathMatcher.matchPath(
         servletRequest.getPathInfo(), endpointPath, false)) {
       return null;
     }
     return servletRequest.getContextPath() + servletRequest.getServletPath() + rawEndpointPath;
+  }
+
+  private static final class ServletApi {
+    @Nullable private static final Class<?> REQUEST_TYPE = loadRequestType();
+
+    static boolean isRequest(Object request) {
+      return REQUEST_TYPE != null && REQUEST_TYPE.isInstance(request);
+    }
+
+    @Nullable
+    private static Class<?> loadRequestType() {
+      try {
+        return Class.forName(
+            "javax.servlet.http.HttpServletRequest", false, ServletApi.class.getClassLoader());
+      } catch (ClassNotFoundException ignored) {
+        return null;
+      }
+    }
   }
 }
