@@ -37,6 +37,14 @@ public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapt
     state.store();
 
     try (Scope ignored = context.makeCurrent()) {
+      // Netty 4.0 void promises reject listeners.
+      if (prm != ctx.voidPromise()) {
+        prm.addListener(future -> {
+          if (!future.isSuccess()) {
+            state.endIfCurrent(null, future.cause());
+          }
+        });
+      }
       super.write(ctx, msg, prm);
     } catch (Throwable t) {
       state.endIfCurrent(null, t);

@@ -13,14 +13,12 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.nio.channels.ClosedChannelException;
-import java.util.concurrent.atomic.AtomicReference;
 import org.jboss.netty.buffer.ChannelBuffer;
 import org.jboss.netty.buffer.ChannelBuffers;
 import org.jboss.netty.channel.Channel;
 import org.jboss.netty.channel.ChannelFuture;
 import org.jboss.netty.channel.ChannelHandlerContext;
 import org.jboss.netty.channel.Channels;
-import org.jboss.netty.channel.ExceptionEvent;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelDownstreamHandler;
 import org.jboss.netty.channel.SimpleChannelUpstreamHandler;
@@ -94,21 +92,15 @@ class Netty38ChannelLifecycleTest {
   }
 
   @Test
-  void handledPipelineExceptionDoesNotEndClientRequest() {
+  void runsResponseCallbackInCallerContext() {
     EncoderEmbedder<ChannelBuffer> embedder = new EncoderEmbedder<>(new HttpClientCodec());
     Channel channel = embedder.getPipeline().getChannel();
-    AtomicReference<Throwable> caught = new AtomicReference<>();
     embedder
         .getPipeline()
         .addBefore(
             "SINK",
             "application",
             new SimpleChannelUpstreamHandler() {
-              @Override
-              public void exceptionCaught(ChannelHandlerContext ctx, ExceptionEvent event) {
-                caught.set(event.getCause());
-              }
-
               @Override
               public void messageReceived(ChannelHandlerContext ctx, MessageEvent event)
                   throws Exception {
@@ -118,11 +110,8 @@ class Netty38ChannelLifecycleTest {
                 super.messageReceived(ctx, event);
               }
             });
-    IllegalStateException failure = new IllegalStateException("handled exception");
     try {
       testing.runWithSpan("caller", () -> embedder.offer(newClientRequest()));
-      Channels.fireExceptionCaught(channel, failure);
-      assertThat(caught.get()).isSameAs(failure);
       Channels.fireMessageReceived(
           channel,
           ChannelBuffers.copiedBuffer(

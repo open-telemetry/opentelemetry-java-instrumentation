@@ -13,7 +13,6 @@ import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import org.jboss.netty.channel.Channel;
 import org.jboss.netty.channel.ChannelFuture;
@@ -22,32 +21,18 @@ import org.jboss.netty.handler.codec.http.HttpResponse;
 @AutoValue
 abstract class NettyClientRequestAndContexts {
 
-  private static final VirtualField<Channel, Slot> REQUEST_SLOT =
-      VirtualField.find(Channel.class, Slot.class);
-  private static final Object slotLock = new Object();
+  private static final VirtualField<Channel, NettyClientRequestAndContexts> REQUEST_STATE =
+      VirtualField.find(Channel.class, NettyClientRequestAndContexts.class);
+  private static final Object requestLock = new Object();
 
   @Nullable
   static NettyClientRequestAndContexts get(Channel channel) {
-    Slot slot = REQUEST_SLOT.get(channel);
-    return slot == null ? null : slot.current.get();
+    return REQUEST_STATE.get(channel);
   }
 
   static void set(Channel channel, NettyClientRequestAndContexts requestAndContexts) {
-    getOrCreateSlot(channel).current.set(requestAndContexts);
-  }
-
-  private static Slot getOrCreateSlot(Channel channel) {
-    Slot slot = REQUEST_SLOT.get(channel);
-    if (slot != null) {
-      return slot;
-    }
-    synchronized (slotLock) {
-      slot = REQUEST_SLOT.get(channel);
-      if (slot == null) {
-        slot = new Slot();
-        REQUEST_SLOT.set(channel, slot);
-      }
-      return slot;
+    synchronized (requestLock) {
+      REQUEST_STATE.set(channel, requestAndContexts);
     }
   }
 
@@ -70,14 +55,20 @@ abstract class NettyClientRequestAndContexts {
   }
 
   void end(@Nullable HttpResponse response, @Nullable Throwable error) {
-    Slot slot = REQUEST_SLOT.get(request().channel());
-    if (slot != null && slot.current.compareAndSet(this, null)) {
+    if (remove()) {
       instrumenter()
           .end(context(), request(), response, NettyErrorHolder.getOrDefault(context(), error));
     }
   }
 
-  private static final class Slot {
-    private final AtomicReference<NettyClientRequestAndContexts> current = new AtomicReference<>();
+  private boolean remove() {
+    Channel channel = request().channel();
+    synchronized (requestLock) {
+      if (REQUEST_STATE.get(channel) != this) {
+        return false;
+      }
+      REQUEST_STATE.set(channel, null);
+      return true;
+    }
   }
 }

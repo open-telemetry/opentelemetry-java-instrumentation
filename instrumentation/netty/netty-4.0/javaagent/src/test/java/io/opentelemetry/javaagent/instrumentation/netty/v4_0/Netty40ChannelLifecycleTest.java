@@ -11,6 +11,8 @@ import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.http.DefaultFullHttpRequest;
 import io.netty.handler.codec.http.HttpClientCodec;
@@ -64,6 +66,60 @@ class Netty40ChannelLifecycleTest {
                 .satisfies(data ->
                     assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE))
                         .isEqualTo(partialResponse ? 200L : null))));
+  }
+
+  @Test
+  void endsClientRequestWhenWritePromiseFails() {
+    IllegalStateException failure = new IllegalStateException("write failed");
+    EmbeddedChannel channel =
+        new EmbeddedChannel(
+            new ChannelOutboundHandlerAdapter() {
+              @Override
+              public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                ReferenceCountUtil.release(msg);
+                promise.setFailure(failure);
+              }
+            },
+            new HttpClientCodec());
+    try {
+      ChannelPromise promise = channel.newPromise();
+      assertThat(channel.writeAndFlush(newClientRequest(), promise)).isSameAs(promise);
+      assertThat(promise.cause()).isSameAs(failure);
+      assertThat(testing.spans()).hasSize(1);
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(failure)));
+  }
+
+  @Test
+  void writesRequestWithVoidPromise() {
+    EmbeddedChannel channel = new EmbeddedChannel(new HttpClientCodec());
+    try {
+      channel.writeAndFlush(newClientRequest(), channel.voidPromise());
+      Object encoded = channel.readOutbound();
+      try {
+        assertThat(encoded).isNotNull();
+      } finally {
+        ReferenceCountUtil.release(encoded);
+      }
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasException(new ClosedChannelException())));
   }
 
   @Test
@@ -136,10 +192,14 @@ class Netty40ChannelLifecycleTest {
   }
 
   private static void writeClientRequest(EmbeddedChannel channel) {
+    channel.writeOutbound(newClientRequest());
+  }
+
+  private static DefaultFullHttpRequest newClientRequest() {
     DefaultFullHttpRequest request =
         new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, "/");
     request.headers().set("Host", "localhost");
-    channel.writeOutbound(request);
+    return request;
   }
 
   private static void finish(EmbeddedChannel channel) {
