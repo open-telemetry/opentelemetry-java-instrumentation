@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -12,6 +13,7 @@ muzzle {
     module.set("kotlinx-coroutines-core")
     versions.set("[1.0.0,1.3.8)")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.flow.KotlinCoroutinesFlowInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-annotations")
     extraDependency(project(":instrumentation-annotations"))
     extraDependency("io.opentelemetry:opentelemetry-api:1.27.0")
   }
@@ -22,6 +24,19 @@ muzzle {
     versions.set("[1.3.9,)")
     assertInverse.set(true)
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.flow.KotlinCoroutinesFlowInstrumentationModule")
+    excludeInstrumentationName("kotlinx-coroutines-annotations")
+    extraDependency(project(":instrumentation-annotations"))
+    extraDependency("io.opentelemetry:opentelemetry-api:1.27.0")
+  }
+  pass {
+    // instrumentation-docs:ignore - verification only, @WithSpan on suspend functions needs 1.6.1+
+    name.set("Kotlin Coroutines annotations")
+    group.set("org.jetbrains.kotlinx")
+    module.set("kotlinx-coroutines-core-jvm")
+    versions.set("[1.6.1,)")
+    assertInverse.set(true)
+    excludeInstrumentationName("kotlinx-coroutines-1.0")
+    excludeInstrumentationName("opentelemetry-instrumentation-annotations-1.16")
     extraDependency(project(":instrumentation-annotations"))
     extraDependency("io.opentelemetry:opentelemetry-api:1.27.0")
   }
@@ -66,7 +81,6 @@ dependencies {
   testImplementation("io.opentelemetry:opentelemetry-extension-kotlin")
   testImplementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
   testImplementation(project(":instrumentation:reactor:reactor-3.1:library"))
-  testImplementation(project(":instrumentation-annotations"))
 
   testLibrary("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.0.0")
   testLibrary("org.jetbrains.kotlinx:kotlinx-coroutines-reactor:1.0.0")
@@ -82,6 +96,13 @@ kotlin {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+      implementation(project(":instrumentation-api"))
+    }
+  }
+
   register<JvmTestSuite>("version13Test") {
     dependencies {
       implementation("io.opentelemetry:opentelemetry-extension-kotlin")
@@ -97,8 +118,20 @@ testing.suites {
     }
   }
 
-  executions("version13Test", "test") {
-    configureDefault {
+  // @WithSpan on suspend functions needs kotlinx-coroutines 1.6.1 or later
+  register<JvmTestSuite>("suspendWithSpanTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-extension-kotlin")
+      implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+      implementation(
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:${baseVersion("1.6.1").orLatest()}",
+      )
+      implementation(project(":instrumentation-annotations"))
+    }
+  }
+
+  executions("suspendWithSpanTest") {
+    configureEach {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
   }
