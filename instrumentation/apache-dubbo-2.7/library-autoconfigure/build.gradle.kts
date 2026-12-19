@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.apachedubbo.v2_7")
+
 dependencies {
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")

@@ -5,6 +5,8 @@ plugins {
   id("otel.osgi-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.apachehttpclient.v4_3")
+
 dependencies {
   library("org.apache.httpcomponents:httpclient:4.3")
 

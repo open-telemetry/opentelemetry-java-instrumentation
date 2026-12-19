@@ -7,6 +7,8 @@ plugins {
   id("otel.animalsniffer-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.annotations")
+
 group = "io.opentelemetry.instrumentation"
 
 dependencies {

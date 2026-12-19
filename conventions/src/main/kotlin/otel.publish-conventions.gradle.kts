@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.OtelJavaExtension
+
 plugins {
   `maven-publish`
   signing
@@ -27,6 +29,16 @@ publishing {
           groupId = mavenGroupId
         }
         artifactId = artifactPrefix(project, base.archivesName.get()) + base.archivesName.get()
+
+        if (groupId == "io.opentelemetry.instrumentation") {
+          plugins.withId("otel.java-conventions") {
+            val moduleName = project.the<OtelJavaExtension>().moduleName
+            tasks.named<Jar>("jar") {
+              inputs.property("moduleName", moduleName)
+              manifest.attributes(mapOf("Automatic-Module-Name" to moduleName))
+            }
+          }
+        }
 
         if (groupId != "io.opentelemetry.instrumentation" &&
           groupId != "io.opentelemetry.javaagent" &&

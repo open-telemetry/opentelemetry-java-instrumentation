@@ -3,6 +3,8 @@ plugins {
   id("otel.publish-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.starter")
+
 group = "io.opentelemetry.instrumentation"
 
 dependencies {

@@ -1,17 +1,19 @@
 #!/bin/bash -e
 
 set -o pipefail
+shopt -s nullglob
 
-if command -v rg > /dev/null 2>&1; then
-  source_dirs=$(MSYS2_ARG_CONV_EXCL="/" rg --files --path-separator "/" instrumentation -g '*.java' \
-    | grep -E '/(library|javaagent)/src/main/java[0-9]*/' \
+source_roots=(instrumentation instrumentation-*/)
+source_dirs=$(
+  if command -v rg > /dev/null 2>&1; then
+    MSYS2_ARG_CONV_EXCL="/" rg --files --path-separator "/" "${source_roots[@]}" -g '*.java'
+  else
+    find "${source_roots[@]}" -type f -name '*.java' -print
+  fi \
+    | grep -E '^(instrumentation/.+/(library|library-autoconfigure|javaagent)|instrumentation-[^/]+)/src/main/java[0-9]*/' \
     | sed 's#/[^/]*$##' \
-    | sort -u)
-else
-  source_dirs=$(find instrumentation \( -path "*/library/src/main/java*/*.java" -o -path "*/javaagent/src/main/java*/*.java" \) -print \
-    | sed 's#/[^/]*$##' \
-    | sort -u)
-fi
+    | sort -u
+)
 
 if [[ -z "$source_dirs" ]]; then
   echo "ERROR: no Java source directories found"
@@ -23,12 +25,23 @@ check_source_set() {
   local expected_prefix="$2"
 
   while IFS= read -r dir; do
-    if [[ "$dir" != *"/$source_set/src/main/java"* ]]; then
-      continue
+    if [[ "$source_set" == "top-level" ]]; then
+      if [[ "$dir" != "instrumentation-"*"/src/main/java"* ]]; then
+        continue
+      fi
+      module_path=${dir%%/src/main/java*}
+      module_name=${module_path#instrumentation-}
+      case "$module_path" in
+        instrumentation-annotations-support) module_name=api-annotation-support ;;
+        instrumentation-annotations-support-testing) continue ;;
+      esac
+    else
+      if [[ "$dir" != "instrumentation/"*"/$source_set/src/main/java"* ]]; then
+        continue
+      fi
+      module_path=${dir%%/$source_set/src/main/java*}
+      module_name=${module_path##*/}
     fi
-
-    module_path=${dir%%/$source_set/src/main/java*}
-    module_name=${module_path##*/}
 
     if [[ "$module_name" == "jmx-metrics" ]]; then
       continue
@@ -89,7 +102,8 @@ check_source_set() {
 
     # Unversioned common modules may have a javax/jakarta variant, but no numeric version token in
     # their prefix.
-    if [[ ! "$module_name" =~ [0-9]$
+    if [[ "$source_set" != "top-level"
+      && ! "$module_name" =~ [0-9]$
       && ! "$module_name" =~ ^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*-common(-(javax|jakarta))?$ ]]; then
       case "$source_set:$module_name" in
         # library:
@@ -178,4 +192,6 @@ check_source_set() {
 }
 
 check_source_set "library" "io/opentelemetry/instrumentation"
+check_source_set "library-autoconfigure" "io/opentelemetry/instrumentation"
 check_source_set "javaagent" "io/opentelemetry/javaagent/instrumentation"
+check_source_set "top-level" "io/opentelemetry/instrumentation"

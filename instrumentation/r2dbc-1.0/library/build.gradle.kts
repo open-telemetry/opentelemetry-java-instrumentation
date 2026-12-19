@@ -3,6 +3,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.r2dbc.v1_0")
+
 dependencies {
   library("io.r2dbc:r2dbc-spi:1.0.0.RELEASE")
   implementation("io.r2dbc:r2dbc-proxy")

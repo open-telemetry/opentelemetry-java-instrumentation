@@ -5,6 +5,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.awssdk.v2_2.autoconfigure")
+
 base.archivesName.set("${base.archivesName.get()}-autoconfigure")
 
 dependencies {

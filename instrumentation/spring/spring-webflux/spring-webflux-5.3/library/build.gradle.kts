@@ -5,6 +5,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.webflux.v5_3")
+
 dependencies {
   library("org.springframework:spring-webflux:5.3.0")
 

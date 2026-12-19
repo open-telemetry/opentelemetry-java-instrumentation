@@ -7,6 +7,8 @@ plugins {
   id("org.jetbrains.kotlin.jvm")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.ktor.v2_0")
+
 val ktorVersion = "2.0.0"
 
 dependencies {

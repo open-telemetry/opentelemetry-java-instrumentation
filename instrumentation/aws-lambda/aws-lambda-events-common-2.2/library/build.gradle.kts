@@ -4,6 +4,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.awslambdaevents.common.v2_2")
+
 dependencies {
   api(project(":instrumentation:aws-lambda:aws-lambda-core-1.0:library"))
 

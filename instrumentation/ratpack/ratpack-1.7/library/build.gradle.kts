@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.ratpack.v1_7")
+
 dependencies {
   library("io.ratpack:ratpack-core:1.7.0")
 

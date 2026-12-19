@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.reactor.v3_1")
+
 dependencies {
   // we compile against 3.4.0, so we could use reactor.util.context.ContextView
   // instrumentation is expected to work with 3.1.0.RELEASE

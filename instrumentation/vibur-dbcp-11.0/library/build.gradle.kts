@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.viburdbcp.v11_0")
+
 dependencies {
   library("org.vibur:vibur-dbcp:11.0")
 

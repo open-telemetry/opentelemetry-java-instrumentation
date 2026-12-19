@@ -4,6 +4,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.lettuce.v5_1")
+
 dependencies {
   library("io.lettuce:lettuce-core:5.1.0.RELEASE")
 

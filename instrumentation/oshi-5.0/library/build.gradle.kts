@@ -3,6 +3,8 @@ plugins {
   id("com.google.osdetector")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.oshi.v5_0")
+
 dependencies {
   library("com.github.oshi:oshi-core:5.0.0")
 

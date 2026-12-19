@@ -5,6 +5,8 @@ plugins {
   id("otel.animalsniffer-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.okhttp.v3_0")
+
 instrumentationVersionClass {
   className.set("io.opentelemetry.instrumentation.okhttp.v3_0.internal.InstrumentationVersion")
 }
