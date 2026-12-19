@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.hbase.client.v2_0;
 
+import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.getRequestAndContext;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.getTableName;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.resetRequestAndContext;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.setRequestAndContext;
@@ -66,8 +67,9 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class CallMethodAdvice {
+    @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static RequestAndContext onEnter(
+    public static AdviceScope onEnter(
         @Advice.This AbstractRpcClient<?> client,
         @Advice.Argument(0) Descriptors.MethodDescriptor md,
         @Advice.Argument(2) Message param) {
@@ -88,25 +90,42 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
       Context context = instrumenter().start(parentContext, request);
       Scope scope = context.makeCurrent();
       RequestAndContext requestAndContext = RequestAndContext.create(request, scope, context);
+      AdviceScope adviceScope = new AdviceScope(requestAndContext, getRequestAndContext());
       setRequestAndContext(requestAndContext);
-      return requestAndContext;
+      return adviceScope;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable RequestAndContext requestAndContext) {
-      resetRequestAndContext();
-      if (requestAndContext == null) {
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope == null) {
         return;
       }
 
+      if (adviceScope.previous == null) {
+        resetRequestAndContext();
+      } else {
+        setRequestAndContext(adviceScope.previous);
+      }
+      RequestAndContext requestAndContext = adviceScope.requestAndContext;
       Scope scope = requestAndContext.getScope();
       scope.close();
 
       if (throwable != null) {
         instrumenter()
             .end(requestAndContext.getContext(), requestAndContext.getRequest(), null, throwable);
+      }
+    }
+
+    public static class AdviceScope {
+      private final RequestAndContext requestAndContext;
+      @Nullable private final RequestAndContext previous;
+
+      private AdviceScope(
+          RequestAndContext requestAndContext, @Nullable RequestAndContext previous) {
+        this.requestAndContext = requestAndContext;
+        this.previous = previous;
       }
     }
   }

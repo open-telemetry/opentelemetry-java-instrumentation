@@ -45,16 +45,18 @@ class JedisPipelineInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class QueueCommandAdvice {
 
+    @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static void onEnter(@Advice.This PipelineBase pipeline) {
+    public static PipelineBase onEnter(@Advice.This PipelineBase pipeline) {
       // Attaches a thread-local pipeline that the nested Connection.sendCommand advice uses to
       // collect captured requests; sync() then consumes them to build the batch span.
-      JedisPipelineContext.enter(pipeline);
+      return JedisPipelineContext.enter(pipeline);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void stopCollecting() {
-      JedisPipelineContext.exit();
+    public static void stopCollecting(
+        @Advice.This PipelineBase pipeline, @Advice.Enter @Nullable PipelineBase previous) {
+      JedisPipelineContext.exit(pipeline, previous);
     }
   }
 

@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -37,6 +38,13 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation("org.apache.hbase:hbase-client:2.0.0")
+      implementation(project(":instrumentation:hbase:hbase-client-common-1.0:javaagent"))
+    }
+  }
+
   register<JvmTestSuite>("shadedClientTest") {
     dependencies {
       implementation("org.apache.hbase:hbase-shaded-client:${baseVersion("2.0.0").orLatest("2.4.+")}")
