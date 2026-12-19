@@ -158,6 +158,32 @@ class TracingSubscriberTest {
   }
 
   @Test
+  void mergingContextsUsesTheRightHandCaptureChoice() {
+    Context explicit = Context.root().with(KEY, "explicit");
+    reactor.util.context.Context stored =
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactor.util.context.Context.empty(), explicit);
+    reactor.util.context.Context noCapture =
+        ContextPropagationOperator.withoutSubscriptionContextCapture(
+            reactor.util.context.Context.empty());
+    reactor.util.context.Context optedOut = stored.putAll(noCapture);
+    reactor.util.context.Context optedIn = noCapture.putAll(stored);
+
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedOut, null)).isNull();
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedOut, explicit))
+        .isSameAs(explicit);
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedIn, null))
+        .isSameAs(explicit);
+
+    RecordingSubscriber actualOptedOut = new RecordingSubscriber();
+    RecordingSubscriber actualOptedIn = new RecordingSubscriber();
+    try (Scope ignored = Context.root().with(KEY, "subscription").makeCurrent()) {
+      assertSignals(new TracingSubscriber<>(actualOptedOut, optedOut), actualOptedOut, ACTIVE);
+      assertSignals(new TracingSubscriber<>(actualOptedIn, optedIn), actualOptedIn, explicit);
+    }
+  }
+
+  @Test
   void noCaptureDoesNotDiscardExplicitFallback() {
     RecordingSubscriber actual = new RecordingSubscriber();
     assertSignals(

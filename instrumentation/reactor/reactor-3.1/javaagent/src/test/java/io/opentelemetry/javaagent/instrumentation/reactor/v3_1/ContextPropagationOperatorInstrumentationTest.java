@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.reactor.v3_1;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static java.lang.invoke.MethodType.methodType;
 import static java.util.Objects.requireNonNull;
@@ -20,6 +21,8 @@ import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
 import io.opentelemetry.instrumentation.reactor.v3_1.TracingSubscriber;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
@@ -27,6 +30,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -196,7 +200,29 @@ class ContextPropagationOperatorInstrumentationTest {
   }
 
   @Test
-  void storedRootClearsSignalContextDuringCallback() {
+  void mergedCaptureChoicesAreSharedWithApplicationTracingSubscriber() {
+    Context ambient = Context.root().with(APPLICATION_KEY, "ambient");
+    Context signal = Context.root().with(APPLICATION_KEY, "signal");
+    Context explicit = Context.root().with(APPLICATION_KEY, "explicit");
+    reactor.util.context.Context noCapture =
+        ContextPropagationOperator.withoutSubscriptionContextCapture(
+            reactor.util.context.Context.empty());
+    reactor.util.context.Context stored =
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactor.util.context.Context.empty(), explicit);
+
+    reactor.util.context.Context optedOut = stored.putAll(noCapture);
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedOut, null)).isNull();
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedOut, ambient))
+        .isSameAs(ambient);
+    assertApplicationSubscriberContext(optedOut, ambient, signal, "signal");
+
+    reactor.util.context.Context optedIn = noCapture.putAll(stored);
+    assertApplicationSubscriberContext(optedIn, ambient, signal, "explicit");
+  }
+
+  @Test
+  void storedRootClearsSignalContextUpstreamOfContextWrite() {
     reactor.util.context.Context reactorContext =
         ContextPropagationOperator.storeOpenTelemetryContext(
             reactor.util.context.Context.empty(), Context.root());
@@ -236,19 +262,29 @@ class ContextPropagationOperatorInstrumentationTest {
           }
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("ambient").hasNoParent(),
-                span -> span.hasName("signal").hasParent(trace.getSpan(0)),
-                span -> span.hasName("signal-after-emission").hasParent(trace.getSpan(1)),
-                span -> span.hasName("ambient-after-callbacks").hasParent(trace.getSpan(0))),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("stored-root-inner-callback").hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("stored-root-outer-callback").hasNoParent()));
+    List<Consumer<TraceAssert>> assertions = new ArrayList<>();
+    assertions.add(trace -> {
+      List<Consumer<SpanDataAssert>> spans = new ArrayList<>();
+      spans.add(span -> span.hasName("ambient").hasNoParent());
+      spans.add(span -> span.hasName("signal").hasParent(trace.getSpan(0)));
+      spans.add(span -> span.hasName("signal-after-emission").hasParent(trace.getSpan(1)));
+      // Modern contextWrite goes through onAssembly and wraps downstream callbacks.
+      // Reactor 3.1 subscriberContext has no wrapper at that boundary.
+      if (testLatestDeps()) {
+        spans.add(span -> span.hasName("stored-root-outer-callback").hasParent(trace.getSpan(0)));
+      }
+      spans.add(span -> span.hasName("ambient-after-callbacks").hasParent(trace.getSpan(0)));
+      trace.hasSpansSatisfyingExactly(spans);
+    });
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("stored-root-inner-callback").hasNoParent()));
+    if (!testLatestDeps()) {
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("stored-root-outer-callback").hasNoParent()));
+    }
+    testing.waitAndAssertTraces(assertions);
   }
 
   private static void assertApplicationSubscriberContext(

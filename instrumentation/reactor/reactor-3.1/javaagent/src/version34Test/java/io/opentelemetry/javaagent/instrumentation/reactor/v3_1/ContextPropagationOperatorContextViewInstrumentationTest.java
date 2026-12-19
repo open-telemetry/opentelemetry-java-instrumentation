@@ -74,11 +74,14 @@ class ContextPropagationOperatorContextViewInstrumentationTest {
   }
 
   @Test
-  void noCaptureContextViewPreservesMissingContextFallback() {
-    ContextView reactorContext =
+  void mergedNoCaptureContextViewPreservesMissingContextFallback() {
+    reactor.util.context.Context stored =
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactor.util.context.Context.empty(), Context.root());
+    reactor.util.context.Context noCapture =
         ContextPropagationOperator.withoutSubscriptionContextCapture(
-                reactor.util.context.Context.of("retained", "value"))
-            .readOnly();
+            reactor.util.context.Context.of("retained", "value"));
+    ContextView reactorContext = stored.putAll(noCapture.readOnly()).readOnly();
     ContextKey<String> key = ContextKey.named("fallback");
     Context fallback = Context.root().with(key, "value");
 
@@ -93,15 +96,16 @@ class ContextPropagationOperatorContextViewInstrumentationTest {
   }
 
   @Test
-  void storingExplicitContextOverridesNoCaptureContextView() {
+  void mergedExplicitContextOverridesNoCaptureContextView() {
     ContextKey<String> key = ContextKey.named("explicit");
     Context explicit = Context.root().with(key, "value");
-    ContextView reactorContext =
+    reactor.util.context.Context noCapture =
+        ContextPropagationOperator.withoutSubscriptionContextCapture(
+            reactor.util.context.Context.empty());
+    reactor.util.context.Context stored =
         ContextPropagationOperator.storeOpenTelemetryContext(
-                ContextPropagationOperator.withoutSubscriptionContextCapture(
-                    reactor.util.context.Context.empty()),
-                explicit)
-            .readOnly();
+            reactor.util.context.Context.empty(), explicit);
+    ContextView reactorContext = noCapture.putAll(stored.readOnly()).readOnly();
 
     Context result =
         ContextPropagationOperator.getOpenTelemetryContextFromContextView(reactorContext, null);

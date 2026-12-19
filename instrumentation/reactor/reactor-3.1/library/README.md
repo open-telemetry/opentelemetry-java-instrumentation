@@ -49,21 +49,27 @@ public class ReactorExample {
 
 ### Explicit context and subscription capture
 
-An explicitly stored OpenTelemetry context is authoritative, including `Context.root()`, which
-clears the active context during signals. Without an explicit context, the hooks capture the
-subscription context; capturing root leaves contexts activated by application code during signals
-visible. To leave signal-time contexts untouched even when subscribing under an active context,
-disable subscription capture:
+Wrapped callbacks use the OpenTelemetry context stored in their Reactor context. Storing
+`Context.root()` clears the active context for those callbacks. With no stored context, the hooks
+capture the subscription context by default. An implicitly captured root leaves the signal-time
+context unchanged. To leave the signal-time context unchanged even when subscribing under an
+active context, disable subscription capture for those callbacks.
+
+Place the callback upstream of `contextWrite` so it sees the updated Reactor context. This does
+not set the context for downstream callbacks that do not see the update.
 
 ```java
-// Clear the active OpenTelemetry context during signals.
-flux.subscriberContext(reactorContext ->
-    ContextPropagationOperator.storeOpenTelemetryContext(
-        reactorContext, io.opentelemetry.context.Context.root()));
+// Run handleValue with the root OpenTelemetry context.
+flux.doOnNext(this::handleValue)
+    .contextWrite(reactorContext ->
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactorContext, io.opentelemetry.context.Context.root()));
 
-// Keep the context active when each signal is processed, without capturing subscription context.
-flux.subscriberContext(ContextPropagationOperator::withoutSubscriptionContextCapture);
+// Run handleValue with the signal-time context, without capturing the subscription context.
+flux.doOnNext(this::handleValue)
+    .contextWrite(ContextPropagationOperator::withoutSubscriptionContextCapture);
 ```
 
-On Reactor 3.4 and later, use `contextWrite` instead of `subscriberContext`. Storing an explicit
-context after disabling capture replaces the no-capture choice.
+On Reactor versions before 3.4, use `subscriberContext` in place of `contextWrite`. If you merge
+Reactor contexts with `putAll`, the context passed to `putAll` takes precedence when both specify
+an explicit OpenTelemetry context or a no-capture choice.

@@ -40,18 +40,19 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
   private final Context context;
 
   /**
-   * Uses an explicitly stored OpenTelemetry context, including root, or implicitly captures the
-   * current context unless subscription capture is disabled. An implicitly captured root context
-   * leaves the context active during signals unchanged.
+   * Wraps the subscriber's callbacks with the OpenTelemetry context stored in {@code ctx},
+   * including root. If no context is stored, captures the current context unless subscription
+   * capture is disabled. An implicitly captured root context leaves the signal-time context
+   * unchanged.
    */
   public TracingSubscriber(Subscriber<? super T> subscriber, Context ctx) {
     this(subscriber, ctx, io.opentelemetry.context.Context.current(), false);
   }
 
   /**
-   * Uses an explicitly stored OpenTelemetry context or {@code contextToPropagate} as an explicit
-   * fallback. Explicit contexts, including root, are authoritative during signals. Disabling
-   * subscription context capture does not suppress this explicit fallback.
+   * Wraps the subscriber's callbacks with the OpenTelemetry context stored in {@code ctx}, or with
+   * {@code contextToPropagate} if none is stored. Both can be root. Disabling implicit subscription
+   * context capture does not suppress this explicit fallback.
    */
   public TracingSubscriber(
       Subscriber<? super T> subscriber,

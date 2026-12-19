@@ -74,7 +74,7 @@ public final class ContextPropagationOperator {
         }
       };
 
-  private static final Object NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY = new Object();
+  private static final Object NO_SUBSCRIPTION_CONTEXT_CAPTURE = new Object();
 
   private static final Object lock = new Object();
 
@@ -131,32 +131,34 @@ public final class ContextPropagationOperator {
   }
 
   /**
-   * Stores Trace {@link io.opentelemetry.context.Context} in Reactor {@link
-   * reactor.util.context.Context}. The stored context is authoritative during signals, including
-   * {@link Context#root()}, and replaces any {@link #withoutSubscriptionContextCapture} state.
+   * Stores the OpenTelemetry context in the Reactor context, replacing any {@link
+   * #withoutSubscriptionContextCapture} state. Wrapped callbacks that see this Reactor context run
+   * with the stored context, including {@link Context#root()}. Downstream callbacks that do not see
+   * this Reactor context can run with a different context.
    *
    * @param context Reactor's context to store trace context in.
    * @param traceContext Trace context to be stored.
    */
   public static reactor.util.context.Context storeOpenTelemetryContext(
       reactor.util.context.Context context, Context traceContext) {
-    return context.delete(NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY).put(TRACE_CONTEXT_KEY, traceContext);
+    return context.put(TRACE_CONTEXT_KEY, traceContext);
   }
 
   /**
-   * Removes any stored OpenTelemetry context and disables implicit capture of the context active at
-   * subscription time. Unlike storing {@link Context#root()}, this leaves the context active during
-   * signals unchanged.
+   * Replaces any stored OpenTelemetry context and disables implicit subscription context capture
+   * for wrapped callbacks that see this Reactor context. Unlike storing {@link Context#root()},
+   * this leaves the signal-time context unchanged for those callbacks. It does not disable capture
+   * for downstream callbacks that do not see this Reactor context.
    *
    * <p>A subsequent call to {@link #storeOpenTelemetryContext} replaces this behavior.
    */
   public static reactor.util.context.Context withoutSubscriptionContextCapture(
       reactor.util.context.Context context) {
-    return context.delete(TRACE_CONTEXT_KEY).put(NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY, true);
+    return context.put(TRACE_CONTEXT_KEY, NO_SUBSCRIPTION_CONTEXT_CAPTURE);
   }
 
   static boolean isSubscriptionContextCaptureDisabled(reactor.util.context.Context context) {
-    return context.hasKey(NO_SUBSCRIPTION_CONTEXT_CAPTURE_KEY);
+    return context.getOrDefault(TRACE_CONTEXT_KEY, null) == NO_SUBSCRIPTION_CONTEXT_CAPTURE;
   }
 
   /**
@@ -171,7 +173,8 @@ public final class ContextPropagationOperator {
   @Nullable
   public static Context getOpenTelemetryContext(
       reactor.util.context.Context context, @Nullable Context defaultTraceContext) {
-    return context.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    Object value = context.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    return value == NO_SUBSCRIPTION_CONTEXT_CAPTURE ? defaultTraceContext : (Context) value;
   }
 
   /**
@@ -186,7 +189,8 @@ public final class ContextPropagationOperator {
   @Nullable
   public static Context getOpenTelemetryContextFromContextView(
       ContextView contextView, @Nullable Context defaultTraceContext) {
-    return contextView.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    Object value = contextView.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    return value == NO_SUBSCRIPTION_CONTEXT_CAPTURE ? defaultTraceContext : (Context) value;
   }
 
   ContextPropagationOperator(boolean captureExperimentalSpanAttributes) {
@@ -197,10 +201,9 @@ public final class ContextPropagationOperator {
   }
 
   /**
-   * Registers a hook that applies to every operator, propagating {@link Context} to downstream
-   * callbacks to ensure spans in the {@link Context} are available throughout the lifetime of a
-   * reactive stream. This should generally be called in a static initializer block in your
-   * application.
+   * Registers a hook that propagates the OpenTelemetry context to wrapped subscriber callbacks.
+   * Each wrapper uses the Reactor context visible to its subscriber to select the OpenTelemetry
+   * context. This should generally be called in a static initializer block in your application.
    */
   public void registerOnEachOperator() {
     synchronized (lock) {
