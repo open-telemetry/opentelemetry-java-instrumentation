@@ -46,7 +46,12 @@ public final class ServerOutProtocolDecorator extends TProtocolDecorator {
     return state.hasException;
   }
 
-  /** Shared protocol state that does not retain the decorated protocol. */
+  /**
+   * Shared protocol state that does not retain the decorated protocol.
+   *
+   * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+   * at any time.
+   */
   public static final class State {
     private boolean hasException;
   }

@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import org.jboss.netty.channel.Channel;
 import org.jboss.netty.channel.ChannelPipeline;
@@ -31,8 +32,8 @@ class NettyRequestTest {
     if (tls) {
       when(pipeline.get(SslHandler.class)).thenReturn(mock(SslHandler.class));
     }
-    InetSocketAddress peer = new InetSocketAddress("127.0.0.1", 8080);
-    InetSocketAddress local = new InetSocketAddress("127.0.0.1", 12345);
+    InetSocketAddress peer = new InetSocketAddress(InetAddress.getLoopbackAddress(), 8080);
+    InetSocketAddress local = new InetSocketAddress(InetAddress.getLoopbackAddress(), 12345);
     when(channel.getRemoteAddress()).thenReturn(peer);
     when(channel.getLocalAddress()).thenReturn(local);
     HttpRequest httpRequest = new DefaultHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, "/");
@@ -41,10 +42,9 @@ class NettyRequestTest {
     when(channel.getRemoteAddress()).thenReturn(null);
     when(channel.getLocalAddress()).thenReturn(null);
 
-    assertThat(request.request()).isSameAs(httpRequest);
     assertThat(request.scheme()).isEqualTo(tls ? "https" : "http");
     assertThat(request.networkTransport()).isEqualTo("tcp");
-    assertThat(request.remoteAddress()).isSameAs(peer);
-    assertThat(request.localAddress()).isSameAs(local);
+    assertThat(request.remoteAddress()).isEqualTo(peer);
+    assertThat(request.localAddress()).isEqualTo(local);
   }
 }

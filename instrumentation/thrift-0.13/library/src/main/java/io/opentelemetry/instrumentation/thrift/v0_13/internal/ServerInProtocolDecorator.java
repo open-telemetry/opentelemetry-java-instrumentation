@@ -155,7 +155,10 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
       return;
     }
     instrumenter.end(
-        state.currentContext, state.currentRequest, failed ? ThriftResponse.FAILED : null, throwable);
+        state.currentContext,
+        state.currentRequest,
+        failed ? ThriftResponse.FAILED : null,
+        throwable);
     // Avoid duplicate end invocations from exceptions in asynchronous workflows
     state.currentContext = null;
     state.currentRequest = null;
@@ -175,7 +178,12 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
     return state.isOneway;
   }
 
-  /** Shared protocol state that does not retain the decorated protocol. */
+  /**
+   * Shared protocol state that does not retain the decorated protocol.
+   *
+   * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+   * at any time.
+   */
   public static final class State {
     private boolean isOneway;
     @Nullable private String serviceName;
