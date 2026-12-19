@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 
 public class MicrometerSingletons {
@@ -46,8 +47,12 @@ public class MicrometerSingletons {
         builder,
         new CallbackFactory() {
           @Override
-          public <T> Consumer<T> wrap(Consumer<T> callback) {
-            return new WeakRefConsumer<>(new WeakReference<>(callback));
+          public <T> AutoCloseable register(
+              Function<Consumer<T>, ? extends AutoCloseable> register, Consumer<T> callback) {
+            WeakRefConsumer<T> weak = new WeakRefConsumer<>(new WeakReference<>(callback));
+            AutoCloseable instrument = register.apply(weak);
+            weak.closeWhenCollected(instrument);
+            return instrument;
           }
         });
     Experimental.setPrometheusMode(

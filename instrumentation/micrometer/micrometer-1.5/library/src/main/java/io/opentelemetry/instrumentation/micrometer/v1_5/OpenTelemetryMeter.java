@@ -58,10 +58,11 @@ final class OpenTelemetryMeter extends AbstractMeter
           observableInstruments.add(
               bridging.registerCallback(
                   otelMeter
-                      .counterBuilder(name)
-                      .ofDoubles()
-                      .setDescription(description)
-                      .setUnit(baseUnit)::buildWithCallback,
+                          .counterBuilder(name)
+                          .ofDoubles()
+                          .setDescription(description)
+                          .setUnit(baseUnit)
+                      ::buildWithCallback,
                   callback));
           break;
 
@@ -69,10 +70,11 @@ final class OpenTelemetryMeter extends AbstractMeter
           observableInstruments.add(
               bridging.registerCallback(
                   otelMeter
-                      .upDownCounterBuilder(name)
-                      .ofDoubles()
-                      .setDescription(description)
-                      .setUnit(baseUnit)::buildWithCallback,
+                          .upDownCounterBuilder(name)
+                          .ofDoubles()
+                          .setDescription(description)
+                          .setUnit(baseUnit)
+                      ::buildWithCallback,
                   callback));
           break;
 
@@ -83,10 +85,8 @@ final class OpenTelemetryMeter extends AbstractMeter
         case UNKNOWN:
           observableInstruments.add(
               bridging.registerCallback(
-                  otelMeter
-                      .gaugeBuilder(name)
-                      .setDescription(description)
-                      .setUnit(baseUnit)::buildWithCallback,
+                  otelMeter.gaugeBuilder(name).setDescription(description).setUnit(baseUnit)
+                      ::buildWithCallback,
                   callback));
           break;
       }
@@ -102,16 +102,12 @@ final class OpenTelemetryMeter extends AbstractMeter
 
   @Override
   public void onRemove() {
-    try {
-      if (!removed.compareAndSet(false, true)) {
-        return;
-      }
-      measurements.clear();
-      for (AutoCloseable observableInstrument : observableInstruments) {
-        observableInstrument.close();
-      }
-    } catch (Exception e) {
-      throw new IllegalStateException("SDK instruments should never throw on close()", e);
+    if (!removed.compareAndSet(false, true)) {
+      return;
+    }
+    measurements.clear();
+    for (CallbackRegistration<?> observableInstrument : observableInstruments) {
+      observableInstrument.close();
     }
   }
 }

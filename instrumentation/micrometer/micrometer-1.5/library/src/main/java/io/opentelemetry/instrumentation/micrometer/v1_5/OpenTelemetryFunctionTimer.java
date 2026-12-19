@@ -46,18 +46,20 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     this.observableCount =
         bridging.registerCallback(
             otelMeter
-                .counterBuilder(name + ".count")
-                .setDescription(bridging.description(name + ".count", id))
-                .setUnit("{invocation}")::buildWithCallback,
+                    .counterBuilder(name + ".count")
+                    .setDescription(bridging.description(name + ".count", id))
+                    .setUnit("{invocation}")
+                ::buildWithCallback,
             new LongMeasurementRecorder<>(obj, countFunction, attributes));
 
     this.observableTotalTime =
         bridging.registerCallback(
             otelMeter
-                .counterBuilder(name + ".sum")
-                .ofDoubles()
-                .setDescription(bridging.description(name + ".sum", id))
-                .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))::buildWithCallback,
+                    .counterBuilder(name + ".sum")
+                    .ofDoubles()
+                    .setDescription(bridging.description(name + ".sum", id))
+                    .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))
+                ::buildWithCallback,
             new DoubleMeasurementRecorder<>(
                 obj,
                 val ->

@@ -22,9 +22,9 @@ import java.util.concurrent.atomic.AtomicLong;
 // Loaded with Micrometer in an isolated application class loader.
 public final class IsolatedMeterRegistrar {
 
-  private static final AtomicLong value = new AtomicLong(42);
+  private static final AtomicLong value = new AtomicLong();
 
-  public static void register() {
+  public static Runnable register() {
     Gauge.builder("isolated.gauge", value, v -> v.doubleValue()).register(Metrics.globalRegistry);
     TimeGauge.builder("isolated.time", value, SECONDS, v -> v.doubleValue())
         .register(Metrics.globalRegistry);
@@ -33,12 +33,17 @@ public final class IsolatedMeterRegistrar {
     FunctionTimer.builder(
             "isolated.timer", value, v -> v.longValue(), v -> v.doubleValue(), SECONDS)
         .register(Metrics.globalRegistry);
-    LongTaskTimer.builder("isolated.long_task").register(Metrics.globalRegistry).start();
+    LongTaskTimer longTaskTimer =
+        LongTaskTimer.builder("isolated.long_task").register(Metrics.globalRegistry);
     Meter.builder(
             "isolated.custom",
             Meter.Type.OTHER,
             singletonList(new Measurement(() -> value.doubleValue(), Statistic.VALUE)))
         .register(Metrics.globalRegistry);
+    return () -> {
+      value.set(42);
+      longTaskTimer.start();
+    };
   }
 
   private IsolatedMeterRegistrar() {}

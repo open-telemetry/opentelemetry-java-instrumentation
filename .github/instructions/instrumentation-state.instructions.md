@@ -144,7 +144,8 @@ javaagent instrumentation, not library-only code.
 
   A weak reference to the measured object is different from a weak reference to the callback.
   If you hold the callback itself weakly, give it an owner that keeps it alive while it should
-  still report. Decide whether to skip recording or unregister when the target disappears.
+  still report. When only the measured object is collected, decide whether to skip recording or
+  unregister. Unregister if the callback itself is collected.
 
   For example, `Gauge.builder(name, queue, Queue::size)` in Micrometer observes the queue weakly
   by default. The queue can be collected while the gauge stays registered, so the bridge skips

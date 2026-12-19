@@ -39,9 +39,10 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
     observableGauge =
         bridging.registerCallback(
             otelMeter
-                .gaugeBuilder(name)
-                .setDescription(bridging.description(name, id))
-                .setUnit(baseUnit(id))::buildWithCallback,
+                    .gaugeBuilder(name)
+                    .setDescription(bridging.description(name, id))
+                    .setUnit(baseUnit(id))
+                ::buildWithCallback,
             new DoubleMeasurementRecorder<>(
                 obj, objMetric, tagsAsAttributes(id, namingConvention)));
   }

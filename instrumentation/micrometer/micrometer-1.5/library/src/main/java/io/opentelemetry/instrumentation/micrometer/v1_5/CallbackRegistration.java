@@ -9,7 +9,7 @@ import io.opentelemetry.instrumentation.micrometer.v1_5.internal.CallbackFactory
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-// Owned by the Micrometer meter, not the SDK, so callbacks stay alive only with their owner.
+// The Micrometer meter keeps this callback alive even when the SDK only holds it weakly.
 final class CallbackRegistration<T> implements Consumer<T>, AutoCloseable {
 
   private final Consumer<T> callback;
@@ -20,7 +20,7 @@ final class CallbackRegistration<T> implements Consumer<T>, AutoCloseable {
       Consumer<T> callback,
       CallbackFactory callbackFactory) {
     this.callback = callback;
-    instrument = register.apply(callbackFactory.wrap(this));
+    instrument = callbackFactory.register(register, this);
   }
 
   @Override

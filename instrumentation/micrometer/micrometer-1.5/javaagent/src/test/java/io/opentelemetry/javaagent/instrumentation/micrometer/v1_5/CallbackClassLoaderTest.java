@@ -10,10 +10,12 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import io.micrometer.core.instrument.Metrics;
 import io.opentelemetry.instrumentation.test.utils.GcUtils;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.time.Duration;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -22,108 +24,71 @@ class CallbackClassLoaderTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.micrometer-1.5";
 
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.create();
 
   @Test
-  void callbacksDoNotRetainApplicationClassLoader() throws Exception {
+  void callbacksDoNotRetainApplicationClassLoader()
+      throws IOException, ReflectiveOperationException, InterruptedException, TimeoutException {
     WeakReference<ClassLoader> reference = registerAndRelease();
 
     GcUtils.awaitGc(reference, Duration.ofSeconds(10));
-    assertThat(reference.get()).isNull();
 
     testing.clearData();
+    // Reading metrics forces a new collection after the previous exports have been cleared.
     assertThat(testing.metrics())
         .filteredOn(metric -> metric.getName().startsWith("isolated."))
         .isEmpty();
   }
 
-  private WeakReference<ClassLoader> registerAndRelease() throws Exception {
+  private WeakReference<ClassLoader> registerAndRelease()
+      throws IOException, ReflectiveOperationException, InterruptedException, TimeoutException {
     URL micrometer = Metrics.class.getProtectionDomain().getCodeSource().getLocation();
     URL fixtures = IsolatedMeterRegistrar.class.getProtectionDomain().getCodeSource().getLocation();
     try (URLClassLoader loader =
-        new MicrometerClassLoader(
-            new URL[] {micrometer, fixtures}, getClass().getClassLoader())) {
+        new MicrometerClassLoader(new URL[] {micrometer, fixtures}, getClass().getClassLoader())) {
       Class<?> registrar = loader.loadClass(IsolatedMeterRegistrar.class.getName());
       assertThat(registrar.getClassLoader()).isSameAs(loader);
-      registrar.getMethod("register").invoke(null);
+      Runnable record = (Runnable) registrar.getMethod("register").invoke(null);
 
-      // The registry must anchor callbacks even when only weak SDK wrappers refer to them.
+      // Record new values after GC so earlier exports cannot satisfy the liveness check.
       GcUtils.awaitGc(Duration.ofSeconds(10));
+      record.run();
       testing.waitAndAssertMetrics(
           INSTRUMENTATION_NAME,
-          "isolated.gauge",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasDoubleGaugeSatisfying(
-                              gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42)))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.time",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasDoubleGaugeSatisfying(
-                              gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42)))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.counter",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasDoubleSumSatisfying(
-                              sum -> sum.hasPointsSatisfying(point -> point.hasValue(42)))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.timer.count",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasLongSumSatisfying(
-                              sum -> sum.hasPointsSatisfying(point -> point.hasValue(42)))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.timer.sum",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasDoubleSumSatisfying(
-                              sum -> sum.hasPointsSatisfying(point -> point.hasValue(42)))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.long_task.active",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasLongSumSatisfying(
-                              sum -> sum.hasPointsSatisfying(point -> point.hasValue(1)))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.long_task.duration",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasDoubleSumPointsSatisfying(
-                              point ->
-                                  point.satisfies(
-                                      pointData ->
-                                          assertThat(pointData.getValue()).isPositive()))));
-      testing.waitAndAssertMetrics(
-          INSTRUMENTATION_NAME,
-          "isolated.custom.value",
-          metrics ->
-              metrics.satisfiesExactly(
-                  metric ->
-                      assertThat(metric)
-                          .hasDoubleGaugeSatisfying(
-                              gauge -> gauge.hasPointsSatisfying(point -> point.hasValue(42)))));
+          metric ->
+              metric
+                  .hasName("isolated.gauge")
+                  .hasDoubleGaugePointsSatisfying(point -> point.hasValue(42)),
+          metric ->
+              metric
+                  .hasName("isolated.time")
+                  .hasDoubleGaugePointsSatisfying(point -> point.hasValue(42)),
+          metric ->
+              metric
+                  .hasName("isolated.counter")
+                  .hasDoubleSumPointsSatisfying(point -> point.hasValue(42)),
+          metric ->
+              metric
+                  .hasName("isolated.timer.count")
+                  .hasLongSumPointsSatisfying(point -> point.hasValue(42)),
+          metric ->
+              metric
+                  .hasName("isolated.timer.sum")
+                  .hasDoubleSumPointsSatisfying(point -> point.hasValue(42)),
+          metric ->
+              metric
+                  .hasName("isolated.long_task.active")
+                  .hasLongSumPointsSatisfying(point -> point.hasValue(1)),
+          metric ->
+              metric
+                  .hasName("isolated.long_task.duration")
+                  .hasDoubleSumPointsSatisfying(point ->
+                      point.satisfies(pointData -> assertThat(pointData.getValue()).isPositive())),
+          metric ->
+              metric
+                  .hasName("isolated.custom.value")
+                  .hasDoubleGaugePointsSatisfying(point -> point.hasValue(42)));
       return new WeakReference<>(loader);
     }
   }

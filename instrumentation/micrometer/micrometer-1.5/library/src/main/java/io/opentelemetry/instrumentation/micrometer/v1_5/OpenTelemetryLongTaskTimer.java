@@ -46,17 +46,19 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     this.observableActiveTasks =
         bridging.registerCallback(
             otelMeter
-                .upDownCounterBuilder(name + ".active")
-                .setDescription(bridging.description(name + ".active", id))
-                .setUnit("{tasks}")::buildWithCallback,
+                    .upDownCounterBuilder(name + ".active")
+                    .setDescription(bridging.description(name + ".active", id))
+                    .setUnit("{tasks}")
+                ::buildWithCallback,
             new LongMeasurementRecorder<>(this, DefaultLongTaskTimer::activeTasks, attributes));
     this.observableDuration =
         bridging.registerCallback(
             otelMeter
-                .upDownCounterBuilder(name + ".duration")
-                .ofDoubles()
-                .setDescription(bridging.description(name + ".duration", id))
-                .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))::buildWithCallback,
+                    .upDownCounterBuilder(name + ".duration")
+                    .ofDoubles()
+                    .setDescription(bridging.description(name + ".duration", id))
+                    .setUnit(TimeUnitHelper.getUnitString(baseTimeUnit))
+                ::buildWithCallback,
             new DoubleMeasurementRecorder<>(this, t -> t.duration(t.baseTimeUnit()), attributes));
   }
 

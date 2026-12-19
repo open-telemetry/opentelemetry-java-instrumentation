@@ -38,10 +38,11 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     observableCount =
         bridging.registerCallback(
             otelMeter
-                .counterBuilder(name)
-                .ofDoubles()
-                .setDescription(bridging.description(name, id))
-                .setUnit(baseUnit(id))::buildWithCallback,
+                    .counterBuilder(name)
+                    .ofDoubles()
+                    .setDescription(bridging.description(name, id))
+                    .setUnit(baseUnit(id))
+                ::buildWithCallback,
             new DoubleMeasurementRecorder<>(
                 obj, countFunction, tagsAsAttributes(id, namingConvention)));
   }
