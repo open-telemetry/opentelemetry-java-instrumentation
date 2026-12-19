@@ -134,6 +134,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
   @CsvSource({
     "amazon.titan-embed-text-v1, embeddings",
     "amazon.titan-embed-image-v1, embeddings",
+    "bedrock/amazon.titan-embed-text-v2:0, embeddings",
+    "my-target/us.cohere.embed-v4:0, embeddings",
     "global.amazon.nova-2-multimodal-embeddings-v1:0, embeddings",
     "cohere.embed-multilingual-v3, embeddings",
     "twelvelabs.marengo-embed-3-0-v1:0, embeddings",

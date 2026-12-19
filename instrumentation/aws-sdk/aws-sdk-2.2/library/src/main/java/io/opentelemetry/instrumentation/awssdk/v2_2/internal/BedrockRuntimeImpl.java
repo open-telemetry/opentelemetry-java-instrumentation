@@ -103,7 +103,7 @@ public final class BedrockRuntimeImpl {
 
   private static final Pattern EMBEDDING_MODEL_ID =
       Pattern.compile(
-          "(?:[a-z][a-z-]*\\.)?(?:amazon\\.(?:titan-embed-|nova-2-multimodal-embeddings-)"
+          "(?:[a-zA-Z0-9._-]+/)?(?:[a-z][a-z-]*\\.)?(?:amazon\\.(?:titan-embed-|nova-2-multimodal-embeddings-)"
               + "|cohere\\.embed-|twelvelabs\\.marengo-embed-).+");
 
   private static final ExecutionAttribute<Document> INVOKE_MODEL_REQUEST_BODY =

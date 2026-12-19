@@ -54,6 +54,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -140,29 +141,58 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     "Converse, invalid-model, chat, gen_ai.client.inference.exception",
     "InvokeModel, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
     "InvokeModel, amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
     "InvokeModel, abcdefghijkl, chat, gen_ai.client.operation.exception",
-    "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception"
+    "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModelWithResponseStream, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
+    "InvokeModelWithResponseStream, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModelWithResponseStream, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"
   })
   void failureEmitsConfiguredExceptionSignal(
       String api, String model, String operation, String eventName) {
-    BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
-    builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
-    configureClient(builder);
-
     Throwable error;
-    try (BedrockRuntimeClient client = builder.build()) {
-      error =
-          catchThrowable(() -> {
-            if (api.equals("InvokeModel")) {
-              client.invokeModel(request ->
-                  request
-                      .modelId(model)
-                      .contentType("application/json")
-                      .body(SdkBytes.fromUtf8String("{}")));
-            } else {
-              client.converse(request -> request.modelId(model));
-            }
-          });
+    if (api.equals("InvokeModelWithResponseStream")) {
+      BedrockRuntimeAsyncClientBuilder builder = BedrockRuntimeAsyncClient.builder();
+      builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+      configureClient(builder);
+      try (BedrockRuntimeAsyncClient client = configureBedrockRuntimeClient(builder.build())) {
+        Throwable completion =
+            catchThrowable(() ->
+                client
+                    .invokeModelWithResponseStream(
+                        request ->
+                            request
+                                .modelId(model)
+                                .contentType("application/json")
+                                .body(SdkBytes.fromUtf8String("{}")),
+                        InvokeModelWithResponseStreamResponseHandler.builder()
+                            .subscriber(
+                                InvokeModelWithResponseStreamResponseHandler.Visitor.builder()
+                                    .onChunk(chunk -> {})
+                                    .build())
+                            .build())
+                    .join());
+        assertThat(completion).isInstanceOf(CompletionException.class);
+        error = completion.getCause();
+      }
+    } else {
+      BedrockRuntimeClientBuilder builder = BedrockRuntimeClient.builder();
+      builder.overrideConfiguration(createOverrideConfigurationBuilder().build());
+      configureClient(builder);
+      try (BedrockRuntimeClient client = builder.build()) {
+        error =
+            catchThrowable(() -> {
+              if (api.equals("InvokeModel")) {
+                client.invokeModel(request ->
+                    request
+                        .modelId(model)
+                        .contentType("application/json")
+                        .body(SdkBytes.fromUtf8String("{}")));
+              } else {
+                client.converse(request -> request.modelId(model));
+              }
+            });
+      }
     }
 
     assertThat(error).isInstanceOf(ValidationException.class);
@@ -170,7 +200,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName(operation + " " + model)
+                .hasKind(SpanKind.CLIENT)
                 .hasAttribute(GEN_AI_OPERATION_NAME, operation)
+                .hasAttribute(GEN_AI_REQUEST_MODEL, model)
                 .hasStatus(StatusData.error())
                 .hasException(emitExceptionAsSpanEvents() ? error : null)));
     testing.waitAndAssertMetrics(

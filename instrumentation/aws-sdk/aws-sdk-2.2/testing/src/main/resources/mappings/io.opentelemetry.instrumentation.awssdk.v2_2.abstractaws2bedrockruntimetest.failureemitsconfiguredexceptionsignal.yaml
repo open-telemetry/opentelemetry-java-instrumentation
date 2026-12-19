@@ -11,7 +11,7 @@ response:
 ---
 request:
   method: POST
-  urlPathPattern: '/model/.+/invoke'
+  urlPathPattern: '/model/.+/invoke(-with-response-stream)?'
   bodyPatterns:
   - equalToJson: '{}'
 response:
