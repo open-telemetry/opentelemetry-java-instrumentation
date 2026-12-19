@@ -10,7 +10,6 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -26,11 +25,6 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
 
   @Nullable private static final Class<?> SSL_HANDSHAKE_COMPLETION_EVENT;
   @Nullable private static final MethodHandle GET_CAUSE;
-
-  // this is used elsewhere to manage the link between the underlying (user) handler and our handler
-  // which is needed below so that we can unlink this handler when we remove it below
-  private static final VirtualField<ChannelHandler, ChannelHandler> INSTRUMENTATION_HANDLER_FIELD =
-      VirtualField.find(ChannelHandler.class, ChannelHandler.class);
 
   static {
     Class<?> sslHandshakeCompletionEvent = null;
@@ -64,13 +58,16 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     this.realHandler = realHandler;
   }
 
+  public boolean wraps(ChannelHandler handler) {
+    return realHandler == handler;
+  }
+
   @Override
   public void channelRegistered(ChannelHandlerContext ctx) throws Exception {
     // this should never happen at this point (since the handler is only registered when SSL classes
     // are on classpath); checking just to be extra safe
     if (SSL_HANDSHAKE_COMPLETION_EVENT == null) {
       ctx.pipeline().remove(this);
-      INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
       super.channelRegistered(ctx);
       return;
     }
@@ -112,7 +109,6 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     if (sslHandshakeCompletionEvent != null && sslHandshakeCompletionEvent.isInstance(evt)) {
       if (ctx.pipeline().context(this) != null) {
         ctx.pipeline().remove(this);
-        INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
       }
 
       if (context != null && request != null) {
