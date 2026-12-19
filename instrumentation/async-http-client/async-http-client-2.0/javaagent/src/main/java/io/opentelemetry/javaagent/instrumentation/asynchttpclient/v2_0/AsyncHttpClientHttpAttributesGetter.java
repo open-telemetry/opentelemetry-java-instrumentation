@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpVersion;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
@@ -13,11 +12,20 @@ import java.net.SocketAddress;
 import java.util.List;
 import javax.annotation.Nullable;
 import org.asynchttpclient.Response;
-import org.asynchttpclient.netty.request.NettyRequest;
 import org.asynchttpclient.uri.Uri;
 
 final class AsyncHttpClientHttpAttributesGetter
     implements HttpClientAttributesGetter<RequestContext, Response> {
+
+  @Nullable
+  @Override
+  public String getErrorType(
+      RequestContext request, @Nullable Response response, @Nullable Throwable error) {
+    if (request.isCancelledCompletion()) {
+      return null;
+    }
+    return HttpClientAttributesGetter.super.getErrorType(request, response, error);
+  }
 
   @Override
   public String getHttpRequestMethod(RequestContext requestContext) {
@@ -49,7 +57,7 @@ final class AsyncHttpClientHttpAttributesGetter
   @Nullable
   @Override
   public String getNetworkProtocolName(RequestContext request, @Nullable Response response) {
-    HttpVersion httpVersion = getHttpVersion(request);
+    HttpVersion httpVersion = request.getHttpVersion();
     if (httpVersion == null) {
       return null;
     }
@@ -59,7 +67,7 @@ final class AsyncHttpClientHttpAttributesGetter
   @Nullable
   @Override
   public String getNetworkProtocolVersion(RequestContext request, @Nullable Response response) {
-    HttpVersion httpVersion = getHttpVersion(request);
+    HttpVersion httpVersion = request.getHttpVersion();
     if (httpVersion == null) {
       return null;
     }
@@ -67,19 +75,6 @@ final class AsyncHttpClientHttpAttributesGetter
       return Integer.toString(httpVersion.majorVersion());
     }
     return httpVersion.majorVersion() + "." + httpVersion.minorVersion();
-  }
-
-  @Nullable
-  private static HttpVersion getHttpVersion(RequestContext request) {
-    NettyRequest nettyRequest = request.getNettyRequest();
-    if (nettyRequest == null) {
-      return null;
-    }
-    HttpRequest httpRequest = nettyRequest.getHttpRequest();
-    if (httpRequest == null) {
-      return null;
-    }
-    return httpRequest.getProtocolVersion();
   }
 
   @Nullable
