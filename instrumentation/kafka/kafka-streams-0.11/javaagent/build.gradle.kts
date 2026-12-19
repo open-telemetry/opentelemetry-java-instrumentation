@@ -5,6 +5,7 @@ import io.opentelemetry.instrumentation.gradle.unitTests
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {

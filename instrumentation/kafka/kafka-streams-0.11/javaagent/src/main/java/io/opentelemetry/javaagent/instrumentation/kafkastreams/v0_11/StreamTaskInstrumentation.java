@@ -55,7 +55,9 @@ class StreamTaskInstrumentation implements TypeInstrumentation {
       Context context = stateHolder.getContext();
       if (context != null) {
         stateHolder.closeScope();
-        instrumenter().end(context, stateHolder.getRequest(), null, throwable);
+        if (stateHolder.getRequest() != null) {
+          instrumenter().end(context, stateHolder.getRequest(), null, throwable);
+        }
       }
     }
   }
