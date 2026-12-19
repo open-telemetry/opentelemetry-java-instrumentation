@@ -69,13 +69,12 @@ public class JmxMetricInsight {
       finder.discoverBeans(connections);
 
       return () -> {
+        registrar.close();
         try {
           finder.shutdown();
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
           throw e;
-        } finally {
-          registrar.close();
         }
       };
     }
