@@ -79,14 +79,12 @@ class ClientCallContextTest {
     assertThat(ClientCallContext.get()).isNull();
     ClientCallContext outer =
         hasOuter
-            ? ClientCallContext.start(
-                outerInstrumenter, "outer", ClientCallContextTest.class, null)
+            ? ClientCallContext.start(outerInstrumenter, "outer", ClientCallContextTest.class, null)
             : null;
     try {
-      assertThatThrownBy(
-              () ->
-                  ClientCallContext.start(
-                      failingInstrumenter, "failed", ClientCallContextTest.class, null))
+      assertThatThrownBy(() ->
+              ClientCallContext.start(
+                  failingInstrumenter, "failed", ClientCallContextTest.class, null))
           .isSameAs(failure);
       assertThat(ClientCallContext.get()).isSameAs(outer);
     } finally {

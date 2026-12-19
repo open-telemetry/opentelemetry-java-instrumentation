@@ -9,7 +9,6 @@ import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
@@ -17,16 +16,10 @@ import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.internal.InstrumenterContext;
 import java.util.Collection;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class SqlQueryAnalyzerUtilCacheTest {
   private static final SqlDialect DIALECT = SqlDialect.builder().build();
-
-  @AfterEach
-  void cleanup() {
-    InstrumenterContext.reset();
-  }
 
   @Test
   void testSqlAnalysisCaching() {
@@ -57,32 +50,34 @@ class SqlQueryAnalyzerUtilCacheTest {
     AttributesExtractor<Object, Void> attributesExtractor =
         SqlClientAttributesExtractor.create(getter);
 
-    InstrumenterContext.reset();
+    InstrumenterContext previous = InstrumenterContext.start();
+    try {
+      assertThat(spanNameExtractor.extract(null)).isEqualTo("SELECT test");
+      SqlQuery cached = SqlQueryAnalyzerUtil.analyze(testQuery, DIALECT);
+      assertThat(SqlQueryAnalyzerUtil.analyze(testQuery, DIALECT)).isSameAs(cached);
 
-    assertThat(spanNameExtractor.extract(null)).isEqualTo("SELECT test");
-    // verify that analyzed query was cached
-    SqlQuery cached = SqlQueryAnalyzerUtil.analyze(testQuery, DIALECT);
-    assertThat(cached).isSameAs(SqlQueryAnalyzerUtil.analyze(testQuery, DIALECT));
-
-    // verify that the attributes extractor produces correct values
-    AttributeKey<String> queryTextKey = DB_QUERY_TEXT;
-    {
       AttributesBuilder builder = Attributes.builder();
       attributesExtractor.onStart(builder, Context.root(), null);
-      assertThat(builder.build().get(queryTextKey)).isEqualTo("SELECT name FROM test WHERE id = ?");
+      assertThat(builder.build().get(DB_QUERY_TEXT))
+          .isEqualTo("SELECT name FROM test WHERE id = ?");
+    } finally {
+      InstrumenterContext.restore(previous);
     }
   }
 
   @Test
   void analysisCacheIsScopedToInstrumenterCall() {
     String query = "SELECT * FROM test " + new String(new char[10 * 1024]).replace('\0', ' ');
-    InstrumenterContext.reset();
+    SqlQuery first;
+    InstrumenterContext previous = InstrumenterContext.start();
+    try {
+      first = SqlQueryAnalyzerUtil.analyze(query, DIALECT);
+      assertThat(SqlQueryAnalyzer.isCached(query, DIALECT)).isFalse();
+      assertThat(SqlQueryAnalyzerUtil.analyze(query, DIALECT)).isSameAs(first);
+    } finally {
+      InstrumenterContext.restore(previous);
+    }
 
-    SqlQuery first = SqlQueryAnalyzerUtil.analyze(query, DIALECT);
-    assertThat(SqlQueryAnalyzer.isCached(query, DIALECT)).isFalse();
-    assertThat(SqlQueryAnalyzerUtil.analyze(query, DIALECT)).isSameAs(first);
-
-    InstrumenterContext.reset();
     assertThat(SqlQueryAnalyzerUtil.analyze(query, DIALECT)).isEqualTo(first).isNotSameAs(first);
   }
 }

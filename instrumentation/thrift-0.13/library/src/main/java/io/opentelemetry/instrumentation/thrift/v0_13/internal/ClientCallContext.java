@@ -24,7 +24,7 @@ public final class ClientCallContext {
   private static final ScopedThreadValue<ClientCallContext> current = new ScopedThreadValue<>();
 
   private final Instrumenter<ThriftRequest, ThriftResponse> instrumenter;
-  @Nullable private final ClientCallContext previous;
+  @Nullable private ClientCallContext previous;
   @Nullable ThriftRequest request;
   @Nullable Context context;
   boolean contextPropagated;
@@ -49,9 +49,9 @@ public final class ClientCallContext {
       @Nullable SocketAddress localAddress,
       @Nullable SocketAddress remoteAddress) {
     ClientCallContext callContext = new ClientCallContext(instrumenter);
-    current.set(callContext);
+    callContext.previous = current.set(callContext);
 
-    boolean started = false;
+    boolean success = false;
     try {
       Context parentContext = Context.current();
       ThriftRequest request =
@@ -62,10 +62,10 @@ public final class ClientCallContext {
         callContext.context = instrumenter.start(parentContext, request);
       }
 
-      started = true;
+      success = true;
       return callContext;
     } finally {
-      if (!started) {
+      if (!success) {
         callContext.close();
       }
     }
@@ -83,7 +83,6 @@ public final class ClientCallContext {
 
   private ClientCallContext(Instrumenter<ThriftRequest, ThriftResponse> instrumenter) {
     this.instrumenter = instrumenter;
-    this.previous = current.get();
   }
 
   @Nullable
@@ -99,5 +98,7 @@ public final class ClientCallContext {
 
   public void close() {
     current.restore(previous);
+    // The async protocol and callback can retain this call context after the thread scope ends.
+    previous = null;
   }
 }

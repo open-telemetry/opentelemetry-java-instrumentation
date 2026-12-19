@@ -10,24 +10,33 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class InstrumenterContextTest {
 
-  @RegisterExtension
-  static final OpenTelemetryExtension testing = OpenTelemetryExtension.create();
+  @RegisterExtension static final OpenTelemetryExtension testing = OpenTelemetryExtension.create();
 
-  @AfterEach
-  void cleanup() {
-    InstrumenterContext.reset();
+  @Test
+  void standaloneExtractionDoesNotLeaveCachedValuesAcrossStarts() {
+    assertThat(cacheTemplate("first")).isEqualTo("first");
+
+    Instrumenter<String, Void> instrumenter =
+        Instrumenter.<String, Void>builder(OpenTelemetry.noop(), "test", request -> request)
+            .buildInstrumenter();
+    Context context = instrumenter.start(Context.root(), "scoped");
+    instrumenter.end(context, "scoped", null, null);
+
+    assertThat(cacheTemplate("second")).isEqualTo("second");
+    assertThat(cacheTemplate("third")).isEqualTo("third");
   }
 
   @ParameterizedTest
@@ -36,29 +45,23 @@ class InstrumenterContextTest {
     IllegalStateException failure = new IllegalStateException("inner start failed");
     Instrumenter<String, Void> inner =
         Instrumenter.<String, Void>builder(
-                testing.getOpenTelemetry(),
-                "test",
-                request -> InstrumenterContext.computeIfAbsent("template", unused -> request))
-            .addContextCustomizer(
-                (context, request, attributes) -> {
-                  assertThat(InstrumenterContext.get()).containsEntry("template", "inner");
-                  if (innerFails) {
-                    throw failure;
-                  }
-                  return context;
-                })
+                testing.getOpenTelemetry(), "test", InstrumenterContextTest::cacheTemplate)
+            .addContextCustomizer((context, request, attributes) -> {
+              assertThat(cacheTemplate("recomputed")).isEqualTo("inner");
+              if (innerFails) {
+                throw failure;
+              }
+              return context;
+            })
             .buildInstrumenter();
     Instrumenter<String, Void> outer =
         Instrumenter.<String, Void>builder(
-                testing.getOpenTelemetry(),
-                "test",
-                request -> InstrumenterContext.computeIfAbsent("template", unused -> request))
+                testing.getOpenTelemetry(), "test", InstrumenterContextTest::cacheTemplate)
             .addAttributesExtractor(
                 new AttributesExtractor<String, Void>() {
                   @Override
                   public void onStart(
                       AttributesBuilder attributes, Context parentContext, String request) {
-                    assertThat(InstrumenterContext.get()).containsEntry("template", "outer");
                     if (innerFails) {
                       assertThatThrownBy(() -> inner.start(parentContext, "inner"))
                           .isSameAs(failure);
@@ -66,10 +69,7 @@ class InstrumenterContextTest {
                       Context innerContext = inner.start(parentContext, "inner");
                       inner.end(innerContext, "inner", null, null);
                     }
-                    assertThat(InstrumenterContext.get()).containsEntry("template", "outer");
-                    attributes.put(
-                        stringKey("template"),
-                        InstrumenterContext.computeIfAbsent("template", unused -> "recomputed"));
+                    attributes.put(stringKey("template"), cacheTemplate("recomputed"));
                   }
 
                   @Override
@@ -84,7 +84,7 @@ class InstrumenterContextTest {
 
     Context context = outer.start(Context.root(), "outer");
     outer.end(context, "outer", null, null);
-    assertThat(InstrumenterContext.get()).isEmpty();
+    assertThat(cacheTemplate("after")).isEqualTo("after");
 
     if (innerFails) {
       testing
@@ -101,7 +101,12 @@ class InstrumenterContextTest {
               trace ->
                   trace.hasSpansSatisfyingExactly(span ->
                       span.hasName("outer")
-                          .hasAttributesSatisfyingExactly(equalTo(stringKey("template"), "outer"))));
+                          .hasAttributesSatisfyingExactly(
+                              equalTo(stringKey("template"), "outer"))));
     }
+  }
+
+  private static String cacheTemplate(String value) {
+    return InstrumenterContext.computeIfAbsent("template", unused -> value);
   }
 }
