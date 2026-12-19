@@ -21,7 +21,6 @@
 package io.opentelemetry.instrumentation.reactor.v3_1;
 
 import io.opentelemetry.context.Scope;
-import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import org.reactivestreams.Subscriber;
 import org.reactivestreams.Subscription;
@@ -39,16 +38,20 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
   @Nullable private final io.opentelemetry.context.Context traceContext;
   private final Subscriber<? super T> subscriber;
   private final Context context;
-  private final boolean hasContextToPropagate;
-  private final boolean subscriptionContextCaptureDisabled;
 
+  /**
+   * Wraps callbacks with the stored OpenTelemetry context, including root. If no context is stored,
+   * captures the current context unless subscription capture is disabled. An implicitly captured
+   * root leaves the signal-time context unchanged.
+   */
   public TracingSubscriber(Subscriber<? super T> subscriber, Context ctx) {
     this(subscriber, ctx, null, true);
   }
 
   /**
-   * Wraps callbacks with the stored context, or with the supplied fallback. Disabling implicit
-   * subscription context capture does not suppress the supplied fallback.
+   * Wraps callbacks with the stored OpenTelemetry context, or with the supplied fallback if none is
+   * stored. Either can be root. Disabling implicit subscription context capture does not suppress
+   * the supplied fallback.
    */
   public TracingSubscriber(
       Subscriber<? super T> subscriber,
@@ -66,55 +69,50 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
     this.context = ctx;
     io.opentelemetry.context.Context storedContext =
         ContextPropagationOperator.getOpenTelemetryContext(ctx, null);
-    this.subscriptionContextCaptureDisabled =
-        storedContext == null
-            && ContextPropagationOperator.isSubscriptionContextCaptureDisabled(ctx);
     if (storedContext != null) {
       this.traceContext = storedContext;
-    } else if (captureImplicitly && !subscriptionContextCaptureDisabled) {
-      this.traceContext = io.opentelemetry.context.Context.current();
+    } else if (captureImplicitly
+        && !ContextPropagationOperator.isSubscriptionContextCaptureDisabled(ctx)) {
+      io.opentelemetry.context.Context current = io.opentelemetry.context.Context.current();
+      this.traceContext = current == io.opentelemetry.context.Context.root() ? null : current;
     } else {
       this.traceContext = contextToPropagate;
     }
-    this.hasContextToPropagate =
-        traceContext != null && traceContext != io.opentelemetry.context.Context.root();
   }
 
   @Override
   public void onSubscribe(Subscription subscription) {
-    try (Scope ignore = openScope()) {
+    try (Scope ignore = openScope(traceContext)) {
       subscriber.onSubscribe(subscription);
     }
   }
 
   @Override
   public void onNext(T o) {
-    try (Scope ignore = openScope()) {
+    try (Scope ignore = openScope(traceContext)) {
       subscriber.onNext(o);
     }
   }
 
   @Override
   public void onError(Throwable throwable) {
-    Supplier<Scope> scopeSupplier;
-    if (!hasContextToPropagate
-        && !subscriptionContextCaptureDisabled
+    io.opentelemetry.context.Context errorContext = traceContext;
+    if (errorContext == null
         && (fluxRetrySubscriberClass == subscriber.getClass()
-            || fluxRetryWhenSubscriberClass == subscriber.getClass())) {
+            || fluxRetryWhenSubscriberClass == subscriber.getClass())
+        && !ContextPropagationOperator.isSubscriptionContextCaptureDisabled(context)) {
       // clear context for retry to avoid having retried operations run with currently active
       // context as parent context
-      scopeSupplier = () -> openScope(io.opentelemetry.context.Context.root());
-    } else {
-      scopeSupplier = () -> openScope();
+      errorContext = io.opentelemetry.context.Context.root();
     }
-    try (Scope ignore = scopeSupplier.get()) {
+    try (Scope ignore = openScope(errorContext)) {
       subscriber.onError(throwable);
     }
   }
 
   @Override
   public void onComplete() {
-    try (Scope ignore = openScope()) {
+    try (Scope ignore = openScope(traceContext)) {
       subscriber.onComplete();
     }
   }
@@ -122,11 +120,6 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
   @Override
   public Context currentContext() {
     return context;
-  }
-
-  @Nullable
-  private Scope openScope() {
-    return openScope(hasContextToPropagate ? traceContext : null);
   }
 
   @Nullable

@@ -132,7 +132,9 @@ public final class ContextPropagationOperator {
 
   /**
    * Stores the OpenTelemetry context in the Reactor context, replacing any {@linkplain
-   * #withoutSubscriptionContextCapture opt-out from subscription context capture}.
+   * #withoutSubscriptionContextCapture opt-out from subscription context capture}. Wrapped
+   * callbacks that see the returned Reactor context run with the stored context, including {@link
+   * Context#root()}.
    *
    * @param context Reactor's context to store trace context in.
    * @param traceContext Trace context to be stored.
@@ -202,10 +204,9 @@ public final class ContextPropagationOperator {
   }
 
   /**
-   * Registers a hook that applies to every operator, propagating {@link Context} to downstream
-   * callbacks to ensure spans in the {@link Context} are available throughout the lifetime of a
-   * reactive stream. This should generally be called in a static initializer block in your
-   * application.
+   * Registers a hook that propagates the OpenTelemetry context to wrapped subscriber callbacks.
+   * Each wrapper selects the OpenTelemetry context using the Reactor context visible to its
+   * subscriber. This should generally be called in a static initializer block in your application.
    */
   public void registerOnEachOperator() {
     synchronized (lock) {
