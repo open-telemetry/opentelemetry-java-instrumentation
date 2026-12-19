@@ -383,6 +383,19 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
                 span -> span.hasName("callback").hasParent(trace.getSpan(0))));
   }
 
+  @Test
+  void storedRootClearsSignalContext() {
+    deliverSignal(
+        context -> ContextPropagationOperator.storeOpenTelemetryContext(context, Context.root()),
+        unused -> testing.runWithSpan("callback", () -> {}));
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("signal").hasNoParent()),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("callback").hasNoParent()));
+  }
+
   private static void deliverSignal(
       Function<reactor.util.context.Context, reactor.util.context.Context> contextWriter,
       Consumer<String> callback) {
@@ -399,7 +412,6 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void doesNotOverrideInnerCurrentSpansWithThereIsOuterCurrent() {
     Flux<Object> publish =
         Flux.create(sink -> {
@@ -427,22 +439,8 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
                 assertThat(Span.current().getSpanContext().isValid()).isTrue();
                 Span.current().setAttribute("onNext", true);
               });
-      try {
-        interim =
-            (Flux<Object>)
-                FLUX_CONTEXT_WRITE_METHOD.invoke(
-                    interim,
-                    (Function<reactor.util.context.Context, reactor.util.context.Context>)
-                        context -> {
-                          // subscribers that know that their subscription can happen
-                          // ahead of time and in the 'wrong' context, has to clean up 'wrong'
-                          // context
-                          return ContextPropagationOperator.storeOpenTelemetryContext(
-                              context, Context.root());
-                        });
-      } catch (Throwable t) {
-        throw new AssertionError(t);
-      }
+      interim =
+          writeContext(interim, ContextPropagationOperator::withoutSubscriptionContextCapture);
       StepVerifier.create(interim).expectNextCount(2).verifyComplete();
 
       outer.end();
