@@ -50,8 +50,7 @@ public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapt
     try (Scope ignored = context.makeCurrent()) {
       super.write(ctx, msg, prm);
     } catch (Throwable t) {
-      instrumenter().end(contextAttr.getAndRemove(), requestAttr.getAndRemove(), null, t);
-      parentContextAttr.remove();
+      HttpClientResponseTracingHandler.end(ctx.channel(), null, t);
       throw t;
     }
     // span is ended normally in HttpClientResponseTracingHandler
