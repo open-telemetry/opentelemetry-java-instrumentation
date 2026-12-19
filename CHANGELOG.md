@@ -511,6 +511,7 @@
   `io.opentelemetry.javaagent.instrumentation` no longer declare `Automatic-Module-Name`.
   This includes `opentelemetry-testing-common`. If a JAR can be used as an automatic module,
   JPMS derives its name from the filename. Use `jar --describe-module --file <jar>` to check.
+- Rename `NatsTelemetry.configure(Options.Builder)` to `NatsTelemetry.instrument(Options.Builder)`.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to

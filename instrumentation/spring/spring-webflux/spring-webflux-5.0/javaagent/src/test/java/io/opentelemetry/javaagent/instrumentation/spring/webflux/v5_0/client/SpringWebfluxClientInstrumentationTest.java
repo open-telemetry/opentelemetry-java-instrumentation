@@ -82,7 +82,7 @@ class SpringWebfluxClientInstrumentationTest
     assertThat(responseCode).isEqualTo(200);
 
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.spring-webflux-5.0",
+        instrumentationScopeName(),
         metric ->
             metric
                 .hasName("http.client.request.duration")
