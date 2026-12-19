@@ -22,10 +22,9 @@ class HandoffContextTest {
   fun `making the context current opens a handoff until the scope closes`() {
     assertThat(currentScopeHandoff()).isNull()
 
-    val scope = HandoffContext(Context.root()).makeCurrent()
-    assertThat(currentScopeHandoff()).isNotNull()
-
-    scope.close()
+    HandoffContext(Context.root()).makeCurrent().use {
+      assertThat(currentScopeHandoff()).isNotNull()
+    }
     assertThat(currentScopeHandoff()).isNull()
   }
 
@@ -63,55 +62,54 @@ class HandoffContextTest {
   fun `deferred scopes close most recent first while the span context is still current`() {
     val span = Context.root().with(KEY, "span")
     val closed = mutableListOf<Pair<String, Context>>()
-    val scope = HandoffContext(span).makeCurrent()
-    val handoff = currentScopeHandoff()!!
-    handoff.defer(Scope { closed.add("first" to Context.current()) })
-    handoff.defer(Scope { closed.add("second" to Context.current()) })
+    HandoffContext(span).makeCurrent().use { scope ->
+      val handoff = currentScopeHandoff()!!
+      handoff.defer(Scope { closed.add("first" to Context.current()) })
+      handoff.defer(Scope { closed.add("second" to Context.current()) })
 
-    scope.close()
+      scope.close()
 
-    assertThat(closed.map { it.first }).containsExactly("second", "first")
-    assertThat(closed.map { it.second }).containsOnly(span)
-    assertThat(Context.current()).isSameAs(Context.root())
+      assertThat(closed.map { it.first }).containsExactly("second", "first")
+      assertThat(closed.map { it.second }).containsOnly(span)
+      assertThat(Context.current()).isSameAs(Context.root())
+    }
   }
 
   @Test
   fun `a scope the runtime already closed is no longer deferred`() {
     val deferred = Scope {}
-    val scope = HandoffContext(Context.root()).makeCurrent()
-    val handoff = currentScopeHandoff()!!
-    handoff.defer(deferred)
+    HandoffContext(Context.root()).makeCurrent().use {
+      val handoff = currentScopeHandoff()!!
+      handoff.defer(deferred)
 
-    assertThat(handoff.undefer(deferred)).isTrue()
-    assertThat(handoff.undefer(deferred)).isFalse()
-
-    scope.close()
+      assertThat(handoff.undefer(deferred)).isTrue()
+      assertThat(handoff.undefer(deferred)).isFalse()
+    }
   }
 
   @Test
   fun `closing the scope twice closes the deferred scopes once`() {
     var closed = 0
-    val scope = HandoffContext(Context.root()).makeCurrent()
-    currentScopeHandoff()!!.defer(Scope { closed++ })
+    HandoffContext(Context.root()).makeCurrent().use { scope ->
+      currentScopeHandoff()!!.defer(Scope { closed++ })
 
-    scope.close()
-    scope.close()
+      scope.close()
+      scope.close()
 
-    assertThat(closed).isEqualTo(1)
+      assertThat(closed).isEqualTo(1)
+    }
   }
 
   @Test
   fun `nested handoffs restore the enclosing one`() {
-    val outer = HandoffContext(Context.root()).makeCurrent()
-    val outerHandoff = currentScopeHandoff()
+    HandoffContext(Context.root()).makeCurrent().use {
+      val outerHandoff = currentScopeHandoff()
 
-    val inner = HandoffContext(Context.root()).makeCurrent()
-    assertThat(currentScopeHandoff()).isNotSameAs(outerHandoff)
-
-    inner.close()
-    assertThat(currentScopeHandoff()).isSameAs(outerHandoff)
-
-    outer.close()
+      HandoffContext(Context.root()).makeCurrent().use {
+        assertThat(currentScopeHandoff()).isNotSameAs(outerHandoff)
+      }
+      assertThat(currentScopeHandoff()).isSameAs(outerHandoff)
+    }
     assertThat(currentScopeHandoff()).isNull()
   }
 
