@@ -74,6 +74,8 @@ public final class ContextPropagationOperator {
         }
       };
 
+  private static final Object NO_SUBSCRIPTION_CONTEXT_CAPTURE = new Object();
+
   private static final Object lock = new Object();
 
   private static volatile boolean enabled = false;
@@ -129,8 +131,8 @@ public final class ContextPropagationOperator {
   }
 
   /**
-   * Stores Trace {@link io.opentelemetry.context.Context} in Reactor {@link
-   * reactor.util.context.Context}.
+   * Stores the OpenTelemetry context in the Reactor context, replacing any {@linkplain
+   * #withoutSubscriptionContextCapture opt-out from subscription context capture}.
    *
    * @param context Reactor's context to store trace context in.
    * @param traceContext Trace context to be stored.
@@ -141,8 +143,27 @@ public final class ContextPropagationOperator {
   }
 
   /**
-   * Gets Trace {@link io.opentelemetry.context.Context} from Reactor {@link
-   * reactor.util.context.Context}.
+   * Disables implicit subscription context capture for wrapped callbacks that see the returned
+   * Reactor context. Those callbacks leave the signal-time OpenTelemetry context unchanged instead
+   * of reusing the context active when the subscription was created.
+   *
+   * <p>This replaces any stored OpenTelemetry context without changing other Reactor context
+   * entries. A subsequent call to {@link #storeOpenTelemetryContext} replaces the opt-out. For
+   * {@code putAll} merges, the context passed to {@code putAll} wins if both specify a stored
+   * OpenTelemetry context or an opt-out.
+   */
+  public static reactor.util.context.Context withoutSubscriptionContextCapture(
+      reactor.util.context.Context context) {
+    return context.put(TRACE_CONTEXT_KEY, NO_SUBSCRIPTION_CONTEXT_CAPTURE);
+  }
+
+  static boolean isSubscriptionContextCaptureDisabled(reactor.util.context.Context context) {
+    return context.getOrDefault(TRACE_CONTEXT_KEY, null) == NO_SUBSCRIPTION_CONTEXT_CAPTURE;
+  }
+
+  /**
+   * Gets the OpenTelemetry context from the Reactor context, returning the default if no context is
+   * stored or subscription context capture is disabled.
    *
    * @param context Reactor's context to get trace context from.
    * @param defaultTraceContext Default value to be returned if no trace context is found on Reactor
@@ -152,11 +173,13 @@ public final class ContextPropagationOperator {
   @Nullable
   public static Context getOpenTelemetryContext(
       reactor.util.context.Context context, @Nullable Context defaultTraceContext) {
-    return context.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    Object value = context.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    return value == NO_SUBSCRIPTION_CONTEXT_CAPTURE ? defaultTraceContext : (Context) value;
   }
 
   /**
-   * Gets Trace {@link Context} from Reactor {@link reactor.util.context.ContextView}.
+   * Gets the OpenTelemetry context from the Reactor context view, returning the default if no
+   * context is stored or subscription context capture is disabled.
    *
    * @param contextView Reactor's context to get trace context from.
    * @param defaultTraceContext Default value to be returned if no trace context is found on Reactor
@@ -167,7 +190,8 @@ public final class ContextPropagationOperator {
   @Nullable
   public static Context getOpenTelemetryContextFromContextView(
       ContextView contextView, @Nullable Context defaultTraceContext) {
-    return contextView.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    Object value = contextView.getOrDefault(TRACE_CONTEXT_KEY, defaultTraceContext);
+    return value == NO_SUBSCRIPTION_CONTEXT_CAPTURE ? defaultTraceContext : (Context) value;
   }
 
   ContextPropagationOperator(boolean captureExperimentalSpanAttributes) {

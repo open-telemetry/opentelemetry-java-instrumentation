@@ -36,22 +36,46 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
   @Nullable
   private static final Class<?> fluxRetryWhenSubscriberClass = getFluxRetryWhenSubscriberClass();
 
-  private final io.opentelemetry.context.Context traceContext;
+  @Nullable private final io.opentelemetry.context.Context traceContext;
   private final Subscriber<? super T> subscriber;
   private final Context context;
   private final boolean hasContextToPropagate;
+  private final boolean subscriptionContextCaptureDisabled;
 
   public TracingSubscriber(Subscriber<? super T> subscriber, Context ctx) {
-    this(subscriber, ctx, io.opentelemetry.context.Context.current());
+    this(subscriber, ctx, null, true);
   }
 
+  /**
+   * Wraps callbacks with the stored context, or with the supplied fallback. Disabling implicit
+   * subscription context capture does not suppress the supplied fallback.
+   */
   public TracingSubscriber(
       Subscriber<? super T> subscriber,
       Context ctx,
       io.opentelemetry.context.Context contextToPropagate) {
+    this(subscriber, ctx, contextToPropagate, false);
+  }
+
+  private TracingSubscriber(
+      Subscriber<? super T> subscriber,
+      Context ctx,
+      @Nullable io.opentelemetry.context.Context contextToPropagate,
+      boolean captureImplicitly) {
     this.subscriber = subscriber;
     this.context = ctx;
-    this.traceContext = ContextPropagationOperator.getOpenTelemetryContext(ctx, contextToPropagate);
+    io.opentelemetry.context.Context storedContext =
+        ContextPropagationOperator.getOpenTelemetryContext(ctx, null);
+    this.subscriptionContextCaptureDisabled =
+        storedContext == null
+            && ContextPropagationOperator.isSubscriptionContextCaptureDisabled(ctx);
+    if (storedContext != null) {
+      this.traceContext = storedContext;
+    } else if (captureImplicitly && !subscriptionContextCaptureDisabled) {
+      this.traceContext = io.opentelemetry.context.Context.current();
+    } else {
+      this.traceContext = contextToPropagate;
+    }
     this.hasContextToPropagate =
         traceContext != null && traceContext != io.opentelemetry.context.Context.root();
   }
@@ -74,6 +98,7 @@ public class TracingSubscriber<T> implements CoreSubscriber<T> {
   public void onError(Throwable throwable) {
     Supplier<Scope> scopeSupplier;
     if (!hasContextToPropagate
+        && !subscriptionContextCaptureDisabled
         && (fluxRetrySubscriberClass == subscriber.getClass()
             || fluxRetryWhenSubscriberClass == subscriber.getClass())) {
       // clear context for retry to avoid having retried operations run with currently active
