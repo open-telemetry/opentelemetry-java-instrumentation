@@ -34,8 +34,8 @@ Apply these rules to instrumentation modules and packages.
   helpers that must be visible from the bootstrap loader. Register subprojects explicitly in
   `settings.gradle.kts`.
 - Use `testing` for shared test code. Name a project supplying a specific fixture with a `test-`
-  prefix and what it provides, even if it has its own tests. Use `test-apps` for a directory grouping
-  test applications.
+  prefix and what it provides, even if it has its own tests: for example, runtime telemetry uses
+  `test-webapp`. Use `test-apps` for a directory grouping test applications.
 - Shared modules use `<library>-common` for version-independent utilities,
   `<library>-common-<major.minor>` when they require that minimum library version, and
   `<library>-common-<variant>` for an API variant such as `servlet-common-javax`.

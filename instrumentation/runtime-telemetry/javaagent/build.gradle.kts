@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.unitTests
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -12,14 +10,6 @@ dependencies {
 
   // used to verify jar analyzer package events
   testImplementation("commons-io:commons-io")
-}
-
-testing.suites {
-  unitTests {
-    dependencies {
-      implementation("org.springframework:spring-webmvc:3.1.0.RELEASE")
-    }
-  }
 }
 
 tasks {
