@@ -23,6 +23,7 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
 import java.time.Duration;
@@ -40,6 +41,7 @@ import org.asynchttpclient.AsyncCompletionHandler;
 import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.AsyncHttpClient;
 import org.asynchttpclient.DefaultAsyncHttpClient;
+import org.asynchttpclient.DefaultAsyncHttpClientConfig;
 import org.asynchttpclient.Dsl;
 import org.asynchttpclient.HttpResponseBodyPart;
 import org.asynchttpclient.HttpResponseStatus;
@@ -111,8 +113,9 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
   @Test
   void sameHandlerDelegatingFutureGetPreservesProtocolMetadata() throws Exception {
-    URI uri = resolveAddress("/success");
-    try (AsyncHttpClient client = new SameHandlerDelegatingAsyncHttpClient()) {
+    URI uri = resolveAddress("/redirect");
+    try (AsyncHttpClient client =
+        new SameHandlerDelegatingAsyncHttpClient(Dsl.config().setFollowRedirect(true))) {
       ListenableFuture<Response> request =
           client.executeRequest(
               buildRequest("GET", uri, emptyMap()),
@@ -125,12 +128,8 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       assertThat(request.get(10, SECONDS).getStatusCode()).isEqualTo(200);
       testing.waitAndAssertTraces(trace -> {
         trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName("GET")
-                    .hasKind(SpanKind.CLIENT)
-                    .hasStatus(StatusData.unset())
-                    .hasAttributesSatisfying(attributes ->
-                        assertThat(attributes).containsEntry(NETWORK_PROTOCOL_VERSION, "1.1")),
+            span -> assertClientSpan(span, uri, "GET", 200, null).hasStatus(StatusData.unset()),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
             span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
       });
     }
@@ -138,8 +137,6 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
   @Test
   void cancelledCompletionFutureEndsSpan() throws Exception {
-    assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
-
     URI uri = resolveAddress("/success");
     CountDownLatch statusReceived = new CountDownLatch(1);
     CountDownLatch releaseResponse = new CountDownLatch(1);
@@ -162,31 +159,96 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
                     return response;
                   }
                 });
-    CompletableFuture<Response> future = request.toCompletableFuture();
+    ContextKey<String> key = ContextKey.named("conversion");
+    CompletableFuture<Response> future;
+    try (Scope ignored = Context.current().with(key, "caller").makeCurrent()) {
+      future = request.toCompletableFuture();
+    }
+    CompletableFuture<String> callback =
+        future.handle((response, error) -> Context.current().get(key));
+    boolean shared = testLatestDeps() || Boolean.getBoolean("testAhc2031");
     try {
       assertThat(statusReceived.await(10, SECONDS)).isTrue();
       assertThat(future.cancel(true)).isTrue();
+      assertThat(callback.get(10, SECONDS)).isEqualTo("caller");
+      assertThat(Context.current().get(key)).isNull();
       assertThat(request.isCancelled()).isFalse();
-      assertThat(request.toCompletableFuture().isCancelled()).isTrue();
+      assertThat(request.toCompletableFuture().isCancelled()).isEqualTo(shared);
+      assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
+          .isEmpty();
     } finally {
       releaseResponse.countDown();
+    }
+    if (!shared) {
+      assertThat(request.get(10, SECONDS).getStatusCode()).isEqualTo(200);
     }
 
     testing.waitAndAssertTraces(trace -> {
       trace.hasSpansSatisfyingExactly(
-          span ->
-              span.hasName("GET")
-                  .hasKind(SpanKind.CLIENT)
+          span -> {
+            if (shared) {
+              assertCancelledCompletion(span);
+            } else {
+              assertClientSpan(span, uri, "GET", 200, null)
                   .hasStatus(StatusData.unset())
-                  .hasEventsSatisfyingExactly()
-                  .hasAttributesSatisfying(attributes ->
-                      assertThat(attributes.asMap())
-                          .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+                  .hasEventsSatisfyingExactly();
+            }
+          },
           span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
       assertThat(trace.getSpan(0).getInstrumentationScopeInfo().getName())
           .isEqualTo("io.opentelemetry.async-http-client-2.0");
     });
     assertThat(request.isCancelled()).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void cancelledBeforeExecuteRequestReturns(boolean wrapped) throws Exception {
+    assumeTrue(testLatestDeps() || Boolean.getBoolean("testAhc2031"));
+
+    URI uri = resolveAddress("/success");
+    CountDownLatch cancelled = new CountDownLatch(1);
+    NioEventLoopGroup eventLoop = new NioEventLoopGroup(1);
+    try (AsyncHttpClient client =
+        new DefaultAsyncHttpClient(Dsl.config().setEventLoopGroup(eventLoop).build()) {
+          @Override
+          public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
+            ListenableFuture<T> nativeFuture = super.executeRequest(request, handler);
+            ListenableFuture<T> result =
+                wrapped ? new CachedConversionFuture<>(nativeFuture) : nativeFuture;
+            assertThat(result.toCompletableFuture().cancel(false)).isTrue();
+            cancelled.countDown();
+            awaitContentProcessed(result, eventLoop.next());
+            return result;
+          }
+        }) {
+      ListenableFuture<Response> request =
+          client.executeRequest(
+              buildRequest("GET", uri, emptyMap()),
+              new AsyncCompletionHandler<Response>() {
+                @Override
+                public State onStatusReceived(HttpResponseStatus status) throws Exception {
+                  if (!cancelled.await(10, SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting for cancellation");
+                  }
+                  return super.onStatusReceived(status);
+                }
+
+                @Override
+                public Response onCompleted(Response response) {
+                  return response;
+                }
+              });
+      assertThat(request.isCancelled()).isFalse();
+      testing.waitAndAssertTraces(trace -> {
+        trace.hasSpansSatisfyingExactly(
+            AsyncHttpClientCompletableFutureTest::assertCancelledCompletion,
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
+      });
+    } finally {
+      cancelled.countDown();
+      assertThat(eventLoop.shutdownGracefully().await(10, SECONDS)).isTrue();
+    }
   }
 
   @Test
@@ -245,14 +307,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
 
       testing.waitAndAssertTraces(trace -> {
         trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName("GET")
-                    .hasKind(SpanKind.CLIENT)
-                    .hasStatus(StatusData.unset())
-                    .hasEventsSatisfyingExactly()
-                    .hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap())
-                            .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+            AsyncHttpClientCompletableFutureTest::assertCancelledCompletion,
             span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
       });
       assertThat(completed.get()).isZero();
@@ -342,11 +397,7 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
               unrelatedRequest.get().toCompletableFuture();
           assertThat(unrelatedFuture.cancel(true)).isTrue();
           releaseUnrelatedResponse.countDown();
-          await().atMost(Duration.ofSeconds(10)).until(() -> unrelatedRequest.get().isDone());
-          // isDone is set before completion processing finishes on this event loop.
-          CountDownLatch unrelatedProcessed = new CountDownLatch(1);
-          unrelatedEventLoop.get().execute(unrelatedProcessed::countDown);
-          assertThat(unrelatedProcessed.await(10, SECONDS)).isTrue();
+          awaitContentProcessed(unrelatedRequest.get(), unrelatedEventLoop.get());
           assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
               .isEmpty();
         }
@@ -359,35 +410,18 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       }
       assertThat(request.toCompletableFuture().isCancelled()).isTrue();
       if (mode.equals("unrelated-before-return")) {
-        await().atMost(Duration.ofSeconds(10)).until(request::isDone);
-        CountDownLatch returnedProcessed = new CountDownLatch(1);
-        returnedEventLoop.get().execute(returnedProcessed::countDown);
-        assertThat(returnedProcessed.await(10, SECONDS)).isTrue();
+        awaitContentProcessed(request, returnedEventLoop.get());
       }
 
       testing.waitAndAssertTraces(trace -> {
         if (mode.equals("unrelated-before-return")) {
           trace.hasSpansSatisfyingExactly(
-              span ->
-                  span.hasName("GET")
-                      .hasKind(SpanKind.CLIENT)
-                      .hasStatus(StatusData.unset())
-                      .hasEventsSatisfyingExactly()
-                      .hasAttributesSatisfying(attributes ->
-                          assertThat(attributes.asMap())
-                              .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+              AsyncHttpClientCompletableFutureTest::assertCancelledCompletion,
               span -> assertServerSpan(span).hasParent(trace.getSpan(0)),
               span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
         } else {
           trace.hasSpansSatisfyingExactly(
-              span ->
-                  span.hasName("GET")
-                      .hasKind(SpanKind.CLIENT)
-                      .hasStatus(StatusData.unset())
-                      .hasEventsSatisfyingExactly()
-                      .hasAttributesSatisfying(attributes ->
-                          assertThat(attributes.asMap())
-                              .doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE)),
+              AsyncHttpClientCompletableFutureTest::assertCancelledCompletion,
               span -> assertServerSpan(span).hasParent(trace.getSpan(0)));
         }
       });
@@ -398,6 +432,23 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
       releaseUnrelatedResponse.countDown();
       assertThat(eventLoop.shutdownGracefully().await(10, SECONDS)).isTrue();
     }
+  }
+
+  private static void awaitContentProcessed(ListenableFuture<?> request, EventExecutor eventLoop) {
+    // AHC marks the request done before getContent/loadContent runs on this event loop.
+    await().atMost(Duration.ofSeconds(10)).until(request::isDone);
+    assertThat(eventLoop.submit(() -> {}).awaitUninterruptibly(10, SECONDS)).isTrue();
+  }
+
+  private static void assertCancelledCompletion(SpanDataAssert span) {
+    span.hasName("GET")
+        .hasKind(SpanKind.CLIENT)
+        .hasStatus(StatusData.unset())
+        .hasEventsSatisfyingExactly()
+        .hasAttributesSatisfying(attributes -> {
+          assertThat(attributes).containsEntry(NETWORK_PROTOCOL_VERSION, "1.1");
+          assertThat(attributes.asMap()).doesNotContainKeys(ERROR_TYPE, HTTP_RESPONSE_STATUS_CODE);
+        });
   }
 
   @Test
@@ -411,10 +462,11 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
     CountDownLatch releaseSecond = new CountDownLatch(1);
     AtomicInteger statusCount = new AtomicInteger();
     AtomicInteger completionCount = new AtomicInteger();
-    AtomicReference<CompletableFuture<Response>> firstConversion = new AtomicReference<>();
+    AtomicReference<ListenableFuture<Response>> firstRequest = new AtomicReference<>();
     AtomicReference<ListenableFuture<Response>> secondRequest = new AtomicReference<>();
     NioEventLoopGroup eventLoop = new NioEventLoopGroup(1);
-    try (AsyncHttpClient client = Dsl.asyncHttpClient(Dsl.config().setEventLoopGroup(eventLoop))) {
+    try (AsyncHttpClient client =
+        new SameHandlerDelegatingAsyncHttpClient(Dsl.config().setEventLoopGroup(eventLoop))) {
       AsyncCompletionHandler<Response> handler =
           new AsyncCompletionHandler<Response>() {
             @Override
@@ -438,22 +490,20 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
               if (completionCount.getAndIncrement() == 0) {
                 secondRequest.set(
                     client.executeRequest(buildRequest("GET", uri, emptyMap()), this));
-                if (!firstConversion.get().cancel(true)) {
+                if (!firstRequest.get().toCompletableFuture().cancel(true)) {
                   throw new IllegalStateException("First conversion was not cancelled");
                 }
               }
               return response;
             }
           };
-      ListenableFuture<Response> firstRequest =
-          client.executeRequest(buildRequest("GET", uri, emptyMap()), handler);
-      firstConversion.set(firstRequest.toCompletableFuture());
+      firstRequest.set(client.executeRequest(buildRequest("GET", uri, emptyMap()), handler));
       try {
         assertThat(firstStatus.await(10, SECONDS)).isTrue();
         releaseFirst.countDown();
         assertThat(secondStatus.await(10, SECONDS)).isTrue();
-        assertThat(firstConversion.get().isCancelled()).isTrue();
-        assertThat(firstRequest.isCancelled()).isFalse();
+        assertThat(firstRequest.get().toCompletableFuture().isCancelled()).isTrue();
+        assertThat(firstRequest.get().isCancelled()).isFalse();
         assertThat(testing.spans().stream().filter(span -> span.getKind() == SpanKind.CLIENT))
             .hasSize(1);
       } finally {
@@ -675,8 +725,8 @@ class AsyncHttpClientCompletableFutureTest extends AsyncHttpClientTest {
   }
 
   private static final class SameHandlerDelegatingAsyncHttpClient extends DefaultAsyncHttpClient {
-    private SameHandlerDelegatingAsyncHttpClient() {
-      super(Dsl.config().build());
+    private SameHandlerDelegatingAsyncHttpClient(DefaultAsyncHttpClientConfig.Builder config) {
+      super(config.build());
     }
 
     @Override

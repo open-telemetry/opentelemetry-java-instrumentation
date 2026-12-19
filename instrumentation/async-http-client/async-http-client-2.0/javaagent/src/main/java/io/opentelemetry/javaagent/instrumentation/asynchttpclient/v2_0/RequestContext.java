@@ -7,20 +7,19 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 
+import io.netty.handler.codec.http.HttpVersion;
 import io.opentelemetry.context.Context;
-import java.util.concurrent.atomic.AtomicBoolean;
+import io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ResponseFutureState;
 import javax.annotation.Nullable;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.Response;
-import org.asynchttpclient.netty.request.NettyRequest;
 
 public class RequestContext {
   private final Context parentContext;
   private final Request request;
-  private final AtomicBoolean ended = new AtomicBoolean();
   private boolean cancelledCompletion;
   @Nullable private Context context;
-  @Nullable private NettyRequest nettyRequest;
+  @Nullable private volatile ResponseFutureState responseState;
 
   public RequestContext(Context parentContext, Request request) {
     this.parentContext = parentContext;
@@ -45,27 +44,25 @@ public class RequestContext {
   }
 
   @Nullable
-  public NettyRequest getNettyRequest() {
-    return nettyRequest;
+  HttpVersion getHttpVersion() {
+    ResponseFutureState state = responseState;
+    return state == null ? null : state.httpVersion;
   }
 
-  public void setNettyRequest(NettyRequest nettyRequest) {
-    this.nettyRequest = nettyRequest;
+  void setResponseState(ResponseFutureState responseState) {
+    this.responseState = responseState;
   }
 
   public void end(@Nullable Response response, @Nullable Throwable error) {
     Context context = getContext();
-    if (context != null && ended.compareAndSet(false, true)) {
+    if (context != null) {
       instrumenter().end(context, this, response, error);
     }
   }
 
   public void endCancelledCompletion() {
-    Context context = getContext();
-    if (context != null && ended.compareAndSet(false, true)) {
-      cancelledCompletion = true;
-      instrumenter().end(context, this, null, null);
-    }
+    cancelledCompletion = true;
+    end(null, null);
   }
 
   public boolean isCancelledCompletion() {

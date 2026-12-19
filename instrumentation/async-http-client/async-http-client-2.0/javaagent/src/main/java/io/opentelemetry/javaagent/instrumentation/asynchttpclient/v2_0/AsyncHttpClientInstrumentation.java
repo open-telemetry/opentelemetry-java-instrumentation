@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.currentRequestState;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -53,66 +52,51 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static ExecuteRequestState onEnter(
+    public static AdviceScope onEnter(
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
       Context parentContext = Context.current();
       RequestContext requestContext = new RequestContext(parentContext, request);
-      Scope scope = null;
-      AsyncHandlerRequestState<RequestContext> requestState = null;
-      if (instrumenter().shouldStart(parentContext, requestContext)) {
-        Context context = instrumenter().start(parentContext, requestContext);
-        requestContext.setContext(context);
-        requestState = new AsyncHandlerRequestState<>(requestContext);
-
-        // TODO (trask) instead of using VirtualField, wrap the AsyncHandler in an
-        // instrumented AsyncHandler which delegates to the original AsyncHandler
-        // (similar to other http client instrumentations, and needed for library instrumentation)
-        //
-        // when doing this, note that AsyncHttpClient has different behavior if the AsyncHandler
-        // also
-        // implements ProgressAsyncHandler or StreamedAsyncHandler (or both)
-        // so four wrappers are needed to match the different combinations so that the wrapper won't
-        // affect the behavior
-        //
-        // when doing this, also note that there was a breaking change in AsyncHandler between 2.0
-        // and
-        // 2.1, so the instrumentation module will need to be essentially duplicated (or a common
-        // module introduced)
-        ASYNC_HANDLER_REQUEST_STATE.set(handler, requestState);
-        scope = context.makeCurrent();
+      if (!instrumenter().shouldStart(parentContext, requestContext)) {
+        return null;
       }
 
-      ExecuteRequestState executionState = new ExecuteRequestState(scope, requestState);
-      executionState.previousRequestState = currentRequestState().set(requestState);
-      return executionState;
+      Context context = instrumenter().start(parentContext, requestContext);
+      requestContext.setContext(context);
+      // AHC dispatch depends on the handler's ProgressAsyncHandler and StreamedAsyncHandler types.
+      AsyncHandlerRequestState state = new AsyncHandlerRequestState(requestContext);
+      ASYNC_HANDLER_REQUEST_STATE.set(handler, state);
+      return new AdviceScope(state, context);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter @Nullable ExecuteRequestState state,
+        @Advice.Enter @Nullable AdviceScope scope,
         @Advice.Return @Nullable ListenableFuture<?> result,
         @Advice.Thrown @Nullable Throwable throwable) {
-      if (state != null) {
-        currentRequestState().restore(state.previousRequestState);
-        if (state.scope != null) {
-          state.scope.close();
-        }
-        if (throwable == null && result != null && state.requestState != null) {
-          AsyncHttpClientSingletons.associateRequestState(result, state.requestState);
-        }
+      if (scope != null) {
+        scope.end(result, throwable);
       }
-      // span ended in ResponseAdvice or ResponseFailureAdvice
     }
 
-    public static class ExecuteRequestState {
-      @Nullable private final Scope scope;
-      @Nullable private final AsyncHandlerRequestState<RequestContext> requestState;
-      @Nullable private AsyncHandlerRequestState<RequestContext> previousRequestState;
+    public static class AdviceScope {
+      private final Scope scope;
+      private final AsyncHandlerRequestState state;
 
-      private ExecuteRequestState(
-          @Nullable Scope scope, @Nullable AsyncHandlerRequestState<RequestContext> requestState) {
-        this.scope = scope;
-        this.requestState = requestState;
+      private AdviceScope(AsyncHandlerRequestState state, Context context) {
+        this.state = state;
+        scope = context.makeCurrent();
+      }
+
+      private void end(@Nullable ListenableFuture<?> result, @Nullable Throwable throwable) {
+        scope.close();
+        if (throwable != null) {
+          RequestContext request = state.take();
+          if (request != null) {
+            request.end(null, throwable);
+          }
+        } else if (result != null && state.get() != null) {
+          AsyncHttpClientSingletons.associateRequestState(result, state);
+        }
       }
     }
   }

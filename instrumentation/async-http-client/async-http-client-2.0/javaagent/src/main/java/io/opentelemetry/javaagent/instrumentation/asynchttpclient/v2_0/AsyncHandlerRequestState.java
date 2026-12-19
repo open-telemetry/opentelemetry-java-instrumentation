@@ -8,20 +8,20 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 
-final class AsyncHandlerRequestState<T> {
-  private final AtomicReference<T> requestContext;
+final class AsyncHandlerRequestState {
+  private final AtomicReference<RequestContext> requestContext;
 
-  AsyncHandlerRequestState(T requestContext) {
+  AsyncHandlerRequestState(RequestContext requestContext) {
     this.requestContext = new AtomicReference<>(requestContext);
   }
 
   @Nullable
-  T get() {
+  RequestContext get() {
     return requestContext.get();
   }
 
   @Nullable
-  T take() {
+  RequestContext take() {
     return requestContext.getAndSet(null);
   }
 }

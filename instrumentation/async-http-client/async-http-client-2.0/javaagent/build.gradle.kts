@@ -1,5 +1,4 @@
 import io.opentelemetry.instrumentation.gradle.executions
-import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -33,14 +32,6 @@ if (!otelProps.testLatestDeps) {
 }
 
 testing.suites {
-  unitTests {
-    dependencies {
-      implementation(project(":javaagent-bootstrap"))
-      implementation(project(":javaagent-extension-api"))
-      implementation("org.asynchttpclient:async-http-client:2.0.0")
-    }
-  }
-
   if (!otelProps.testLatestDeps) {
     register<JvmTestSuite>("ahc2031Test") {
       sources {
@@ -72,6 +63,7 @@ testing.suites {
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithResponseFilterEndsSpan")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureWithRequestFilterEndsSpan")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledCompletionFutureEndsSpan")
+          includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelledBeforeExecuteRequestReturns")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.reentrantHandlerCancellation")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.cancelRequestUsesHandler")
           includeTestsMatching("*AsyncHttpClientCompletableFutureTest.sameHandlerDelegatingFutureGetPreservesProtocolMetadata")
@@ -89,7 +81,7 @@ tasks.check {
 // async-http-client 2.0.0 does not work with Netty versions newer than this due to referencing an
 // internal file.
 configurations.configureEach {
-  if ((!otelProps.testLatestDeps || name.startsWith("unitTests")) && !name.contains("muzzle")) {
+  if (!otelProps.testLatestDeps && !name.contains("muzzle")) {
     resolutionStrategy {
       eachDependency {
         // specifying a fixed version for all libraries with io.netty' group

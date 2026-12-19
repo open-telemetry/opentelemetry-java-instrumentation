@@ -54,7 +54,7 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
-      AsyncHandlerRequestState<RequestContext> state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
+      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
       RequestContext requestContext = state == null ? null : state.take();
       if (requestContext == null) {
         return null;
@@ -79,7 +79,7 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
-      AsyncHandlerRequestState<RequestContext> state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
+      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
       RequestContext requestContext = state == null ? null : state.take();
       if (requestContext == null) {
         return null;
