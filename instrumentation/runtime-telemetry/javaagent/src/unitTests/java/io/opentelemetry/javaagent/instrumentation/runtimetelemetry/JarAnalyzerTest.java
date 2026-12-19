@@ -19,27 +19,59 @@ import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.sdk.testing.assertj.AttributesAssert;
-import java.io.File;
 import java.io.IOException;
-import java.net.MalformedURLException;
+import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.function.Consumer;
+import java.util.jar.Attributes.Name;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpRequest;
 
 class JarAnalyzerTest {
+
+  @ParameterizedTest
+  @CsvSource({
+    "opentelemetry-javaagent-runtime-telemetry-1.0.jar, jar, javaagent",
+    "app.war, war, Dummy App"
+  })
+  void processUrl_EmitsManifestMetadata(
+      String filename, String type, String title, @TempDir Path tempDir)
+      throws IOException, NoSuchAlgorithmException {
+    Path archive = tempDir.resolve(filename);
+    Manifest manifest = new Manifest();
+    manifest.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
+    manifest.getMainAttributes().put(Name.IMPLEMENTATION_TITLE, title);
+    manifest.getMainAttributes().put(Name.IMPLEMENTATION_VENDOR, "OpenTelemetry");
+    try (OutputStream file = Files.newOutputStream(archive);
+        JarOutputStream out = new JarOutputStream(file, manifest)) {
+      // Only the manifest is needed to exercise description extraction.
+    }
+
+    String checksum = sha256(archive);
+    assertPackageEvent(
+        archive.toUri().toURL(),
+        attributes ->
+            attributes
+                .containsEntry(stringKey("package.type"), type)
+                .containsEntry(stringKey("package.path"), filename)
+                .containsEntry(stringKey("package.description"), title + " by OpenTelemetry")
+                .containsEntry(stringKey("package.checksum_algorithm"), "SHA-256")
+                .containsEntry(stringKey("package.checksum"), checksum));
+  }
 
   @Test
   void processUrl_EmitsMavenMetadata(@TempDir Path tempDir)
@@ -52,10 +84,8 @@ class JarAnalyzerTest {
       jar.write("groupId=example\nartifactId=archive-fixture\nversion=1.2.3\n".getBytes(UTF_8));
       jar.closeEntry();
     }
-    String checksum =
-        JarDetails.toHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(jarPath)));
-
-    processUrl_EmitsEvents(
+    String checksum = sha256(jarPath);
+    assertPackageEvent(
         jarPath.toUri().toURL(),
         attributes ->
             attributes
@@ -70,6 +100,11 @@ class JarAnalyzerTest {
   @ParameterizedTest
   @MethodSource("processUrlArguments")
   void processUrl_EmitsEvents(URL archiveUrl, Consumer<AttributesAssert> attributesConsumer) {
+    assertPackageEvent(archiveUrl, attributesConsumer);
+  }
+
+  private static void assertPackageEvent(
+      URL archiveUrl, Consumer<AttributesAssert> attributesConsumer) {
     Logger logger = mock(Logger.class);
     LogRecordBuilder builder = mock(LogRecordBuilder.class);
     when(logger.logRecordBuilder()).thenReturn(builder);
@@ -86,35 +121,6 @@ class JarAnalyzerTest {
 
   private static Stream<Arguments> processUrlArguments() {
     return Stream.of(
-        // instrumentation code
-        Arguments.of(
-            archiveUrl(JarAnalyzer.class),
-            assertAttributes(attributes ->
-                attributes
-                    .containsEntry(stringKey("package.type"), "jar")
-                    .hasEntrySatisfying(
-                        stringKey("package.path"),
-                        path ->
-                            assertThat(path)
-                                .matches(
-                                    "opentelemetry-javaagent-runtime-telemetry-[0-9a-zA-Z-\\.]+\\.jar"))
-                    .containsEntry(stringKey("package.description"), "javaagent by OpenTelemetry")
-                    .containsEntry(stringKey("package.checksum_algorithm"), "SHA-256")
-                    .hasEntrySatisfying(
-                        stringKey("package.checksum"),
-                        checksum -> assertThat(checksum).matches("[0-9a-f]{64}")))),
-        // dummy war
-        Arguments.of(
-            archiveUrl(new File(System.getenv("DUMMY_APP_WAR"))),
-            assertAttributes(attributes ->
-                attributes
-                    .containsEntry(stringKey("package.type"), "war")
-                    .containsEntry(stringKey("package.path"), "app.war")
-                    .containsEntry(stringKey("package.description"), "Dummy App by OpenTelemetry")
-                    .containsEntry(stringKey("package.checksum_algorithm"), "SHA-256")
-                    .hasEntrySatisfying(
-                        stringKey("package.checksum"),
-                        checksum -> assertThat(checksum).matches("[0-9a-f]{64}")))),
         // io.opentelemetry:opentelemetry-api
         Arguments.of(
             archiveUrl(Tracer.class),
@@ -148,12 +154,9 @@ class JarAnalyzerTest {
                         checksum -> assertThat(checksum).matches("[0-9a-f]{64}")))));
   }
 
-  private static URL archiveUrl(File file) {
-    try {
-      return file.toURI().toURL();
-    } catch (MalformedURLException e) {
-      throw new IllegalArgumentException("Error creating URL for file", e);
-    }
+  private static String sha256(Path archive) throws IOException, NoSuchAlgorithmException {
+    return JarDetails.toHex(
+        MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(archive)));
   }
 
   private static URL archiveUrl(Class<?> clazz) {
