@@ -23,8 +23,10 @@ import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProperties;
 import io.opentelemetry.instrumentation.jmx.internal.ExperimentalJmxMetricHandler;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
@@ -39,9 +41,14 @@ class MetricRegistrar implements AutoCloseable {
   private final OpenTelemetry openTelemetry;
   private final String instrumentationScope;
   @Nullable private final String version;
-  private final Collection<AutoCloseable> instruments = ConcurrentHashMap.newKeySet();
   private final IncludeExclude metrics;
   private final IncludeExclude unstableMetrics;
+
+  // Use identity to avoid calling handle code under lock.
+  private final Set<AutoCloseable> instruments = Collections.newSetFromMap(new IdentityHashMap<>());
+
+  // Guarded by instruments. Once closed, only the closing thread accesses the set.
+  private boolean closed;
 
   MetricRegistrar(
       OpenTelemetry openTelemetry,
@@ -288,18 +295,32 @@ class MetricRegistrar implements AutoCloseable {
 
   private void register(AutoCloseable instrument) {
     requireNonNull(instrument);
-    instruments.add(instrument);
+    synchronized (instruments) {
+      if (!closed) {
+        instruments.add(instrument);
+        return;
+      }
+    }
+    closeInstrument(instrument);
   }
 
   @Override
   public void close() {
-    for (AutoCloseable instrument : instruments) {
-      try {
-        instrument.close();
-      } catch (Exception e) {
-        logger.log(WARNING, "Failed to close metric instrument", e);
+    synchronized (instruments) {
+      if (closed) {
+        return;
       }
+      closed = true;
     }
+    instruments.forEach(MetricRegistrar::closeInstrument);
     instruments.clear();
+  }
+
+  private static void closeInstrument(AutoCloseable instrument) {
+    try {
+      instrument.close();
+    } catch (Exception e) {
+      logger.log(WARNING, "Failed to close metric instrument", e);
+    }
   }
 }
