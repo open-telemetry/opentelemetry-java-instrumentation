@@ -48,11 +48,10 @@ public class HttpClientRequestTracingHandler extends SimpleChannelDownstreamHand
     NettyClientRequestAndContexts.set(ctx.getChannel(), requestAndContexts);
 
     try (Scope ignored = context.makeCurrent()) {
+      event.getFuture().addListener(requestAndContexts::writeComplete);
       super.writeRequested(ctx, event);
     } catch (Throwable t) {
-      if (requestAndContexts.remove()) {
-        instrumenter().end(context, request, null, t);
-      }
+      requestAndContexts.end(null, t);
       throw t;
     }
     // span is ended normally in HttpClientResponseTracingHandler

@@ -29,13 +29,13 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
       return;
     }
 
-    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).getAndRemove();
+    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).getAndSet(null);
     if (context == null) {
       ctx.write(msg, prm);
       return;
     }
 
-    NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndRemove();
+    NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndSet(null);
     try {
       customizeResponse(context, (HttpResponse) msg);
       try (Scope ignored = context.makeCurrent()) {

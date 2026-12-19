@@ -54,17 +54,15 @@ public class HttpServerRequestTracingHandler extends ChannelInboundHandlerAdapte
     }
 
     Context context = instrumenter().start(parentContext, request);
-    contextAttr.set(context);
     requestAttr.set(request);
+    contextAttr.set(context);
 
     try (Scope ignored = context.makeCurrent()) {
       super.channelRead(ctx, msg);
     } catch (Throwable t) {
-      // make sure to remove the server context on end() call
-      Context remainingContext = contextAttr.getAndRemove();
-      NettyCommonRequest remainingRequest = requestAttr.getAndRemove();
-      if (remainingContext != null) {
-        instrumenter().end(remainingContext, remainingRequest, null, t);
+      if (contextAttr.compareAndSet(context, null)) {
+        requestAttr.set(null);
+        instrumenter().end(context, request, null, t);
       }
       throw t;
     }
@@ -73,9 +71,9 @@ public class HttpServerRequestTracingHandler extends ChannelInboundHandlerAdapte
 
   @Override
   public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).getAndRemove();
-    NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndRemove();
+    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).getAndSet(null);
     if (context != null) {
+      NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndSet(null);
       instrumenter().end(context, request, null, NettyErrorHolder.getOrDefault(context, null));
     }
     super.channelInactive(ctx);

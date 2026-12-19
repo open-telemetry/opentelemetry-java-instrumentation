@@ -14,7 +14,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import io.opentelemetry.javaagent.instrumentation.netty.v4_0.client.HttpClientResponseTracingHandler;
+import io.opentelemetry.javaagent.instrumentation.netty.v4_0.client.HttpClientRequestState;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
@@ -43,9 +43,7 @@ class AbstractChannelHandlerContextInstrumentation implements TypeInstrumentatio
     public static void onEnter(
         @Advice.This ChannelHandlerContext ctx, @Advice.Argument(0) Throwable throwable) {
 
-      Context clientContext = ctx.channel().attr(AttributeKeys.CLIENT_CONTEXT).get();
-      if (clientContext != null) {
-        HttpClientResponseTracingHandler.end(ctx.channel(), null, throwable);
+      if (HttpClientRequestState.endOnException(ctx.channel(), throwable)) {
         return;
       }
 
