@@ -22,6 +22,10 @@ public final class Internal {
   @Nullable
   private static volatile BiConsumer<OpenTelemetryMeterRegistryBuilder, Boolean> setCloseDisabled;
 
+  @Nullable
+  private static volatile BiConsumer<OpenTelemetryMeterRegistryBuilder, MetricCallbackRegistrar>
+      setMetricCallbackRegistrar;
+
   /**
    * Hides the registered meters from the meter registry search APIs, i.e. {@code getMeters()},
    * {@code find(String)} and {@code get(String)}. Meter registration, {@code
@@ -59,6 +63,19 @@ public final class Internal {
   public static void internalSetCloseDisabled(
       BiConsumer<OpenTelemetryMeterRegistryBuilder, Boolean> setCloseDisabled) {
     Internal.setCloseDisabled = setCloseDisabled;
+  }
+
+  public static void setMetricCallbackRegistrar(
+      OpenTelemetryMeterRegistryBuilder builder, MetricCallbackRegistrar registrar) {
+    if (setMetricCallbackRegistrar != null) {
+      setMetricCallbackRegistrar.accept(builder, registrar);
+    }
+  }
+
+  public static void internalSetMetricCallbackRegistrar(
+      BiConsumer<OpenTelemetryMeterRegistryBuilder, MetricCallbackRegistrar>
+          setMetricCallbackRegistrar) {
+    Internal.setMetricCallbackRegistrar = setMetricCallbackRegistrar;
   }
 
   private Internal() {}
