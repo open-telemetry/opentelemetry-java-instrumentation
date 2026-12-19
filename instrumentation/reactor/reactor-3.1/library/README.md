@@ -49,9 +49,11 @@ public class ReactorExample {
 
 ### Opt out of subscription context capture
 
-For long-lived subscriptions, use `withoutSubscriptionContextCapture` to avoid holding on to
-the OpenTelemetry context active at subscription time. Put the callback upstream of
-`contextWrite` so it uses the context active when the signal is delivered.
+Use `withoutSubscriptionContextCapture` when callbacks should run with the OpenTelemetry context
+active when a signal arrives instead of the context active at subscription time. Place the callback
+upstream of `contextWrite`.
+
+This does not prevent downstream operators from retaining the subscription-time context.
 
 ```java
 flux.doOnNext(this::handleValue)
