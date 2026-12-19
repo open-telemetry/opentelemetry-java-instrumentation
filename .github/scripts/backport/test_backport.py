@@ -1,4 +1,3 @@
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -9,110 +8,82 @@ from unittest.mock import patch
 import backport
 
 
+PICK = Path(__file__).resolve().with_name("pick.sh")
+
+
 class BackportTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.work = Path(temp.name) / "artifact"
-        self.work.mkdir()
-        repo = Path(temp.name) / "repo"
-        repo.mkdir()
-        env = patch.dict(os.environ, {
-            "GIT_CONFIG_COUNT": "0",
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull,
-        })
+        env = patch.dict(os.environ, {"GIT_CONFIG_COUNT": "0"})
         env.start()
         self.addCleanup(env.stop)
         self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(repo)
+        os.chdir(temp.name)
         self.git("init", "--quiet")
         self.git("config", "user.name", "Backport Test")
         self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
         self.base = self.commit("base\n")
         self.source = self.commit("from main\n")
         self.git("checkout", "--detach", self.base)
-        self.target = self.commit("from maintenance\n")
 
     def git(self, *args):
-        return subprocess.check_output(["git", *args], stderr=subprocess.PIPE).strip()
+        return subprocess.check_output(["git", *args], stderr=subprocess.PIPE).decode().strip()
 
     def commit(self, text):
         Path("changed.txt").write_text(text, encoding="utf-8")
         self.git("add", "changed.txt")
         self.git("commit", "-m", text.strip())
-        return backport.oid("HEAD")
+        return self.git("rev-parse", "HEAD")
 
-    def test_clean_pick_and_empty_pick(self):
-        self.git("checkout", "--detach", self.base)
-        self.assertEqual(backport.pick(self.source), "clean")
-        self.assertEqual(Path("changed.txt").read_text(), "from main\n")
-        with self.assertRaisesRegex(ValueError, "without merge conflicts"):
-            backport.pick(self.source)
-
-    def write_report(self, status="ready"):
-        (self.work / "report.json").write_text(json.dumps({
-            "status": status,
-            "adaptations": "Preserve the target branch API.",
-            "omissions": "None",
-            "validation": "Test command: passed.",
-        }), encoding="utf-8")
-
-    def make_artifact(self, extra=None, status="ready"):
-        self.assertEqual(backport.pick(self.source), "conflict")
-        scope = backport.conflict_scope(self.source)
-        with self.assertRaisesRegex(ValueError, "Unresolved index entries"):
-            backport.validate_index(scope)
-        Path("changed.txt").write_text("adapted for maintenance\n", encoding="utf-8")
-        if extra:
-            Path(extra).write_text("unexpected\n", encoding="utf-8")
-        self.git("add", "-A")
-        (self.work / "backport.patch").write_bytes(
-            self.git("diff", "--cached", "--binary", "--full-index") + b"\n"
+    def pick(self):
+        return subprocess.run(
+            ["bash", str(PICK), self.source], text=True, capture_output=True, check=False
         )
-        self.write_report(status)
+
+    def test_only_a_real_conflict_can_request_assistance(self):
+        self.assertEqual(self.pick().stdout.strip(), "clean")
+        result = self.pick()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("without merge conflicts", result.stderr)
         self.git("cherry-pick", "--abort")
 
-    def test_prepare_assisted_commit_and_body(self):
-        self.work.rmdir()
-        run = subprocess.run
+        self.git("checkout", "--detach", self.base)
+        self.commit("from maintenance\n")
+        self.assertEqual(self.pick().stdout.strip(), "conflict")
+        with self.assertRaisesRegex(ValueError, "Unresolved conflicts"):
+            backport.check_staged()
 
-        def fake_copilot(args, **kwargs):
-            if args[0] != "copilot":
-                return run(args, **kwargs)
-            self.assertEqual(self.git("rev-parse", "CHERRY_PICK_HEAD").decode(), self.source)
-            self.assertIn(b"+from main", (self.work / "original.diff").read_bytes())
-            self.assertEqual((self.work / "allowed-paths.txt").read_text(), "changed.txt\n")
-            Path("changed.txt").write_text("adapted for maintenance\n", encoding="utf-8")
-            self.git("add", "changed.txt")
-            self.write_report()
-            return subprocess.CompletedProcess(args, 0)
+    def test_related_staged_files_are_allowed_but_workflow_changes_are_not(self):
+        Path("target-test.txt").write_text("Target branch regression test\n", encoding="utf-8")
+        self.git("add", "target-test.txt")
+        backport.check_staged()
+        backport.check_worktree()
 
-        with patch.object(subprocess, "run", side_effect=fake_copilot):
-            backport.assist(self.source, self.work)
-        self.git("cherry-pick", "--abort")
-        body = self.work / "body.md"
-        backport.prepare_assisted(self.source, self.work, body, "12", "maintenance/v2.x")
-        self.assertEqual(backport.oid("HEAD^"), self.target)
-        self.assertEqual(self.git("show", "HEAD:changed.txt"), b"adapted for maintenance")
-        self.assertIn("Copilot-assisted backport of #12", body.read_text())
-        self.assertIn("    Test command: passed.", body.read_text())
+        Path(".github/workflows").mkdir(parents=True)
+        Path(".github/workflows/changed.yml").write_text("name: changed\n", encoding="utf-8")
+        self.git("add", ".github/workflows/changed.yml")
+        with self.assertRaisesRegex(ValueError, r"Changes under \.github/"):
+            backport.check_staged()
 
-    def test_unexpected_changes_cannot_be_committed_by_publisher(self):
-        self.make_artifact("unrelated.txt")
-        with self.assertRaisesRegex(ValueError, "Unexpected changed paths.*unrelated.txt"):
-            backport.prepare_assisted(
-                self.source, self.work, self.work / "body.md", "12", "maintenance/v2.x"
-            )
-        self.assertEqual(backport.oid("HEAD"), self.target)
+    def test_untracked_and_unstaged_files_are_rejected(self):
+        path = Path("target-test.txt")
+        path.write_text("New test\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Stage all intended changes"):
+            backport.check_worktree()
+        self.git("add", str(path))
+        path.write_text("Unstaged change\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Stage all intended changes"):
+            backport.check_worktree()
 
-    def test_blocked_report_cannot_be_published(self):
-        self.make_artifact(status="blocked")
+    def test_report_requires_success_and_renders_as_plain_text(self):
+        path = Path("report.txt")
+        path.write_text("BLOCKED\nTests could not run.\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "did not report a validated backport"):
-            backport.prepare_assisted(
-                self.source, self.work, self.work / "body.md", "12", "maintenance/v2.x"
-            )
-        self.assertEqual(backport.oid("HEAD"), self.target)
+            backport.report(path)
+        path.write_text("READY\n@someone\n# Heading\nTests passed.\n", encoding="utf-8")
+        self.assertEqual(backport.report(path), "    @someone\n    # Heading\n    Tests passed.\n")
 
 
 if __name__ == "__main__":

@@ -82,7 +82,8 @@ and deadlocks.
 The Backport workflow uses the selected maintenance or release branch as its target.
 A clean cherry-pick opens a regular pull request. If the cherry-pick conflicts, Copilot
 can try to adapt it on branches allowed by the `protected` environment. Review the draft
-otelbot pull request's diff, omissions, and reported validation before marking it ready.
+otelbot pull request's diff, including any extra target-branch changes, omissions, and
+reported validation before marking it ready. The protected environment does not gate clean picks.
 The target branch must contain the Copilot-assisted version of the workflow.
 
 If Copilot cannot resolve or validate the change, no pull request opens. Check the workflow
