@@ -500,6 +500,7 @@
 - AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
   for Cohere Command and Mistral models. Token usage is absent when Bedrock does not report it.
   Update queries and alerts to treat missing token usage as unknown, not zero.
+- Rename `NatsTelemetry.configure(Options.Builder)` to `NatsTelemetry.instrument(Options.Builder)`.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
 - Rename experimental Apache ShenYu span attributes from `apache-shenyu.meta.*` to
