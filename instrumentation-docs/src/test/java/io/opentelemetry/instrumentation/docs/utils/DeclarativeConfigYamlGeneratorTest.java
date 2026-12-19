@@ -303,15 +303,17 @@ class DeclarativeConfigYamlGeneratorTest {
   }
 
   @Test
-  void fallsBackToDefaultAndPlaceholderForSchemaPropertiesWithoutExamples() throws Exception {
+  void omitsOptionalPropertiesWithoutExampleOrDefault() throws Exception {
     Map<String, DeclarativeSchema.Property> properties = new LinkedHashMap<>();
+    properties.put(
+        "note", new DeclarativeSchema.Property("string", "An optional note.", null, null));
     properties.put("pattern", new DeclarativeSchema.Property("string", null, null, null));
     properties.put("override", new DeclarativeSchema.Property("boolean", null, false, null));
     ConfigurationOption option =
         new ConfigurationOption(
             null,
-            "java.common.http.client.url_template_rules",
-            "Rules for deriving low-cardinality URL templates.",
+            "java.test.rules",
+            "Example rules.",
             "",
             ConfigurationType.LIST,
             null,
@@ -320,13 +322,38 @@ class DeclarativeConfigYamlGeneratorTest {
             null,
             null);
 
-    String output = generate(List.of(module("common", option)));
+    String output = generate(List.of(module("test", option)));
 
     assertThat(output)
+        .contains("#   note (string): An optional note.")
         .contains("#   pattern (string, required)")
         .contains("#   override (boolean)")
         .contains("#     - pattern: <pattern>")
-        .contains("#       override: false");
+        .contains("#       override: false")
+        .doesNotContain("note:");
+  }
+
+  @Test
+  void omitsExampleWhenNoPropertiesHaveSampleValues() throws Exception {
+    ConfigurationOption option =
+        new ConfigurationOption(
+            null,
+            "java.test.rules",
+            "Example rules.",
+            "",
+            ConfigurationType.LIST,
+            null,
+            ConfigurationType.STRUCTURED_LIST,
+            new DeclarativeSchema(
+                "object",
+                List.of(),
+                Map.of("note", new DeclarativeSchema.Property("string", null, null, null))),
+            null,
+            null);
+
+    String output = generate(List.of(module("test", option)));
+
+    assertThat(output).contains("#   note (string)").doesNotContain("# Example:");
   }
 
   @Test
