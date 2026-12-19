@@ -133,9 +133,11 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
   reveal, choosing among modules whose references all match, or avoiding overlap with another module
   or the library's native instrumentation. Do not add one as an absence optimization or to avoid
   expected Muzzle rejections, including for method, parameter, field, or package changes Muzzle
-  already sees. An inverse check covers only one coordinate's out-of-range versions. Before relying
-  on references alone, also consider other artifacts that ship the same classes and in-range
-  versions where the module still shouldn't apply. Most modules use the default matcher.
+  already sees. Expected rejections from incompatible sibling modules are logged at `FINE` and do
+  not fail installed-agent tests. An inverse check covers only one coordinate's out-of-range
+  versions. Before relying on references alone, also consider other artifacts that ship the same
+  classes and in-range versions where the module still shouldn't apply. Most modules use the default
+  matcher.
 
 - Use cheap `hasClassesNamed(...)` checks, not hierarchy inspection. Multiple class arguments require
   all classes to be present; prefer one landmark when sufficient.

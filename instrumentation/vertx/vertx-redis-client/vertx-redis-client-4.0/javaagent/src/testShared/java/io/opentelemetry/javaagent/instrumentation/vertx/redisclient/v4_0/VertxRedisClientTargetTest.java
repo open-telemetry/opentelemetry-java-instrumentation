@@ -82,7 +82,7 @@ class VertxRedisClientTargetTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().contains("SENTINEL"))
+                  .filter(span -> span.getName().contains("sentinel"))
                   .collect(toList());
           assertThat(spans).isNotEmpty();
           for (SpanData span : spans) {
@@ -116,7 +116,7 @@ class VertxRedisClientTargetTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().startsWith("SET"))
+                  .filter(span -> span.getName().startsWith("set"))
                   .collect(toList());
           assertThat(spans).hasSize(1);
           assertThat(spans.get(0).getAttributes().get(SERVER_ADDRESS)).isEqualTo(host);
@@ -153,7 +153,7 @@ class VertxRedisClientTargetTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().equals("SET"))
+                  .filter(span -> span.getName().equals("set"))
                   .collect(toList());
           assertThat(spans).hasSize(1);
           assertThat(spans.get(0).getAttributes().get(SERVER_ADDRESS)).isNull();
@@ -194,7 +194,7 @@ class VertxRedisClientTargetTest {
         .untilAsserted(() -> {
           List<SpanData> spans =
               testing.spans().stream()
-                  .filter(span -> span.getName().equals("SET " + configuredTarget))
+                  .filter(span -> span.getName().equals("set " + configuredTarget))
                   .collect(toList());
           assertThat(spans).hasSize(1);
           assertThat(spans.get(0).getAttributes().get(SERVER_ADDRESS)).isEqualTo(configuredTarget);

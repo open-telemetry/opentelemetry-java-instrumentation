@@ -270,11 +270,9 @@ class JmxTelemetryTest {
     assertThat(builder.getRegisteredMetrics()).isEmpty();
   }
 
-  @SuppressWarnings("deprecation")
   @ParameterizedTest
   @MethodSource("bundledFilterCases")
-  void bundledFilterAliases(
-      boolean deprecated, IncludeExclude systems, IncludeExclude unstable, boolean bundledExpected)
+  void bundledFilters(IncludeExclude systems, IncludeExclude unstable, boolean bundledExpected)
       throws Exception {
     String customRules =
         "rules:\n"
@@ -291,18 +289,10 @@ class JmxTelemetryTest {
         JmxTelemetry.builder(testing.getOpenTelemetry())
             .addRules(new ByteArrayInputStream(customRules.getBytes(UTF_8)));
     if (systems != null) {
-      assertThat(
-              deprecated
-                  ? builder.setInternalMetricsSystemFilter(systems)
-                  : builder.setBundledMetricsSystemFilter(systems))
-          .isSameAs(builder);
+      assertThat(builder.setBundledMetricsSystemFilter(systems)).isSameAs(builder);
     }
     if (unstable != null) {
-      assertThat(
-              deprecated
-                  ? builder.setInternalMetricsUnstableMetricsFilter(unstable)
-                  : builder.setUnstableBundledMetricsFilter(unstable))
-          .isSameAs(builder);
+      assertThat(builder.setUnstableBundledMetricsFilter(unstable)).isSameAs(builder);
     }
 
     try (AutoCloseable ignored = builder.build(collisionDefinitions()).start()) {
@@ -332,65 +322,48 @@ class JmxTelemetryTest {
     IncludeExclude empty = IncludeExclude.builder().build();
     IncludeExclude systems = IncludeExclude.builder().setIncluded("test-*").build();
     IncludeExclude unstable = IncludeExclude.builder().setIncluded("test.collision.*").build();
-    return Stream.of(false, true)
-        .flatMap(deprecated ->
-            Stream.of(
-                argumentSet("omitted " + deprecated, deprecated, null, null, false),
-                argumentSet("omitted systems " + deprecated, deprecated, null, unstable, false),
-                argumentSet("omitted unstable " + deprecated, deprecated, systems, null, false),
-                argumentSet("empty " + deprecated, deprecated, empty, empty, false),
-                argumentSet("empty systems " + deprecated, deprecated, empty, unstable, false),
-                argumentSet("empty unstable " + deprecated, deprecated, systems, empty, false),
-                argumentSet("wildcards " + deprecated, deprecated, systems, unstable, true),
-                argumentSet(
-                    "non-matching exclusions " + deprecated,
-                    deprecated,
-                    IncludeExclude.builder().setExcluded("other*").build(),
-                    IncludeExclude.builder().setExcluded("other*").build(),
-                    true),
-                argumentSet(
-                    "excluded system " + deprecated,
-                    deprecated,
-                    IncludeExclude.builder().setExcluded("test-*").build(),
-                    unstable,
-                    false),
-                argumentSet(
-                    "excluded unstable " + deprecated,
-                    deprecated,
-                    systems,
-                    IncludeExclude.builder().setExcluded("test.collision.*").build(),
-                    false),
-                argumentSet(
-                    "unstable exclusion takes precedence " + deprecated,
-                    deprecated,
-                    systems,
-                    IncludeExclude.builder()
-                        .setIncluded("test.*")
-                        .setExcluded("test.collision.*")
-                        .build(),
-                    false),
-                argumentSet(
-                    "system exclusion takes precedence " + deprecated,
-                    deprecated,
-                    IncludeExclude.builder().setIncluded("test-*").setExcluded("test-*").build(),
-                    unstable,
-                    false)));
+    return Stream.of(
+        argumentSet("omitted", null, null, false),
+        argumentSet("omitted systems", null, unstable, false),
+        argumentSet("omitted unstable", systems, null, false),
+        argumentSet("empty", empty, empty, false),
+        argumentSet("empty systems", empty, unstable, false),
+        argumentSet("empty unstable", systems, empty, false),
+        argumentSet("wildcards", systems, unstable, true),
+        argumentSet(
+            "non-matching exclusions",
+            IncludeExclude.builder().setExcluded("other*").build(),
+            IncludeExclude.builder().setExcluded("other*").build(),
+            true),
+        argumentSet(
+            "excluded system",
+            IncludeExclude.builder().setExcluded("test-*").build(),
+            unstable,
+            false),
+        argumentSet(
+            "excluded unstable",
+            systems,
+            IncludeExclude.builder().setExcluded("test.collision.*").build(),
+            false),
+        argumentSet(
+            "unstable exclusion takes precedence",
+            systems,
+            IncludeExclude.builder().setIncluded("test.*").setExcluded("test.collision.*").build(),
+            false),
+        argumentSet(
+            "system exclusion takes precedence",
+            IncludeExclude.builder().setIncluded("test-*").setExcluded("test-*").build(),
+            unstable,
+            false));
   }
 
-  @SuppressWarnings("deprecation")
   @Test
-  void bundledFilterAliasesRejectNull() {
+  void bundledFiltersRejectNull() {
     JmxTelemetryBuilder builder = JmxTelemetry.builder(OpenTelemetry.noop());
     assertThatThrownBy(() -> builder.setBundledMetricsSystemFilter(null))
         .isInstanceOf(NullPointerException.class)
         .hasMessage("systemFilter");
-    assertThatThrownBy(() -> builder.setInternalMetricsSystemFilter(null))
-        .isInstanceOf(NullPointerException.class)
-        .hasMessage("systemFilter");
     assertThatThrownBy(() -> builder.setUnstableBundledMetricsFilter(null))
-        .isInstanceOf(NullPointerException.class)
-        .hasMessage("metricsFilter");
-    assertThatThrownBy(() -> builder.setInternalMetricsUnstableMetricsFilter(null))
         .isInstanceOf(NullPointerException.class)
         .hasMessage("metricsFilter");
   }

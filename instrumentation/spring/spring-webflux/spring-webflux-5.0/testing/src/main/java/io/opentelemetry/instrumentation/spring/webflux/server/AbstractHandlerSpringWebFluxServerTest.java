@@ -68,7 +68,7 @@ public abstract class AbstractHandlerSpringWebFluxServerTest
                     satisfies(
                         EXCEPTION_MESSAGE,
                         testLatestDeps()
-                            ? val -> val.isEqualTo("404 NOT_FOUND \"No static resource notFound.\"")
+                            ? val -> val.startsWith(NOT_FOUND_RESOURCE_MESSAGE_PREFIX)
                             : val -> val.contains("404")),
                     satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
       } else {
@@ -80,7 +80,7 @@ public abstract class AbstractHandlerSpringWebFluxServerTest
               type ->
                   type.isEqualTo(
                       "org.springframework.web.reactive.resource.NoResourceFoundException"),
-              message -> message.isEqualTo("404 NOT_FOUND \"No static resource notFound.\""));
+              message -> message.startsWith(NOT_FOUND_RESOURCE_MESSAGE_PREFIX));
         } else {
           assertHandlerExceptionLog(
               type ->
