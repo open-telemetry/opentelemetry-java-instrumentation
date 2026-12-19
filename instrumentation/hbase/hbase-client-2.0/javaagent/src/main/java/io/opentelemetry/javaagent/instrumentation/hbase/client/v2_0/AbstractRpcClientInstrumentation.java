@@ -5,22 +5,18 @@
 
 package io.opentelemetry.javaagent.instrumentation.hbase.client.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.getRequestAndContext;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.getTableName;
-import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.resetRequestAndContext;
-import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.setRequestAndContext;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.v2_0.HbaseSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState;
+import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.RpcScope;
 import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseRequest;
 import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseServerTarget;
-import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.RequestAndContext;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -69,7 +65,7 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
   public static class CallMethodAdvice {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope onEnter(
+    public static RpcScope onEnter(
         @Advice.This AbstractRpcClient<?> client,
         @Advice.Argument(0) Descriptors.MethodDescriptor md,
         @Advice.Argument(2) Message param) {
@@ -83,61 +79,13 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
       }
       HbaseRequest request =
           HbaseRequest.create(operation, getTableName(), HbaseServerTarget.get(client), batchSize);
-      Context parentContext = Context.current();
-      RequestAndContext previous = getRequestAndContext();
-      if (!instrumenter().shouldStart(parentContext, request)) {
-        if (previous == null) {
-          return null;
-        }
-        // An inline failure callback can start a suppressed RPC whose Call must not pick up
-        // the enclosing request.
-        AdviceScope adviceScope = new AdviceScope(null, previous);
-        resetRequestAndContext();
-        return adviceScope;
-      }
-      Context context = instrumenter().start(parentContext, request);
-      Scope scope = context.makeCurrent();
-      RequestAndContext requestAndContext = RequestAndContext.create(request, scope, context);
-      AdviceScope adviceScope = new AdviceScope(requestAndContext, previous);
-      setRequestAndContext(requestAndContext);
-      return adviceScope;
+      return HbaseClientState.startRpc(instrumenter(), request);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
-      if (adviceScope == null) {
-        return;
-      }
-
-      if (adviceScope.previous == null) {
-        resetRequestAndContext();
-      } else {
-        setRequestAndContext(adviceScope.previous);
-      }
-      RequestAndContext requestAndContext = adviceScope.requestAndContext;
-      if (requestAndContext == null) {
-        return;
-      }
-      Scope scope = requestAndContext.getScope();
-      scope.close();
-
-      if (throwable != null) {
-        instrumenter()
-            .end(requestAndContext.getContext(), requestAndContext.getRequest(), null, throwable);
-      }
-    }
-
-    public static class AdviceScope {
-      @Nullable private final RequestAndContext requestAndContext;
-      @Nullable private final RequestAndContext previous;
-
-      private AdviceScope(
-          @Nullable RequestAndContext requestAndContext, @Nullable RequestAndContext previous) {
-        this.requestAndContext = requestAndContext;
-        this.previous = previous;
-      }
+        @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter @Nullable RpcScope scope) {
+      HbaseClientState.endRpc(instrumenter(), scope, throwable);
     }
   }
 }
