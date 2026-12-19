@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
@@ -40,14 +41,14 @@ class MetricRegistrar implements AutoCloseable {
   private final OpenTelemetry openTelemetry;
   private final String instrumentationScope;
   @Nullable private final String version;
-  private final Object lock = new Object();
   private final IncludeExclude metrics;
   private final IncludeExclude unstableMetrics;
 
-  // Guarded by lock. Null once closed. Use identity to avoid calling handle code under lock.
-  @Nullable
-  private Collection<AutoCloseable> instruments =
-      Collections.newSetFromMap(new IdentityHashMap<>());
+  // Use identity to avoid calling handle code under lock.
+  private final Set<AutoCloseable> instruments = Collections.newSetFromMap(new IdentityHashMap<>());
+
+  // Guarded by instruments. Once closed, only the closing thread accesses the set.
+  private boolean closed;
 
   MetricRegistrar(
       OpenTelemetry openTelemetry,
@@ -294,8 +295,8 @@ class MetricRegistrar implements AutoCloseable {
 
   private void register(AutoCloseable instrument) {
     requireNonNull(instrument);
-    synchronized (lock) {
-      if (instruments != null) {
+    synchronized (instruments) {
+      if (!closed) {
         instruments.add(instrument);
         return;
       }
@@ -305,17 +306,14 @@ class MetricRegistrar implements AutoCloseable {
 
   @Override
   public void close() {
-    Collection<AutoCloseable> toClose;
-    synchronized (lock) {
-      if (instruments == null) {
+    synchronized (instruments) {
+      if (closed) {
         return;
       }
-      toClose = instruments;
-      instruments = null;
+      closed = true;
     }
-    for (AutoCloseable instrument : toClose) {
-      closeInstrument(instrument);
-    }
+    instruments.forEach(MetricRegistrar::closeInstrument);
+    instruments.clear();
   }
 
   private static void closeInstrument(AutoCloseable instrument) {
