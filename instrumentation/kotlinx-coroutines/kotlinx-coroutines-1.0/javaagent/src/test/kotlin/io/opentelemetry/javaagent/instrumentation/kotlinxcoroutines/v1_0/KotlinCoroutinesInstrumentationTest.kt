@@ -73,7 +73,9 @@ class KotlinCoroutinesInstrumentationTest {
 
     @JvmStatic
     @RegisterExtension
-    val testing = AgentInstrumentationExtension.create()
+    val testing = AgentInstrumentationExtension.builder()
+      .allowAdditionalSpanScopes("io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+      .build()
   }
 
   @AfterAll

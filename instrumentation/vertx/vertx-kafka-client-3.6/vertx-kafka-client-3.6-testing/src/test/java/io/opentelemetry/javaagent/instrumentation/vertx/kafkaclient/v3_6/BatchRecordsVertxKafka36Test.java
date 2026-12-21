@@ -21,7 +21,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class BatchRecordsVertxKafka36Test extends AbstractBatchRecordsVertxKafkaTest {
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.kafka-clients-0.11")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

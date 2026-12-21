@@ -88,13 +88,18 @@ to shared infrastructure and other projects using the same conventions.
   are siblings; `akka-actor-2.3` and `akka-http-10.0` are not. Omit siblings already bundled into
   `javaagent-for-testing` through `baseJavaagentLibs` in `javaagent/build.gradle.kts`.
 
-- Keep the baseline dependency in `library(...)`, which supplies the compile-only dependency and
-  default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
-  resolves one dependency graph, normally selecting the higher version, rather than testing both.
-  `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
-  For a dedicated newer-runtime `JvmTestSuite`, leave baseline-compatible tests in `src/test`, put
-  only newer-runtime tests in that suite, declare its runtime dependency there, and wire both suites
-  into `check`. Do not count direct helper unit tests as real installed-agent coverage.
+- Use `library(...)` for the baseline compile-only dependency and default test runtime. Use
+  `testLibrary(...)` for test-only dependencies or a deliberately different test runtime.
+  Declaring both for the same coordinate selects one version, not two.
+
+- When testing multiple runtimes, put tests that require a newer runtime or a separate latest-deps
+  range in dedicated `JvmTestSuite`s with suite-local runtime dependencies. Keep the remaining
+  baseline-compatible tests in `src/test` and wire the suites into `check`.
+
+- Let `test` upgrade in latest-deps mode unless its tests require the baseline runtime. When
+  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of version-specific
+  instrumentation paths and version-gated tests. Do not duplicate configuration variants across
+  runtimes unless they exercise dependency-sensitive behavior.
 
 ## Shared project properties
 
@@ -174,8 +179,7 @@ to shared infrastructure and other projects using the same conventions.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
   executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
-  requiring them, using the configured test JVM rather than the build JVM. Keep opt-in smoke-test
-  matrices and benchmarks out of `check`.
+  requiring them, using the configured test JVM rather than the build JVM.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
@@ -183,13 +187,15 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Dependencies, classpaths, and naming
 
-- For direct javaagent helper tests in projects applying `otel.javaagent-testing` (including through
-  `otel.javaagent-instrumentation`), use `unitTests()` inside `testing.suites` and put tests under
-  `src/unitTests/java`. The helper requires the Javaagent testing plugin; ordinary Java and library
-  projects use `src/test`. The helper adds `implementation(project())` and wires the suite into `check`.
-  The suite's test task and execution variants run without the agent. Keep test-only dependencies
-  local and reuse convention-provided dependencies and compiler options, such as testing-common and
-  `-parameters`.
+- Put direct helper tests in the project that defines the helper, even when the javaagent uses it.
+  Ordinary Java and library projects normally use `src/test`.
+
+- In projects applying `otel.javaagent-testing` directly or through `otel.javaagent-instrumentation`,
+  use `unitTests()` inside `testing.suites` for direct helper tests. Put them under
+  `src/unitTests/java` so they run without the agent.
+
+- Reuse convention-provided dependencies and compiler options, such as `testing-common` and
+  `-parameters`, instead of declaring them again.
 
 - When helper tests need a separate dependency classpath, use `unitTests("nameUnitTests")` in the
   existing `javaagent` module.

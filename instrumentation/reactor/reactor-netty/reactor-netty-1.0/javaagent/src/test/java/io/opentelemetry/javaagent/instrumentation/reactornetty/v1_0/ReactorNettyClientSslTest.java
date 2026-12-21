@@ -53,7 +53,10 @@ import reactor.netty.tcp.SslProvider;
 class ReactorNettyClientSslTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   private static HttpClientTestServer server;
 

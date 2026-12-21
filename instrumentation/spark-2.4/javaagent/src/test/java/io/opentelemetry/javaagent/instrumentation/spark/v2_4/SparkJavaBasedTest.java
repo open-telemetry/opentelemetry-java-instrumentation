@@ -35,7 +35,10 @@ import spark.Spark;
 
 class SparkJavaBasedTest {
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jetty-8.0")
+          .build();
 
   private static int port;
   private static WebClient client;

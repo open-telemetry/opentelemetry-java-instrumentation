@@ -34,6 +34,9 @@ class HelperClassPredicateTest {
         argumentSet(
             "library instrumentation class", "io.opentelemetry.instrumentation.LibraryClass"),
         argumentSet(
+            "annotation outside the support package",
+            "io.opentelemetry.instrumentation.annotations.WithSpan"),
+        argumentSet(
             "third-party class accepted by the additional predicate",
             "com.example.instrumentation.library.ThirdPartyExternalInstrumentation"));
   }
@@ -55,5 +58,24 @@ class HelperClassPredicateTest {
             "instrumentation-api class",
             "io.opentelemetry.instrumentation.api.instrumenter.Instrumenter"),
         argumentSet("bootstrap class", "io.opentelemetry.javaagent.bootstrap.Java8BytecodeBridge"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("annotationSupportClasses")
+  void shouldTreatAnnotationSupportAsBootstrapClasses(String className) {
+    HelperClassPredicate predicate = new HelperClassPredicate(name -> false);
+
+    assertThat(predicate.isHelperClass(className)).isFalse();
+    assertThat(predicate.isLibraryClass(className)).isFalse();
+  }
+
+  private static Stream<Arguments> annotationSupportClasses() {
+    return Stream.of(
+        argumentSet(
+            "annotation support class",
+            "io.opentelemetry.instrumentation.annotations.support.MethodSpanAttributesExtractor"),
+        argumentSet(
+            "async annotation support class",
+            "io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndSupport"));
   }
 }

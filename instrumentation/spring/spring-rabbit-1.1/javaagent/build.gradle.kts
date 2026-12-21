@@ -18,33 +18,16 @@ muzzle {
 
 dependencies {
   library("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE")
+  // version21Test covers the latest Spring Rabbit runtime.
+  latestDepTestLibrary("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE") // see test suite below
 
   testInstrumentation(project(":instrumentation:rabbitmq-2.7:javaagent"))
-
-  // 2.1.7 adds the @RabbitListener annotation, we need that for tests
-  testLibrary("org.springframework.amqp:spring-rabbit:2.1.7.RELEASE")
-  testLibrary("org.springframework.boot:spring-boot-starter-test:1.5.22.RELEASE")
-  testLibrary("org.springframework.boot:spring-boot-starter:1.5.22.RELEASE")
-  // spring-retry is required by org.springframework.amqp:spring-rabbit:4.0.0
-  testLibrary("org.springframework.retry:spring-retry")
-
-  if (otelProps.testLatestDeps) {
-    testLibrary("org.springframework.boot:spring-boot-starter-rabbitmq:latest.release")
-  }
 }
 
 testing.suites {
   unitTests {
     dependencies {
       implementation(project(":javaagent-extension-api"))
-      implementation("org.springframework.amqp:spring-rabbit:${baseVersion("2.1.7.RELEASE").orLatest()}")
-    }
-  }
-
-  register<JvmTestSuite>("version11Test") {
-    dependencies {
-      implementation("io.opentelemetry:opentelemetry-sdk-testing")
-      implementation("org.testcontainers:testcontainers")
       implementation("org.springframework.amqp:spring-rabbit:1.1.0.RELEASE")
     }
   }
@@ -57,8 +40,33 @@ testing.suites {
     }
   }
 
-  executions("test") {
+  register<JvmTestSuite>("version21Test") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-sdk-testing")
+      implementation("org.testcontainers:testcontainers")
+      implementation("org.springframework.amqp:spring-rabbit:${baseVersion("2.1.7.RELEASE").orLatest()}")
+      implementation("org.springframework.boot:spring-boot-starter-test:${baseVersion("1.5.22.RELEASE").orLatest()}")
+      implementation("org.springframework.boot:spring-boot-starter:${baseVersion("1.5.22.RELEASE").orLatest()}")
 
+      if (otelProps.testLatestDeps) {
+        implementation("org.springframework.boot:spring-boot-starter-rabbitmq:latest.release")
+        // spring-retry is required by org.springframework.amqp:spring-rabbit:4.0.0
+        implementation("org.springframework.retry:spring-retry:latest.release")
+      }
+    }
+
+    if (!otelProps.testLatestDeps) {
+      configurations.named(sources.runtimeClasspathConfigurationName) {
+        resolutionStrategy {
+          // Spring Boot 1.5 requires Logback with SLF4J 1.7.
+          force("ch.qos.logback:logback-classic:1.2.11")
+          force("org.slf4j:slf4j-api:1.7.36")
+        }
+      }
+    }
+  }
+
+  executions("version21Test") {
     register("SpringDisabled") {
       filter {
         includeTestsMatching("*SpringRabbitRegistrationTest")
@@ -72,7 +80,7 @@ testing.suites {
 tasks {
   withType<Test>().configureEach {
     // add byte buddy agent for mockito
-    configurations.testRuntimeClasspath.get().find { it.name.contains("byte-buddy-agent") }?.apply {
+    classpath.find { it.name.contains("byte-buddy-agent") }?.apply {
       jvmArgs("-javaagent:$absolutePath")
     }
   }
@@ -86,16 +94,5 @@ tasks {
 if (otelProps.testLatestDeps) {
   otelJava {
     minJavaVersionSupported.set(JavaVersion.VERSION_17)
-  }
-}
-
-// spring 6 uses slf4j 2.0
-if (!otelProps.testLatestDeps) {
-  configurations.testRuntimeClasspath {
-    resolutionStrategy {
-      // requires old logback (and therefore also old slf4j)
-      force("ch.qos.logback:logback-classic:1.2.11")
-      force("org.slf4j:slf4j-api:1.7.36")
-    }
   }
 }
