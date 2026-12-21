@@ -168,8 +168,12 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     "InvokeModel, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
     "InvokeModel, amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
     "InvokeModel, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, bedrock/arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
+    "InvokeModel, cohere.rerank-v3-5:0, chat, gen_ai.client.operation.exception",
     "InvokeModel, abcdefghijkl, chat, gen_ai.client.operation.exception",
     "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
+    "InvokeModel, bedrock/arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcdefghijkl, chat, gen_ai.client.operation.exception",
     "InvokeModelWithResponseStream, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
     "InvokeModelWithResponseStream, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
     "InvokeModelWithResponseStream, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"

@@ -102,9 +102,11 @@ public final class BedrockRuntimeImpl {
   private static final AttributeKey<String> GEN_AI_PROVIDER_NAME =
       stringKey("gen_ai.provider.name");
 
+  private static final Pattern GATEWAY_TARGET_PREFIX = Pattern.compile("^[a-zA-Z0-9._-]+/");
+
   private static final Pattern EMBEDDING_MODEL_ID =
       Pattern.compile(
-          "(?:[a-zA-Z0-9._-]+/)?(?:[a-z][a-z-]*\\.)?(?:amazon\\.(?:titan-embed-|nova-2-multimodal-embeddings-)"
+          "(?:[a-z][a-z-]*\\.)?(?:amazon\\.(?:titan-embed-|nova-2-multimodal-embeddings-)"
               + "|cohere\\.embed-|twelvelabs\\.marengo-embed-).+");
 
   private static final ExecutionAttribute<Document> INVOKE_MODEL_REQUEST_BODY =
@@ -261,13 +263,18 @@ public final class BedrockRuntimeImpl {
     }
     // An opaque InvokeModel target can serve embeddings despite the chat fallback.
     String modelId = getFoundationModelId(getModelId(executionAttributes));
-    return modelId != null && !EMBEDDING_MODEL_ID.matcher(modelId).matches();
+    return modelId != null
+        && !EMBEDDING_MODEL_ID.matcher(modelId).matches()
+        && !modelId.equals("cohere.rerank-v3-5:0");
   }
 
   @Nullable
   private static String getFoundationModelId(@Nullable String modelId) {
     if (modelId == null) {
       return null;
+    }
+    if (!modelId.startsWith("arn:") && modelId.indexOf('/') >= 0) {
+      modelId = GATEWAY_TARGET_PREFIX.matcher(modelId).replaceFirst("");
     }
     if (modelId.startsWith("arn:")) {
       int separator = modelId.indexOf('/');
