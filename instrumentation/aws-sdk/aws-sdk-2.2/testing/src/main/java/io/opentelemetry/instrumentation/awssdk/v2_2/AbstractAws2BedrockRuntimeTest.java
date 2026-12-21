@@ -111,7 +111,10 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   private static final String API_URL = "https://bedrock-runtime.us-east-1.amazonaws.com";
   private static final KeyValue SKIP = KeyValue.of("", Value.empty());
 
-  @RegisterExtension static final RecordingExtension recording = new RecordingExtension(API_URL);
+  // Bedrock model IDs can contain slashes, which the SDK percent-encodes in the URI path.
+  @RegisterExtension
+  static final RecordingExtension recording =
+      RecordingExtension.withRfc7230Http2Compliance(API_URL);
 
   protected abstract InstrumentationExtension getTesting();
 
