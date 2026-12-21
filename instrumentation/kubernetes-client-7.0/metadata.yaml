@@ -8,8 +8,8 @@ configurations:
   - name: otel.instrumentation.kubernetes-client.experimental-span-attributes
     declarative_name: java.kubernetes_client.experimental_span_attributes/development
     description: >
-      Enables experimental span attributes `kubernetes-client.namespace` and
-      `kubernetes-client.name` for Kubernetes API requests.
+      Enables experimental span attributes `kubernetes_client.object.namespace` and
+      `kubernetes_client.object.name` for Kubernetes API requests.
     type: boolean
     default: false
   - ref: http.known-methods

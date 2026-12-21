@@ -71,7 +71,6 @@ tasks {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       jvmArgs("-Dotel.instrumentation.jdbc.experimental.transaction.enabled=true")
     }
 

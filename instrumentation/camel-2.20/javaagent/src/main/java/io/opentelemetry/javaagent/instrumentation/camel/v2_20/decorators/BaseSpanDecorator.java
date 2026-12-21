@@ -109,7 +109,11 @@ class BaseSpanDecorator implements SpanDecorator {
   }
 
   @Override
-  public void post(AttributesBuilder attributes, Exchange exchange, Endpoint endpoint) {}
+  public void post(
+      AttributesBuilder attributes,
+      Exchange exchange,
+      Endpoint endpoint,
+      CamelDirection camelDirection) {}
 
   @Override
   public SpanKind getInitiatorSpanKind() {

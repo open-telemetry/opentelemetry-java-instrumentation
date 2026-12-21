@@ -51,7 +51,9 @@ class JdbcTelemetryTest {
   @Test
   void buildWithDefaults() throws SQLException {
     JdbcTelemetry telemetry = JdbcTelemetry.builder(testing.getOpenTelemetry()).build();
-    DataSource dataSource = telemetry.instrument(new TestDataSource());
+    DataSource dataSource =
+        telemetry.instrument(
+            new TestDataSource("jdbc:postgresql://Db.Example/SalesDb?currentSchema=Reporting"));
 
     testing.runWithSpan(
         "parent", () -> dataSource.getConnection().createStatement().execute("SELECT 1;"));
@@ -62,6 +64,8 @@ class JdbcTelemetryTest {
             span ->
                 span.hasName("SELECT")
                     .hasAttribute(equalTo(DB_QUERY_TEXT, "SELECT ?;"))
+                    .hasAttribute(equalTo(DB_NAMESPACE, "SalesDb|Reporting"))
+                    .hasAttribute(equalTo(SERVER_ADDRESS, "Db.Example"))
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))));
 
     assertDurationMetric(
@@ -76,6 +80,10 @@ class JdbcTelemetryTest {
         metric ->
             metric
                 .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasAttribute(DB_NAMESPACE, "SalesDb|Reporting")
+                        .hasAttribute(SERVER_ADDRESS, "Db.Example"))
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0)));
   }
 

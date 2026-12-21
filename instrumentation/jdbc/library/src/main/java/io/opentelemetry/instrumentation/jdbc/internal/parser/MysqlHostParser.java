@@ -17,7 +17,6 @@ import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
@@ -101,9 +100,7 @@ final class MysqlHostParser {
         entry.startsWith("(") || isAddressHost(entry)
             ? parseHostProperties(entry, mysql)
             : parseHostPort(entry, mysql);
-    return host != null && ServerTargetBuilder.isValidHost(host.host())
-        ? new HostPort(host.host().toLowerCase(Locale.ROOT), host.port(), null)
-        : null;
+    return host != null && ServerTargetBuilder.isValidHost(host.host()) ? host : null;
   }
 
   @Nullable
