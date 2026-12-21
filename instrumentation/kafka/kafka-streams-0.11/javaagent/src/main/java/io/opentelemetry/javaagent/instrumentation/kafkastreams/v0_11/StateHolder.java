@@ -13,33 +13,48 @@ import javax.annotation.Nullable;
 public class StateHolder {
   private static final ThreadLocal<StateHolder> currentState = new ThreadLocal<>();
 
-  @Nullable private KafkaProcessRequest request;
-  @Nullable private Context context;
-  @Nullable private Scope scope;
+  @Nullable private State state;
 
   public static ThreadLocal<StateHolder> currentState() {
     return currentState;
   }
 
   public void closeScope() {
-    if (scope != null) {
-      scope.close();
+    if (state != null) {
+      state.getScope().close();
     }
   }
 
   @Nullable
-  public KafkaProcessRequest getRequest() {
-    return request;
-  }
-
-  @Nullable
-  public Context getContext() {
-    return context;
+  public State getState() {
+    return state;
   }
 
   public void set(KafkaProcessRequest request, Context context, Scope scope) {
-    this.request = request;
-    this.context = context;
-    this.scope = scope;
+    this.state = new State(request, context, scope);
+  }
+
+  public static final class State {
+    private final KafkaProcessRequest request;
+    private final Scope scope;
+    private final Context context;
+
+    public State(KafkaProcessRequest request, Context context, Scope scope) {
+      this.request = request;
+      this.context = context;
+      this.scope = scope;
+    }
+
+    public Scope getScope() {
+      return scope;
+    }
+
+    public KafkaProcessRequest getRequest() {
+      return request;
+    }
+
+    public Context getContext() {
+      return context;
+    }
   }
 }
