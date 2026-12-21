@@ -3,17 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.awssdk.v1_11;
+package io.opentelemetry.instrumentation.awssdk.v1_11.autoconfigure;
 
 import static io.opentelemetry.instrumentation.awssdk.v1_11.AwsSdkTestUtil.EXPERIMENTAL_ATTRIBUTES;
 
-import com.amazonaws.services.rds.AmazonRDSClientBuilder;
-import io.opentelemetry.instrumentation.awssdk.v1_11.AbstractRdsClientTest;
+import com.amazonaws.services.ec2.AmazonEC2ClientBuilder;
+import io.opentelemetry.instrumentation.awssdk.v1_11.AbstractEc2ClientTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class RdsClientTest extends AbstractRdsClientTest {
+class Ec2ClientTest extends AbstractEc2ClientTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
@@ -28,7 +28,7 @@ class RdsClientTest extends AbstractRdsClientTest {
   }
 
   @Override
-  public AmazonRDSClientBuilder configureClient(AmazonRDSClientBuilder client) {
-    return client;
+  public AmazonEC2ClientBuilder configureClient(AmazonEC2ClientBuilder clientBuilder) {
+    return clientBuilder;
   }
 }
