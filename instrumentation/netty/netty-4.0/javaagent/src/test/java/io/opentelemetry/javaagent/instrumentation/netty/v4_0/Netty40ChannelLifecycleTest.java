@@ -25,6 +25,7 @@ import io.netty.util.ReferenceCountUtil;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.nio.channels.ClosedChannelException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -48,12 +49,18 @@ class Netty40ChannelLifecycleTest {
             new HttpClientCodec(4096, 8192, 8192, failOnMissingResponse),
             new ChannelInboundHandlerAdapter() {
               @Override
+              public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+                testing.runWithSpan("close callback", () -> {});
+                super.channelInactive(ctx);
+              }
+
+              @Override
               public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
                 caught.set(cause);
               }
             });
     try {
-      writeClientRequest(channel);
+      testing.runWithSpan("caller", () -> writeClientRequest(channel));
       if (partialResponse) {
         // A body larger than the maximum chunk size makes even 4.0.0 emit headers before EOF.
         assertThat(
@@ -62,7 +69,7 @@ class Netty40ChannelLifecycleTest {
                         "HTTP/1.1 200 OK\r\nContent-Length: 10000\r\n\r\nx", CharsetUtil.US_ASCII)))
             .isTrue();
       }
-      assertThat(testing.spans()).isEmpty();
+      assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("caller");
     } finally {
       finish(channel);
     }
@@ -76,15 +83,18 @@ class Netty40ChannelLifecycleTest {
       expected = new ClosedChannelException();
     }
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET")
-                .hasKind(SpanKind.CLIENT)
-                .hasNoParent()
-                .hasStatus(StatusData.error())
-                .hasException(expected)
-                .satisfies(data ->
-                    assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE))
-                        .isEqualTo(partialResponse ? 200L : null))));
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("caller").hasNoParent(),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(expected)
+                    .satisfies(data ->
+                        assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE))
+                            .isEqualTo(partialResponse ? 200L : null)),
+            span -> span.hasName("close callback").hasParent(trace.getSpan(0))));
   }
 
   @Test

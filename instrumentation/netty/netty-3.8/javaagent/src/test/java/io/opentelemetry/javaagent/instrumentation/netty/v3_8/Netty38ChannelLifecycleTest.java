@@ -11,6 +11,7 @@ import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.nio.channels.ClosedChannelException;
 import org.jboss.netty.buffer.ChannelBuffer;
@@ -18,6 +19,7 @@ import org.jboss.netty.buffer.ChannelBuffers;
 import org.jboss.netty.channel.Channel;
 import org.jboss.netty.channel.ChannelFuture;
 import org.jboss.netty.channel.ChannelHandlerContext;
+import org.jboss.netty.channel.ChannelStateEvent;
 import org.jboss.netty.channel.Channels;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelDownstreamHandler;
@@ -43,20 +45,36 @@ class Netty38ChannelLifecycleTest {
   @Test
   void endsClientRequestWhenChannelClosesWithoutResponse() {
     EncoderEmbedder<ChannelBuffer> channel = new EncoderEmbedder<>(new HttpClientCodec());
+    channel
+        .getPipeline()
+        .addBefore(
+            "SINK",
+            "application",
+            new SimpleChannelUpstreamHandler() {
+              @Override
+              public void channelClosed(ChannelHandlerContext ctx, ChannelStateEvent event)
+                  throws Exception {
+                testing.runWithSpan("close callback", () -> {});
+                super.channelClosed(ctx, event);
+              }
+            });
     try {
-      channel.offer(newClientRequest());
-      assertThat(testing.spans()).isEmpty();
+      testing.runWithSpan("caller", () -> channel.offer(newClientRequest()));
+      assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("caller");
     } finally {
       channel.finish();
     }
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET")
-                .hasKind(SpanKind.CLIENT)
-                .hasNoParent()
-                .hasStatus(StatusData.error())
-                .hasException(new ClosedChannelException())));
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("caller").hasNoParent(),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(new ClosedChannelException()),
+            span -> span.hasName("close callback").hasParent(trace.getSpan(0))));
   }
 
   @Test
