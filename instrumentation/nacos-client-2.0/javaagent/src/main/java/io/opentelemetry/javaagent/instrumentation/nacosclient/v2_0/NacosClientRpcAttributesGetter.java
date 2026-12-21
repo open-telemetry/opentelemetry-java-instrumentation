@@ -26,7 +26,7 @@ class NacosClientRpcAttributesGetter implements RpcAttributesGetter<NacosClientR
   @Nullable
   public String getErrorType(
       NacosClientRequest request, @Nullable Response response, @Nullable Throwable error) {
-    if (response != null && !response.isSuccess()) {
+    if (NacosRequestMapper.isFailedResponse(request, response)) {
       int errorCode = response.getErrorCode();
       return errorCode == 0 ? "response_error" : String.valueOf(errorCode);
     }

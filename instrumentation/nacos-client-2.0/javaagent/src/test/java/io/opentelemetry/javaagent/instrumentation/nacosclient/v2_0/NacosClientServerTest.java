@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_NAME;
@@ -23,8 +24,6 @@ import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.config.listener.AbstractListener;
 import com.alibaba.nacos.api.exception.NacosException;
 import com.alibaba.nacos.api.naming.NamingService;
-import com.alibaba.nacos.common.remote.client.RpcClient;
-import com.alibaba.nacos.common.remote.client.RpcClientFactory;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -35,7 +34,6 @@ import io.opentelemetry.semconv.SchemaUrls;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -62,15 +60,7 @@ class NacosClientServerTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
-  private static final GenericContainer<?> nacos =
-      new GenericContainer<>("nacos/nacos-server:v2.5.2")
-          .withEnv("MODE", "standalone")
-          .withEnv("JVM_XMS", "256m")
-          .withEnv("JVM_XMX", "256m")
-          .withEnv("JVM_XMN", "128m")
-          .withExposedPorts(HTTP_PORT, GRPC_PORT)
-          .waitingFor(Wait.forHttp("/nacos/v1/console/health/readiness").forPort(HTTP_PORT))
-          .withStartupTimeout(Duration.ofMinutes(2));
+  private static final GenericContainer<?> nacos = createContainer();
 
   private static String host;
   private static int grpcPort;
@@ -85,6 +75,31 @@ class NacosClientServerTest {
   @AfterAll
   static void tearDown() {
     nacos.stop();
+  }
+
+  private static GenericContainer<?> createContainer() {
+    GenericContainer<?> container =
+        new GenericContainer<>(
+                testLatestDeps() ? "nacos/nacos-server:v3.3.1" : "nacos/nacos-server:v2.5.2")
+            .withEnv("MODE", "standalone")
+            .withEnv("JVM_XMS", "256m")
+            .withEnv("JVM_XMX", "256m")
+            .withEnv("JVM_XMN", "128m")
+            .withExposedPorts(HTTP_PORT, GRPC_PORT)
+            .withStartupTimeout(Duration.ofMinutes(2));
+    if (!testLatestDeps()) {
+      return container.waitingFor(
+          Wait.forHttp("/nacos/v1/console/health/readiness").forPort(HTTP_PORT));
+    }
+    // Nacos 3 refuses to start without these settings, and requires clients to authenticate unless
+    // the server API authentication is turned off. The image passes JAVA_OPT_EXT after -jar, so the
+    // setting is given as an application argument.
+    return container
+        .withEnv("NACOS_AUTH_TOKEN", "b3BlbnRlbGVtZXRyeS1uYWNvcy10ZXN0LXRva2VuLTAxMjM0NTY3ODk=")
+        .withEnv("NACOS_AUTH_IDENTITY_KEY", "test")
+        .withEnv("NACOS_AUTH_IDENTITY_VALUE", "test")
+        .withEnv("JAVA_OPT_EXT", "--nacos.core.auth.enabled=false")
+        .waitingFor(Wait.forLogMessage(".*Nacos Server API started successfully.*", 1));
   }
 
   @Test
@@ -165,7 +180,8 @@ class NacosClientServerTest {
                             "publishConfig",
                             "ConfigPublishRequest",
                             equalTo(stringKey("nacos.data.id"), experimental("app.yaml")),
-                            equalTo(stringKey("nacos.group"), experimental(GROUP)))),
+                            equalTo(stringKey("nacos.group"), experimental(GROUP)),
+                            equalTo(stringKey("nacos.tenant"), experimental(configTenant())))),
             span ->
                 span.hasName("config/queryConfig")
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
@@ -178,7 +194,8 @@ class NacosClientServerTest {
                             "queryConfig",
                             "ConfigQueryRequest",
                             equalTo(stringKey("nacos.data.id"), experimental("app.yaml")),
-                            equalTo(stringKey("nacos.group"), experimental(GROUP))))));
+                            equalTo(stringKey("nacos.group"), experimental(GROUP)),
+                            equalTo(stringKey("nacos.tenant"), experimental(configTenant()))))));
   }
 
   @Test
@@ -238,7 +255,9 @@ class NacosClientServerTest {
                                 "notifyConfigChange",
                                 "ConfigChangeNotifyRequest",
                                 equalTo(stringKey("nacos.data.id"), experimental("notified.yaml")),
-                                equalTo(stringKey("nacos.group"), experimental(GROUP))))));
+                                equalTo(stringKey("nacos.group"), experimental(GROUP)),
+                                equalTo(
+                                    stringKey("nacos.tenant"), experimental(configTenant()))))));
   }
 
   private static NamingService createNamingService() throws NacosException {
@@ -249,14 +268,7 @@ class NacosClientServerTest {
 
   private static ConfigService createConfigService() throws NacosException {
     ConfigService configService = NacosFactory.createConfigService(serverAddress());
-    cleanup.deferCleanup(() -> {
-      configService.shutDown();
-      // early 2.x versions leave the RPC clients of the config service running
-      for (Map.Entry<String, RpcClient> entry :
-          new ArrayList<>(RpcClientFactory.getAllClientEntries())) {
-        RpcClientFactory.destroyClient(entry.getKey());
-      }
-    });
+    cleanup.deferCleanup(configService::shutDown);
     return configService;
   }
 
@@ -283,8 +295,14 @@ class NacosClientServerTest {
     return result;
   }
 
+  // Nacos 3 sends the default namespace in config requests instead of leaving it empty
   @Nullable
-  private static <T> T experimental(T value) {
+  private static String configTenant() {
+    return testLatestDeps() ? "public" : null;
+  }
+
+  @Nullable
+  private static <T> T experimental(@Nullable T value) {
     return EXPERIMENTAL_ATTRIBUTES ? value : null;
   }
 }

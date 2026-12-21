@@ -1,5 +1,5 @@
 display_name: Nacos Client
-description: This instrumentation generates spans for Nacos client 2.x operations.
+description: This instrumentation generates spans for Nacos client operations.
 disabled_by_default: true
 library_link: https://github.com/alibaba/nacos
 configurations:

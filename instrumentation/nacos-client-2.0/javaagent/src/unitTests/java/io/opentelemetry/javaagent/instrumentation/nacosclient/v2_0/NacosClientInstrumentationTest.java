@@ -254,6 +254,26 @@ class NacosClientInstrumentationTest {
   }
 
   @Test
+  void treatsNotModifiedConfigQueryAsSuccessful() {
+    NacosClientRpcAttributesGetter getter = new NacosClientRpcAttributesGetter();
+    NacosClientRequest queryRequest =
+        NacosRequestMapper.mapClientRequest(
+            ConfigQueryRequest.build("app.yaml", "DEFAULT_GROUP", "tenant-a"), "127.0.0.1:8848");
+    NacosClientRequest publishRequest =
+        NacosRequestMapper.mapClientRequest(
+            configPublishRequest("app.yaml", "DEFAULT_GROUP", "tenant-a", "content"),
+            "127.0.0.1:8848");
+    TestResponse notModifiedResponse = new TestResponse();
+    notModifiedResponse.setErrorInfo(304, "config not modified");
+
+    assertThat(NacosRequestMapper.isFailedResponse(queryRequest, notModifiedResponse)).isFalse();
+    assertThat(getter.getErrorType(queryRequest, notModifiedResponse, null)).isNull();
+
+    assertThat(NacosRequestMapper.isFailedResponse(publishRequest, notModifiedResponse)).isTrue();
+    assertThat(getter.getErrorType(publishRequest, notModifiedResponse, null)).isEqualTo("304");
+  }
+
+  @Test
   void treatsServerCheckWithoutServerCheckResponseAsFailed() {
     NacosClientRpcAttributesGetter getter = new NacosClientRpcAttributesGetter();
     NacosClientRequest request = NacosRequestMapper.createServerCheckRequest("127.0.0.1", 9848);

@@ -11,14 +11,13 @@ muzzle {
   pass {
     group.set("com.alibaba.nacos")
     module.set("nacos-client")
-    versions.set("[2.0.0,3.0.0)")
+    versions.set("[2.0.0,)")
     assertInverse.set(true)
   }
 }
 
 dependencies {
   library("com.alibaba.nacos:nacos-client:2.0.0")
-  latestDepTestLibrary("com.alibaba.nacos:nacos-client:2.+") // documented limitation
 
   testImplementation("org.testcontainers:testcontainers")
 }
@@ -33,6 +32,10 @@ testing.suites {
   executions("test") {
     configureEach {
       jvmArgs("-Dotel.instrumentation.nacos-client.enabled=true")
+      // in early 2.0.x versions the config service keeps polling the server after it is shut down,
+      // run each test class in its own JVM so that the clients the container tests leave behind
+      // can't send spans to the tests that run after them
+      forkEvery = 1
       // keep the Nacos client's snapshot, cache and log files out of the user home directory
       val nacosClientDir = layout.buildDirectory.dir("nacos-client").get().asFile.absolutePath
       systemProperty("JM.SNAPSHOT.PATH", nacosClientDir)

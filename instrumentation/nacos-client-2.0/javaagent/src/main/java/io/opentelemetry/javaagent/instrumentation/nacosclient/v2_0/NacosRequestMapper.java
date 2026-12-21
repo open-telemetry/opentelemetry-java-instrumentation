@@ -21,6 +21,10 @@ import javax.annotation.Nullable;
 
 public class NacosRequestMapper {
 
+  // Nacos 3.3+ answers a config query with this code when the config still matches the MD5 the
+  // client sent, and the client then uses its local copy
+  private static final int CONFIG_NOT_MODIFIED = 304;
+
   private NacosRequestMapper() {}
 
   public static NacosClientRequest createServerCheckRequest(String serverIp, int serverPort) {
@@ -41,6 +45,13 @@ public class NacosRequestMapper {
       NacosClientRequest request, @Nullable Response response) {
     return request.request() instanceof ServerCheckRequest
         && !(response instanceof ServerCheckResponse);
+  }
+
+  public static boolean isFailedResponse(NacosClientRequest request, @Nullable Response response) {
+    return response != null
+        && !response.isSuccess()
+        && !(request.request() instanceof ConfigQueryRequest
+            && response.getErrorCode() == CONFIG_NOT_MODIFIED);
   }
 
   @Nullable
