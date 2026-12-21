@@ -7,14 +7,22 @@ package io.opentelemetry.instrumentation.gradle
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.gradle.api.Action
 import org.gradle.api.DomainObjectCollection
+import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.internal.project.ProjectInternal
 import org.gradle.api.plugins.jvm.JvmTestSuite
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.toolchain.JavaInstallationMetadata
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaLauncher
+import org.gradle.jvm.toolchain.JavaToolchainService
+import org.gradle.jvm.toolchain.JavaToolchainSpec
 import org.gradle.kotlin.dsl.invoke
 import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.testing.base.TestingExtension
@@ -241,6 +249,94 @@ class TestSuiteExecutionsTest {
     }
 
     assertThat(owners).containsEntry("unitTests", "unitTests").containsEntry("unitTestsVariant", "unitTests")
+  }
+
+  @JunitTest
+  fun `suite cap selects a lower launcher only for capped tasks by default`() {
+    configureJavaVersions(null)
+
+    assertLauncher("test", 23, enabled = true)
+    assertLauncher("testVariant", 23, enabled = true)
+    assertLauncher("uncappedTest", 25, enabled = true)
+  }
+
+  @JunitTest
+  fun `explicit Java version below the cap runs all tasks on the requested launcher`() {
+    configureJavaVersions(21)
+
+    assertLauncher("test", 21, enabled = true)
+    assertLauncher("testVariant", 21, enabled = true)
+    assertLauncher("uncappedTest", 21, enabled = true)
+  }
+
+  @JunitTest
+  fun `explicit Java version above the cap disables only capped tasks without changing the launcher`() {
+    configureJavaVersions(24)
+
+    assertLauncher("test", 24, enabled = false)
+    assertLauncher("testVariant", 24, enabled = false)
+    assertLauncher("uncappedTest", 24, enabled = true)
+  }
+
+  private fun configureJavaVersions(version: Int?) {
+    project.pluginManager.apply("otel.dsl-conventions")
+    project.extensions.create("otelJava", OtelJavaExtension::class.java)
+    if (version != null) {
+      project.extensions.extraProperties.set("testJavaVersion", version.toString())
+    }
+    val toolchains = testToolchains()
+    val defaultLauncher = toolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+    project.tasks.withType(Test::class.java).configureEach {
+      javaLauncher.convention(defaultLauncher)
+    }
+    project.configureTestJavaVersions(JavaVersion.VERSION_25, toolchains)
+    suites().register("uncappedTest", JvmTestSuite::class.java)
+    test("test") // Realize the default before declaring the cap, leaving the variant lazy.
+    suite("test").executions {
+      maxJavaVersion = JavaVersion.VERSION_23
+      register("Variant") {}
+    }
+    (project as ProjectInternal).evaluate()
+  }
+
+  // Report the requested language version without requiring a local JDK for each selection.
+  private fun testToolchains(): JavaToolchainService {
+    val toolchains = project.extensions.getByType(JavaToolchainService::class.java)
+    val current = toolchains.launcherFor {}.get()
+    return object : JavaToolchainService by toolchains {
+      override fun launcherFor(configure: Action<in JavaToolchainSpec>): Provider<JavaLauncher> {
+        val spec = project.objects.newInstance(JavaToolchainSpec::class.java)
+        configure.execute(spec)
+        return spec.languageVersion.map { version ->
+          object : JavaLauncher by current {
+            override fun getMetadata() = object : JavaInstallationMetadata by current.metadata {
+              override fun getLanguageVersion() = version
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private fun assertLauncher(name: String, version: Int, enabled: Boolean) {
+    val task = test(name)
+    assertThat(task.javaLauncher.get().metadata.languageVersion.asInt()).isEqualTo(version)
+    assertThat(task.enabled).isEqualTo(enabled)
+  }
+
+  @JunitTest
+  fun `Java test version selection combines suite and project limits`() {
+    val suite = suites().register("limitedTest", JvmTestSuite::class.java).get()
+    suite.executions {
+      maxJavaVersion = JavaVersion.VERSION_23
+    }
+    val task = test(suite.name)
+    val executionsPlugin = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
+    assertThat(executionsPlugin.maxJavaVersionFor(task, JavaVersion.VERSION_21))
+      .isEqualTo(JavaVersion.VERSION_21)
+    assertThat(executionsPlugin.maxJavaVersionFor(task, JavaVersion.VERSION_25))
+      .isEqualTo(JavaVersion.VERSION_23)
+    assertThat(executionsPlugin.maxJavaVersionFor(task, null)).isEqualTo(JavaVersion.VERSION_23)
   }
 
   @JunitTest

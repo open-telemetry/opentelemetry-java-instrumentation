@@ -24,7 +24,10 @@ class HttpClientUrlTemplateCustomizerTest {
   private static HttpClientTestServer server;
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.http-url-connection")
+          .build();
 
   @BeforeAll
   static void setUp() {

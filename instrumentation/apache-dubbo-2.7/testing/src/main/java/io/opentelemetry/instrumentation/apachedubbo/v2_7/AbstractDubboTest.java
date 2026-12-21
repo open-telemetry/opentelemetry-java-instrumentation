@@ -626,10 +626,8 @@ public abstract class AbstractDubboTest {
 
     assertFailureTelemetry(
         "io.opentelemetry.instrumentation.apachedubbo.v2_7.api.HelloService/hello",
-        // STRICT serialization rejects the business exception's TriRpcStatus. Triple sends UNKNOWN
-        // instead, while the original status is still observable in the server filter.
-        "UNKNOWN",
-        "UNKNOWN",
+        statusCode,
+        statusCode,
         serverErrorType,
         statusCode);
   }
