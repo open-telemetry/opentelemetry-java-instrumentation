@@ -105,8 +105,11 @@ collection-only test filter. See
 [MongoConfiguredTargetTest](../instrumentation/mongo/mongo-3.1/library/src/test/java/io/opentelemetry/instrumentation/mongo/v3_1/internal/MongoConfiguredTargetTest.java)
 and
 [OpenTelemetryDriverQuerySanitizationTest](../instrumentation/jdbc/library/src/test/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriverQuerySanitizationTest.java).
-The SDK extension also sets and resets `GlobalOpenTelemetry` for its test class; a separate exporter does not
-isolate JVM-wide configuration. Keep representative catalog coverage for every supported profile.
+The SDK extension also sets and resets `GlobalOpenTelemetry` for its test class, but resetting it
+does not update tracers or instrumenters cached by shared fixtures. Pass the extension's
+`OpenTelemetry` to fixtures that emit spans as well as to the library. Use a separate JVM if a
+shared fixture must cache the global SDK or objects derived from it. Keep representative catalog
+coverage for every supported profile.
 
 Use a separate test task/JVM when the test needs different JVM startup settings, such as JVM
 arguments or system properties read before the instrumentation initializes, or cannot isolate its
