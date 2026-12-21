@@ -229,7 +229,8 @@ class JedisRequestContextTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void connectionInitializationRestoresContextBeforeCompletionThrows(boolean enclosingRequest) {
-    JedisRequestContext<Object> outerContext = enclosingRequest ? JedisRequestContext.attach() : null;
+    JedisRequestContext<Object> outerContext =
+        enclosingRequest ? JedisRequestContext.attach() : null;
     JedisRequestContext<InitializationRequest> initializationContext =
         JedisRequestContext.attachForConnectionInitialization();
     try {
@@ -240,7 +241,8 @@ class JedisRequestContextTest {
               .addOperationListener(
                   new OperationListener() {
                     @Override
-                    public Context onStart(Context context, Attributes attributes, long startNanos) {
+                    public Context onStart(
+                        Context context, Attributes attributes, long startNanos) {
                       return context;
                     }
 
@@ -252,8 +254,9 @@ class JedisRequestContextTest {
                     }
                   })
               .buildInstrumenter();
-      JedisRequestContext.endIfNotAttached(
-          failingInstrumenter, Context.root(), new InitializationRequest(), null);
+      InitializationRequest request = new InitializationRequest();
+      Context context = failingInstrumenter.start(Context.root(), request);
+      JedisRequestContext.endIfNotAttached(failingInstrumenter, context, request, null);
 
       assertThatThrownBy(() -> initializationContext.detachAndEnd(null)).isSameAs(failure);
       assertThat(JedisRequestContext.currentRequestContext().get()).isSameAs(outerContext);
