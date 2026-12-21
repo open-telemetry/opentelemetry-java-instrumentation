@@ -16,7 +16,7 @@ public class HbaseClientState {
   private static final ThreadLocal<TableName> currentTableName = new ThreadLocal<>();
   private static final ScopedThreadValue<RequestAndContext> currentRequestAndContext =
       new ScopedThreadValue<>();
-  private static final RpcScope CLEAR_REQUEST = () -> replaceRequestAndContext(null);
+  private static final RpcScope CLEAR_REQUEST = new RpcScope(null);
 
   public static void setTableName(TableName tableName) {
     currentTableName.set(tableName);
@@ -42,13 +42,15 @@ public class HbaseClientState {
     Context parent = Context.current();
     if (!instrumenter.shouldStart(parent, request)) {
       // The nested Call must not pick up an enclosing request during an inline callback.
-      return replaceRequestAndContext(null);
+      RequestAndContext previous = currentRequestAndContext.set(null);
+      return previous == null ? null : new RpcScope(previous);
     }
 
     Context context = instrumenter.start(parent, request);
     RequestAndContext previous =
-        replaceRequestAndContext(RequestAndContext.create(request, context.makeCurrent(), context));
-    return previous == null ? CLEAR_REQUEST : previous;
+        currentRequestAndContext.set(
+            RequestAndContext.create(request, context.makeCurrent(), context));
+    return previous == null ? CLEAR_REQUEST : new RpcScope(previous);
   }
 
   public static void endRpc(
@@ -58,7 +60,8 @@ public class HbaseClientState {
     if (scope == null) {
       return;
     }
-    RequestAndContext requestAndContext = scope.restore();
+    RequestAndContext requestAndContext = currentRequestAndContext.get();
+    currentRequestAndContext.restore(scope.previous);
     if (requestAndContext != null) {
       requestAndContext.getScope().close();
       if (throwable != null) {
@@ -68,15 +71,12 @@ public class HbaseClientState {
     }
   }
 
-  @Nullable
-  static RequestAndContext replaceRequestAndContext(@Nullable RequestAndContext requestAndContext) {
-    return currentRequestAndContext.set(requestAndContext);
-  }
+  public static final class RpcScope {
+    @Nullable private final RequestAndContext previous;
 
-  public interface RpcScope {
-    // Restore the enclosing state and return the state of the RPC that is exiting.
-    @Nullable
-    RequestAndContext restore();
+    private RpcScope(@Nullable RequestAndContext previous) {
+      this.previous = previous;
+    }
   }
 
   private HbaseClientState() {}
