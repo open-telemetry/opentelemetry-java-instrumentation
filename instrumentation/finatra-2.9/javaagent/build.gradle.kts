@@ -57,12 +57,10 @@ testing.suites {
       // finatra is included via finatraLatest configuration
       implementation("io.netty:netty-transport-native-epoll:4.1.51.Final:linux-x86_64")
     }
-  }
-}
 
-configurations {
-  named("latestDepTestImplementation") {
-    extendsFrom(configurations["finatraLatest"])
+    project.configurations.named(sources.implementationConfigurationName) {
+      extendsFrom(configurations["finatraLatest"])
+    }
   }
 }
 

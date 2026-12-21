@@ -37,7 +37,6 @@ testing.suites {
   register<JvmTestSuite>("version343Test") {
     dependencies {
       implementation(project())
-      implementation("io.opentelemetry.javaagent:opentelemetry-testing-common")
       implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
       val version = baseVersion("3.4.3").orLatest("+")
       implementation("io.ktor:ktor-server-netty:$version")

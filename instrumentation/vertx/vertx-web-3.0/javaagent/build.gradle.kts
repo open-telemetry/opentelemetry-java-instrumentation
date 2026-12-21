@@ -26,7 +26,7 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  register<JvmTestSuite>("version3Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:vertx:vertx-web-3.0:testing"))
 
@@ -74,12 +74,6 @@ testing.suites {
     }
     project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
       options.release.set(11)
-    }
-  }
-
-  executions("version3Test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
   }
 

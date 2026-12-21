@@ -32,12 +32,15 @@ testing.suites {
         excludeTestsMatching("Log4j27LoggingKeysTest")
       }
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
+      jvmArgs("-Dotel.resource.attributes=log4j.test.unselected=resource-value")
     }
     register("AddBaggage") {
       filter {
         includeTestsMatching("Log4j27BaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
     register("LoggingKeys") {
       filter {

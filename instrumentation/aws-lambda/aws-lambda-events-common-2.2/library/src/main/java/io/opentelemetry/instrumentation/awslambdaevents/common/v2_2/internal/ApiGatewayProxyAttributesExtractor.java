@@ -63,7 +63,7 @@ final class ApiGatewayProxyAttributesExtractor
   // visible for testing
   void onRequest(AttributesBuilder attributes, APIGatewayProxyRequestEvent request) {
     String method = request.getHttpMethod();
-    if (method == null || knownMethods.contains(method)) {
+    if (method == null || _OTHER.equals(method) || knownMethods.contains(method)) {
       attributes.put(HTTP_REQUEST_METHOD, method);
     } else {
       attributes.put(HTTP_REQUEST_METHOD, _OTHER);

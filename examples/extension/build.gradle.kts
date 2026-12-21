@@ -24,7 +24,7 @@ version = "1.0"
 
 val versions = mapOf(
   // this line is managed by .github/scripts/update-sdk-version.sh
-  "opentelemetrySdk" to "1.68.0",
+  "opentelemetrySdk" to "1.69.1",
 
   // these lines are managed by .github/scripts/update-version.sh
   "opentelemetryJavaagent" to "3.0.0-SNAPSHOT",
@@ -105,7 +105,7 @@ dependencies {
   testImplementation("com.google.protobuf:protobuf-java-util:4.36.2")
   testImplementation("com.squareup.okhttp3:okhttp:5.5.1")
   testImplementation("io.opentelemetry:opentelemetry-api")
-  testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.11.1-alpha")
+  testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.12.0-alpha")
   testImplementation("org.assertj:assertj-core:3.27.7")
 
   testImplementation(enforcedPlatform("org.junit:junit-bom:5.14.5"))

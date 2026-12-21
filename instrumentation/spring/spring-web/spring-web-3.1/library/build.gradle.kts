@@ -4,9 +4,7 @@ plugins {
 }
 
 dependencies {
-  compileOnly("org.springframework:spring-web:3.1.0.RELEASE")
-
-  testLibrary("org.springframework:spring-web:3.1.0.RELEASE")
+  library("org.springframework:spring-web:3.1.0.RELEASE")
 
   testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
 }

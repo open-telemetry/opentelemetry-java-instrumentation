@@ -5,13 +5,13 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
-import static java.util.stream.Collectors.toList;
+import static java.util.Collections.unmodifiableCollection;
 
 import com.openai.core.JsonField;
+import com.openai.core.JsonValue;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
-import com.openai.models.chat.completions.ChatCompletionMessage;
-import io.opentelemetry.api.common.Value;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,72 +34,83 @@ final class StreamedMessageBuffer {
 
   ChatCompletion.Choice toChoice() {
     ChatCompletion.Choice.Builder choice =
-        ChatCompletion.Choice.builder().index(index).logprobs(Optional.empty());
+        ChatCompletion.Choice.builder()
+            .index(index)
+            .logprobs(Optional.empty())
+            .message(JsonField.ofNullable(null));
     if (finishReason != null) {
       choice.finishReason(ChatCompletion.Choice.FinishReason.of(finishReason));
     } else {
       // The caller may close the stream before the finish reason arrives.
       choice.finishReason(JsonField.ofNullable(null));
     }
-    if (message != null) {
-      choice.message(
-          ChatCompletionMessage.builder()
-              .content(message.toString())
-              .refusal(Optional.empty())
-              .build());
-    } else {
-      choice.message(JsonField.ofNullable(null));
-    }
     return choice.build();
   }
 
-  Value<?> toEventBody() {
-    Map<String, Value<?>> body = new HashMap<>();
-    if (message != null) {
-      body.put("content", Value.of(message.toString()));
-    }
-    if (toolCalls != null) {
-      List<Value<?>> toolCallsJson =
-          toolCalls.values().stream()
-              .map(StreamedMessageBuffer::buildToolCallEventObject)
-              .collect(toList());
-      body.put("tool_calls", Value.of(toolCallsJson));
-    }
-    return Value.of(body);
+  @Nullable
+  String content() {
+    return message == null ? null : message.toString();
+  }
+
+  @Nullable
+  Collection<ToolCallBuffer> toolCalls() {
+    return toolCalls == null ? null : unmodifiableCollection(toolCalls.values());
   }
 
   void append(ChatCompletionChunk.Choice.Delta delta) {
     if (captureMessageContent) {
-      if (delta.content().isPresent()) {
+      String content = delta._content().asKnown().orElse(null);
+      if (content != null) {
         if (message == null) {
           message = new StringBuilder();
         }
-        message.append(delta.content().get());
+        message.append(content);
       }
     }
 
-    if (delta.toolCalls().isPresent()) {
+    List<ChatCompletionChunk.Choice.Delta.ToolCall> calls =
+        delta._toolCalls().asKnown().orElse(null);
+    if (calls != null) {
       if (toolCalls == null) {
         toolCalls = new HashMap<>();
       }
 
-      for (ChatCompletionChunk.Choice.Delta.ToolCall toolCall : delta.toolCalls().get()) {
-        ToolCallBuffer buffer =
-            toolCalls.computeIfAbsent(
-                toolCall.index(), unused -> new ToolCallBuffer(toolCall.id().orElse("")));
-        toolCall.type().ifPresent(type -> buffer.type = type.toString());
+      for (ChatCompletionChunk.Choice.Delta.ToolCall toolCall : calls) {
+        Long index = toolCall._index().asKnown().orElse(null);
+        if (index == null) {
+          continue;
+        }
+        ToolCallBuffer buffer = toolCalls.computeIfAbsent(index, unused -> new ToolCallBuffer());
+        toolCall._id().asKnown().ifPresent(id -> buffer.id = id);
+        // The SDK uses a typed wrapper through 4.x and raw JSON starting in 5.0.
+        JsonField<?> type = toolCall._type();
+        String typeValue = type.asString().orElse(null);
+        if (typeValue == null) {
+          Object knownType = type.asKnown().orElse(null);
+          if (knownType instanceof JsonField<?>) {
+            typeValue = ((JsonField<?>) knownType).asString().orElse(null);
+          } else if (knownType != null) {
+            JsonField<?> rawType = JsonValue.from(knownType);
+            typeValue = rawType.asString().orElse(null);
+          }
+        }
+        if (typeValue != null) {
+          buffer.type = typeValue;
+        }
         toolCall
-            .function()
+            ._function()
+            .asKnown()
             .ifPresent(function -> {
-              function.name().ifPresent(name -> buffer.function.name = name);
+              function._name().asKnown().ifPresent(name -> buffer.functionName = name);
               if (captureMessageContent) {
                 function
-                    .arguments()
+                    ._arguments()
+                    .asKnown()
                     .ifPresent(args -> {
-                      if (buffer.function.arguments == null) {
-                        buffer.function.arguments = new StringBuilder();
+                      if (buffer.functionArguments == null) {
+                        buffer.functionArguments = new StringBuilder();
                       }
-                      buffer.function.arguments.append(args);
+                      buffer.functionArguments.append(args);
                     });
               }
             });
@@ -107,37 +118,30 @@ final class StreamedMessageBuffer {
     }
   }
 
-  private static Value<?> buildToolCallEventObject(ToolCallBuffer call) {
-    Map<String, Value<?>> result = new HashMap<>();
-    result.put("id", Value.of(call.id));
-    if (call.type != null) {
-      result.put("type", Value.of(call.type));
+  static final class ToolCallBuffer {
+    @Nullable private String id;
+    @Nullable private String type;
+    @Nullable private String functionName;
+    @Nullable private StringBuilder functionArguments;
+
+    @Nullable
+    String id() {
+      return id;
     }
 
-    Map<String, Value<?>> function = new HashMap<>();
-    if (call.function.name != null) {
-      function.put("name", Value.of(call.function.name));
+    @Nullable
+    String type() {
+      return type;
     }
-    if (call.function.arguments != null) {
-      function.put("arguments", Value.of(call.function.arguments.toString()));
+
+    @Nullable
+    String functionName() {
+      return functionName;
     }
-    result.put("function", Value.of(function));
 
-    return Value.of(result);
-  }
-
-  private static class FunctionBuffer {
-    @Nullable String name;
-    @Nullable StringBuilder arguments;
-  }
-
-  private static class ToolCallBuffer {
-    final String id;
-    final FunctionBuffer function = new FunctionBuffer();
-    @Nullable String type;
-
-    ToolCallBuffer(String id) {
-      this.id = id;
+    @Nullable
+    String functionArguments() {
+      return functionArguments == null ? null : functionArguments.toString();
     }
   }
 }

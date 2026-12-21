@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.docs;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.config.bridge.DeclarativeConfigBridge;
 import io.opentelemetry.instrumentation.docs.internal.ConfigurationOption;
 import io.opentelemetry.instrumentation.docs.internal.ConfigurationType;
@@ -199,8 +199,7 @@ class DeclarativeConfigValidationTest {
   }
 
   /**
-   * A setting without a default falls back to another setting when unset. When that other setting
-   * is a shared definition (for example a per-module override of
+   * When an unset setting falls back to a shared definition (for example a per-module override of
    * `otel.instrumentation.common.db.query-sanitization.enabled`), the module must also `ref` it, so
    * that its documentation lists the setting that actually applies by default.
    */
