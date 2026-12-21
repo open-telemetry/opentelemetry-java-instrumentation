@@ -44,7 +44,7 @@ class MetricRegistrar implements AutoCloseable {
   private final IncludeExclude metrics;
   private final IncludeExclude unstableMetrics;
 
-  // Use identity to avoid calling handle code under lock.
+  // Use identity so we don't call the instrument's equals() or hashCode() while holding the lock.
   private final Set<AutoCloseable> instruments = Collections.newSetFromMap(new IdentityHashMap<>());
 
   // Guarded by instruments. Once closed, only the closing thread accesses the set.
