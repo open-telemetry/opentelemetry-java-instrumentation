@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.jdbc.datasource.internal;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlCommenterBuilder;
 import io.opentelemetry.instrumentation.jdbc.datasource.JdbcTelemetryBuilder;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 
@@ -20,6 +21,9 @@ public final class Experimental {
 
   @Nullable
   private static volatile Function<JdbcTelemetryBuilder, SqlCommenterBuilder> sqlCommenterBuilder;
+
+  @Nullable
+  private static volatile BiConsumer<JdbcTelemetryBuilder, Boolean> setCaptureResponseReturnedRows;
 
   /**
    * Sets whether to augment sql query with comment containing the tracing information. See <a
@@ -65,9 +69,31 @@ public final class Experimental {
     }
   }
 
+  /**
+   * Sets whether to capture the {@code db.response.returned_rows} span attribute with the number of
+   * rows advanced with {@code next()} on the result set of {@code executeQuery()}. When enabled,
+   * the span and the {@code db.client.operation.duration} metric end when the result set is closed,
+   * so they include the time spent reading the result set. JDBC also closes the result set when its
+   * statement or connection is closed, or when the statement is executed again or moves to its next
+   * result.
+   *
+   * <p>WARNING: a query whose result set is never closed in one of these ways is not recorded.
+   */
+  public static void setCaptureResponseReturnedRows(
+      JdbcTelemetryBuilder builder, boolean captureResponseReturnedRows) {
+    if (setCaptureResponseReturnedRows != null) {
+      setCaptureResponseReturnedRows.accept(builder, captureResponseReturnedRows);
+    }
+  }
+
   public static void internalSetSqlCommenterBuilder(
       Function<JdbcTelemetryBuilder, SqlCommenterBuilder> sqlCommenterBuilder) {
     Experimental.sqlCommenterBuilder = sqlCommenterBuilder;
+  }
+
+  public static void internalSetCaptureResponseReturnedRows(
+      BiConsumer<JdbcTelemetryBuilder, Boolean> setCaptureResponseReturnedRows) {
+    Experimental.setCaptureResponseReturnedRows = setCaptureResponseReturnedRows;
   }
 
   private Experimental() {}

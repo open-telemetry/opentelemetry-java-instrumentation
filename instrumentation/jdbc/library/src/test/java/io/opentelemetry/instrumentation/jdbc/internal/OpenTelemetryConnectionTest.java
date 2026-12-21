@@ -105,7 +105,7 @@ class OpenTelemetryConnectionTest {
   }
 
   private static OpenTelemetryConnection getConnection(OpenTelemetry openTelemetry) {
-    Instrumenter<DbRequest, Void> statementInstrumenter =
+    Instrumenter<DbRequest, Long> statementInstrumenter =
         createStatementInstrumenter(
             openTelemetry,
             /* enabled= */ true,
@@ -119,6 +119,7 @@ class OpenTelemetryConnectionTest {
         dbInfo,
         statementInstrumenter,
         transactionInstrumenter,
+        false,
         false,
         SqlCommenter.noop());
   }

@@ -76,6 +76,14 @@ public final class OpenTelemetryDriver implements Driver {
                 "otel.instrumentation.jdbc.experimental.capture-query-parameters", false));
   }
 
+  private static boolean captureResponseReturnedRows(OpenTelemetry openTelemetry) {
+    return DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "jdbc")
+        .getBoolean(
+            "capture_response_returned_rows/development",
+            SystemProperty.getBoolean(
+                "otel.instrumentation.jdbc.experimental.capture-response-returned-rows", false));
+  }
+
   private static boolean querySanitizationEnabled(OpenTelemetry openTelemetry) {
     return DbConfig.isQuerySanitizationEnabled(
         openTelemetry,
@@ -290,7 +298,7 @@ public final class OpenTelemetryDriver implements Driver {
     DbInfo dbInfo = JdbcConnectionUrlParser.parse(realUrl, info);
 
     boolean captureQueryParameters = captureQueryParameters(openTelemetry);
-    Instrumenter<DbRequest, Void> statementInstrumenter =
+    Instrumenter<DbRequest, Long> statementInstrumenter =
         JdbcInstrumenterFactory.createStatementInstrumenter(
             openTelemetry, true, querySanitizationEnabled(openTelemetry), captureQueryParameters);
     Instrumenter<DbRequest, Void> transactionInstrumenter =
@@ -303,6 +311,7 @@ public final class OpenTelemetryDriver implements Driver {
         statementInstrumenter,
         transactionInstrumenter,
         captureQueryParameters,
+        captureResponseReturnedRows(openTelemetry),
         getSqlCommenter(openTelemetry));
   }
 
