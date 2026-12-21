@@ -254,6 +254,34 @@ class TomcatLifecycleTest {
   }
 
   @Test
+  void context_deploy_rootContext() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    tomcat.addContext("", newDocBase());
+    testing.waitForTraces(2);
+
+    assertThat(singleSpanNamed("Tomcat deploy").getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/");
+  }
+
+  @Test
+  void context_deploy_parallelDeploymentVersion() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    StandardContext context = new StandardContext();
+    context.setName("/app##v1");
+    context.setPath("/app");
+    context.setDocBase(newDocBase());
+    context.addLifecycleListener(new Tomcat.FixContextListener());
+    tomcat.getHost().addChild(context);
+    testing.waitForTraces(2);
+
+    assertThat(singleSpanNamed("Tomcat deploy").getAttributes().get(TOMCAT_CONTEXT))
+        .isEqualTo("/app##v1");
+  }
+
+  @Test
   void context_deploy_registeredBeforeServerStart() throws Exception {
     // embedded Tomcat registers applications before starting the server: the host starts them
     // directly when it starts, without any addChild call

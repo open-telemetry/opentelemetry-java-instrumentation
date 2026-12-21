@@ -22,7 +22,18 @@ final class TomcatContextAttributesExtractor
       AttributesBuilder attributes,
       Context parentContext,
       org.apache.catalina.Context tomcatContext) {
-    attributes.put(TOMCAT_CONTEXT, tomcatContext.getPath());
+    attributes.put(TOMCAT_CONTEXT, contextName(tomcatContext));
+  }
+
+  // same value as the "context" key of the Tomcat Manager MBean used by the JMX metrics: the
+  // context name with a leading slash. Unlike getPath(), it is "/" for the root application and
+  // keeps the version of parallel deployments, for example "/app##v1".
+  private static String contextName(org.apache.catalina.Context tomcatContext) {
+    String name = tomcatContext.getName();
+    if (name == null || name.isEmpty()) {
+      return "/";
+    }
+    return name.startsWith("/") ? name : "/" + name;
   }
 
   @Override
