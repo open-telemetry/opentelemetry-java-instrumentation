@@ -100,6 +100,8 @@ public abstract class AbstractAws2BedrockRuntimeTest {
   protected static final String INSTRUMENTATION_NAME = "io.opentelemetry.aws-sdk-2.2";
 
   private static final String API_URL = "https://bedrock-runtime.us-east-1.amazonaws.com";
+  private static final String WEATHER_TOOL_CALL_THINKING =
+      "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n";
   private static final KeyValue SKIP = KeyValue.of("", Value.empty());
 
   @RegisterExtension static final RecordingExtension recording = new RecordingExtension(API_URL);
@@ -448,12 +450,12 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     BedrockRuntimeClient client = builder.build();
 
     String modelId = "amazon.nova-micro-v1:0";
+    String prompt = "What is the weather in Seattle and San Francisco today?";
     List<Message> messages = new ArrayList<>();
     messages.add(
         Message.builder()
             .role(ConversationRole.USER)
-            .content(
-                ContentBlock.fromText("What is the weather in Seattle and San Francisco today?"))
+            .content(ContentBlock.fromText(prompt))
             .build());
     ConverseResponse response0 =
         client.converse(
@@ -463,8 +465,8 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                 .toolConfig(currentWeatherToolConfig())
                 .build());
 
-    String seattleToolUseId0 = "";
-    String sanFranciscoToolUseId0 = "";
+    String seattleToolUseId = "";
+    String sanFranciscoToolUseId = "";
     for (ContentBlock content : response0.output().message().content()) {
       if (content.toolUse() == null) {
         continue;
@@ -472,17 +474,15 @@ public abstract class AbstractAws2BedrockRuntimeTest {
       String toolUseId = content.toolUse().toolUseId();
       switch (content.toolUse().input().asMap().get("location").asString()) {
         case "Seattle":
-          seattleToolUseId0 = toolUseId;
+          seattleToolUseId = toolUseId;
           break;
         case "San Francisco":
-          sanFranciscoToolUseId0 = toolUseId;
+          sanFranciscoToolUseId = toolUseId;
           break;
         default:
           throw new IllegalArgumentException("Invalid tool use: " + content.toolUse());
       }
     }
-    String seattleToolUseId = seattleToolUseId0;
-    String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -539,56 +539,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
+    boolean captureMessageContent = isCaptureMessageContentEnabled();
+    Value<?> toolCalls =
+        Value.of(
+            converseWeatherToolCall(
+                seattleToolUseId, captureMessageContent ? "{\"location\":\"Seattle\"}" : null),
+            converseWeatherToolCall(
+                sanFranciscoToolUseId,
+                captureMessageContent ? "{\"location\":\"San Francisco\"}" : null));
+
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(
-                                KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "What is the weather in Seattle and San Francisco today?")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("tool_use")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments",
-                                                Value.of("{\"location\":\"San Francisco\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
-                                : SKIP)));
+            assertConverseUserMessage(spanCtx0, captureMessageContent ? prompt : null),
+            assertConverseChoice(
+                spanCtx0,
+                "tool_use",
+                toolCalls,
+                captureMessageContent ? WEATHER_TOOL_CALL_THINKING : null));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -692,93 +659,26 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(
-                                KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "What is the weather in Seattle and San Francisco today?")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments",
-                                                Value.of("{\"location\":\"San Francisco\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"50 degrees and raining\"}"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"70 degrees and sunny\"}"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("end_turn")),
-                            KeyValue.of("index", Value.of(0)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "<thinking> The tool has provided the current weather for both locations. Now I will compile this information and present it to the User. </thinking>\n"
-                                            + "\n"
-                                            + "The current weather in Seattle is 50 degrees and raining. In San Francisco, the weather is 70 degrees and sunny."))
-                                : SKIP)));
+            assertConverseUserMessage(spanCtx1, captureMessageContent ? prompt : null),
+            assertConverseAssistantMessage(
+                spanCtx1, toolCalls, captureMessageContent ? WEATHER_TOOL_CALL_THINKING : null),
+            assertConverseToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                captureMessageContent ? "{\"weather\":\"50 degrees and raining\"}" : null),
+            assertConverseToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                captureMessageContent ? "{\"weather\":\"70 degrees and sunny\"}" : null),
+            assertConverseChoice(
+                spanCtx1,
+                "end_turn",
+                null,
+                captureMessageContent
+                    ? "<thinking> The tool has provided the current weather for both locations. Now I will compile this information and present it to the User. </thinking>\n"
+                        + "\n"
+                        + "The current weather in Seattle is 50 degrees and raining. In San Francisco, the weather is 70 degrees and sunny."
+                    : null));
   }
 
   @Test
@@ -854,12 +754,12 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     BedrockRuntimeAsyncClient client = configureBedrockRuntimeClient(builder.build());
 
     String modelId = "amazon.nova-micro-v1:0";
+    String prompt = "What is the weather in Seattle and San Francisco today?";
     List<Message> messages = new ArrayList<>();
     messages.add(
         Message.builder()
             .role(ConversationRole.USER)
-            .content(
-                ContentBlock.fromText("What is the weather in Seattle and San Francisco today?"))
+            .content(ContentBlock.fromText(prompt))
             .build());
 
     StringBuilder responseChunksText = new StringBuilder();
@@ -918,23 +818,21 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     List<ToolUseBlock> toolUses =
         responseChunksTools.stream().map(ToolUseBlock.Builder::build).collect(toList());
 
-    String seattleToolUseId0 = "";
-    String sanFranciscoToolUseId0 = "";
+    String seattleToolUseId = "";
+    String sanFranciscoToolUseId = "";
     for (ToolUseBlock toolUse : toolUses) {
       String toolUseId = toolUse.toolUseId();
       switch (toolUse.input().asMap().get("location").asString()) {
         case "Seattle":
-          seattleToolUseId0 = toolUseId;
+          seattleToolUseId = toolUseId;
           break;
         case "San Francisco":
-          sanFranciscoToolUseId0 = toolUseId;
+          sanFranciscoToolUseId = toolUseId;
           break;
         default:
           throw new IllegalArgumentException("Invalid tool use: " + toolUse);
       }
     }
-    String seattleToolUseId = seattleToolUseId0;
-    String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -991,56 +889,23 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
+    boolean captureMessageContent = isCaptureMessageContentEnabled();
+    Value<?> toolCalls =
+        Value.of(
+            converseWeatherToolCall(
+                seattleToolUseId, captureMessageContent ? "{\"location\":\"Seattle\"}" : null),
+            converseWeatherToolCall(
+                sanFranciscoToolUseId,
+                captureMessageContent ? "{\"location\":\"San Francisco\"}" : null));
+
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(
-                                KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "What is the weather in Seattle and San Francisco today?")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("tool_use")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments",
-                                                Value.of("{\"location\":\"San Francisco\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
-                                : SKIP)));
+            assertConverseUserMessage(spanCtx0, captureMessageContent ? prompt : null),
+            assertConverseChoice(
+                spanCtx0,
+                "tool_use",
+                toolCalls,
+                captureMessageContent ? WEATHER_TOOL_CALL_THINKING : null));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -1163,93 +1028,83 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        isCaptureMessageContentEnabled()
-                            ? Value.of(
-                                KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "What is the weather in Seattle and San Francisco today?")))
-                            : null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments", Value.of("{\"location\":\"Seattle\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    mapValue(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        isCaptureMessageContentEnabled()
-                                            ? KeyValue.of(
-                                                "arguments",
-                                                Value.of("{\"location\":\"San Francisco\"}"))
-                                            : SKIP,
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "<thinking> The User has asked for the current weather in two locations: Seattle and San Francisco. To provide the requested information, I will use the \"get_current_weather\" tool for each location separately. </thinking>\n"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(seattleToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"50 degrees and raining\"}"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content", Value.of("{\"weather\":\"70 degrees and sunny\"}"))
-                                : SKIP)),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        mapValue(
-                            KeyValue.of("finish_reason", Value.of("end_turn")),
-                            KeyValue.of("index", Value.of(0)),
-                            isCaptureMessageContentEnabled()
-                                ? KeyValue.of(
-                                    "content",
-                                    Value.of(
-                                        "<thinking> The tool has provided the current weather for both locations. Now I will compile the information and present it to the User. </thinking>\n"
-                                            + "\n"
-                                            + "The current weather in Seattle is 50 degrees and it is raining. In San Francisco, the weather is 70 degrees and sunny."))
-                                : SKIP)));
+            assertConverseUserMessage(spanCtx1, captureMessageContent ? prompt : null),
+            assertConverseAssistantMessage(
+                spanCtx1, toolCalls, captureMessageContent ? WEATHER_TOOL_CALL_THINKING : null),
+            assertConverseToolMessage(
+                spanCtx1,
+                seattleToolUseId,
+                captureMessageContent ? "{\"weather\":\"50 degrees and raining\"}" : null),
+            assertConverseToolMessage(
+                spanCtx1,
+                sanFranciscoToolUseId,
+                captureMessageContent ? "{\"weather\":\"70 degrees and sunny\"}" : null),
+            assertConverseChoice(
+                spanCtx1,
+                "end_turn",
+                null,
+                captureMessageContent
+                    ? "<thinking> The tool has provided the current weather for both locations. Now I will compile the information and present it to the User. </thinking>\n"
+                        + "\n"
+                        + "The current weather in Seattle is 50 degrees and it is raining. In San Francisco, the weather is 70 degrees and sunny."
+                    : null));
+  }
+
+  protected static Consumer<LogRecordDataAssert> assertConverseUserMessage(
+      SpanContext spanContext, String content) {
+    return assertConverseEvent(
+        spanContext,
+        "gen_ai.user.message",
+        content == null ? null : Value.of(KeyValue.of("content", Value.of(content))));
+  }
+
+  protected static Consumer<LogRecordDataAssert> assertConverseAssistantMessage(
+      SpanContext spanContext, Value<?> toolCalls, String content) {
+    return assertConverseEvent(
+        spanContext,
+        "gen_ai.assistant.message",
+        mapValue(KeyValue.of("toolCalls", toolCalls), converseContent(content)));
+  }
+
+  protected static Consumer<LogRecordDataAssert> assertConverseToolMessage(
+      SpanContext spanContext, String toolUseId, String content) {
+    return assertConverseEvent(
+        spanContext,
+        "gen_ai.tool.message",
+        mapValue(KeyValue.of("id", Value.of(toolUseId)), converseContent(content)));
+  }
+
+  protected static Consumer<LogRecordDataAssert> assertConverseChoice(
+      SpanContext spanContext, String finishReason, Value<?> toolCalls, String content) {
+    return assertConverseEvent(
+        spanContext,
+        "gen_ai.choice",
+        mapValue(
+            KeyValue.of("finish_reason", Value.of(finishReason)),
+            KeyValue.of("index", Value.of(0)),
+            toolCalls == null ? SKIP : KeyValue.of("toolCalls", toolCalls),
+            converseContent(content)));
+  }
+
+  private static Consumer<LogRecordDataAssert> assertConverseEvent(
+      SpanContext spanContext, String eventName, Value<?> body) {
+    return log ->
+        log.hasAttributesSatisfyingExactly(
+                equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK), equalTo(EVENT_NAME, eventName))
+            .hasSpanContext(spanContext)
+            .hasBody(body);
+  }
+
+  private static KeyValue converseContent(String content) {
+    return content == null ? SKIP : KeyValue.of("content", Value.of(content));
+  }
+
+  protected static Value<?> converseWeatherToolCall(String toolUseId, String arguments) {
+    return mapValue(
+        KeyValue.of("name", Value.of("get_current_weather")),
+        arguments == null ? SKIP : KeyValue.of("arguments", Value.of(arguments)),
+        KeyValue.of("id", Value.of(toolUseId)),
+        KeyValue.of("type", Value.of("function")));
   }
 
   private static ToolConfiguration serverTimeToolConfig() {
