@@ -8,11 +8,16 @@ package io.opentelemetry.javaagent.instrumentation.jedis.common;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.instrumenter.OperationListener;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class JedisRequestContextTest {
   private static final Instrumenter<InitializationRequest, Void> instrumenter =
@@ -217,6 +222,46 @@ class JedisRequestContextTest {
       assertThat(outerContext.detachAndEnd(null)).isNull();
     } finally {
       outerContext.detachAndEnd(null);
+    }
+    assertDetached();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void connectionInitializationRestoresContextBeforeCompletionThrows(boolean enclosingRequest) {
+    JedisRequestContext<Object> outerContext = enclosingRequest ? JedisRequestContext.attach() : null;
+    JedisRequestContext<InitializationRequest> initializationContext =
+        JedisRequestContext.attachForConnectionInitialization();
+    try {
+      RuntimeException failure = new IllegalStateException("completion failure");
+      Instrumenter<InitializationRequest, Void> failingInstrumenter =
+          Instrumenter.<InitializationRequest, Void>builder(
+                  OpenTelemetry.noop(), "test", request -> "test")
+              .addOperationListener(
+                  new OperationListener() {
+                    @Override
+                    public Context onStart(Context context, Attributes attributes, long startNanos) {
+                      return context;
+                    }
+
+                    @Override
+                    public void onEnd(Context context, Attributes attributes, long endNanos) {
+                      assertThat(JedisRequestContext.currentRequestContext().get())
+                          .isSameAs(outerContext);
+                      throw failure;
+                    }
+                  })
+              .buildInstrumenter();
+      JedisRequestContext.endIfNotAttached(
+          failingInstrumenter, Context.root(), new InitializationRequest(), null);
+
+      assertThatThrownBy(() -> initializationContext.detachAndEnd(null)).isSameAs(failure);
+      assertThat(JedisRequestContext.currentRequestContext().get()).isSameAs(outerContext);
+    } finally {
+      initializationContext.detachAndEnd(null);
+      if (outerContext != null) {
+        outerContext.detachAndEnd(null);
+      }
     }
     assertDetached();
   }
