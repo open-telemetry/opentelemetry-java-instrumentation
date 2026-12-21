@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -65,6 +66,14 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:couchbase:couchbase-common-2.0:javaagent"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("com.couchbase.client:java-client:2.5.0")
+    }
+  }
+
   register<JvmTestSuite>("version25Test") {
     dependencies {
       implementation(project(":instrumentation:couchbase:couchbase-common:testing"))
@@ -85,12 +94,24 @@ testing.suites {
     }
   }
 
+  val integrationTestConfig = Action<Test> {
+    // required on jdk17
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
+    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    if (otelProps.denyUnsafe) {
+      enabled = false
+    }
+  }
+
   executions("test", "version26Test") {
+    configureEach(integrationTestConfig)
     register("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
   }
   executions("version25Test") {
+    configureEach(integrationTestConfig)
     register("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
@@ -101,16 +122,6 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.couchbase.query-sanitization.enabled=false")
       systemProperty("testQuerySanitizationEnabled", "false")
     }
-  }
-}
-
-tasks.withType<Test>().configureEach {
-  // required on jdk17
-  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-  jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
-  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-  if (otelProps.denyUnsafe) {
-    enabled = false
   }
 }
 

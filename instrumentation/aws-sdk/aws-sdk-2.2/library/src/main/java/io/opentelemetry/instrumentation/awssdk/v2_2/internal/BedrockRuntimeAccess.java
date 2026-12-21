@@ -128,8 +128,8 @@ final class BedrockRuntimeAccess {
 
   @Nullable
   @NoMuzzle
-  static Long getUsageCacheCreationInputTokens(Response response) {
-    return ENABLED ? BedrockRuntimeImpl.getUsageCacheCreationInputTokens(response) : null;
+  static Long getUsageCacheWriteInputTokens(Response response) {
+    return ENABLED ? BedrockRuntimeImpl.getUsageCacheWriteInputTokens(response) : null;
   }
 
   @Nullable

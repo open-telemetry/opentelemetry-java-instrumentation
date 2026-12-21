@@ -39,7 +39,10 @@ class SnsProducerCamelTest {
   private static final AtomicReference<String> publishRequest = new AtomicReference<>();
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-sdk-1.11")
+          .build();
 
   private static HttpServer server;
   private static AmazonSNSAsyncClient snsClient;
