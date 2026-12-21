@@ -69,26 +69,13 @@ and deadlocks.
   - Press the "Run workflow" button, then select the release branch from the dropdown list,
     e.g. `release/v1.9.x`, then enter the pull request number that you want to backport,
     then click the "Run workflow" button below that.
-  - Review and merge the backport pull request as described below.
+  - Review and merge the backport pull request that it generates.
 - Merge a pull request to the release branch updating the `CHANGELOG.md`.
   - The heading for the unreleased entries should be `## Unreleased`.
 - Run the [Prepare patch release workflow](https://github.com/open-telemetry/opentelemetry-java-instrumentation/actions/workflows/prepare-patch-release.yml).
   - Press the "Run workflow" button, then select the release branch from the dropdown list,
     e.g. `release/v1.9.x`, and click the "Run workflow" button below that.
   - Review and merge the pull request that it creates for updating the version.
-
-## Reviewing a backport
-
-The Backport workflow uses the selected maintenance or release branch as its target.
-A clean cherry-pick opens a regular pull request. If the cherry-pick conflicts, Copilot
-can try to adapt it on branches allowed by the `protected` environment. Review the draft
-otelbot pull request's diff, including any extra target-branch changes, omissions, and
-reported validation before marking it ready. The protected environment does not gate clean picks.
-The target branch must contain the Copilot-assisted version of the workflow.
-
-If Copilot cannot resolve or validate the change, no pull request opens. Check the workflow
-log and `backport-diagnostics` artifact, then backport manually if needed. Conflicting
-changes under `.github/` require manual resolution.
 
 ## Making the release
 
