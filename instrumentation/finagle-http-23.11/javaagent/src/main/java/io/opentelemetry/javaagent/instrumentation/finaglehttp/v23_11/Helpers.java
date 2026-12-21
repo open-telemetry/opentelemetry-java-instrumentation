@@ -30,7 +30,7 @@ import io.opentelemetry.instrumentation.netty.v4_1.internal.AttributeKeys;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.ServerContexts;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.client.HttpClientTracingHandler;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.server.HttpServerTracingHandler;
-import io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.VirtualFieldHelper;
+import io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineHelper;
 import io.opentelemetry.javaagent.instrumentation.netty.v4_1.NettyServerSingletons;
 
 public class Helpers {
@@ -77,7 +77,7 @@ public class Helpers {
                 .pipeline()
                 .addAfter(codecCtx.name(), ourHandler.getClass().getName(), ourHandler);
             // attach this in this way to match up with how netty instrumentation expects things
-            VirtualFieldHelper.CHANNEL_HANDLER.set(codecCtx.handler(), ourHandler);
+            NettyChannelPipelineHelper.setTracingHandler(codecCtx.handler(), ourHandler);
           }
         }
       }
@@ -115,7 +115,7 @@ public class Helpers {
                 .pipeline()
                 .addAfter(codecCtx.name(), ourHandler.getClass().getName(), ourHandler);
             // attach this in this way to match up with how netty instrumentation expects things
-            VirtualFieldHelper.CHANNEL_HANDLER.set(codecCtx.handler(), ourHandler);
+            NettyChannelPipelineHelper.setTracingHandler(codecCtx.handler(), ourHandler);
           }
         }
       }

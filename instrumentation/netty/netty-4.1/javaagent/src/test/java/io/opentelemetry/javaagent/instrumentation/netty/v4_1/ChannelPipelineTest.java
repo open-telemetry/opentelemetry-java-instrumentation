@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -219,7 +220,9 @@ class ChannelPipelineTest {
             promise.setFailure(failure);
           }
         };
-    SslHandler sslHandler = new SslHandler(SSLContext.getDefault().createSSLEngine());
+    SSLEngine engine = SSLContext.getDefault().createSSLEngine();
+    engine.setUseClientMode(false);
+    SslHandler sslHandler = new SslHandler(engine);
     EmbeddedChannel sslChannel = new EmbeddedChannel(rejectConnect);
     try {
       ChannelPipeline pipeline = sslChannel.pipeline();
