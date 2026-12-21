@@ -60,40 +60,42 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
+testing.executions {
   val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
-  executions("hibernate6Test") {
-    configureEach {
+  suite("hibernate6Test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
 
-    configureDefault {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
   }
 
-  executions("hibernate7Test") {
-    configureEach {
+  suite("hibernate7Test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
 
-    configureEach {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
-    configureDefault {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
   }
 
-  executions("test") {
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }

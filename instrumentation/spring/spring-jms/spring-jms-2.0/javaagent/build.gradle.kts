@@ -103,14 +103,16 @@ testing.suites {
       extendsFrom(configurations["springBootTestImplementation"])
     }
   }
+}
 
-  executions("springBootTest") {
+testing.executions {
+  suite("springBootTest") {
     // this does not apply to testReceiveSpansDisabled
-    configureDefault {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("JmsDisabled") {
+    execution("JmsDisabled") {
       filter {
         includeTestsMatching(
           "*.receivingMessageInSpringListenerGeneratesSpansWithJmsDisabled",
@@ -125,8 +127,8 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    register("ReceiveTelemetryEnabled") {
+  suite("test") {
+    execution("ReceiveTelemetryEnabled") {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
   }

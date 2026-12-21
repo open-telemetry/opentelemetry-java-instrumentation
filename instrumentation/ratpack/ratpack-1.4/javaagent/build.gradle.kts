@@ -82,7 +82,9 @@ testing.suites {
       implementation("io.ratpack:ratpack-test:$ratpackVersion")
     }
   }
+}
 
+testing.executions {
   val controllerTelemetryDisabled = Action<Test> {
     filter {
       includeTestsMatching(
@@ -93,14 +95,14 @@ testing.suites {
     systemProperties.remove("metadataConfig")
   }
 
-  executions("test") {
-    configureEach {
+  suite("test") {
+    allExecutions {
       systemProperty("ratpack14Test", true)
     }
-    register("ControllerTelemetryDisabled", controllerTelemetryDisabled)
+    execution("ControllerTelemetryDisabled", controllerTelemetryDisabled)
   }
-  executions("version17Test") {
-    register("ControllerTelemetryDisabled", controllerTelemetryDisabled)
+  suite("version17Test") {
+    execution("ControllerTelemetryDisabled", controllerTelemetryDisabled)
   }
 }
 

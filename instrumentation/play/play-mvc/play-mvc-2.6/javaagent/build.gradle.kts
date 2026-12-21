@@ -76,16 +76,18 @@ testing.suites {
       implementation("org.playframework:play-pekko-http-server_3:$version")
     }
   }
+}
 
+testing.executions {
   if (!otelProps.testLatestDeps) {
-    executions("test") {
+    suite("test") {
       // Play doesn't work with Java 9+ until 2.6.12.
       maxJavaVersion = JavaVersion.VERSION_1_8
     }
   }
 
-  executions("play3Test") {
-    configureEach {
+  suite("play3Test") {
+    allExecutions {
       if (testJavaVersion.isJava8) {
         enabled = false
       }

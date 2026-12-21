@@ -45,22 +45,24 @@ testing.suites {
       implementation("io.kubernetes:client-java-api:${baseVersion("22.0.0").orLatest()}")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.kubernetes-client.experimental-span-attributes", "true")
     }
   }
 
-  executions("version22Test") {
-    configureEach {
+  suite("version22Test") {
+    allExecutions {
       // client-java-api 22.0.0+ requires Java 11+
       if (testJavaVersion.isJava8) {
         enabled = false
       }
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.kubernetes-client.experimental-span-attributes", "true")
     }
   }

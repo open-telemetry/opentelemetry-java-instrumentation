@@ -77,21 +77,23 @@ testing.suites {
       implementation("org.playframework:play-ahc-ws-standalone_3:$version")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       if (otelProps.testLatestDeps) {
         enabled = false
       }
     }
   }
-  executions("latestDepTest") {
-    configureEach {
+  suite("latestDepTest") {
+    allExecutions {
       enabled = otelProps.testLatestDeps
     }
   }
-  executions("play3Test") {
-    configureEach {
+  suite("play3Test") {
+    allExecutions {
       if (testJavaVersion.isJava8) {
         enabled = false
       }

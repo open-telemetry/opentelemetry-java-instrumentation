@@ -56,12 +56,14 @@ testing.suites {
       resources.srcDir("src/test/resources")
     }
   }
+}
 
-  executions("test", "version2Test") {
-    register("CaptureMessageContent") {
+testing.executions {
+  suites("test", "version2Test") {
+    execution("CaptureMessageContent") {
       telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter.includeTestsMatching("ChatModelTest.errorEmitsConfiguredExceptionSignal")
     }

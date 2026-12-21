@@ -64,9 +64,11 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("version5Test") {
-    configureEach {
+testing.executions {
+  suite("version5Test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -75,21 +77,21 @@ testing.suites {
         enabled = false
       }
     }
-    configureDefault {
+    defaultExecution {
       filter {
         includeTestsMatching("PulsarClientV5Test")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpanDisabled") {
+    execution("ReceiveSpanDisabled") {
       filter {
         includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       include("**/PulsarClientSuppressReceiveSpansTest.*")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         includeTestsMatching("PulsarClientV5Test")
       }
@@ -98,27 +100,27 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpanDisabled") {
+    execution("ReceiveSpanDisabled") {
       filter {
         includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       include("**/PulsarClientSuppressReceiveSpansTest.*")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
