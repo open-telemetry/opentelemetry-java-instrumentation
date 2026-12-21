@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.sofarpc.v5_4;
+package io.opentelemetry.instrumentation.sofarpc.v5_4.autoconfigure;
 
 import com.alipay.sofa.rpc.config.ConsumerConfig;
 import com.alipay.sofa.rpc.core.request.SofaRequest;
@@ -13,6 +13,7 @@ import com.alipay.sofa.rpc.filter.AutoActive;
 import com.alipay.sofa.rpc.filter.Filter;
 import com.alipay.sofa.rpc.filter.FilterInvoker;
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.instrumentation.sofarpc.v5_4.SofaRpcTelemetry;
 
 @Extension(value = "openTelemetryClient", order = -25000)
 @AutoActive(consumerSide = true)
