@@ -55,7 +55,10 @@ import org.testcontainers.elasticsearch.ElasticsearchContainer;
 class ElasticsearchRest5Test {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.apache-httpasyncclient-4.1")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
