@@ -1,3 +1,4 @@
+import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -53,17 +54,17 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+
+  if (!otelProps.testLatestDeps) {
+    executions("test", "vertx42Test") {
+      // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
+      maxJavaVersion = JavaVersion.VERSION_21
+    }
+  }
 }
 
 tasks {
   check {
     dependsOn(testing.suites)
-  }
-}
-
-if (!otelProps.testLatestDeps) {
-  // https://bugs.openjdk.org/browse/JDK-8320431
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_21)
   }
 }

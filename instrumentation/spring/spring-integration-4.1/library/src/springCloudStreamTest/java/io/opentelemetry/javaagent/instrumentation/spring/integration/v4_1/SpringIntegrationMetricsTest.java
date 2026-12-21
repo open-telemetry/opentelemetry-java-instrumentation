@@ -40,7 +40,10 @@ class SpringIntegrationMetricsTest {
   private static final String LOWER_CLIENT_INSTRUMENTATION_NAME = "test-lower-messaging-client";
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("test-lower-messaging-client")
+          .build();
 
   @Test
   void shouldRecordSendMetrics() {

@@ -51,7 +51,10 @@ import reactor.test.StepVerifier;
 class AzureSdkTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("test-lib", "azure-core")
+          .build();
 
   @Test
   void testHelperClassesInjected() {
