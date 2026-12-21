@@ -21,14 +21,14 @@ dependencies {
   library("org.springframework:spring-context:3.1.0.RELEASE")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.spring-scheduling.experimental-span-attributes", "true")
     }
   }

@@ -43,9 +43,11 @@ testing.suites {
       implementation(project(":instrumentation:hbase:hbase-client-common-1.0:testing"))
     }
   }
+}
 
-  executions("test") {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  suite("test") {
+    execution("ExceptionSignalLogs") {
       filter {
         includeTestsMatching("*HbaseClient20Test.testGetTimeout")
       }
