@@ -505,6 +505,8 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Update imports from `io.opentelemetry.instrumentation.api.annotation.support` to
+  `io.opentelemetry.instrumentation.annotations.support`, including the `async` subpackage.
 - AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
   for Cohere Command and Mistral models. Token usage is absent when Bedrock does not report it.
   Update queries and alerts to treat missing token usage as unknown, not zero.
