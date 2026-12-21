@@ -7,17 +7,22 @@ package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Proxy;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.Result;
+import org.apache.dubbo.rpc.RpcException;
 import org.apache.dubbo.rpc.RpcInvocation;
 import org.apache.dubbo.rpc.cluster.Cluster;
 import org.apache.dubbo.rpc.cluster.Directory;
 import org.apache.dubbo.rpc.cluster.directory.StaticDirectory;
+import org.apache.dubbo.rpc.cluster.support.wrapper.MockClusterInvoker;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class RegistryCapturingClusterWrapperTest {
 
@@ -39,15 +44,68 @@ class RegistryCapturingClusterWrapperTest {
   }
 
   @Test
-  void joinDoesNotWrapStaticDirectory() {
-    Invoker<Object> innerInvoker = new NoopInvoker(DUMMY_URL);
+  void joinWrapsStaticDirectoryWithoutRegistry() {
+    NoopInvoker innerInvoker = new NoopInvoker(DUMMY_URL);
     RegistryCapturingClusterWrapper wrapper =
         new RegistryCapturingClusterWrapper(new FakeCluster(innerInvoker));
     StubInvoker stub = new StubInvoker(DUMMY_URL);
     StaticDirectory<Object> staticDir = new StaticDirectory<>(singletonList(stub));
 
     Invoker<Object> out = wrapper.join(staticDir);
-    assertThat(out).isSameAs(innerInvoker);
+    assertThat(out.getUrl()).isSameAs(DUMMY_URL);
+    assertThat(out.invoke(new RpcInvocation())).isNull();
+    assertThat(innerInvoker.capturedRegistryAddress).isNull();
+    assertThat(DubboRegistryUtil.extractRegistryAddress(new RpcInvocation())).isNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+  void masksEnclosingRegistryForStaticDirectory(boolean mockCluster, boolean innerThrows) {
+    RpcException failure = new RpcException("expected");
+    NoopInvoker innerInvoker =
+        new NoopInvoker(DUMMY_URL) {
+          @Override
+          public Result invoke(Invocation invocation) {
+            Result result = super.invoke(invocation);
+            assertThat(DubboRegistryUtil.extractRegistryAddress((RpcInvocation) invocation))
+                .isNull();
+            if (innerThrows) {
+              throw failure;
+            }
+            return result;
+          }
+        };
+    StaticDirectory<Object> directory =
+        new StaticDirectory<>(singletonList(new StubInvoker(DUMMY_URL)));
+    Invoker<Object> clusterInvoker =
+        mockCluster ? new MockClusterInvoker<>(directory, innerInvoker) : innerInvoker;
+    Invoker<Object> inner =
+        new RegistryCapturingClusterWrapper(new FakeCluster(clusterInvoker)).join(directory);
+    if (mockCluster) {
+      assertThat(inner).isInstanceOf(MockClusterInvoker.class);
+    }
+    NoopInvoker outerInvoker =
+        new NoopInvoker(DUMMY_URL) {
+          @Override
+          public Result invoke(Invocation invocation) {
+            assertThat(DubboRegistryUtil.extractRegistryAddress((RpcInvocation) invocation))
+                .isEqualTo(REGISTRY_ADDRESS);
+            RpcInvocation innerInvocation = new RpcInvocation();
+            innerInvocation.setMethodName("echo");
+            if (innerThrows) {
+              assertThatThrownBy(() -> inner.invoke(innerInvocation)).isSameAs(failure);
+            } else {
+              inner.invoke(innerInvocation);
+            }
+            return super.invoke(invocation);
+          }
+        };
+
+    RegistryCapturingInvoker.wrap(outerInvoker, REGISTRY_ADDRESS).invoke(new RpcInvocation());
+
+    assertThat(innerInvoker.capturedRegistryAddress).isNull();
+    assertThat(outerInvoker.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
+    assertThat(DubboRegistryUtil.extractRegistryAddress(new RpcInvocation())).isNull();
   }
 
   /**

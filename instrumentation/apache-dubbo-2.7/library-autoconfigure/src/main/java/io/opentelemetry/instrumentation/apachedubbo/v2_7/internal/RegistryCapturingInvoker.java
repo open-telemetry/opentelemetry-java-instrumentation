@@ -27,9 +27,9 @@ final class RegistryCapturingInvoker implements InvocationHandler {
   // 2.7.7, which this module supports using a 2.7.0 compile-time dependency. Load the interface
   // reflectively to avoid linking against it when instrumenting Dubbo 2.7.0 through 2.7.7.
   private final Invoker<?> delegate;
-  private final String registryAddress;
+  @Nullable private final String registryAddress;
 
-  static <T> Invoker<T> wrap(Invoker<T> delegate, String registryAddress) {
+  static <T> Invoker<T> wrap(Invoker<T> delegate, @Nullable String registryAddress) {
     Class<?> clusterInvokerClass = getClusterInvokerClass(delegate);
     Class<?> proxyInterface =
         clusterInvokerClass != null && clusterInvokerClass.isInstance(delegate)
@@ -39,7 +39,7 @@ final class RegistryCapturingInvoker implements InvocationHandler {
     return createProxy(delegate, registryAddress, proxyInterface);
   }
 
-  private RegistryCapturingInvoker(Invoker<?> delegate, String registryAddress) {
+  private RegistryCapturingInvoker(Invoker<?> delegate, @Nullable String registryAddress) {
     this.delegate = delegate;
     this.registryAddress = registryAddress;
   }
@@ -59,7 +59,7 @@ final class RegistryCapturingInvoker implements InvocationHandler {
   // proxyInterface is either Invoker or ClusterInvoker, which extends Invoker<T>
   @SuppressWarnings("unchecked")
   private static <T> Invoker<T> createProxy(
-      Invoker<T> delegate, String registryAddress, Class<?> proxyInterface) {
+      Invoker<T> delegate, @Nullable String registryAddress, Class<?> proxyInterface) {
     return (Invoker<T>)
         Proxy.newProxyInstance(
             proxyInterface.getClassLoader(),
@@ -99,7 +99,7 @@ final class RegistryCapturingInvoker implements InvocationHandler {
   }
 
   static Result invokeWithRegistryAddress(
-      Invoker<?> delegate, Invocation invocation, String registryAddress) {
+      Invoker<?> delegate, Invocation invocation, @Nullable String registryAddress) {
     String previous = DubboRegistryUtil.pushCapturedRegistryAddress(registryAddress);
     try {
       return delegate.invoke(invocation);

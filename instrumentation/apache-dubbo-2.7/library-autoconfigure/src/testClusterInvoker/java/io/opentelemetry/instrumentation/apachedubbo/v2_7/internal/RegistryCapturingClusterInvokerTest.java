@@ -22,6 +22,8 @@ import org.apache.dubbo.rpc.cluster.ClusterInvoker;
 import org.apache.dubbo.rpc.cluster.Directory;
 import org.apache.dubbo.rpc.cluster.RouterChain;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RegistryCapturingClusterInvokerTest {
 
@@ -29,9 +31,10 @@ class RegistryCapturingClusterInvokerTest {
   private static final URL REGISTRY_URL = URL.valueOf(REGISTRY_ADDRESS);
   private static final URL SERVICE_URL = URL.valueOf("dubbo://localhost:20880/example.Service");
 
-  @Test
-  void preservesClusterInvokerContractAndCapturesRegistryAddress() {
-    FakeClusterInvoker delegate = new FakeClusterInvoker();
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void preservesClusterInvokerContractAndCapturesRegistryAddress(boolean registryBacked) {
+    FakeClusterInvoker delegate = new FakeClusterInvoker(registryBacked);
 
     Invoker<Object> wrapped = wrapThroughCluster(delegate);
 
@@ -51,13 +54,13 @@ class RegistryCapturingClusterInvokerTest {
     Result result = clusterInvoker.invoke(new RpcInvocation());
 
     assertThat(result).isSameAs(delegate.result);
-    assertThat(delegate.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
+    assertThat(delegate.capturedRegistryAddress).isEqualTo(registryBacked ? REGISTRY_ADDRESS : null);
     assertThat(DubboRegistryUtil.extractRegistryAddress(new RpcInvocation())).isNull();
   }
 
   @Test
   void unwrapsDelegateExceptionAndRestoresRegistryAddress() {
-    FakeClusterInvoker delegate = new FakeClusterInvoker();
+    FakeClusterInvoker delegate = new FakeClusterInvoker(true);
     RpcException failure = new RpcException("expected");
     delegate.failure = failure;
     Invoker<Object> wrapped = wrapThroughCluster(delegate);
@@ -103,11 +106,15 @@ class RegistryCapturingClusterInvokerTest {
   }
 
   private static class FakeClusterInvoker implements ClusterInvoker<Object> {
-    private final Directory<Object> directory = new FakeDirectory();
+    private final Directory<Object> directory;
     private final Result result = new AppResponse("ok");
 
     private String capturedRegistryAddress;
     private RpcException failure;
+
+    FakeClusterInvoker(boolean registryBacked) {
+      directory = new FakeDirectory(registryBacked);
+    }
 
     @Override
     public URL getRegistryUrl() {
@@ -155,7 +162,11 @@ class RegistryCapturingClusterInvokerTest {
 
   static class FakeDirectory implements Directory<Object> {
 
-    private final FakeRegistry registry = new FakeRegistry();
+    private final FakeRegistry registry;
+
+    FakeDirectory(boolean registryBacked) {
+      registry = registryBacked ? new FakeRegistry() : null;
+    }
 
     public FakeRegistry getRegistry() {
       return registry;

@@ -20,7 +20,8 @@ import org.apache.dubbo.rpc.cluster.support.wrapper.MockClusterInvoker;
 /**
  * Dubbo {@link Cluster} SPI wrapper that records the registry URL for each registry-backed {@link
  * Directory} when the cluster invoker is entered, so consumer {@link org.apache.dubbo.rpc.Filter}
- * implementations can read it from {@link DubboRegistryUtil}.
+ * implementations can read it from {@link DubboRegistryUtil}. Registry-less invokers hide any
+ * enclosing registry address while they run.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
@@ -68,7 +69,7 @@ public final class RegistryCapturingClusterWrapper implements Cluster {
 
   @Override
   public <T> Invoker<T> join(Directory<T> directory) {
-    return wrapIfNeeded(directory, delegateJoin(cluster, directory, true));
+    return wrap(directory, delegateJoin(cluster, directory, true));
   }
 
   /**
@@ -77,7 +78,7 @@ public final class RegistryCapturingClusterWrapper implements Cluster {
    */
   @SuppressWarnings("unused")
   public <T> Invoker<T> join(Directory<T> directory, boolean buildFilterChain) {
-    return wrapIfNeeded(directory, delegateJoin(cluster, directory, buildFilterChain));
+    return wrap(directory, delegateJoin(cluster, directory, buildFilterChain));
   }
 
   /**
@@ -102,11 +103,8 @@ public final class RegistryCapturingClusterWrapper implements Cluster {
     throw new RpcException("No join(Directory) or join(Directory,boolean) on Cluster");
   }
 
-  private static <T> Invoker<T> wrapIfNeeded(Directory<T> directory, Invoker<T> invoker) {
+  private static <T> Invoker<T> wrap(Directory<T> directory, Invoker<T> invoker) {
     String registryAddress = DubboRegistryUtil.tryExtractRegistryAddressFromDirectory(directory);
-    if (registryAddress == null) {
-      return invoker;
-    }
     // Dubbo's zone-aware routing can cast even a registry-backed invoker to MockClusterInvoker.
     if (invoker instanceof MockClusterInvoker) {
       if (invoker.getClass() != MockClusterInvoker.class) {

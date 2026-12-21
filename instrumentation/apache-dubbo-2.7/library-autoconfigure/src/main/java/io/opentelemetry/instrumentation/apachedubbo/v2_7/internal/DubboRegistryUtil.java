@@ -36,9 +36,9 @@ public final class DubboRegistryUtil {
    * consumer protocol filters). Returns the previous value so callers can restore it.
    */
   @Nullable
-  static String pushCapturedRegistryAddress(String address) {
+  static String pushCapturedRegistryAddress(@Nullable String address) {
     String previous = currentRegistryAddress.get();
-    currentRegistryAddress.set(address);
+    restoreCapturedRegistryAddress(address);
     return previous;
   }
 
