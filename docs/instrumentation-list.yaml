@@ -71,7 +71,8 @@ definitions:
         identities. Flat mappings use `target=service_name`; the target can be a hostname,
         IP address, or target including a port or path. Flat mappings cannot express
         service namespaces or targets containing commas or equals signs; use declarative
-        `server_service_mapping` for those cases.
+        `server_service_mapping` for those cases. Each declarative mapping requires
+        `service_name`, `service_namespace`, or both.
       type: map
       default: ''
       declarative_type: structured_list
@@ -169,7 +170,7 @@ definitions:
     java.jmx.rules:
       declarative_name: java.jmx.rules
       description: |
-        Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML files. These rules are added to any rules loaded from files.
+        Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML files. These rules are added to any rules loaded from files. Each rule requires at least one MBean ObjectName or pattern in `bean` or `beans`, and a nonempty `mapping` or at least one registered handler in `handler` or `handlers`. Mappings and handlers can be combined.
       type: list
       default: ''
       declarative_type: structured_list
@@ -179,16 +180,59 @@ definitions:
           bean:
             type: string
             description: MBean ObjectName or pattern to match.
-            example: java.lang:type=Threading
+            example: java.lang:type=Runtime
+          beans:
+            type: array
+            description: List of MBean ObjectNames or patterns to match, in addition
+              to `bean` if set.
+          handler:
+            type: string
+            description: Registered metric handler for the matched MBeans, such as
+              `cassandra-compaction-progress` for `org.apache.cassandra.db:type=CompactionManager`.
+          handlers:
+            type: array
+            description: List of registered metric handler names, in addition to `handler`
+              if set.
+          prefix:
+            type: string
+            description: Nonempty prefix prepended to mapped metric names.
+            example: app.
           mapping:
             type: object
-            description: MBean attribute names mapped to metric definitions.
+            description: MBean attribute names mapped to metric definitions. Each
+              definition accepts `metric` and `desc`, plus overrides for `type`, `metricAttribute`,
+              `unit`, `sourceUnit`, and `dropNegativeValues`.
             example:
-              ThreadCount:
-                metric: app.thread.count
-                type: updowncounter
-                desc: The current number of threads
-                unit: '1'
+              Uptime:
+                metric: jvm.uptime
+                desc: Time since JVM startup
+          type:
+            type: string
+            description: Default metric type for mappings. Use `counter`, `updowncounter`,
+              `gauge`, or `state` (with a state mapping in `metricAttribute`).
+            default: gauge
+          metricAttribute:
+            type: object
+            description: Default metric attributes for mappings. Values are `param(name)`,
+              `beanattr(name)`, or `const(value)` expressions, optionally wrapped
+              in `lowercase(...)`, or a state mapping object. Metric-level attributes
+              override rule-level attributes with the same key.
+            example:
+              source: const(jmx)
+          unit:
+            type: string
+            description: Default output unit for mappings. A metric definition that
+              specifies neither a unit nor a state mapping requires a rule-level unit.
+            example: s
+          sourceUnit:
+            type: string
+            description: Default input unit for mappings. Use a supported conversion
+              to the output unit, such as `ms` to `s`.
+            example: ms
+          dropNegativeValues:
+            type: boolean
+            description: Default for discarding negative values in non-state mappings.
+            default: false
     messaging.batch-send.message-creation-spans.enabled:
       name: otel.instrumentation.common.messaging.message-create-spans.enabled
       declarative_name: java.common.messaging.message_create_spans.enabled
@@ -620,15 +664,6 @@ definitions:
         Enables the capture of the log message arguments.
       type: boolean
       default: false
-    otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes:
-      name: otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes
-      declarative_name: java.jboss_logmanager.capture_mdc_attributes/development
-      description: |
-        Deprecated: use `otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included` instead. Entries are matched as exact MDC keys rather than as glob patterns, except that a list containing only `*` captures all MDC attributes; in a multi-entry list, `*` and `?` are literal characters. It is ignored when an included or excluded pattern is configured, and it may be removed in the next minor release.
-      type: list
-      default: ''
-      deprecated: true
-      replaced_by: otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included
     otel.instrumentation.jboss-logmanager.experimental.capture-template:
       name: otel.instrumentation.jboss-logmanager.experimental.capture-template
       declarative_name: java.jboss_logmanager.capture_template/development
@@ -649,7 +684,7 @@ definitions:
       name: otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included
       declarative_name: java.jboss_logmanager.mdc_attributes/development.included
       description: |
-        A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. `*` matches any number of characters and `?` matches one character. No MDC attributes are captured unless included or excluded patterns, or the deprecated otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes setting, are configured. `*` captures all MDC attributes.
+        A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. `*` matches any number of characters and `?` matches one character. No MDC attributes are captured unless included or excluded patterns are configured. `*` captures all MDC attributes.
       type: list
       default: ''
       examples:
@@ -2200,13 +2235,15 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
-    http.client.request.duration-1db63e26:
+    http.client.request.duration-018c1010:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
       instrument: histogram
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -2219,13 +2256,15 @@ definitions:
         type: LONG
       - name: url.template
         type: STRING
-    http.client.request.duration-8b86cd19:
+    http.client.request.duration-67effc12:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
       instrument: histogram
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -2234,8 +2273,6 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
-      - name: url.template
-        type: STRING
     http.client.request.duration-98bb5f3b:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
@@ -2258,6 +2295,44 @@ definitions:
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+    http.client.request.duration-b260dd4e:
+      name: http.client.request.duration
+      description: Duration of HTTP client requests.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.template
+        type: STRING
+    http.client.request.duration-ba24f1da:
+      name: http.client.request.duration
+      description: Duration of HTTP client requests.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -8637,6 +8712,8 @@ libraries:
       attributes:
       - name: http.request.method
         type: STRING
+      - name: http.response.status_code
+        type: LONG
       - name: url.full
         type: STRING
     - span_kind: PRODUCER
@@ -8710,6 +8787,8 @@ libraries:
         type: STRING
       - name: http.request.method
         type: STRING
+      - name: http.response.status_code
+        type: LONG
       - name: url.full
         type: STRING
     - span_kind: PRODUCER
@@ -11326,7 +11405,6 @@ libraries:
   configuration_refs:
   - otel.instrumentation.jboss-logmanager.experimental-log-attributes
   - otel.instrumentation.jboss-logmanager.experimental.capture-arguments
-  - otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes
   - otel.instrumentation.jboss-logmanager.experimental.capture-template
   - otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.excluded
   - otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included
@@ -18268,7 +18346,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - http.client.request.duration-a64b5297
+    - http.client.request.duration-ba24f1da
     spans:
     - span_kind: CLIENT
       attributes:
@@ -18296,7 +18374,7 @@ libraries:
         type: STRING
   - when: otel.instrumentation.common.controller-telemetry.enabled=true,otel.semconv.exception.signal.preview=logs
     metric_refs:
-    - http.client.request.duration-a64b5297
+    - http.client.request.duration-ba24f1da
     spans:
     - span_kind: CLIENT
       attributes:
@@ -18324,7 +18402,7 @@ libraries:
     - http.client.request.exception-ca66bc45
   - when: otel.instrumentation.http.client.emit-experimental-telemetry=true
     metric_refs:
-    - http.client.request.duration-1db63e26
+    - http.client.request.duration-018c1010
     - http.client.response.body.size-9091bafc
     spans:
     - span_kind: CLIENT
@@ -18367,7 +18445,7 @@ libraries:
   telemetry:
   - when: Experimental.setEmitExperimentalTelemetry(telemetryBuilder, true)
     metric_refs:
-    - http.client.request.duration-8b86cd19
+    - http.client.request.duration-b260dd4e
     - http.client.response.body.size-452193b0
     spans:
     - span_kind: CLIENT
@@ -18390,7 +18468,7 @@ libraries:
         type: STRING
   - when: default
     metric_refs:
-    - http.client.request.duration-98bb5f3b
+    - http.client.request.duration-67effc12
     - http.server.request.duration-4e1d0d72
     spans:
     - span_kind: CLIENT
