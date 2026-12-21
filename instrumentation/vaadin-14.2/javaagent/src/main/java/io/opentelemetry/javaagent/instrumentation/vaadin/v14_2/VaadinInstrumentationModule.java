@@ -11,14 +11,23 @@ import static java.util.Arrays.asList;
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
+import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule;
 import java.util.List;
 import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
-public class VaadinInstrumentationModule extends InstrumentationModule {
+public class VaadinInstrumentationModule extends InstrumentationModule
+    implements ExperimentalInstrumentationModule {
 
   public VaadinInstrumentationModule() {
     super("vaadin-14.2", "vaadin");
+  }
+
+  @Override
+  public void registerVirtualFields(VirtualFieldRegistration registration) {
+    // Older Flow versions lack RouteTarget, so VaadinRoute looks it up at runtime.
+    // Without a RouteTarget.class literal, Muzzle can't register the virtual field automatically.
+    registration.register(VaadinRoute.ROUTE_TARGET, String.class.getName());
   }
 
   @Override
@@ -32,9 +41,9 @@ public class VaadinInstrumentationModule extends InstrumentationModule {
     return asList(
         new VaadinServiceInstrumentation(),
         new RequestHandlerInstrumentation(),
-        new UiInstrumentation(),
-        new RouterInstrumentation(),
-        new JavaScriptBootstrapUiInstrumentation(),
+        new RouteModelInstrumentation(),
+        new ConfiguredRoutesInstrumentation(),
+        new NavigationStateRendererInstrumentation(),
         new RpcInvocationHandlerInstrumentation(),
         new ClientCallableRpcInstrumentation());
   }

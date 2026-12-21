@@ -44,14 +44,6 @@ dependencies {
 
 testing.suites {
   executions("test") {
-    configureDefault {
-      jvmArgs(
-        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
-        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
-        "-Dotel.instrumentation.common.logging.structured-attributes.included=key1,key2,order-*,user-?",
-        "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
-      )
-    }
     configureEach {
       // TODO run tests both with and without experimental log attributes
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
@@ -61,6 +53,14 @@ testing.suites {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
+    }
+    configureDefault {
+      jvmArgs(
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
+        "-Dotel.instrumentation.common.logging.structured-attributes.included=key1,key2,order-*,user-?",
+        "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
+      )
     }
     register("Async") {
       jvmArgs(

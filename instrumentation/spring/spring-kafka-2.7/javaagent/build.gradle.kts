@@ -86,15 +86,12 @@ testing.suites {
         includeTestsMatching("SpringKafkaMockConsumerTest")
       }
       systemProperty("springDisabled", true)
-      telemetryConfig("otel.instrumentation.spring-kafka.enabled", "false")
+      systemProperty("otel.instrumentation.spring-kafka.enabled", "false")
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

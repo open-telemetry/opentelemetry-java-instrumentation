@@ -23,7 +23,17 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   String getRequestModel(REQUEST request);
 
+  @Nullable
+  default String getOutputType(REQUEST request) {
+    return null;
+  }
+
   boolean isRequestStreaming(REQUEST request);
+
+  @Nullable
+  default Long getRequestChoiceCount(REQUEST request) {
+    return null;
+  }
 
   @Nullable
   Long getRequestSeed(REQUEST request);

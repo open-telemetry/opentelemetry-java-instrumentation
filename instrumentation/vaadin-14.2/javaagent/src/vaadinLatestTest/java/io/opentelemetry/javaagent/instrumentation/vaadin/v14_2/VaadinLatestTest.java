@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.CodeAttributes.CODE_FUNCTION_NAME;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
 import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -69,14 +70,14 @@ class VaadinLatestTest extends AbstractVaadinTest {
         .untilAsserted(() -> {
           List<List<SpanData>> traces = testing.waitForTraces(1);
           List<SpanData> spans = traces.get(0);
-          assertThat(spans).anySatisfy(span -> assertThat(span).hasKind(SpanKind.SERVER));
+          assertThat(spans.get(0))
+              .hasName("POST " + getContextPath() + "/")
+              .hasAttribute(HTTP_ROUTE, getContextPath() + "/")
+              .hasNoParent()
+              .hasKind(SpanKind.SERVER);
           if (controllerTelemetryEnabled()) {
             assertThat(spans)
                 .satisfies(actualSpans -> {
-                  assertThat(actualSpans.get(0))
-                      .hasName("POST " + getContextPath() + "/main")
-                      .hasNoParent()
-                      .hasKind(SpanKind.SERVER);
                   assertThat(actualSpans.get(1))
                       .hasName("SpringVaadinServletService.handleRequest")
                       .hasParent(actualSpans.get(0))
@@ -116,11 +117,15 @@ class VaadinLatestTest extends AbstractVaadinTest {
     assertButtonClick();
   }
 
-  @Override
-  void assertFirstRequest() {
+  private void assertFirstRequest() {
     await()
         .untilAsserted(() -> {
           List<List<SpanData>> traces = testing.waitForTraces(1);
+          assertThat(traces.get(0).get(0))
+              .hasName("GET " + getContextPath() + "/*")
+              .hasAttribute(HTTP_ROUTE, getContextPath() + "/*")
+              .hasNoParent()
+              .hasKind(SpanKind.SERVER);
           if (!controllerTelemetryEnabled()) {
             for (List<SpanData> trace : traces) {
               assertThat(trace).anySatisfy(span -> assertThat(span).hasKind(SpanKind.SERVER));
@@ -130,16 +135,11 @@ class VaadinLatestTest extends AbstractVaadinTest {
           }
           TracesAssert.assertThat(traces)
               .satisfies(trace -> {
-                assertThat(trace.get(0))
-                    .satisfies(spans ->
-                        assertThat(spans.get(0))
-                            .hasName("GET IndexHtmlRequestHandler.handleRequest")
-                            .hasNoParent()
-                            .hasKind(SpanKind.SERVER));
                 assertThat(trace)
                     .anySatisfy(spans -> {
                       assertThat(spans.get(0))
-                          .hasName("POST " + getContextPath())
+                          .hasName("POST " + getContextPath() + "/")
+                          .hasAttribute(HTTP_ROUTE, getContextPath() + "/")
                           .hasNoParent()
                           .hasKind(SpanKind.SERVER);
                       assertThat(spans.get(1))

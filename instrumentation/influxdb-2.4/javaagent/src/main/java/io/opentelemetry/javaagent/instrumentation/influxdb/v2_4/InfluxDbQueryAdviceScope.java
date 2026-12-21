@@ -82,7 +82,10 @@ public class InfluxDbQueryAdviceScope {
     HttpUrl httpUrl = retrofit.baseUrl();
     InfluxDbQuery influxDbQuery =
         InfluxDbQuery.create(
-            httpUrl.host(), httpUrl.port(), query.getDatabase(), query.getCommand());
+            httpUrl.host(),
+            InfluxDbServerPort.get(httpUrl),
+            query.getDatabase(),
+            query.getCommand());
     if (!queryInstrumenter().shouldStart(parentContext, influxDbQuery)) {
       return new InfluxDbQueryAdviceScope(callDepth, null, null, null);
     }

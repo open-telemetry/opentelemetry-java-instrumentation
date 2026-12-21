@@ -11,7 +11,7 @@ import static java.util.Collections.unmodifiableList;
 
 import io.opentelemetry.common.impl.ConfigUtil;
 import io.opentelemetry.exporter.otlp.internal.OtlpConfigUtil;
-import io.opentelemetry.instrumentation.resources.internal.ResourceProviderPropertiesCustomizer;
+import io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal.ResourceProviderPropertiesCustomizer;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.internal.DefaultConfigProperties;
 import java.time.Duration;

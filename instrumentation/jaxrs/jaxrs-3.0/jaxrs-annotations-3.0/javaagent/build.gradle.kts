@@ -20,6 +20,7 @@ dependencies {
   implementation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-common-3.0:javaagent"))
 
   testInstrumentation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-annotations-2.0:javaagent"))
+  testInstrumentation(project(":instrumentation:jaxrs:jaxrs-annotations-1.0:javaagent"))
 
   compileOnly("jakarta.ws.rs:jakarta.ws.rs-api:3.0.0")
 

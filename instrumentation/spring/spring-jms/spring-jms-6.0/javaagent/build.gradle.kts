@@ -73,10 +73,10 @@ testing.suites {
       filter {
         includeTestsMatching("*.testSpringJmsListenerWithJmsDisabled")
       }
-      telemetryConfig("otel.instrumentation.jms.enabled", "false")
+      systemProperty("otel.instrumentation.jms.enabled", "false")
       // receive telemetry is enabled here because the jms instrumentation that would create the
       // receive operation is disabled, so the process operation owns the messaging telemetry
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      systemProperty("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
 
       systemProperty("testJmsDisabled", "true")
     }
