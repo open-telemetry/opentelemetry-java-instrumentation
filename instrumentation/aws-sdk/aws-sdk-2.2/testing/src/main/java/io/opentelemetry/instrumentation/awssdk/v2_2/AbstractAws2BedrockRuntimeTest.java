@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.awssdk.v2_2;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -276,6 +277,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .build());
 
     boolean cacheTokensSupported = cacheTokensSupported();
+    int inputTokens = cacheTokensSupported ? 1056 : 8;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -286,15 +288,17 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(GEN_AI_REQUEST_MODEL, modelId),
-                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, inputTokens),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 6),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")),
                         equalTo(
                             GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
                             cacheTokensSupported ? 1024L : null),
                         equalTo(
-                            GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS,
-                            cacheTokensSupported ? 24L : null))));
+                            longKey("gen_ai.usage.cache_write.input_tokens"),
+                            cacheTokensSupported ? 24L : null),
+                        equalTo(GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS, null))));
+    assertCacheTokenUsageMetrics(modelId, inputTokens, 6);
   }
 
   @Test
@@ -321,6 +325,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .join();
 
     boolean cacheTokensSupported = cacheTokensSupported();
+    int inputTokens = cacheTokensSupported ? 1056 : 8;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -332,15 +337,45 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(GEN_AI_REQUEST_MODEL, modelId),
                         equalTo(GEN_AI_REQUEST_STREAM, true),
-                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 8),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, inputTokens),
                         equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 26),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("end_turn")),
                         equalTo(
                             GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
                             cacheTokensSupported ? 1024L : null),
                         equalTo(
-                            GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS,
-                            cacheTokensSupported ? 24L : null))));
+                            longKey("gen_ai.usage.cache_write.input_tokens"),
+                            cacheTokensSupported ? 24L : null),
+                        equalTo(GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS, null))));
+    assertCacheTokenUsageMetrics(modelId, inputTokens, 26);
+  }
+
+  private void assertCacheTokenUsageMetrics(String modelId, int inputTokens, int outputTokens) {
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.token.usage")
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(inputTokens)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId)),
+                        point ->
+                            point
+                                .hasSum(outputTokens)
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, modelId))));
   }
 
   // TokenUsage has no cache token fields before bedrockruntime 2.31.12.
