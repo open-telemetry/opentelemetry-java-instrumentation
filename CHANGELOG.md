@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
+  server span names. UI events and requests without a known template retain the underlying
+  servlet route when available.
+
 - DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
   omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
   match an absent `server.port` for these operations.

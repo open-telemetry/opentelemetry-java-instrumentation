@@ -5,36 +5,36 @@
 
 package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 
-import static io.opentelemetry.javaagent.instrumentation.vaadin.v14_2.VaadinSingletons.helper;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
+import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
-import com.vaadin.flow.component.UI;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 
-// set server span name on initial page load, vaadin 15+
-class JavaScriptBootstrapUiInstrumentation implements TypeInstrumentation {
+class RouteModelInstrumentation implements TypeInstrumentation {
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    return named("com.vaadin.flow.component.internal.JavaScriptBootstrapUI");
+    return named("com.vaadin.flow.router.internal.RouteModel");
   }
 
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(
-        named("connectClient"), getClass().getName() + "$ConnectClientAdvice");
+        named("addRoute").and(takesArguments(is(String.class), named(VaadinRoute.ROUTE_TARGET))),
+        getClass().getName() + "$AddRouteAdvice");
   }
 
   @SuppressWarnings("unused")
-  public static class ConnectClientAdvice {
-
+  public static class AddRouteAdvice {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.This UI ui) {
-      helper().updateServerSpanName(ui);
+    public static void onExit(
+        @Advice.Argument(0) String template, @Advice.Argument(1) Object target) {
+      VaadinRoute.register(target, template);
     }
   }
 }
