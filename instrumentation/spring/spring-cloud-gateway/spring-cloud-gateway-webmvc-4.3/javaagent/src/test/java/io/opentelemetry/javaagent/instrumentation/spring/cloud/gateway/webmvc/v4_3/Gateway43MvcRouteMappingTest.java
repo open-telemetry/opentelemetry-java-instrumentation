@@ -6,18 +6,34 @@
 package io.opentelemetry.javaagent.instrumentation.spring.cloud.gateway.webmvc.v4_3;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 
 import io.opentelemetry.instrumentation.spring.cloud.gateway.common.AbstractRouteMappingTest;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
-import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {Gateway43MvcTestApplication.class})
 class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
+
+  @RegisterExtension
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.tomcat-10.0", "io.opentelemetry.spring-webmvc-6.0")
+          .build();
+
+  @Override
+  protected InstrumentationExtension testing() {
+    return testing;
+  }
+
   @Override
   protected String getSpanName() {
     return "POST /gateway/echo";
@@ -36,9 +52,8 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
    */
   @Override
   protected List<AttributeAssertion> getExpectedAttributes() {
-    List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.id"), "test-route-id"));
-    return assertions;
+    return singletonList(
+        experimental.equalTo(stringKey("spring.cloud.gateway.route.id"), "test-route-id"));
   }
 
   @Override
@@ -49,7 +64,8 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
 
   @Override
   protected List<AttributeAssertion> getRandomUuidExpectedAttributes() {
-    return new ArrayList<>();
+    // The composed router can record another route's ID while looking for a match.
+    return emptyList();
   }
 
   @Override
@@ -60,8 +76,6 @@ class Gateway43MvcRouteMappingTest extends AbstractRouteMappingTest {
 
   @Override
   protected List<AttributeAssertion> getFakeUuidExpectedAttributes(String routeId) {
-    List<AttributeAssertion> assertions = new ArrayList<>();
-    assertions.add(equalTo(stringKey("spring.cloud.gateway.route.id"), routeId));
-    return assertions;
+    return singletonList(experimental.equalTo(stringKey("spring.cloud.gateway.route.id"), routeId));
   }
 }

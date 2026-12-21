@@ -205,10 +205,6 @@ def get_commit_files(commit_hash: str) -> list[str]:
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
-def is_module_cleanup_commit(subject: str) -> bool:
-    return subject.startswith("Cleanup for ")
-
-
 # A file is "user-facing runtime" iff it sits under `/src/main/` and is not
 # inside a testing, smoke-test, or docs module. Everything else (tests, docs,
 # build scripts, CI config, gradle wrappers, top-level properties, etc.) has
@@ -278,9 +274,6 @@ def build_candidates(range_spec: str) -> list[Candidate]:
     warn(f"Inspecting {len(hashes)} commit(s) in {range_spec}...")
     for commit_hash in hashes:
         subject = get_commit_subject(commit_hash)
-        if is_module_cleanup_commit(subject):
-            continue
-
         files = get_commit_files(commit_hash)
         added_count, removed_count = count_deprecated_deltas(commit_hash)
         candidates.append(
@@ -301,55 +294,6 @@ def resolve_revision(ref: str) -> str:
     return run_command(
         ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"]
     ).stdout.strip()
-
-
-def get_since_date(previous_release_revision: str | None, release_revision: str) -> str:
-    if previous_release_revision is None:
-        # Use the unfiltered oldest commit so we don't miss PRs merged before
-        # the oldest non-renovate commit in a first-release scenario.
-        result = run_command(["git", "rev-list", "--max-parents=0", release_revision])
-        oldest_commit = result.stdout.strip().splitlines()[0]
-    else:
-        oldest_commit = previous_release_revision
-
-    result = run_command(["git", "show", "-s", "--format=%ci", oldest_commit])
-    return result.stdout.strip().split(" ", 1)[0]
-
-
-def fetch_labeled_prs(since_date: str, label: str) -> list[dict[str, Any]]:
-    data = load_json(
-        [
-            "gh",
-            "pr",
-            "list",
-            "--repo",
-            REPO,
-            "--label",
-            label,
-            "--state",
-            "merged",
-            "--search",
-            f"merged:>={since_date}",
-            "--json",
-            "number,title",
-        ]
-    )
-    return [item for item in data if isinstance(item, dict)]
-
-
-def render_labeled_prs(title: str, items: list[dict[str, Any]]) -> list[str]:
-    if not items:
-        return []
-    lines = [title, ""]
-    for item in items:
-        pr_number = item.get("number")
-        pr_title = str(item.get("title", "")).strip()
-        if not isinstance(pr_number, int) or not pr_title:
-            continue
-        lines.append(f"- {pr_title}")
-        lines.append(f"  ([#{pr_number}](https://github.com/{REPO}/pull/{pr_number}))")
-    lines.append("")
-    return lines
 
 
 def get_patch_from_git(commit_hash: str) -> str:
@@ -510,8 +454,6 @@ def prepare_bundle(
     previous_release_revision: str | None,
     release_revision: str,
     candidates: list[Candidate],
-    breaking_prs: list[dict[str, Any]],
-    deprecation_prs: list[dict[str, Any]],
     refetch: bool = False,
 ) -> None:
     (bundle_dir / "prs").mkdir(parents=True, exist_ok=True)
@@ -597,14 +539,12 @@ def prepare_bundle(
     manifest = {
         "bundle_dir": str(bundle_dir.relative_to(REPO_ROOT)).replace("\\", "/"),
         "candidates": manifest_candidates,
-        "deprecation_prs": deprecation_prs,
         "generated_by": ".github/scripts/draft-release-notes/fetch.py",
         "range": range_spec,
         "previous_release_revision": previous_release_revision,
         "release_revision": release_revision,
         "repo": REPO,
         "version": version,
-        "breaking_change_prs": breaking_prs,
     }
     write_json(bundle_dir / "manifest.json", manifest)
     write_text(bundle_dir / "index.md", "\n".join(index_lines) + "\n")
@@ -812,17 +752,15 @@ def _append_index_entry(
     ])
 
 
-def render_draft_output(
-    breaking_prs: list[dict[str, Any]],
-    deprecation_prs: list[dict[str, Any]],
-    candidates: list[Candidate],
-) -> str:
+def render_draft_output(candidates: list[Candidate]) -> str:
     lines = ["# Changelog", "", "## Unreleased", ""]
-    lines.extend(render_labeled_prs("### ⚠️ Breaking changes (unclassified)", breaking_prs))
-    lines.extend(render_labeled_prs("### 🚫 Deprecations", deprecation_prs))
 
     lines.extend(
         [
+            "### ⚠️ Breaking changes to non-stable APIs",
+            "",
+            "### 🚫 Deprecations",
+            "",
             "### 🌟 New javaagent instrumentation",
             "",
             "### 🌟 New library instrumentation",
@@ -893,9 +831,6 @@ def do_draft(
         if previous_release_revision else release_revision
     )
     candidates = build_candidates(pinned_range)
-    since_date = get_since_date(previous_release_revision, release_revision)
-    breaking_prs = fetch_labeled_prs(since_date, "breaking change")
-    deprecation_prs = fetch_labeled_prs(since_date, "deprecation")
 
     if not skip_bundle:
         prepare_bundle(
@@ -905,14 +840,12 @@ def do_draft(
             previous_release_revision,
             release_revision,
             candidates,
-            breaking_prs,
-            deprecation_prs,
             refetch=refetch,
         )
         relative_bundle = bundle_dir.relative_to(REPO_ROOT).as_posix()
         warn(f"Prepared changelog bundle at {relative_bundle}")
 
-    sys.stdout.write(render_draft_output(breaking_prs, deprecation_prs, candidates))
+    sys.stdout.write(render_draft_output(candidates))
     return 0
 
 

@@ -7,7 +7,8 @@ package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.vaadin.v14_2.VaadinSingletons.helper;
+import static io.opentelemetry.javaagent.instrumentation.vaadin.v14_2.VaadinSingletons.REQUEST_HANDLER_CONTEXT_KEY;
+import static io.opentelemetry.javaagent.instrumentation.vaadin.v14_2.VaadinSingletons.requestHandlerInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
@@ -59,18 +60,23 @@ class RequestHandlerInstrumentation implements TypeInstrumentation {
 
       @Nullable
       public static AdviceScope start(Class<?> handlerClass, String methodName) {
-        VaadinHandlerRequest request = VaadinHandlerRequest.create(handlerClass, methodName);
-        Context context = helper().startRequestHandlerSpan(request);
-        if (context == null) {
+        Context parentContext = Context.current();
+        // Ignore nested request handlers.
+        if (parentContext.get(REQUEST_HANDLER_CONTEXT_KEY) != null) {
           return null;
         }
+        VaadinHandlerRequest request = VaadinHandlerRequest.create(handlerClass, methodName);
+        if (!requestHandlerInstrumenter().shouldStart(parentContext, request)) {
+          return null;
+        }
+        Context context = requestHandlerInstrumenter().start(parentContext, request);
         return new AdviceScope(request, context, context.makeCurrent());
       }
 
-      public void end(@Nullable Throwable throwable, boolean handled) {
+      public void end(@Nullable Throwable throwable) {
         scope.close();
 
-        helper().endRequestHandlerSpan(context, request, throwable, handled);
+        requestHandlerInstrumenter().end(context, request, null, throwable);
       }
     }
 
@@ -85,10 +91,9 @@ class RequestHandlerInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Return boolean handled,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.end(throwable, handled);
+        adviceScope.end(throwable);
       }
     }
   }

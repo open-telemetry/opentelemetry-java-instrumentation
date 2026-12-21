@@ -8,7 +8,7 @@ package io.opentelemetry.javaagent.tooling.instrumentation;
 import io.opentelemetry.javaagent.bootstrap.AdviceBootstrapDispatcher;
 import io.opentelemetry.javaagent.bootstrap.advice.AdviceForwardLookupSupplier;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AsmApi;
-import io.opentelemetry.javaagent.tooling.HelperInjector;
+import io.opentelemetry.javaagent.tooling.muzzle.HelperInjector;
 import java.security.ProtectionDomain;
 import java.util.HashMap;
 import java.util.Map;

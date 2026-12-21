@@ -24,6 +24,8 @@ dependencies {
 
   compileOnly("javax.ws.rs:jsr311-api:1.1.1")
 
+  testInstrumentation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-annotations-2.0:javaagent"))
+  testInstrumentation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-annotations-3.0:javaagent"))
   testInstrumentation(project(":instrumentation:jetty:jetty-8.0:javaagent"))
 
   testImplementation("org.eclipse.jetty:jetty-webapp:9.4.6.v20170531")
