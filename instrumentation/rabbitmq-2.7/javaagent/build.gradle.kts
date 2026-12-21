@@ -47,7 +47,7 @@ testing.suites {
     }
   }
 
-  executions("test", "reactorTest", "recoveryTest") {
+  executions {
     configureEach {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }

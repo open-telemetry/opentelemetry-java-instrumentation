@@ -121,14 +121,13 @@ to shared infrastructure and other projects using the same conventions.
 - Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
   `executions(...)` declarations. Keep dependencies, sources, and compilation setup in registrations;
   JVM settings, filters, and variants belong in execution blocks, not nested in `register<JvmTestSuite>`
-  or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
+  or `named<JvmTestSuite>`. Use `executions("test")` to select only the built-in suite.
 
-- Use `executions("suiteA", "suiteB")` for settings or variants shared by those suites. Add an
-  overlapping block for settings or variants that apply only to a subset. Variant suffixes must
-  be unique within each suite.
-  Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
-  that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
-  suites or rebuild common settings with suite-name checks.
+- Prefer unqualified `executions { ... }` when settings or variants should apply to every JVM suite,
+  including later registrations. Use named selectors such as `executions("suiteA", "suiteB")` for
+  subsets or when a future unrelated suite should not inherit the settings, filters, or variants.
+  Add an overlapping named block for subset-specific configuration rather than checking suite names
+  inside a shared block. Variant suffixes must be unique within each suite.
 
 - `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
   baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
