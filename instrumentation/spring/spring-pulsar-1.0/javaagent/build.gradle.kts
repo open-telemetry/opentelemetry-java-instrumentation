@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -34,6 +35,15 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:pulsar:pulsar-2.8:javaagent"))
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("org.apache.pulsar:pulsar-client:2.8.0")
+    }
+  }
+
   register<JvmTestSuite>("testReceiveSpansDisabled") {
     dependencies {
       implementation(project(":instrumentation:spring:spring-pulsar-1.0:testing"))
@@ -52,12 +62,20 @@ testing.suites {
 
   executions("testReceiveSpansDisabled") {
     configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=false")
       telemetryConfig("otel.instrumentation.pulsar.experimental-span-attributes", "true")
     }
   }
 
   executions("test") {
+    configureEach {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
     configureDefault {
       jvmArgs("-Dotel.instrumentation.pulsar.experimental-span-attributes=false")
       telemetryConfig(
@@ -73,12 +91,6 @@ tasks {
     dependsOn(
       testing.suites,
     )
-  }
-
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
-    }
   }
 }
 
