@@ -12,12 +12,14 @@ and explain why. Regenerate affected generated files using the target branch's
 commands. Edit additional files only when necessary for the backport. Explain
 each such file in the report. Do not edit files under .github/.
 
-Resolve and stage conflicts with git add or git rm. Do not commit, abort or
-continue the cherry-pick. Do not publish, push, use GitHub credentials, or
-change workflow or Git configuration. Inspect the final diff and run relevant
-target-branch checks. For documentation-only changes, verify the affected
-references and generated output as applicable. Stop if checks fail, cannot run,
-or you are unsure the change is safe.
+Resolve the conflicts and stage every intended change with `git add` or `git rm`,
+including regenerated files and additional adaptations. Leave no unstaged edits
+or untracked non-ignored files. Do not commit, abort or continue the cherry-pick.
+Do not publish, push, use GitHub credentials, or change workflow or Git
+configuration. Inspect the final diff and run relevant target-branch checks.
+For documentation-only changes, verify the affected references and generated
+output as applicable. Stop if checks fail, cannot run, or you are unsure the
+change is safe.
 
 Write a plain-text report. Its first line must be READY only if the backport is
 resolved and validated; otherwise write BLOCKED. Below that, describe adaptations,

@@ -97,6 +97,17 @@ class BackportTest(unittest.TestCase):
             self.git("diff", "HEAD", "--name-only", "--", ".github/"), ".github/config.yml"
         )
 
+    def test_staged_trailing_whitespace_is_allowed(self):
+        self.git("config", "core.whitespace", "trailing-space,space-before-tab")
+        self.stage_file("generated.txt", "Generated text \n")
+        backport.check_staged()
+
+    def test_staged_conflict_markers_are_rejected(self):
+        self.stage_file("changed.txt", "<<<<<<< HEAD\nbase\n=======\nfrom main\n>>>>>>> source\n")
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            backport.check_staged()
+        self.assertIn(b"leftover conflict marker", error.exception.output)
+
     def test_untracked_and_unstaged_files_are_rejected(self):
         path = Path("target-test.txt")
         path.write_text("New test\n", encoding="utf-8")

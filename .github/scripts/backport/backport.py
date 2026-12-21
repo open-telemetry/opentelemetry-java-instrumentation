@@ -98,7 +98,7 @@ def check_staged():
     for metadata in raw.split(b"\0")[:-1:2]:
         if metadata.split()[1] not in {b"000000", b"100644", b"100755"}:
             raise ValueError("An assisted backport cannot introduce a symlink or submodule")
-    git("diff", "--cached", "--check")
+    git("-c", "core.whitespace=-trailing-space,-space-before-tab", "diff", "--cached", "--check")
 
 
 def check_worktree():
