@@ -34,7 +34,6 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       // The agent context debug mechanism isn't compatible with the bridge approach which may add a
       // gRPC context to the root.
       jvmArgs("-Dotel.javaagent.experimental.thread-propagation-debugger.enabled=false")

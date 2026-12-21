@@ -35,25 +35,28 @@ otelJava {
 dependencies {
   compileOnly("com.typesafe.play:play_2.11:2.4.0")
 
+  testInstrumentation(project(":instrumentation:play:play-mvc:play-mvc-2.6:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-3.8:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:akka:akka-http-10.0:javaagent"))
   testInstrumentation(project(":instrumentation:async-http-client:async-http-client-1.9:javaagent"))
   testInstrumentation(project(":instrumentation:async-http-client:async-http-client-2.0:javaagent"))
-
-  testLibrary("com.typesafe.play:play-java_2.11:2.5.0")
-  testLibrary("com.typesafe.play:play-java-ws_2.11:2.5.0")
-  testLibrary("com.typesafe.play:play-test_2.11:2.5.0")
-
-  latestDepTestLibrary("com.typesafe.play:play-java_2.11:2.5.+") // see play-2.6 module
-  latestDepTestLibrary("com.typesafe.play:play-test_2.11:2.5.+") // see play-2.6 module
 }
 
 testing.suites {
-  register<JvmTestSuite>("play24Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       val version = baseVersion("2.4.0").orLatest("2.4.+")
+      implementation("com.typesafe.play:play-java_2.11:$version")
+      implementation("com.typesafe.play:play-java-ws_2.11:$version")
+      implementation("com.typesafe.play:play-test_2.11:$version")
+    }
+  }
+
+  register<JvmTestSuite>("play25Test") {
+    dependencies {
+      val version = baseVersion("2.5.0").orLatest("2.5.+")
       implementation("com.typesafe.play:play-java_2.11:$version")
       implementation("com.typesafe.play:play-java-ws_2.11:$version")
       implementation("com.typesafe.play:play-test_2.11:$version")

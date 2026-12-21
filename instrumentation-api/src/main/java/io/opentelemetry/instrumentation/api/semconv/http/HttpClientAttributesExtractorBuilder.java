@@ -204,8 +204,8 @@ public final class HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> {
    * defined in <a href="https://www.rfc-editor.org/rfc/rfc5789.html">RFC5789</a> and the QUERY
    * method defined in <a href="https://www.rfc-editor.org/rfc/rfc10008.html">RFC10008</a>. If an
    * unknown method is encountered, the extractor will use the value {@value HttpConstants#_OTHER}
-   * instead of it and put the original value in an extra {@code http.request.method_original}
-   * attribute.
+   * for {@code http.request.method} and record {@code http.request.method_original} only if the
+   * original method differs from that value.
    *
    * <p>Note: calling this method <b>overrides</b> the default known method sets completely; it does
    * not supplement it.
@@ -227,8 +227,8 @@ public final class HttpClientAttributesExtractorBuilder<REQUEST, RESPONSE> {
    * defined in <a href="https://www.rfc-editor.org/rfc/rfc5789.html">RFC5789</a> and the QUERY
    * method defined in <a href="https://www.rfc-editor.org/rfc/rfc10008.html">RFC10008</a>. If an
    * unknown method is encountered, the extractor will use the value {@value HttpConstants#_OTHER}
-   * instead of it and put the original value in an extra {@code http.request.method_original}
-   * attribute.
+   * for {@code http.request.method} and record {@code http.request.method_original} only if the
+   * original method differs from that value.
    *
    * <p>Note: calling this method <b>overrides</b> the default known method sets completely; it does
    * not supplement it.

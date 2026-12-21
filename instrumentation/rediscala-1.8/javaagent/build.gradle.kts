@@ -80,12 +80,6 @@ dependencies {
   latestDepTestLibrary("io.github.rediscala:rediscala_2.13:latest.release")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-}
-
 if (otelProps.testLatestDeps) {
   configurations {
     // rediscala artifact name is different for regular and latest tests
