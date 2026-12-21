@@ -12,13 +12,14 @@ import javax.annotation.Nullable;
  * One-shot parent-context handoff between separate RMI calls on the same server thread.
  *
  * <p>{@code ContextDispatcher.dispatch} stores the context from a synthetic payload call. It must
- * survive that dispatch's return so the following application call can consume and remove it through
- * {@link #getAndResetContext()}, either in {@code RemoteServerInstrumentation.PublicMethodAdvice} or
- * Spring RMI's {@code ServerInstrumentation.InvokeMethodAdvice}.
+ * survive that dispatch's return so the following application call can consume and remove it
+ * through {@link #getAndResetContext()}, either in {@code
+ * RemoteServerInstrumentation.PublicMethodAdvice} or Spring RMI's {@code
+ * ServerInstrumentation.InvokeMethodAdvice}.
  *
- * <p>There is no explicit failure or abandonment cleanup if dispatch fails after storing the context
- * or neither consumer runs. The value remains until a consumer removes it, a later payload dispatch
- * replaces or clears it, or the server thread terminates.
+ * <p>If dispatch fails after storing the context or the intended call never consumes it, no
+ * explicit cleanup runs. The value stays on that thread until a later call consumes it (possibly as
+ * a stale parent), a later payload dispatch replaces or clears it, or the thread exits.
  */
 public final class ThreadLocalContext {
   public static final ThreadLocalContext INSTANCE = new ThreadLocalContext();

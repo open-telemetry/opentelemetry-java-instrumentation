@@ -222,8 +222,8 @@ javaagent instrumentation, not library-only code.
   not use `current*`.
 
 - These entry/exit rules do not apply to long-lived thread caches, reusable objects, counters,
-  persistent maps, or callback handoffs. Manage their actual lifetime. For a handoff, document its
-  producer, consumer, and failure cleanup.
+  persistent maps, or handoffs between invocations. Manage their actual lifetime. For a handoff,
+  document its producer, consumer, and failure cleanup.
 
 ## Supported concurrency and lock scope
 
