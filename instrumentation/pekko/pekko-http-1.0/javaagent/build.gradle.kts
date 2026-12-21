@@ -208,11 +208,10 @@ testing.suites {
     }
   }
 
-  val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
   executions("pekko2Test") {
     configureEach {
-      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
-        enabled = false
+      onlyIf {
+        javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
       }
     }
 
@@ -229,8 +228,18 @@ testing.suites {
 
   executions("pekko2Scala3Test") {
     configureEach {
-      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
-        enabled = false
+      onlyIf {
+        javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
+      }
+    }
+  }
+
+  executions("tapirTest") {
+    configureEach {
+      if (otelProps.testLatestDeps) {
+        onlyIf {
+          javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
+        }
       }
     }
   }

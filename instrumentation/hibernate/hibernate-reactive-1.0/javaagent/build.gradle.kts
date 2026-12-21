@@ -25,8 +25,6 @@ dependencies {
   compileOnly("io.vertx:vertx-codegen:4.4.2")
 }
 
-val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-
 testing.suites {
   named<JvmTestSuite>("test") {
     dependencies {
@@ -70,8 +68,10 @@ testing.suites {
     }
 
     configureEach {
-      if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
-        enabled = false
+      if (otelProps.testLatestDeps) {
+        onlyIf {
+          javaLauncher.get().metadata.languageVersion.canCompileOrRun(11)
+        }
       }
     }
   }
@@ -83,16 +83,16 @@ testing.suites {
     }
 
     configureEach {
-      if (testJavaVersion.isJava8) {
-        enabled = false
+      onlyIf {
+        javaLauncher.get().metadata.languageVersion.canCompileOrRun(11)
       }
     }
   }
 
   executions("hibernateReactive4Test") {
     configureEach {
-      if (testJavaVersion.isJava8 || testJavaVersion.isJava11) {
-        enabled = false
+      onlyIf {
+        javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
       }
     }
   }

@@ -20,8 +20,6 @@ dependencies {
   testInstrumentation(project(":instrumentation:async-http-client:async-http-client-1.9:javaagent"))
 }
 
-val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-
 if (!otelProps.testLatestDeps) {
   otelJava {
     // AHC uses Unsafe and so does not run on later java version
@@ -34,8 +32,10 @@ tasks.named<Test>("test") {
   // We are not using minJavaVersionSupported for latestDepTest because that way the instrumentation
   // gets compiled with java 11 when running latestDepTest. This causes play-mvc-2.4 latest dep tests
   // to fail because they require java 8 and instrumentation compiled with java 11 won't apply.
-  if (otelProps.testLatestDeps && testJavaVersion.isJava8) {
-    enabled = false
+  if (otelProps.testLatestDeps) {
+    onlyIf {
+      javaLauncher.get().metadata.languageVersion.canCompileOrRun(11)
+    }
   }
 }
 
