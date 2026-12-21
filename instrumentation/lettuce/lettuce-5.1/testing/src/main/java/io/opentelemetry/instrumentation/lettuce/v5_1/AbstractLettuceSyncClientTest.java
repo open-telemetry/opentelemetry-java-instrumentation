@@ -360,7 +360,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
-                span.hasName(missingEndpoint ? "EVAL" : spanName("EVAL"))
+                span.hasName(spanName("EVAL"))
                     .hasKind(SpanKind.CLIENT)
                     .hasNoParent()
                     .hasStatus(StatusData.error())
@@ -368,8 +368,8 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                         addExtraAttributes(
                             equalTo(NETWORK_PEER_ADDRESS, missingEndpoint ? null : ip),
                             equalTo(NETWORK_PEER_PORT, missingEndpoint ? null : (long) port),
-                            equalTo(SERVER_ADDRESS, missingEndpoint ? null : host),
-                            equalTo(SERVER_PORT, missingEndpoint ? null : (long) port),
+                            equalTo(SERVER_ADDRESS, host),
+                            equalTo(SERVER_PORT, port),
                             equalTo(
                                 DB_NAMESPACE,
                                 lettuceVersion != null && lettuceVersion.startsWith("6.5.0.RELEASE")
@@ -634,7 +634,7 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
     boolean missingEndpoint = "6.0.0.RELEASE".equals(lettuceVersion);
     return trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(missingEndpoint ? operation : spanName(operation))
+            span.hasName(spanName(operation))
                 .hasKind(SpanKind.CLIENT)
                 .hasNoParent()
                 .hasStatus(status)
@@ -644,8 +644,8 @@ public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClien
                     equalTo(DB_OPERATION_NAME, operation),
                     equalTo(NETWORK_PEER_ADDRESS, missingEndpoint ? null : ip),
                     equalTo(NETWORK_PEER_PORT, missingEndpoint ? null : (long) port),
-                    equalTo(SERVER_ADDRESS, missingEndpoint ? null : host),
-                    equalTo(SERVER_PORT, missingEndpoint ? null : (long) port),
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
                     equalTo(
                         DB_NAMESPACE,
                         lettuceVersion != null && lettuceVersion.startsWith("6.5.0.RELEASE")

@@ -33,9 +33,6 @@ testing.suites {
   }
 
   executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
 
     register("Experimental") {
       telemetryConfig("otel.instrumentation.spymemcached.experimental-span-attributes", "true")

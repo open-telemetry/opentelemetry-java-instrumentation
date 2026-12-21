@@ -26,9 +26,11 @@ import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.openai.v1_1.StreamedMessageBuffer.ToolCallBuffer;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -237,7 +239,30 @@ final class ChatCompletionEventsHelper {
     }
   }
 
-  static void emitCompletionLogEvent(
+  static void emitStreamedCompletionLogEvent(
+      Context context,
+      Logger eventLogger,
+      Long index,
+      String finishReason,
+      StreamedMessageBuffer buffer) {
+    Map<String, Value<?>> message = new HashMap<>();
+    String content = buffer.content();
+    if (content != null) {
+      message.put("content", Value.of(content));
+    }
+    Collection<ToolCallBuffer> toolCalls = buffer.toolCalls();
+    if (toolCalls != null) {
+      message.put(
+          "tool_calls",
+          Value.of(
+              toolCalls.stream()
+                  .map(ChatCompletionEventsHelper::buildToolCallEventObject)
+                  .collect(toList())));
+    }
+    emitCompletionLogEvent(context, eventLogger, index, finishReason, Value.of(message));
+  }
+
+  private static void emitCompletionLogEvent(
       Context context,
       Logger eventLogger,
       @Nullable Long index,
@@ -272,6 +297,30 @@ final class ChatCompletionEventsHelper {
       result.put("type", Value.of("function")); // "function" is the only currently supported type
       result.put("function", buildFunctionEventObject(functionAccess, captureMessageContent));
     }
+    return Value.of(result);
+  }
+
+  private static Value<?> buildToolCallEventObject(ToolCallBuffer call) {
+    Map<String, Value<?>> result = new HashMap<>();
+    String id = call.id();
+    if (id != null) {
+      result.put("id", Value.of(id));
+    }
+    String type = call.type();
+    if (type != null) {
+      result.put("type", Value.of(type));
+    }
+
+    Map<String, Value<?>> function = new HashMap<>();
+    String name = call.functionName();
+    if (name != null) {
+      function.put("name", Value.of(name));
+    }
+    String arguments = call.functionArguments();
+    if (arguments != null) {
+      function.put("arguments", Value.of(arguments));
+    }
+    result.put("function", Value.of(function));
     return Value.of(result);
   }
 

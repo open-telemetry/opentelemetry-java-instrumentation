@@ -91,7 +91,11 @@ class OpenSearchAwsSdk2TransportTest extends AbstractOpenSearchTest {
           + "}";
 
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.apache-httpclient-4.0", "io.opentelemetry.netty-4.1")
+          .build();
 
   @BeforeAll
   @Override

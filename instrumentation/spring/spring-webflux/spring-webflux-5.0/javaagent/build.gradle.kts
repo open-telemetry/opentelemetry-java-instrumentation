@@ -76,8 +76,6 @@ testing.suites {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
     configureDefault {
       // server tests require controller-telemetry, which is off by default

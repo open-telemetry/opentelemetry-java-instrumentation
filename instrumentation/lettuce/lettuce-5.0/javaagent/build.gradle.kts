@@ -90,6 +90,15 @@ testing.suites {
     }
   }
 
+  executions("lettuce65Test") {
+    register("ConnectionTelemetryEnabled") {
+      filter {
+        excludeTestsMatching("LettuceNativeTracingReactiveTest")
+      }
+      telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
+    }
+  }
+
   executions("lettuce51Test") {
     configureDefault {
       if (otelProps.denyUnsafe) {

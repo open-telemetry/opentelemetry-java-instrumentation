@@ -7,6 +7,13 @@
 | `otel.instrumentation.jdbc.experimental.transaction.enabled`      | Boolean | `false` | Enables experimental instrumentation to create spans for COMMIT and ROLLBACK operations.                                                                                                                                                                                                                                                     |
 | `otel.instrumentation.jdbc.experimental.sqlcommenter.enabled`     | Boolean | `false` | Enables augmenting queries with a comment containing the tracing information. See [sqlcommenter](https://google.github.io/sqlcommenter/) for more info. WARNING: augmenting queries with tracing context will make query texts unique, which may have adverse impact on database performance. Consult with database experts before enabling. |
 
+## Database namespace
+
+`db.namespace` preserves the case of names from the connection URL or properties. It reflects
+connection setup, not changes made later with statements such as `USE` or `SET search_path`.
+For PostgreSQL, the schema component comes from `currentSchema` when set and otherwise falls
+back to the connection user when available.
+
 ## Connection Pool Unwrapping
 
 The instrumentation unwraps pooled connections (via java.sql.Wrapper) to cache database metadata

@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.camel.v2_20.decorators;
 
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD_ORIGINAL;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -26,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class HttpSpanDecoratorTest {
+
   @ParameterizedTest
   @CsvSource({
     "http, /users/user, GET /users/user",
@@ -85,5 +88,20 @@ class HttpSpanDecoratorTest {
       assertThat(decorator.getOperationName(exchange, endpoint, CamelDirection.INBOUND))
           .isEqualTo("GET");
     }
+  }
+
+  @Test
+  void omitsOriginalWhenMethodIsAlreadyOther() {
+    Exchange exchange = new DefaultExchange(new DefaultCamelContext());
+    exchange.getIn().setHeader(Exchange.HTTP_METHOD, "_OTHER");
+    Endpoint endpoint = mock(Endpoint.class);
+    when(endpoint.getEndpointUri()).thenReturn("http://example.com");
+    AttributesBuilder attributes = Attributes.builder();
+
+    new HttpSpanDecorator().pre(attributes, exchange, endpoint, CamelDirection.OUTBOUND);
+
+    Attributes extracted = attributes.build();
+    assertThat(extracted.get(HTTP_REQUEST_METHOD)).isEqualTo("_OTHER");
+    assertThat(extracted.get(HTTP_REQUEST_METHOD_ORIGINAL)).isNull();
   }
 }
