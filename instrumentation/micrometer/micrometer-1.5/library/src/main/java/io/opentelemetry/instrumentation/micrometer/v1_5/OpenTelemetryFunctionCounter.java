@@ -64,6 +64,6 @@ final class OpenTelemetryFunctionCounter<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableCount.close();
+    RemovableMeter.close(observableCount);
   }
 }

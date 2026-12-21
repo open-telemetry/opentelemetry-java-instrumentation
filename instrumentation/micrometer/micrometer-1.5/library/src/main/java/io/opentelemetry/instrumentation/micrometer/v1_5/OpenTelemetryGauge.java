@@ -64,6 +64,6 @@ final class OpenTelemetryGauge<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableGauge.close();
+    RemovableMeter.close(observableGauge);
   }
 }

@@ -8,11 +8,12 @@ package io.opentelemetry.instrumentation.micrometer.v1_5;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.CallbackFactory;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import javax.annotation.Nullable;
 
 // The Micrometer meter keeps this callback alive even when the SDK only holds it weakly.
 final class CallbackRegistration<T> implements Consumer<T>, AutoCloseable {
 
-  private final Consumer<T> callback;
+  @Nullable private volatile Consumer<T> callback;
   private final AutoCloseable instrument;
 
   CallbackRegistration(
@@ -25,15 +26,18 @@ final class CallbackRegistration<T> implements Consumer<T>, AutoCloseable {
 
   @Override
   public void accept(T measurement) {
-    callback.accept(measurement);
+    Consumer<T> current = callback;
+    if (current != null) {
+      current.accept(measurement);
+    }
   }
 
   @Override
-  public void close() {
+  public void close() throws Exception {
     try {
       instrument.close();
-    } catch (Exception e) {
-      throw new IllegalStateException("SDK instruments should never throw on close()", e);
+    } finally {
+      callback = null;
     }
   }
 }

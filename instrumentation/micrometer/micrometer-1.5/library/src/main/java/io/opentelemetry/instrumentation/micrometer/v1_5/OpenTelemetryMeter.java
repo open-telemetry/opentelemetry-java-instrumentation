@@ -106,8 +106,12 @@ final class OpenTelemetryMeter extends AbstractMeter
       return;
     }
     measurements.clear();
-    for (CallbackRegistration<?> observableInstrument : observableInstruments) {
-      observableInstrument.close();
+    try {
+      for (CallbackRegistration<?> observableInstrument : observableInstruments) {
+        observableInstrument.close();
+      }
+    } catch (Exception e) {
+      throw new IllegalStateException("SDK instruments should never throw on close()", e);
     }
   }
 }

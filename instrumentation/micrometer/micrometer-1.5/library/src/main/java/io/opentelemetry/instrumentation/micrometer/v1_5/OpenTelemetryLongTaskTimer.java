@@ -73,8 +73,8 @@ final class OpenTelemetryLongTaskTimer extends DefaultLongTaskTimer
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableActiveTasks.close();
-    observableDuration.close();
+    RemovableMeter.close(observableActiveTasks);
+    RemovableMeter.close(observableDuration);
   }
 
   boolean isUsingMicrometerHistograms() {

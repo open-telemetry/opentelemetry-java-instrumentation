@@ -102,7 +102,7 @@ final class OpenTelemetryFunctionTimer<T> extends AbstractMeter
     if (!removed.compareAndSet(false, true)) {
       return;
     }
-    observableCount.close();
-    observableTotalTime.close();
+    RemovableMeter.close(observableCount);
+    RemovableMeter.close(observableTotalTime);
   }
 }

@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
+  server span names. UI events and requests without a known template retain the underlying
+  servlet route when available.
+
 - DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
   omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
   match an absent `server.port` for these operations.
@@ -436,6 +440,10 @@
   Pool attributes use `db.client.connection.pool.name` and `db.client.connection.state`; unnamed
   pools use stable database-derived names, and DBCP retains the first registered pool name.
 
+- JDBC `db.namespace` and `server.address` preserve the case of database names, schema names, and
+  server endpoints from connection URLs. Update filters that assumed lowercase values, including
+  filters on `db.client.connection.pool.name` when the name is derived from a namespace or endpoint.
+
 - Servlet request parameter attribute keys now preserve the original parameter-name casing, and
   trace/span request attributes are disabled by default. Re-enable the latter with
   `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true`.
@@ -497,6 +505,18 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
+  `io.opentelemetry.instrumentation.config.bridge` to
+  `io.opentelemetry.instrumentation.declarativeconfig.bridge`.
+- Update imports from `io.opentelemetry.instrumentation.api.annotation.support` to
+  `io.opentelemetry.instrumentation.annotations.support`, including the `async` subpackage.
+- AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
+  for Cohere Command and Mistral models. Token usage is absent when Bedrock does not report it.
+  Update queries and alerts to treat missing token usage as unknown, not zero.
+- SOFA RPC's `OpenTelemetryClientFilter` and `OpenTelemetryServerFilter` move from
+  `io.opentelemetry.instrumentation.sofarpc.v5_4` to
+  `io.opentelemetry.instrumentation.sofarpc.v5_4.autoconfigure`. Automatic filter discovery is
+  unchanged.
 - Rename `NatsTelemetry.configure(Options.Builder)` to `NatsTelemetry.instrument(Options.Builder)`.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.
@@ -562,6 +582,8 @@
   the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
   should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
+- AWS Bedrock `Converse` and `ConverseStream` span and metric input token totals now include cache
+  reads and writes. If a query adds cache counts to the reported input total, remove that addition.
 - RPC attribute getters return the final `error.type`; returning `null` omits it even when an
   exception exists.
 - Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final

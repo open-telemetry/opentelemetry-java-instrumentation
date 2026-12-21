@@ -35,7 +35,10 @@ import org.springframework.web.servlet.DispatcherServlet;
 
 class SpringWebMvcTest {
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.tomcat-7.0")
+          .build();
 
   @RegisterExtension private final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
