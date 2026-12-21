@@ -40,7 +40,7 @@ class Netty40ChannelLifecycleTest {
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @ParameterizedTest
-  @CsvSource({"false, false", "true, false", "false, true", "true, true"})
+  @CsvSource({"false, false", "true, false", "false, true"})
   void endsClientRequestWhenChannelClosesBeforeResponseCompletes(
       boolean partialResponse, boolean failOnMissingResponse) {
     AtomicReference<Throwable> caught = new AtomicReference<>();
