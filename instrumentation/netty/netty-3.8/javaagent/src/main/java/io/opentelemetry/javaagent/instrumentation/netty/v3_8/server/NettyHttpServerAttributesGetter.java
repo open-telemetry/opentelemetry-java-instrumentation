@@ -59,11 +59,6 @@ final class NettyHttpServerAttributesGetter
   }
 
   @Override
-  public String getNetworkTransport(NettyRequest requestAndChannel, HttpResponse response) {
-    return requestAndChannel.networkTransport();
-  }
-
-  @Override
   public String getNetworkProtocolName(
       NettyRequest requestAndChannel, @Nullable HttpResponse response) {
     return requestAndChannel.request().getProtocolVersion().getProtocolName();
@@ -84,12 +79,5 @@ final class NettyHttpServerAttributesGetter
   public SocketAddress getNetworkPeerSocketAddress(
       NettyRequest requestAndChannel, @Nullable HttpResponse response) {
     return requestAndChannel.remoteAddress();
-  }
-
-  @Nullable
-  @Override
-  public SocketAddress getNetworkLocalSocketAddress(
-      NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    return requestAndChannel.localAddress();
   }
 }

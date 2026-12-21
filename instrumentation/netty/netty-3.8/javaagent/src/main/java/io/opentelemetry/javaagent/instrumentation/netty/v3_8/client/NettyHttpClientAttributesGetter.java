@@ -63,12 +63,6 @@ final class NettyHttpClientAttributesGetter
   }
 
   @Override
-  public String getNetworkTransport(
-      NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    return requestAndChannel.networkTransport();
-  }
-
-  @Override
   public String getNetworkProtocolName(
       NettyRequest requestAndChannel, @Nullable HttpResponse httpResponse) {
     return requestAndChannel.request().getProtocolVersion().getProtocolName();

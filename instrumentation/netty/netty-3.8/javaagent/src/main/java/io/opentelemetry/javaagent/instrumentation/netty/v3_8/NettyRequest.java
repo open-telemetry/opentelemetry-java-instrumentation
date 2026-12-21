@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.netty.v3_8;
 
 import com.google.auto.value.AutoValue;
-import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.ChannelUtil;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.HttpSchemeUtil;
 import java.net.SocketAddress;
 import javax.annotation.Nullable;
@@ -18,11 +17,7 @@ public abstract class NettyRequest {
 
   public static NettyRequest create(HttpRequest request, Channel channel) {
     return new AutoValue_NettyRequest(
-        request,
-        HttpSchemeUtil.getScheme(channel),
-        ChannelUtil.getNetworkTransport(channel),
-        channel.getRemoteAddress(),
-        channel.getLocalAddress());
+        request, HttpSchemeUtil.getScheme(channel), channel.getRemoteAddress());
   }
 
   public abstract HttpRequest request();
@@ -30,11 +25,5 @@ public abstract class NettyRequest {
   public abstract String scheme();
 
   @Nullable
-  public abstract String networkTransport();
-
-  @Nullable
   public abstract SocketAddress remoteAddress();
-
-  @Nullable
-  public abstract SocketAddress localAddress();
 }
