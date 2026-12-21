@@ -5,6 +5,7 @@ Comparing source compatibility of opentelemetry-spring-webmvc-6.0-3.0.0-SNAPSHOT
 	+++  NEW METHOD: PUBLIC(+) STATIC(+) io.opentelemetry.instrumentation.spring.webmvc.v6_0.SpringWebMvcTelemetryBuilder builder(io.opentelemetry.api.OpenTelemetry)
 	+++  NEW METHOD: PUBLIC(+) STATIC(+) io.opentelemetry.instrumentation.spring.webmvc.v6_0.SpringWebMvcTelemetry create(io.opentelemetry.api.OpenTelemetry)
 	+++  NEW METHOD: PUBLIC(+) jakarta.servlet.Filter createServletFilter()
+	+++  NEW METHOD: PUBLIC(+) STATIC(+) org.springframework.web.servlet.config.annotation.WebMvcConfigurer createWebMvcConfigurer()
 +++  NEW CLASS: PUBLIC(+) FINAL(+) io.opentelemetry.instrumentation.spring.webmvc.v6_0.SpringWebMvcTelemetryBuilder  (not serializable)
 	+++  CLASS FILE FORMAT VERSION: 52.0 <- n.a.
 	+++  NEW SUPERCLASS: java.lang.Object
