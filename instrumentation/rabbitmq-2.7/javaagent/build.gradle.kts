@@ -46,18 +46,20 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  executions {
-    configureEach {
+testing.executions {
+  allSuites {
+    allExecutions {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
     }
   }
 
-  executions("test") {
-    register("ReceiveSpansDisabled") {
+  suite("test") {
+    execution("ReceiveSpansDisabled") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
     }
   }
