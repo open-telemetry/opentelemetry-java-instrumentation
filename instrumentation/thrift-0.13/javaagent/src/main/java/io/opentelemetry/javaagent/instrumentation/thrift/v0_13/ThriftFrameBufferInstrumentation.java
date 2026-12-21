@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.thrift.v0_13;
 
-import static io.opentelemetry.javaagent.instrumentation.thrift.v0_13.ThriftSingletons.getProtocolDecorator;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
 
@@ -16,6 +15,7 @@ import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.apache.thrift.protocol.TProtocol;
+import org.apache.thrift.server.AbstractNonblockingServer.AsyncFrameBuffer;
 import org.apache.thrift.transport.TTransport;
 
 class ThriftFrameBufferInstrumentation implements TypeInstrumentation {
@@ -59,8 +59,9 @@ class ThriftFrameBufferInstrumentation implements TypeInstrumentation {
   public static class InputProtocolAdvice {
     @Advice.AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static TProtocol methodExit(@Advice.Return TProtocol inProtocol) {
-      return getProtocolDecorator(inProtocol, false);
+    public static TProtocol onExit(
+        @Advice.This AsyncFrameBuffer frameBuffer, @Advice.Return TProtocol inProtocol) {
+      return ThriftSingletons.getInputProtocolDecorator(frameBuffer, inProtocol);
     }
   }
 
@@ -68,8 +69,9 @@ class ThriftFrameBufferInstrumentation implements TypeInstrumentation {
   public static class OutputProtocolAdvice {
     @Advice.AssignReturned.ToReturned
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
-    public static TProtocol methodExit(@Advice.Return TProtocol outProtocol) {
-      return getProtocolDecorator(outProtocol, true);
+    public static TProtocol onExit(
+        @Advice.This AsyncFrameBuffer frameBuffer, @Advice.Return TProtocol outProtocol) {
+      return ThriftSingletons.getOutputProtocolDecorator(frameBuffer, outProtocol);
     }
   }
 }
