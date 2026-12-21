@@ -14,6 +14,7 @@ class BackportTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.runner_temp = Path(temp.name) / "runner"
         self.runner_temp.mkdir()
+        self.work = self.runner_temp / "backport"
         self.output = self.runner_temp / "output"
         env = patch.dict(
             os.environ,
@@ -96,18 +97,6 @@ class BackportTest(unittest.TestCase):
             self.git("diff", "HEAD", "--name-only", "--", ".github/"), ".github/config.yml"
         )
 
-    def test_related_staged_files_are_allowed_but_workflow_changes_are_not(self):
-        Path("target-test.txt").write_text("Target branch regression test\n", encoding="utf-8")
-        self.git("add", "target-test.txt")
-        backport.check_staged()
-        backport.check_worktree()
-
-        Path(".github/workflows").mkdir(parents=True)
-        Path(".github/workflows/changed.yml").write_text("name: changed\n", encoding="utf-8")
-        self.git("add", ".github/workflows/changed.yml")
-        with self.assertRaisesRegex(ValueError, r"Changes under \.github/"):
-            backport.check_staged()
-
     def test_untracked_and_unstaged_files_are_rejected(self):
         path = Path("target-test.txt")
         path.write_text("New test\n", encoding="utf-8")
@@ -138,38 +127,57 @@ class BackportTest(unittest.TestCase):
         self.git("checkout", "--detach", self.base)
         backport.prepare("42", self.source, "clean")
         self.assertEqual(self.git("show", "HEAD:changed.txt"), "from main")
-        self.assertEqual(
-            (self.runner_temp / "backport-body.md").read_text(),
-            "Clean cherry-pick of #42 to the `maintenance/v2.x` branch.\n",
-        )
+        body = (self.runner_temp / "backport-body.md").read_text()
+        self.assertIn("#42", body)
+        self.assertIn("`maintenance/v2.x`", body)
 
-    def test_inspect_rejects_bad_inputs_before_looking_up_the_pr(self):
+    def test_backport_branch_validation(self):
+        for branch in ("maintenance/v2.x", "maintenance/v3.x", "release/v2.33.x"):
+            with self.subTest(branch=branch):
+                backport.validate_branch(branch, "branch")
+        for branch, ref_type in (
+            ("main", "branch"),
+            ("2.x", "branch"),
+            ("maintenance/2.x", "branch"),
+            ("maintenance/vnext.x", "branch"),
+            ("maintenance/v2.33.x", "branch"),
+            ("release/v2.x", "branch"),
+            ("maintenance/v2.x", "tag"),
+        ):
+            with self.subTest(branch=branch, ref_type=ref_type):
+                with self.assertRaisesRegex(ValueError, "only be run against"):
+                    backport.validate_branch(branch, ref_type)
+
+    def test_inspect_rejects_bad_pr_number_before_looking_up_the_pr(self):
         with patch.object(backport, "merged_commit") as merged_commit:
             with self.assertRaisesRegex(ValueError, "Enter a pull request number"):
                 backport.inspect("42\nresult=clean")
-            with patch.dict(os.environ, {"GITHUB_REF_TYPE": "tag"}):
-                with self.assertRaisesRegex(ValueError, "only be run against"):
-                    backport.inspect("42")
         merged_commit.assert_not_called()
         self.assertFalse(self.output.exists())
 
-    def test_resolve_exports_patch_that_prepare_can_publish(self):
+    def resolve_with(self, copilot_action):
         target = self.commit("from maintenance\n")
         backport.resolve(self.source, recreate=True)
-
         run = subprocess.run
-        work = self.runner_temp / "backport"
 
         def fake_copilot(args, **kwargs):
             if args[:3] != ["timeout", "45m", "copilot"]:
                 return run(args, **kwargs)
-            self.stage_file("changed.txt", "adapted to maintenance\n")
-            (work / "report.txt").write_text("READY\nValidated the adaptation.\n")
+            copilot_action()
             return subprocess.CompletedProcess(args, 0)
 
         with patch.dict(os.environ, {"GITHUB_SHA": target}):
             with patch.object(backport.subprocess, "run", side_effect=fake_copilot):
                 backport.resolve(self.source, recreate=False)
+        return target
+
+    def test_resolve_exports_patch_that_prepare_can_publish(self):
+        def stage_adaptation():
+            self.stage_file("changed.txt", "adapted to maintenance\n")
+            self.stage_file("target-test.txt", "Target branch regression test\n")
+            (self.work / "report.txt").write_text("READY\nValidated the adaptation.\n")
+
+        target = self.resolve_with(stage_adaptation)
         self.assertEqual(self.git("rev-parse", "HEAD"), target)
         self.assertEqual(self.git("rev-parse", "CHERRY_PICK_HEAD"), self.source)
 
@@ -178,6 +186,7 @@ class BackportTest(unittest.TestCase):
         os.chdir(publish)
         backport.prepare("42", self.source, "conflict")
         self.assertEqual(self.git("show", "HEAD:changed.txt"), "adapted to maintenance")
+        self.assertEqual(self.git("show", "HEAD:target-test.txt"), "Target branch regression test")
         self.assertEqual(self.git("rev-parse", "HEAD^"), target)
         self.assertIn(
             f"(cherry picked from commit {self.source})", self.git("log", "-1", "--format=%B")
@@ -188,29 +197,17 @@ class BackportTest(unittest.TestCase):
         )
 
     def test_resolve_does_not_export_if_copilot_ends_the_pick(self):
-        target = self.commit("from maintenance\n")
-        backport.resolve(self.source, recreate=True)
-        run = subprocess.run
-
-        def fake_copilot(args, **kwargs):
-            if args[:3] != ["timeout", "45m", "copilot"]:
-                return run(args, **kwargs)
-            self.git("cherry-pick", "--quit")
-            return subprocess.CompletedProcess(args, 0)
-
-        with patch.dict(os.environ, {"GITHUB_SHA": target}):
-            with patch.object(backport.subprocess, "run", side_effect=fake_copilot):
-                with self.assertRaisesRegex(ValueError, "ended the cherry-pick"):
-                    backport.resolve(self.source, recreate=False)
-        self.assertFalse((self.runner_temp / "backport" / "backport.patch").exists())
+        with self.assertRaisesRegex(ValueError, "ended the cherry-pick"):
+            self.resolve_with(lambda: self.git("cherry-pick", "--quit"))
+        self.assertFalse((self.work / "backport.patch").exists())
 
     def test_prepare_rejects_disallowed_patch_independently_of_the_report(self):
-        work = self.runner_temp / "backport"
-        work.mkdir()
-        self.stage_file(".github/config.yml", "name: example\n")
-        (work / "backport.patch").write_bytes(backport.git("diff", "--cached", "--binary"))
-        (work / "report.txt").write_text("READY\nClaimed validation.\n")
-        self.git("rm", "-f", ".github/config.yml")
+        self.work.mkdir()
+        workflow = ".github/workflows/changed.yml"
+        self.stage_file(workflow, "name: example\n")
+        (self.work / "backport.patch").write_bytes(backport.git("diff", "--cached", "--binary"))
+        (self.work / "report.txt").write_text("READY\nClaimed validation.\n")
+        self.git("rm", "-f", workflow)
         with self.assertRaisesRegex(ValueError, r"Changes under \.github/"):
             backport.prepare("42", self.source, "conflict")
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)

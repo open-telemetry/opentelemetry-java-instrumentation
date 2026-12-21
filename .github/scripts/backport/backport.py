@@ -23,7 +23,7 @@ def validate_commit(commit):
 
 def fetch_commit(commit):
     # A single cherry-pick needs the source commit and its parent.
-    subprocess.run(["git", "fetch", "--no-tags", "--depth=2", "origin", commit], check=True)
+    git("fetch", "--no-tags", "--depth=2", "origin", commit)
 
 
 def cherry_pick(commit):
@@ -36,8 +36,8 @@ def cherry_pick_head():
     return subprocess.run(
         ["git", "rev-parse", "--verify", "-q", "CHERRY_PICK_HEAD"],
         stdout=subprocess.PIPE,
-        check=False,
-    ).stdout.strip().decode("ascii")
+        text=True,
+    ).stdout.strip()
 
 
 def pick(commit):
@@ -57,30 +57,26 @@ def pick(commit):
 def merged_commit(number):
     commit = subprocess.check_output(
         [
-            "gh",
-            "pr",
-            "view",
-            number,
-            "--json",
-            "state,mergeCommit",
-            "--jq",
-            'select(.state == "MERGED") | .mergeCommit.oid // empty',
+            "gh", "pr", "view", number, "--json", "state,mergeCommit",
+            "--jq", 'select(.state == "MERGED") | .mergeCommit.oid // empty',
         ],
-        text=True,
-    ).rstrip("\n")
+    ).decode("ascii").rstrip("\n")
     if not commit:
         raise ValueError(f"Pull request #{number} has no merged commit.")
     return commit
 
 
-def inspect(number):
-    branch = os.environ["GITHUB_REF_NAME"]
-    if os.environ["GITHUB_REF_TYPE"] != "branch" or not re.fullmatch(
+def validate_branch(branch, ref_type):
+    if ref_type != "branch" or not re.fullmatch(
         r"(?:maintenance/v[0-9]+|release/v[0-9]+\.[0-9]+)\.x", branch
     ):
         raise ValueError(
             "This workflow should only be run against maintenance/v<major>.x or release branches"
         )
+
+
+def inspect(number):
+    validate_branch(os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_REF_TYPE"])
     if not re.fullmatch(r"[1-9][0-9]*", number):
         raise ValueError("Enter a pull request number.")
     commit = merged_commit(number)
@@ -136,24 +132,12 @@ def resolve(commit, recreate):
     with (work / "copilot.log").open("wb") as log:
         subprocess.run(
             [
-                "timeout",
-                "45m",
-                "copilot",
-                "-p",
-                f"{prompt}\nWrite the report to {report_path}.",
-                "--add-dir",
-                str(work),
-                "--trust-folder",
-                "--no-auto-update",
-                "--no-ask-user",
-                "--disable-builtin-mcps",
-                "--allow-all-tools",
+                "timeout", "45m", "copilot",
+                "-p", f"{prompt}\nWrite the report to {report_path}.",
+                "--add-dir", str(work), "--trust-folder", "--no-auto-update", "--no-ask-user",
+                "--disable-builtin-mcps", "--allow-all-tools",
                 "--deny-tool=shell(git push)",
-                "--secret-env-vars=GITHUB_TOKEN,GH_TOKEN",
-                "--output-format",
-                "json",
-                "--stream",
-                "off",
+                "--secret-env-vars=GITHUB_TOKEN,GH_TOKEN", "--output-format", "json", "--stream", "off",
             ],
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -194,13 +178,8 @@ def prepare(number, commit, result):
         )
         subprocess.run(
             [
-                "git",
-                *NO_HOOKS,
-                "commit",
-                "-m",
-                f"Backport #{number}",
-                "-m",
-                f"(cherry picked from commit {commit})",
+                "git", *NO_HOOKS, "commit",
+                "-m", f"Backport #{number}", "-m", f"(cherry picked from commit {commit})",
             ],
             check=True,
         )
