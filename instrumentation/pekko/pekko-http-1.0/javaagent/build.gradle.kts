@@ -208,10 +208,11 @@ testing.suites {
     }
   }
 
+  val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
   executions("pekko2Test") {
     configureEach {
-      onlyIf {
-        javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
+        enabled = false
       }
     }
 
@@ -228,18 +229,17 @@ testing.suites {
 
   executions("pekko2Scala3Test") {
     configureEach {
-      onlyIf {
-        javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
+        enabled = false
       }
     }
   }
 
   executions("tapirTest") {
     configureEach {
-      if (otelProps.testLatestDeps) {
-        onlyIf {
-          javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
-        }
+      // latest deps use pekko 2.x, which requires java 17
+      if (otelProps.testLatestDeps && !testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
+        enabled = false
       }
     }
   }

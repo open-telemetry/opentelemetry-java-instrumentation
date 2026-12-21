@@ -23,6 +23,8 @@ dependencies {
   latestDepTestLibrary("io.kubernetes:client-java-api:19.+") // see test suite below
 }
 
+val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
+
 testing.suites {
   unitTests {
     dependencies {
@@ -53,8 +55,8 @@ testing.suites {
   executions("version22Test") {
     configureEach {
       // client-java-api 22.0.0+ requires Java 11+
-      onlyIf {
-        javaLauncher.get().metadata.languageVersion.canCompileOrRun(11)
+      if (testJavaVersion.isJava8) {
+        enabled = false
       }
     }
 

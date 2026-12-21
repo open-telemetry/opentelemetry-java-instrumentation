@@ -25,6 +25,8 @@ dependencies {
   compileOnly("io.vertx:vertx-codegen:4.4.2")
 }
 
+val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
+
 testing.suites {
   named<JvmTestSuite>("test") {
     dependencies {
@@ -68,10 +70,8 @@ testing.suites {
     }
 
     configureEach {
-      if (otelProps.testLatestDeps) {
-        onlyIf {
-          javaLauncher.get().metadata.languageVersion.canCompileOrRun(11)
-        }
+      if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
+        enabled = false
       }
     }
   }
@@ -82,17 +82,19 @@ testing.suites {
       maxJavaVersion = JavaVersion.VERSION_21
     }
 
+    // Latest-deps mode selects Hibernate Reactive 3.x, which requires Java 17.
+    val minJavaVersion = if (otelProps.testLatestDeps) JavaVersion.VERSION_17 else JavaVersion.VERSION_11
     configureEach {
-      onlyIf {
-        javaLauncher.get().metadata.languageVersion.canCompileOrRun(11)
+      if (!testJavaVersion.isCompatibleWith(minJavaVersion)) {
+        enabled = false
       }
     }
   }
 
   executions("hibernateReactive4Test") {
     configureEach {
-      onlyIf {
-        javaLauncher.get().metadata.languageVersion.canCompileOrRun(17)
+      if (testJavaVersion.isJava8 || testJavaVersion.isJava11) {
+        enabled = false
       }
     }
   }
