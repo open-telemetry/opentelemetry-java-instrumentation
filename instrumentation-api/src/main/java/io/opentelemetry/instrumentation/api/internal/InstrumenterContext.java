@@ -53,6 +53,7 @@ public final class InstrumenterContext {
     currentInstrumenterContext.restore(previous);
   }
 
+  // only used by tests
   public static void reset() {
     currentInstrumenterContext.restore(null);
   }

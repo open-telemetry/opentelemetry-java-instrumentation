@@ -5,12 +5,16 @@
 
 package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Map;
 import javax.annotation.Nullable;
 import org.apache.dubbo.common.URL;
+import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.RpcInvocation;
 import org.apache.dubbo.rpc.cluster.Directory;
@@ -29,32 +33,26 @@ public final class DubboRegistryUtil {
       createAccessor("getRegistry", "registry");
   private static final ClassValue<MethodHandle> urlAccessorCache = createAccessor("getUrl", null);
 
-  private static final ThreadLocal<String> currentRegistryAddress = new ThreadLocal<>();
+  @Nullable private static final MethodHandle invocationAttributes = findInvocationAttributes();
 
-  /**
-   * Used by {@link RegistryCapturingInvoker} while the cluster delegate runs (including into
-   * consumer protocol filters). Returns the previous value so callers can restore it.
-   */
+  private static final ScopedThreadValue<CapturedRegistry> currentRegistry =
+      new ScopedThreadValue<>();
+
+  /** Returns the previous capture so the cluster invoker can restore it on exit. */
   @Nullable
-  static String pushCapturedRegistryAddress(@Nullable String address) {
-    String previous = currentRegistryAddress.get();
-    restoreCapturedRegistryAddress(address);
-    return previous;
+  static CapturedRegistry captureRegistryAddress(Invocation invocation, String address) {
+    return currentRegistry.set(new CapturedRegistry(invocationKey(invocation), address));
   }
 
-  static void restoreCapturedRegistryAddress(@Nullable String previous) {
-    if (previous == null) {
-      currentRegistryAddress.remove();
-    } else {
-      currentRegistryAddress.set(previous);
-    }
+  static void restoreCapturedRegistry(@Nullable CapturedRegistry previous) {
+    currentRegistry.restore(previous);
   }
 
   @Nullable
   public static String extractRegistryAddress(RpcInvocation invocation) {
-    String captured = currentRegistryAddress.get();
-    if (captured != null) {
-      return captured;
+    CapturedRegistry captured = currentRegistry.get();
+    if (captured != null && captured.invocationKey == invocationKey(invocation)) {
+      return captured.address;
     }
 
     Invoker<?> invoker = invocation.getInvoker();
@@ -71,6 +69,32 @@ public final class DubboRegistryUtil {
     }
 
     return null;
+  }
+
+  private static Object invocationKey(Invocation invocation) {
+    if (invocationAttributes != null) {
+      try {
+        // Dubbo shares this map with copies of the invocation (e.g., in MergeableClusterInvoker).
+        Map<?, ?> attributes = (Map<?, ?>) invocationAttributes.invokeExact(invocation);
+        if (attributes != null) {
+          return attributes;
+        }
+      } catch (Throwable ignored) {
+        // Fall back to invocation identity if the accessor is unavailable on this implementation.
+      }
+    }
+    return invocation;
+  }
+
+  @Nullable
+  private static MethodHandle findInvocationAttributes() {
+    try {
+      return LOOKUP.findVirtual(
+          Invocation.class, "getAttributes", MethodType.methodType(Map.class));
+    } catch (NoSuchMethodException | IllegalAccessException ignored) {
+      // Older Dubbo 2.7 versions have no local invocation attributes.
+      return null;
+    }
   }
 
   public static String buildServiceTarget(URL url) {
@@ -195,4 +219,14 @@ public final class DubboRegistryUtil {
   }
 
   private DubboRegistryUtil() {}
+
+  static final class CapturedRegistry {
+    private final Object invocationKey;
+    private final String address;
+
+    private CapturedRegistry(Object invocationKey, String address) {
+      this.invocationKey = invocationKey;
+      this.address = address;
+    }
+  }
 }

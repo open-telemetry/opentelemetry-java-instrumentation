@@ -45,21 +45,20 @@ class InstrumenterContextTest {
                 OpenTelemetry.noop(),
                 "test",
                 request -> InstrumenterContext.computeIfAbsent("name", unused -> request))
-            .addContextCustomizer(
-                (parentContext, request, attributes) -> {
-                  Map<String, Object> enclosingCache = InstrumenterContext.get();
-                  assertThat(enclosingCache).containsEntry("name", "outer");
-                  if (innerThrows) {
-                    assertThatThrownBy(() -> inner.start(parentContext, "inner")).isSameAs(failure);
-                  } else {
-                    Context innerContext = inner.start(parentContext, "inner");
-                    inner.end(innerContext, "inner", null, null);
-                  }
-                  assertThat(InstrumenterContext.get()).isSameAs(enclosingCache);
-                  assertThat(InstrumenterContext.<String>computeIfAbsent("name", unused -> "lost"))
-                      .isEqualTo("outer");
-                  return parentContext;
-                })
+            .addContextCustomizer((parentContext, request, attributes) -> {
+              Map<String, Object> enclosingCache = InstrumenterContext.get();
+              assertThat(enclosingCache).containsEntry("name", "outer");
+              if (innerThrows) {
+                assertThatThrownBy(() -> inner.start(parentContext, "inner")).isSameAs(failure);
+              } else {
+                Context innerContext = inner.start(parentContext, "inner");
+                inner.end(innerContext, "inner", null, null);
+              }
+              assertThat(InstrumenterContext.get()).isSameAs(enclosingCache);
+              String name = InstrumenterContext.computeIfAbsent("name", unused -> "lost");
+              assertThat(name).isEqualTo("outer");
+              return parentContext;
+            })
             .buildInstrumenter();
 
     Context context = outer.start(Context.root(), "outer");

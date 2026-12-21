@@ -19,10 +19,9 @@ import org.apache.dubbo.rpc.RpcInvocation;
 import org.apache.dubbo.rpc.cluster.Cluster;
 import org.apache.dubbo.rpc.cluster.Directory;
 import org.apache.dubbo.rpc.cluster.directory.StaticDirectory;
-import org.apache.dubbo.rpc.cluster.support.wrapper.MockClusterInvoker;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RegistryCapturingClusterWrapperTest {
 
@@ -38,60 +37,49 @@ class RegistryCapturingClusterWrapperTest {
 
     assertThat(Proxy.isProxyClass(wrapped.getClass())).isTrue();
     assertThat(wrapped.getUrl()).isSameAs(DUMMY_URL);
-    assertThat(wrapped.invoke(new RpcInvocation())).isNull();
+    RpcInvocation invocation = new RpcInvocation();
+    assertThat(wrapped.invoke(invocation)).isNull();
     assertThat(delegate.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
-    assertThat(DubboRegistryUtil.extractRegistryAddress(new RpcInvocation())).isNull();
+    assertThat(DubboRegistryUtil.extractRegistryAddress(invocation)).isNull();
   }
 
   @Test
-  void joinWrapsStaticDirectoryWithoutRegistry() {
-    NoopInvoker innerInvoker = new NoopInvoker(DUMMY_URL);
+  void joinDoesNotWrapStaticDirectory() {
+    Invoker<Object> innerInvoker = new NoopInvoker(DUMMY_URL);
     RegistryCapturingClusterWrapper wrapper =
         new RegistryCapturingClusterWrapper(new FakeCluster(innerInvoker));
     StubInvoker stub = new StubInvoker(DUMMY_URL);
     StaticDirectory<Object> staticDir = new StaticDirectory<>(singletonList(stub));
 
     Invoker<Object> out = wrapper.join(staticDir);
-    assertThat(out.getUrl()).isSameAs(DUMMY_URL);
-    assertThat(out.invoke(new RpcInvocation())).isNull();
-    assertThat(innerInvoker.capturedRegistryAddress).isNull();
-    assertThat(DubboRegistryUtil.extractRegistryAddress(new RpcInvocation())).isNull();
+    assertThat(out).isSameAs(innerInvoker);
   }
 
   @ParameterizedTest
-  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
-  void masksEnclosingRegistryForStaticDirectory(boolean mockCluster, boolean innerThrows) {
+  @ValueSource(booleans = {false, true})
+  void isolatesNestedRpcInvocationsAndRestoresRegistry(boolean innerThrows) {
     RpcException failure = new RpcException("expected");
-    NoopInvoker innerInvoker =
+    String innerRegistry = "zookeeper://localhost:2182";
+    NoopInvoker direct = new NoopInvoker(DUMMY_URL);
+    NoopInvoker innerDelegate =
         new NoopInvoker(DUMMY_URL) {
           @Override
           public Result invoke(Invocation invocation) {
+            // A single direct URL can go through the protocol filters without a Cluster.join.
+            direct.invoke(new RpcInvocation());
             Result result = super.invoke(invocation);
-            assertThat(DubboRegistryUtil.extractRegistryAddress((RpcInvocation) invocation))
-                .isNull();
             if (innerThrows) {
               throw failure;
             }
             return result;
           }
         };
-    StaticDirectory<Object> directory =
-        new StaticDirectory<>(singletonList(new StubInvoker(DUMMY_URL)));
-    Invoker<Object> clusterInvoker =
-        mockCluster ? new MockClusterInvoker<>(directory, innerInvoker) : innerInvoker;
-    Invoker<Object> inner =
-        new RegistryCapturingClusterWrapper(new FakeCluster(clusterInvoker)).join(directory);
-    if (mockCluster) {
-      assertThat(inner).isInstanceOf(MockClusterInvoker.class);
-    }
-    NoopInvoker outerInvoker =
+    Invoker<Object> inner = RegistryCapturingInvoker.wrap(innerDelegate, innerRegistry);
+    RpcInvocation innerInvocation = new RpcInvocation();
+    NoopInvoker outer =
         new NoopInvoker(DUMMY_URL) {
           @Override
           public Result invoke(Invocation invocation) {
-            assertThat(DubboRegistryUtil.extractRegistryAddress((RpcInvocation) invocation))
-                .isEqualTo(REGISTRY_ADDRESS);
-            RpcInvocation innerInvocation = new RpcInvocation();
-            innerInvocation.setMethodName("echo");
             if (innerThrows) {
               assertThatThrownBy(() -> inner.invoke(innerInvocation)).isSameAs(failure);
             } else {
@@ -100,12 +88,38 @@ class RegistryCapturingClusterWrapperTest {
             return super.invoke(invocation);
           }
         };
+    RpcInvocation outerInvocation = new RpcInvocation();
 
-    RegistryCapturingInvoker.wrap(outerInvoker, REGISTRY_ADDRESS).invoke(new RpcInvocation());
+    RegistryCapturingInvoker.wrap(outer, REGISTRY_ADDRESS).invoke(outerInvocation);
 
-    assertThat(innerInvoker.capturedRegistryAddress).isNull();
-    assertThat(outerInvoker.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
-    assertThat(DubboRegistryUtil.extractRegistryAddress(new RpcInvocation())).isNull();
+    assertThat(direct.capturedRegistryAddress).isNull();
+    assertThat(innerDelegate.capturedRegistryAddress).isEqualTo(innerRegistry);
+    assertThat(outer.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
+    assertThat(DubboRegistryUtil.extractRegistryAddress(innerInvocation)).isNull();
+    assertThat(DubboRegistryUtil.extractRegistryAddress(outerInvocation)).isNull();
+  }
+
+  @Test
+  void keepsRegistryForDerivedInvocationThroughStaticDirectory() {
+    NoopInvoker group = new NoopInvoker(DUMMY_URL);
+    StaticDirectory<Object> directory = new StaticDirectory<>(singletonList(group));
+    Invoker<Object> joined =
+        new RegistryCapturingClusterWrapper(new FakeCluster(group)).join(directory);
+    NoopInvoker outer =
+        new NoopInvoker(DUMMY_URL) {
+          @Override
+          public Result invoke(Invocation invocation) {
+            // MergeableClusterInvoker can send a copy of the same RPC through a group directory.
+            return joined.invoke(new RpcInvocation(invocation, joined));
+          }
+        };
+    RpcInvocation invocation = new RpcInvocation();
+    invocation.setMethodName("echo");
+    invocation.setAttachment("path", DUMMY_URL.getPath());
+
+    RegistryCapturingInvoker.wrap(outer, REGISTRY_ADDRESS).invoke(invocation);
+
+    assertThat(group.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
   }
 
   /**
