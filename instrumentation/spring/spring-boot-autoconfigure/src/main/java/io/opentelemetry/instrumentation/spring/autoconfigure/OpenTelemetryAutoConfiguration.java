@@ -55,6 +55,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.ConfigurationPropertiesBinding;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.PropertySourcesPlaceholdersResolver;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -85,13 +90,39 @@ public class OpenTelemetryAutoConfiguration {
     public OpenTelemetrySdkConfig() {}
 
     @Configuration
-    @EnableConfigurationProperties({
-      OtlpExporterProperties.class,
-      OtelResourceProperties.class,
-      OtelSpringProperties.class
-    })
+    @EnableConfigurationProperties(OtelSpringProperties.class)
     @Conditional(DeclarativeConfigDisabled.class)
     static class PropertiesConfig {
+
+      @Bean
+      OtlpExporterProperties otlpExporterProperties(ConfigurableEnvironment environment) {
+        OtlpExporterProperties properties = new OtlpExporterProperties();
+        otelPropertiesBinder(environment)
+            .bind("otel.exporter.otlp", Bindable.ofInstance(properties));
+        return properties;
+      }
+
+      @Bean
+      OtelResourceProperties otelResourceProperties(ConfigurableEnvironment environment) {
+        OtelResourceProperties properties = new OtelResourceProperties();
+        otelPropertiesBinder(environment).bind("otel.resource", Bindable.ofInstance(properties));
+        return properties;
+      }
+
+      /**
+       * Binds with a dedicated conversion service instead of the context's converters. A
+       * user-defined {@code conversionService} bean replaces all {@link
+       * ConfigurationPropertiesBinding} converters during binding, which would otherwise reject the
+       * {@code key1=value1,key2=value2} map format.
+       */
+      private static Binder otelPropertiesBinder(ConfigurableEnvironment environment) {
+        ApplicationConversionService conversionService = new ApplicationConversionService();
+        conversionService.addConverter(new OtelMapConverter());
+        return new Binder(
+            ConfigurationPropertySources.get(environment),
+            new PropertySourcesPlaceholdersResolver(environment),
+            conversionService);
+      }
 
       @Bean
       ResourceProvider otelSpringResourceProvider(Optional<BuildProperties> buildProperties) {
