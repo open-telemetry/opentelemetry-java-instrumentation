@@ -250,7 +250,40 @@ class TomcatLifecycleTest {
           assertThat(undeploy.getKind()).isEqualTo(SpanKind.INTERNAL);
           assertThat(undeploy.getParentSpanContext().isValid()).isFalse();
           assertThat(undeploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
+          // a clean stop is not an error, even though the context is not available any more
+          if (undeploy.getEvents().isEmpty()) {
+            assertThat(undeploy.getStatus()).isEqualTo(StatusData.unset());
+          } else {
+            assertThat(undeploy.getStatus()).isEqualTo(StatusData.error());
+          }
         });
+  }
+
+  @Test
+  void context_undeploy_failureWithoutException_error() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+    StandardContext context = (StandardContext) tomcat.addContext("/app", newDocBase());
+    testing.waitForTraces(2);
+    disableThrowOnFailure(context);
+    context.addLifecycleListener(event -> {
+      if (Lifecycle.AFTER_STOP_EVENT.equals(event.getType())) {
+        throw new IllegalStateException("undeploy failure");
+      }
+    });
+
+    try {
+      // the failure is logged: the context is in the FAILED state, but stop() returns normally
+      context.stop();
+    } catch (LifecycleException ignored) {
+      // old Tomcat versions fail to stop the context with recent JDKs
+    }
+    assertThat(context.getState()).isEqualTo(LifecycleState.FAILED);
+
+    testing.waitForTraces(3);
+    assertThat(spansNamed("Tomcat undeploy"))
+        .isNotEmpty()
+        .allSatisfy(undeploy -> assertThat(undeploy.getStatus()).isEqualTo(StatusData.error()));
   }
 
   @Test
@@ -440,6 +473,10 @@ class TomcatLifecycleTest {
   // Tomcat versions that support it can log the failures of the lifecycle listeners instead of
   // throwing them
   private static void disableThrowOnFailure(Tomcat tomcat) throws Exception {
+    disableThrowOnFailure((LifecycleBase) tomcat.getServer());
+  }
+
+  private static void disableThrowOnFailure(LifecycleBase lifecycle) throws Exception {
     Method setThrowOnFailure;
     try {
       setThrowOnFailure = LifecycleBase.class.getMethod("setThrowOnFailure", boolean.class);
@@ -447,7 +484,7 @@ class TomcatLifecycleTest {
       assumeTrue(false, "setThrowOnFailure is not supported");
       return;
     }
-    setThrowOnFailure.invoke(tomcat.getServer(), false);
+    setThrowOnFailure.invoke(lifecycle, false);
   }
 
   private static List<SpanData> spansNamed(String name) {
