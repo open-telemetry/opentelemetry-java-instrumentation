@@ -31,9 +31,14 @@ class BackportTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], stderr=subprocess.PIPE).decode().strip()
 
+    def stage_file(self, name, text):
+        path = Path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        self.git("add", name)
+
     def commit(self, text):
-        Path("changed.txt").write_text(text, encoding="utf-8")
-        self.git("add", "changed.txt")
+        self.stage_file("changed.txt", text)
         self.git("commit", "-m", text.strip())
         return self.git("rev-parse", "HEAD")
 
@@ -41,6 +46,12 @@ class BackportTest(unittest.TestCase):
         return subprocess.run(
             ["bash", str(PICK), self.source], text=True, capture_output=True, check=False
         )
+
+    def assert_manual_backport(self):
+        result = self.pick()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Changes under .github/ require a manual backport.", result.stderr)
 
     def test_only_a_real_conflict_can_request_assistance(self):
         self.assertEqual(self.pick().stdout.strip(), "clean")
@@ -54,6 +65,35 @@ class BackportTest(unittest.TestCase):
         self.assertEqual(self.pick().stdout.strip(), "conflict")
         with self.assertRaisesRegex(ValueError, "Unresolved conflicts"):
             backport.check_staged()
+
+    def test_conflict_requires_manual_backport_if_source_touched_github(self):
+        self.stage_file(".github/config.yml", "name: example\n")
+        self.source = self.commit("from main with config\n")
+        self.git("checkout", "--detach", self.base)
+        result = self.pick()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "clean")
+
+        self.git("checkout", "--detach", self.base)
+        self.stage_file(".github/config.yml", "name: example\n")
+        self.commit("from maintenance\n")
+        self.assert_manual_backport()
+        self.assertEqual(self.git("diff", "HEAD", "--name-only", "--", ".github/"), "")
+
+    def test_conflict_requires_manual_backport_if_pick_changes_github(self):
+        self.stage_file("config.yml", "name: example\n")
+        base = self.commit("with config\n")
+        self.stage_file("config.yml", "name: updated\n")
+        self.source = self.commit("from main\n")
+
+        self.git("checkout", "--detach", base)
+        Path(".github").mkdir()
+        self.git("mv", "config.yml", ".github/config.yml")
+        self.commit("from maintenance\n")
+        self.assert_manual_backport()
+        self.assertEqual(
+            self.git("diff", "HEAD", "--name-only", "--", ".github/"), ".github/config.yml"
+        )
 
     def test_related_staged_files_are_allowed_but_workflow_changes_are_not(self):
         Path("target-test.txt").write_text("Target branch regression test\n", encoding="utf-8")

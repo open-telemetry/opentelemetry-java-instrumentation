@@ -82,11 +82,6 @@ jobs:
             echo "Expected to reproduce the conflict." >&2
             exit 1
           fi
-          if ! git diff --quiet "$COMMIT^" "$COMMIT" -- .github/ ||
-             ! git diff --quiet HEAD -- .github/; then
-            echo "Changes under .github/ require a manual backport." >&2
-            exit 1
-          fi
 
       - name: Free disk space
         run: .github/scripts/gha-free-disk-space.sh
@@ -185,10 +180,7 @@ jobs:
           body="$RUNNER_TEMP/backport-body.md"
           if [[ $RESULT == clean ]]; then
             git fetch --no-tags --depth=2 origin "$COMMIT"
-            if [[ $(bash .github/scripts/backport/pick.sh "$COMMIT") != clean ]]; then
-              echo "Expected to reproduce the clean cherry-pick." >&2
-              exit 1
-            fi
+            git -c core.hooksPath=/dev/null cherry-pick "$COMMIT"
             printf 'Clean cherry-pick of #%s to the `%s` branch.\n' "$NUMBER" "$GITHUB_REF_NAME" > "$body"
           else
             git apply --cached --whitespace=nowarn "$work/backport.patch"
@@ -210,15 +202,10 @@ jobs:
       - name: Create pull request
         env:
           NUMBER: ${{ inputs.number }}
-          RESULT: ${{ needs.inspect.outputs.result }}
           GH_TOKEN: ${{ steps.otelbot-token.outputs.token }}
         run: |
           title=$(gh pr view "$NUMBER" --json title --jq .title)
           branch="otelbot/backport-${NUMBER}-to-${GITHUB_REF_NAME//\//-}"
-          args=()
-          if [[ $RESULT == conflict ]]; then
-            args+=(--draft)
-          fi
           gh auth setup-git
           git push origin "HEAD:refs/heads/$branch"
           gh pr create \
@@ -226,4 +213,4 @@ jobs:
             --body-file "$RUNNER_TEMP/backport-body.md" \
             --base "$GITHUB_REF_NAME" \
             --head "$branch" \
-            "${args[@]}"
+            --draft=${{ needs.inspect.outputs.result == 'conflict' }}
