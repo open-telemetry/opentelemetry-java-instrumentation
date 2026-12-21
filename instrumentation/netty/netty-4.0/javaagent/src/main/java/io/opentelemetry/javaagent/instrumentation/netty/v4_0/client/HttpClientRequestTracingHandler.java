@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 
 import static io.opentelemetry.javaagent.instrumentation.netty.v4_0.client.NettyClientSingletons.instrumenter;
 
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
@@ -16,12 +17,17 @@ import io.netty.util.AttributeKey;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.NettyCommonRequest;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.PipelineTracingHandler;
 import io.opentelemetry.javaagent.instrumentation.netty.v4_0.AttributeKeys;
+import javax.annotation.Nullable;
 
-public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapter {
+public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapter
+    implements PipelineTracingHandler {
 
   public static final AttributeKey<NettyCommonRequest> HTTP_CLIENT_REQUEST =
       AttributeKeys.attributeKey(AttributeKeys.class.getName() + ".http-client-request");
+
+  @Nullable private ChannelHandler originalHandler;
 
   @Override
   public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise prm) throws Exception {
@@ -55,5 +61,16 @@ public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapt
       throw t;
     }
     // span is ended normally in HttpClientResponseTracingHandler
+  }
+
+  @Override
+  public void setOriginalHandler(ChannelHandler handler) {
+    originalHandler = handler;
+  }
+
+  @Override
+  @Nullable
+  public ChannelHandler get() {
+    return originalHandler;
   }
 }

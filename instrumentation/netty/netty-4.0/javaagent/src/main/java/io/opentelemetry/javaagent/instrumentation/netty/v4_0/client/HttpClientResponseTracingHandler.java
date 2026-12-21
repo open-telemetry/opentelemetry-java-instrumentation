@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 import static io.opentelemetry.javaagent.instrumentation.netty.v4_0.client.HttpClientRequestTracingHandler.HTTP_CLIENT_REQUEST;
 import static io.opentelemetry.javaagent.instrumentation.netty.v4_0.client.NettyClientSingletons.instrumenter;
 
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.FullHttpResponse;
@@ -18,12 +19,17 @@ import io.netty.util.AttributeKey;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.NettyCommonRequest;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.PipelineTracingHandler;
 import io.opentelemetry.javaagent.instrumentation.netty.v4_0.AttributeKeys;
+import javax.annotation.Nullable;
 
-public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapter {
+public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapter
+    implements PipelineTracingHandler {
 
   private static final AttributeKey<HttpResponse> HTTP_CLIENT_RESPONSE =
       AttributeKeys.attributeKey(AttributeKeys.class.getName() + ".http-client-response");
+
+  @Nullable private ChannelHandler originalHandler;
 
   @Override
   public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
@@ -63,5 +69,16 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
     } else {
       super.channelRead(ctx, msg);
     }
+  }
+
+  @Override
+  public void setOriginalHandler(ChannelHandler handler) {
+    originalHandler = handler;
+  }
+
+  @Override
+  @Nullable
+  public ChannelHandler get() {
+    return originalHandler;
   }
 }

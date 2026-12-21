@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.netty.v4_1.internal.server;
 
 import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
@@ -19,6 +20,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.NettyCommonRequest;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.PipelineTracingHandler;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.ProtocolEventHandler;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.ProtocolSpecificEvent;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.ServerContext;
@@ -29,7 +31,8 @@ import javax.annotation.Nullable;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdapter {
+public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdapter
+    implements PipelineTracingHandler {
 
   private static final AttributeKey<HttpResponse> HTTP_SERVER_RESPONSE =
       AttributeKey.valueOf(HttpServerResponseTracingHandler.class, "http-server-response");
@@ -37,6 +40,7 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
   private final Instrumenter<NettyCommonRequest, HttpResponse> instrumenter;
   private final HttpServerResponseBeforeCommitHandler beforeCommitHandler;
   private final ProtocolEventHandler eventHandler;
+  @Nullable private ChannelHandler originalHandler;
 
   public HttpServerResponseTracingHandler(
       Instrumenter<NettyCommonRequest, HttpResponse> instrumenter,
@@ -141,5 +145,16 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
       @Nullable Throwable error) {
     error = NettyErrorHolder.getOrDefault(context, error);
     instrumenter.end(context, request, response, error);
+  }
+
+  @Override
+  public void setOriginalHandler(ChannelHandler handler) {
+    originalHandler = handler;
+  }
+
+  @Override
+  @Nullable
+  public ChannelHandler get() {
+    return originalHandler;
   }
 }

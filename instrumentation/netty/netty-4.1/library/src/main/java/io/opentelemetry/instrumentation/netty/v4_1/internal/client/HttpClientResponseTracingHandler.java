@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.netty.v4_1.internal.client;
 
 import static io.opentelemetry.instrumentation.netty.v4_1.internal.client.HttpClientRequestTracingHandler.HTTP_CLIENT_REQUEST;
 
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.FullHttpResponse;
@@ -19,21 +20,25 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.NettyCommonRequest;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.PipelineTracingHandler;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.AttributeKeys;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.ProtocolEventHandler;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.ProtocolSpecificEvent;
+import javax.annotation.Nullable;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapter {
+public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapter
+    implements PipelineTracingHandler {
 
   static final AttributeKey<HttpResponse> HTTP_CLIENT_RESPONSE =
       AttributeKey.valueOf(HttpClientResponseTracingHandler.class, "http-client-response");
 
   private final Instrumenter<NettyCommonRequest, HttpResponse> instrumenter;
   private final ProtocolEventHandler protocolEventHandler;
+  @Nullable private ChannelHandler originalHandler;
 
   public HttpClientResponseTracingHandler(
       Instrumenter<NettyCommonRequest, HttpResponse> instrumenter,
@@ -107,5 +112,16 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
     } else {
       super.channelRead(ctx, msg);
     }
+  }
+
+  @Override
+  public void setOriginalHandler(ChannelHandler handler) {
+    originalHandler = handler;
+  }
+
+  @Override
+  @Nullable
+  public ChannelHandler get() {
+    return originalHandler;
   }
 }

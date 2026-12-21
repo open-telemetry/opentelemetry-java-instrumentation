@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.netty.v4_1.internal.client;
 
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
@@ -16,18 +17,22 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.NettyCommonRequest;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.PipelineTracingHandler;
 import io.opentelemetry.instrumentation.netty.v4_1.internal.AttributeKeys;
+import javax.annotation.Nullable;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapter {
+public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapter
+    implements PipelineTracingHandler {
 
   public static final AttributeKey<NettyCommonRequest> HTTP_CLIENT_REQUEST =
       AttributeKey.valueOf(HttpClientRequestTracingHandler.class, "http-client-request");
 
   private final Instrumenter<NettyCommonRequest, HttpResponse> instrumenter;
+  @Nullable private ChannelHandler originalHandler;
 
   public HttpClientRequestTracingHandler(
       Instrumenter<NettyCommonRequest, HttpResponse> instrumenter) {
@@ -81,5 +86,16 @@ public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapt
     // require instrumenting internal classes. Using a header which is more or less guaranteed to
     // always exist is arguably more stable.
     return request.getRequest().headers().contains("amz-sdk-invocation-id");
+  }
+
+  @Override
+  public void setOriginalHandler(ChannelHandler handler) {
+    originalHandler = handler;
+  }
+
+  @Override
+  @Nullable
+  public ChannelHandler get() {
+    return originalHandler;
   }
 }

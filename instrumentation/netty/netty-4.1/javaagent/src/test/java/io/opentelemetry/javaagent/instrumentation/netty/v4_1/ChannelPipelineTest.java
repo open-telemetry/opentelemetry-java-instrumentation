@@ -10,17 +10,28 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerAdapter;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.ChannelPromise;
 import io.netty.channel.DefaultChannelPipeline;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.http.HttpClientCodec;
+import io.netty.handler.ssl.SslHandler;
+import io.netty.handler.ssl.SslHandshakeCompletionEvent;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import java.net.ConnectException;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,6 +74,85 @@ class ChannelPipelineTest {
     channel = new EmbeddedChannel();
     channelPipeline = new DefaultChannelPipeline(channel) {};
     handler = new HttpClientCodec();
+  }
+
+  @Test
+  void addAfterKeepsSslTracingHandlerAdjacentAfterFailedConnect() throws NoSuchAlgorithmException {
+    ConnectException failure = new ConnectException("connect rejected");
+    ChannelOutboundHandlerAdapter rejectConnect =
+        new ChannelOutboundHandlerAdapter() {
+          @Override
+          public void connect(
+              ChannelHandlerContext ctx,
+              SocketAddress remoteAddress,
+              SocketAddress localAddress,
+              ChannelPromise promise) {
+            promise.setFailure(failure);
+          }
+        };
+    EmbeddedChannel sslChannel = new EmbeddedChannel(rejectConnect);
+    try {
+      ChannelPipeline pipeline = sslChannel.pipeline();
+      pipeline.addLast("ssl", serverSslHandler());
+      ChannelHandler tracingHandler = pipeline.last();
+      assertThat(tracingHandler.getClass().getSimpleName())
+          .isEqualTo("NettySslInstrumentationHandler");
+      assertThat(sslChannel.connect(new InetSocketAddress(0)).cause()).isSameAs(failure);
+      assertThat(sslChannel.isOpen()).isTrue();
+
+      ChannelHandler next = new NoopChannelHandler();
+      pipeline.addAfter("ssl", "next", next);
+
+      assertThat(pipeline.context(tracingHandler)).isNotNull();
+      assertThat(pipeline.last()).isSameAs(next);
+    } finally {
+      sslChannel.finish();
+    }
+  }
+
+  @Test
+  void addsAfterSslHandlerWhenTracingHandlerHasRemovedItself() throws NoSuchAlgorithmException {
+    EmbeddedChannel sslChannel = new EmbeddedChannel();
+    try {
+      ChannelPipeline pipeline = sslChannel.pipeline();
+      pipeline.addLast("ssl", serverSslHandler());
+      ChannelHandler tracingHandler = pipeline.last();
+      assertThat(tracingHandler.getClass().getSimpleName())
+          .isEqualTo("NettySslInstrumentationHandler");
+
+      pipeline.fireUserEventTriggered(SslHandshakeCompletionEvent.SUCCESS);
+      assertThat(pipeline.context(tracingHandler)).isNull();
+
+      ChannelHandler next = new NoopChannelHandler();
+      pipeline.addAfter("ssl", "next", next);
+      assertThat(pipeline.last()).isSameAs(next);
+    } finally {
+      sslChannel.finish();
+    }
+  }
+
+  private static SslHandler serverSslHandler() throws NoSuchAlgorithmException {
+    SSLEngine engine = SSLContext.getDefault().createSSLEngine();
+    engine.setUseClientMode(false);
+    return new SslHandler(engine);
+  }
+
+  @Test
+  void leavesTracingHandlerWithNewOwnerWhenItsNameIsReused() {
+    channelPipeline.addLast("http", handler);
+    ChannelHandler originalTracingHandler = channelPipeline.last();
+    String tracingName = channelPipeline.context(originalTracingHandler).name();
+    channelPipeline.remove(originalTracingHandler);
+
+    channelPipeline.addLast("other", new HttpClientCodec());
+    ChannelHandler replacementTracingHandler = channelPipeline.get(tracingName);
+    assertThat(replacementTracingHandler).isNotNull().isNotSameAs(originalTracingHandler);
+
+    channelPipeline.addAfter("http", "next", new NoopChannelHandler());
+    assertThat(channelPipeline.names()).containsSequence("http", "next", "other", tracingName);
+
+    channelPipeline.remove(handler);
+    assertThat(channelPipeline.get(tracingName)).isSameAs(replacementTracingHandler);
   }
 
   // regression test for

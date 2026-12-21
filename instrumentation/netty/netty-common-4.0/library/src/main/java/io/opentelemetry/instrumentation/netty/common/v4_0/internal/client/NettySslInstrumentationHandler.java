@@ -11,6 +11,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.PipelineTracingHandler;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -22,15 +23,14 @@ import javax.annotation.Nullable;
  * any time.
  */
 // inspired by reactor-netty SslProvider.SslReadHandler
-public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
+public final class NettySslInstrumentationHandler extends ChannelDuplexHandler
+    implements PipelineTracingHandler {
 
   @Nullable private static final Class<?> SSL_HANDSHAKE_COMPLETION_EVENT;
   @Nullable private static final MethodHandle GET_CAUSE;
 
-  // this is used elsewhere to manage the link between the underlying (user) handler and our handler
-  // which is needed below so that we can unlink this handler when we remove it below
-  private static final VirtualField<ChannelHandler, ChannelHandler> INSTRUMENTATION_HANDLER_FIELD =
-      VirtualField.find(ChannelHandler.class, ChannelHandler.class);
+  private static final VirtualField<ChannelHandler, String> TRACING_HANDLER_NAME =
+      VirtualField.find(ChannelHandler.class, String.class, "nettyTracingHandlerName");
 
   static {
     Class<?> sslHandshakeCompletionEvent = null;
@@ -53,15 +53,24 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
   }
 
   private final NettySslInstrumenter instrumenter;
-  private final ChannelHandler realHandler;
+  @Nullable private ChannelHandler originalHandler;
   @Nullable private Context parentContext;
   @Nullable private NettySslRequest request;
   @Nullable private Context context;
 
-  public NettySslInstrumentationHandler(
-      NettySslInstrumenter instrumenter, ChannelHandler realHandler) {
+  public NettySslInstrumentationHandler(NettySslInstrumenter instrumenter) {
     this.instrumenter = instrumenter;
-    this.realHandler = realHandler;
+  }
+
+  @Override
+  public void setOriginalHandler(ChannelHandler handler) {
+    originalHandler = handler;
+  }
+
+  @Override
+  @Nullable
+  public ChannelHandler get() {
+    return originalHandler;
   }
 
   @Override
@@ -69,8 +78,7 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     // this should never happen at this point (since the handler is only registered when SSL classes
     // are on classpath); checking just to be extra safe
     if (SSL_HANDSHAKE_COMPLETION_EVENT == null) {
-      ctx.pipeline().remove(this);
-      INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
+      removeSelf(ctx);
       super.channelRegistered(ctx);
       return;
     }
@@ -111,8 +119,7 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     Class<?> sslHandshakeCompletionEvent = SSL_HANDSHAKE_COMPLETION_EVENT;
     if (sslHandshakeCompletionEvent != null && sslHandshakeCompletionEvent.isInstance(evt)) {
       if (ctx.pipeline().context(this) != null) {
-        ctx.pipeline().remove(this);
-        INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
+        removeSelf(ctx);
       }
 
       if (context != null && request != null) {
@@ -121,6 +128,13 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
     }
 
     super.userEventTriggered(ctx, evt);
+  }
+
+  private void removeSelf(ChannelHandlerContext ctx) {
+    ctx.pipeline().remove(this);
+    if (originalHandler != null) {
+      TRACING_HANDLER_NAME.set(originalHandler, null);
+    }
   }
 
   @Nullable
