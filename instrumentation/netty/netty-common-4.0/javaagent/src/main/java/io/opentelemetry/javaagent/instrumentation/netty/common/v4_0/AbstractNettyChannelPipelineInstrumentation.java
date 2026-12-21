@@ -7,8 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.common.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineHelper.getTracingHandler;
-import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineHelper.removeTracingHandler;
+import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.VirtualFieldHelper.CHANNEL_HANDLER;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
@@ -70,7 +69,13 @@ public abstract class AbstractNettyChannelPipelineInstrumentation implements Typ
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void removeHandler(
         @Advice.This ChannelPipeline pipeline, @Advice.Argument(0) ChannelHandler handler) {
-      removeTracingHandler(pipeline, handler);
+      ChannelHandler ourHandler = CHANNEL_HANDLER.get(handler);
+      if (ourHandler != null) {
+        if (pipeline.context(ourHandler) != null) {
+          pipeline.remove(ourHandler);
+        }
+        CHANNEL_HANDLER.set(handler, null);
+      }
     }
   }
 
@@ -80,7 +85,18 @@ public abstract class AbstractNettyChannelPipelineInstrumentation implements Typ
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void removeHandler(
         @Advice.This ChannelPipeline pipeline, @Advice.Argument(0) String name) {
-      removeTracingHandler(pipeline, pipeline.get(name));
+      ChannelHandler handler = pipeline.get(name);
+      if (handler == null) {
+        return;
+      }
+
+      ChannelHandler ourHandler = CHANNEL_HANDLER.get(handler);
+      if (ourHandler != null) {
+        if (pipeline.context(ourHandler) != null) {
+          pipeline.remove(ourHandler);
+        }
+        CHANNEL_HANDLER.set(handler, null);
+      }
     }
   }
 
@@ -91,7 +107,18 @@ public abstract class AbstractNettyChannelPipelineInstrumentation implements Typ
     public static void removeHandler(
         @Advice.This ChannelPipeline pipeline,
         @Advice.Argument(0) Class<? extends ChannelHandler> handlerClass) {
-      removeTracingHandler(pipeline, pipeline.get(handlerClass));
+      ChannelHandler handler = pipeline.get(handlerClass);
+      if (handler == null) {
+        return;
+      }
+
+      ChannelHandler ourHandler = CHANNEL_HANDLER.get(handler);
+      if (ourHandler != null) {
+        if (pipeline.context(ourHandler) != null) {
+          pipeline.remove(ourHandler);
+        }
+        CHANNEL_HANDLER.set(handler, null);
+      }
     }
   }
 
@@ -101,7 +128,13 @@ public abstract class AbstractNettyChannelPipelineInstrumentation implements Typ
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void removeHandler(
         @Advice.This ChannelPipeline pipeline, @Advice.Return ChannelHandler handler) {
-      removeTracingHandler(pipeline, handler);
+      ChannelHandler ourHandler = CHANNEL_HANDLER.get(handler);
+      if (ourHandler != null) {
+        if (pipeline.context(ourHandler) != null) {
+          pipeline.remove(ourHandler);
+        }
+        CHANNEL_HANDLER.set(handler, null);
+      }
     }
   }
 
@@ -112,7 +145,16 @@ public abstract class AbstractNettyChannelPipelineInstrumentation implements Typ
     @Advice.AssignReturned.ToReturned
     public static ChannelHandler removeHandler(
         @Advice.This ChannelPipeline pipeline, @Advice.Return ChannelHandler handler) {
-      if (!removeTracingHandler(pipeline, handler) && handler != null) {
+      ChannelHandler ourHandler = CHANNEL_HANDLER.get(handler);
+      if (ourHandler != null) {
+        // Context is null when our handler has already been removed. This happens when calling
+        // removeLast first removed our handler and we called removeLast again to remove the http
+        // handler.
+        if (pipeline.context(ourHandler) != null) {
+          pipeline.remove(ourHandler);
+        }
+        CHANNEL_HANDLER.set(handler, null);
+      } else {
         String handlerClassName = handler.getClass().getName();
         if (handlerClassName.endsWith("TracingHandler")
             && (handlerClassName.startsWith("io.opentelemetry.javaagent.instrumentation.netty.")
@@ -133,7 +175,7 @@ public abstract class AbstractNettyChannelPipelineInstrumentation implements Typ
         @Advice.This ChannelPipeline pipeline, @Advice.Argument(value = 1) String name) {
       ChannelHandler handler = pipeline.get(name);
       if (handler != null) {
-        ChannelHandler ourHandler = getTracingHandler(pipeline, handler);
+        ChannelHandler ourHandler = CHANNEL_HANDLER.get(handler);
         if (ourHandler != null) {
           name = ourHandler.getClass().getName();
         }

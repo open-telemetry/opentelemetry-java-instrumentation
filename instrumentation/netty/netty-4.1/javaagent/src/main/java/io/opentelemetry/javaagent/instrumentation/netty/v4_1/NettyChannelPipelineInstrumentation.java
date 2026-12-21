@@ -5,9 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v4_1;
 
-import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineHelper.getTracingHandler;
-import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineHelper.isSslHandler;
-import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.NettyChannelPipelineHelper.setTracingHandler;
+import static io.opentelemetry.javaagent.instrumentation.netty.common.v4_0.VirtualFieldHelper.CHANNEL_HANDLER;
 import static io.opentelemetry.javaagent.instrumentation.netty.v4_1.NettyClientSingletons.clientHandlerFactory;
 import static io.opentelemetry.javaagent.instrumentation.netty.v4_1.NettyClientSingletons.sslInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
@@ -81,7 +79,7 @@ public class NettyChannelPipelineInstrumentation
       }
 
       // don't add another instrumentation handler if there already is one attached
-      if (getTracingHandler(pipeline, handler) != null) {
+      if (CHANNEL_HANDLER.get(handler) != null) {
         return;
       }
 
@@ -111,14 +109,17 @@ public class NettyChannelPipelineInstrumentation
         ourHandler = clientHandlerFactory().createRequestHandler();
       } else if (handler instanceof HttpResponseDecoder) {
         ourHandler = clientHandlerFactory().createResponseHandler();
-      } else if (isSslHandler(handler)) {
+        // the SslHandler lives in the netty-handler module, using class name comparison to avoid
+        // adding a dependency
+      } else if (handler.getClass().getName().equals("io.netty.handler.ssl.SslHandler")) {
         ourHandler = new NettySslInstrumentationHandler(sslInstrumenter(), handler);
       }
 
       if (ourHandler != null) {
         try {
           pipeline.addAfter(name, ourHandler.getClass().getName(), ourHandler);
-          setTracingHandler(handler, ourHandler);
+          // associate our handle with original handler so they could be removed together
+          CHANNEL_HANDLER.set(handler, ourHandler);
         } catch (IllegalArgumentException ignored) {
           // Prevented adding duplicate handlers.
         }
