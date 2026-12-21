@@ -23,6 +23,8 @@ dependencies {
   testInstrumentation(project(":instrumentation:vertx:vertx-http-client:vertx-http-client-4.0:javaagent"))
 }
 
+val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
+
 testing.suites {
   named<JvmTestSuite>("test") {
     dependencies {
@@ -81,16 +83,16 @@ testing.suites {
         includeTestsMatching("*.multiHandlerRoute")
         includeTestsMatching("*.subRouterRouteIncludesMountPath")
       }
-      onlyIf("requires Java 21 or later") {
-        javaLauncher.get().metadata.languageVersion.asInt() >= 21
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
+        enabled = false
       }
     }
   }
 
   executions("version5Test") {
     configureEach {
-      onlyIf("requires Java 11 or later") {
-        javaLauncher.get().metadata.languageVersion.asInt() >= 11
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
+        enabled = false
       }
     }
   }

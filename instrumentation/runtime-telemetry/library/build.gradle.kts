@@ -6,6 +6,7 @@ plugins {
 }
 
 val mrJarVersions = listOf(17)
+val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 dependencies {
   implementation(project(":instrumentation-api"))
@@ -104,8 +105,8 @@ testing.suites {
   executions("testJava17") {
     configureEach {
       systemProperty("metadataConfig", "Java17")
-      onlyIf("requires Java 17 or later") {
-        javaLauncher.get().metadata.languageVersion.asInt() >= 17
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
+        enabled = false
       }
     }
 
@@ -145,16 +146,16 @@ testing.suites {
   executions("testJava21") {
     configureEach {
       systemProperty("metadataConfig", "Java21")
-      onlyIf("requires Java 21 or later") {
-        javaLauncher.get().metadata.languageVersion.asInt() >= 21
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
+        enabled = false
       }
     }
   }
 
   executions("testNativeImage") {
     configureEach {
-      onlyIf("requires Java 17 or later") {
-        javaLauncher.get().metadata.languageVersion.asInt() >= 17
+      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
+        enabled = false
       }
     }
   }
