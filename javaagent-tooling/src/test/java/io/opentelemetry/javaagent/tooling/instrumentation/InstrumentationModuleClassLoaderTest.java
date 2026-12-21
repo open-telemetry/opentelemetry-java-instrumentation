@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.tooling.instrumentation.indy;
+package io.opentelemetry.javaagent.tooling.instrumentation;
 
 import static java.util.Collections.emptyList;
 import static net.bytebuddy.matcher.ElementMatchers.any;
@@ -13,8 +13,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule;
-import io.opentelemetry.javaagent.tooling.instrumentation.indy.dummies.Bar;
-import io.opentelemetry.javaagent.tooling.instrumentation.indy.dummies.Foo;
+import io.opentelemetry.javaagent.tooling.instrumentation.dummies.Bar;
+import io.opentelemetry.javaagent.tooling.instrumentation.dummies.Foo;
 import io.opentelemetry.javaagent.tooling.muzzle.BytecodeWithUrl;
 import java.io.IOException;
 import java.io.OutputStream;

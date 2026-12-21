@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.tooling.instrumentation.indy;
+package io.opentelemetry.javaagent.tooling.instrumentation;
 
 import io.opentelemetry.javaagent.bootstrap.AdviceBootstrapDispatcher;
 import io.opentelemetry.javaagent.bootstrap.advice.AdviceForwardLookupSupplier;
