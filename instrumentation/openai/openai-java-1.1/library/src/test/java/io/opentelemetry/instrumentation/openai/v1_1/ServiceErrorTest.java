@@ -276,6 +276,11 @@ class ServiceErrorTest {
                     equalTo(SERVER_PORT, server.getPort()),
                     equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                     equalTo(
+                        OPENAI_API_TYPE,
+                        operation == Operation.CHAT || operation == Operation.CHAT_STREAM
+                            ? "chat_completions"
+                            : null),
+                    equalTo(
                         GEN_AI_REQUEST_ENCODING_FORMATS,
                         operation == Operation.EMBEDDINGS ? singletonList("base64") : null),
                     equalTo(

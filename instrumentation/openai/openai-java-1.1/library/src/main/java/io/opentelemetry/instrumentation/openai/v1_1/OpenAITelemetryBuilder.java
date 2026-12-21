@@ -68,6 +68,8 @@ public final class OpenAITelemetryBuilder {
                 GenAiSpanNameExtractor.create(chatAttributesGetter))
             .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(GenAiAttributesExtractor.create(chatAttributesGetter))
+            .addAttributesExtractor(
+                AttributesExtractor.constant(OPENAI_API_TYPE, "chat_completions"))
             .addAttributesExtractor(serverAttributesExtractor)
             .addOperationMetrics(GenAiClientMetrics.get());
     setGenAiClientExceptionEventExtractor(chatBuilder);

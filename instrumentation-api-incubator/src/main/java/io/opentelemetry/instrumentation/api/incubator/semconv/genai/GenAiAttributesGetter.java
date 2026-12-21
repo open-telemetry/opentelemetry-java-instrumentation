@@ -41,6 +41,11 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
   boolean isRequestStreaming(REQUEST request);
 
   @Nullable
+  default Long getRequestChoiceCount(REQUEST request) {
+    return null;
+  }
+
+  @Nullable
   Long getRequestSeed(REQUEST request);
 
   @Nullable

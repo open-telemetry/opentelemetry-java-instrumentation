@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.spring.autoconfigure.internal.instrumentation.thread;
 
-import io.opentelemetry.instrumentation.thread.internal.AbstractThreadDetailsCustomizerProvider;
+import io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal.AbstractThreadDetailsCustomizerProvider;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.model.DistributionModel;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.model.OpenTelemetryConfigurationModel;
 import java.util.Map;

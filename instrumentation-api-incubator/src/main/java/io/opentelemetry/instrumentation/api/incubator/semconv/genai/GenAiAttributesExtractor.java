@@ -38,6 +38,8 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
       stringArrayKey("gen_ai.request.encoding_formats");
   private static final AttributeKey<Double> GEN_AI_REQUEST_FREQUENCY_PENALTY =
       doubleKey("gen_ai.request.frequency_penalty");
+  private static final AttributeKey<Long> GEN_AI_REQUEST_CHOICE_COUNT =
+      longKey("gen_ai.request.choice.count");
   private static final AttributeKey<Long> GEN_AI_REQUEST_MAX_TOKENS =
       longKey("gen_ai.request.max_tokens");
   static final AttributeKey<String> GEN_AI_REQUEST_MODEL = stringKey("gen_ai.request.model");
@@ -93,6 +95,10 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
     attributes.put(GEN_AI_REQUEST_MODEL, getter.getRequestModel(request));
     if (getter.isRequestStreaming(request)) {
       attributes.put(GEN_AI_REQUEST_STREAM, true);
+    }
+    Long choiceCount = getter.getRequestChoiceCount(request);
+    if (choiceCount != null && choiceCount != 1) {
+      attributes.put(GEN_AI_REQUEST_CHOICE_COUNT, choiceCount);
     }
     attributes.put(GEN_AI_REQUEST_SEED, getter.getRequestSeed(request));
     attributes.put(GEN_AI_REQUEST_ENCODING_FORMATS, getter.getRequestEncodingFormats(request));
