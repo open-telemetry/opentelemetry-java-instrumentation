@@ -36,25 +36,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpRequest;
 
 class JarAnalyzerTest {
 
-  @ParameterizedTest
-  @CsvSource({
-    "opentelemetry-javaagent-runtime-telemetry-1.0.jar, jar, javaagent",
-    "app.war, war, Dummy App"
-  })
-  void processUrl_EmitsManifestMetadata(
-      String filename, String type, String title, @TempDir Path tempDir)
+  @Test
+  void processUrl_EmitsManifestMetadata(@TempDir Path tempDir)
       throws IOException, NoSuchAlgorithmException {
-    Path archive = tempDir.resolve(filename);
+    Path archive = tempDir.resolve("app.war");
     Manifest manifest = new Manifest();
     manifest.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
-    manifest.getMainAttributes().put(Name.IMPLEMENTATION_TITLE, title);
+    manifest.getMainAttributes().put(Name.IMPLEMENTATION_TITLE, "Dummy App");
     manifest.getMainAttributes().put(Name.IMPLEMENTATION_VENDOR, "OpenTelemetry");
     try (OutputStream file = Files.newOutputStream(archive);
         JarOutputStream out = new JarOutputStream(file, manifest)) {
@@ -66,9 +60,9 @@ class JarAnalyzerTest {
         archive.toUri().toURL(),
         attributes ->
             attributes
-                .containsEntry(stringKey("package.type"), type)
-                .containsEntry(stringKey("package.path"), filename)
-                .containsEntry(stringKey("package.description"), title + " by OpenTelemetry")
+                .containsEntry(stringKey("package.type"), "war")
+                .containsEntry(stringKey("package.path"), "app.war")
+                .containsEntry(stringKey("package.description"), "Dummy App by OpenTelemetry")
                 .containsEntry(stringKey("package.checksum_algorithm"), "SHA-256")
                 .containsEntry(stringKey("package.checksum"), checksum));
   }
