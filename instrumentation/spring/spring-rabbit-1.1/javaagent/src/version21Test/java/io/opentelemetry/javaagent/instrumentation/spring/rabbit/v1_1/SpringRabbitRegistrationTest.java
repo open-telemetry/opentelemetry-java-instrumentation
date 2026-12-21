@@ -59,7 +59,10 @@ class SpringRabbitRegistrationTest {
           System.getProperty("otel.instrumentation.spring-rabbit.enabled", "true"));
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.rabbitmq-2.7")
+          .build();
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();

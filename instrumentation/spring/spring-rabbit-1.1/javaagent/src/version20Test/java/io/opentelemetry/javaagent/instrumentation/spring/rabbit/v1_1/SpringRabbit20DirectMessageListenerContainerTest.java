@@ -39,7 +39,6 @@ class SpringRabbit20DirectMessageListenerContainerTest {
   @RegisterExtension
   private static final InstrumentationExtension testing =
       AgentInstrumentationExtension.builder()
-          .useModuleScope()
           .allowAdditionalSpanScopes(RABBIT_INSTRUMENTATION_NAME)
           .build();
 

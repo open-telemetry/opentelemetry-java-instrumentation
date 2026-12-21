@@ -38,7 +38,11 @@ class SpringIntegrationAndRabbitTest {
   @RegisterExtension private final RabbitExtension rabbit;
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.rabbitmq-2.7", "io.opentelemetry.spring-rabbit-1.1")
+          .build();
 
   SpringIntegrationAndRabbitTest() {
     rabbit = new RabbitExtension(null);
