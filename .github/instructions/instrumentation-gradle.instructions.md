@@ -179,8 +179,8 @@ to shared infrastructure and other projects using the same conventions.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
   executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
-  requiring them. Use the configured test JVM unless an existing check makes the same run/skip
-  decision in every supported configuration.
+  requiring them. Verify that each gate makes the correct run/skip decision for the configured test
+  JVM, accounting for explicit version overrides and project or suite version caps.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
