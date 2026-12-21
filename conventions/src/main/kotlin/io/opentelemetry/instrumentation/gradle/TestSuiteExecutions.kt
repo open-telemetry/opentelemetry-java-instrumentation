@@ -19,6 +19,8 @@ import org.gradle.testing.base.TestSuite
 
 class TestSuiteExecutionsPlugin : Plugin<Project> {
   private val variantSuites = mutableMapOf<String, JvmTestSuite>()
+  private val earlyTaskConfiguration = mutableListOf<() -> Unit>()
+  private var collectingDeclarations = true
 
   override fun apply(project: Project) {
     project.pluginManager.apply("jvm-test-suite")
@@ -26,7 +28,22 @@ class TestSuiteExecutionsPlugin : Plugin<Project> {
       .withType(JvmTestSuite::class.java).configureEach {
         (this as ExtensionAware).extensions.add("executions", TestSuiteExecutions(project, this))
       }
+    project.afterEvaluate {
+      collectingDeclarations = false
+      earlyTaskConfiguration.forEach { it() }
+      earlyTaskConfiguration.clear()
+    }
   }
+
+  internal fun configureExecutionTask(configure: () -> Unit) {
+    // A task realized during the build script can still receive common settings from later blocks.
+    if (collectingDeclarations) {
+      earlyTaskConfiguration.add(configure)
+    } else {
+      configure()
+    }
+  }
+
   fun suiteFor(task: Test): JvmTestSuite? =
     task.project.extensions.getByType(TestingExtension::class.java).suites
       .findByName(task.name) as? JvmTestSuite ?: variantSuites[task.name]
@@ -84,7 +101,7 @@ fun NamedDomainObjectCollection<TestSuite>.executions(
   if (suiteNames.isEmpty()) {
     withType(JvmTestSuite::class.java).configureEach { executions(action) }
   } else {
-    suiteNames.forEach { suiteName ->
+    suiteNames.distinct().forEach { suiteName ->
       named(suiteName).configure {
         require(this is JvmTestSuite) { "Test suite '$suiteName' is not a JVM test suite" }
         executions(action)
@@ -107,7 +124,7 @@ class TestSuiteExecutions internal constructor(
   private val common = mutableListOf<Action<Test>>()
   private val defaultOnly = mutableListOf<Action<Test>>()
   private val variants = linkedMapOf<String, Action<Test>>()
-  private var configured = false
+  private var defaultWired = false
 
   fun configureEach(action: Action<Test>) {
     common.add(action)
@@ -132,26 +149,32 @@ class TestSuiteExecutions internal constructor(
   }
 
   internal fun configure(action: Action<TestSuiteExecutions>) {
-    check(!configured) { "Declare one executions block per suite" }
-    configured = true
+    val previousVariantCount = variants.size
     action.execute(this)
 
-    // Collect the whole block first so common configuration always precedes variant configuration.
-    includeInCheck()
-    suite.targets.configureEach {
-      testTask.configure {
-        common.forEach { it.execute(this) }
-        defaultOnly.forEach { it.execute(this) }
+    val plugin = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
+    if (!defaultWired) {
+      defaultWired = true
+      includeInCheck()
+      suite.targets.configureEach {
+        testTask.configure {
+          plugin.configureExecutionTask {
+            common.forEach { it.execute(this) }
+            defaultOnly.forEach { it.execute(this) }
+          }
+        }
       }
     }
-    variants.forEach { (suffix, variant) ->
+    variants.entries.drop(previousVariantCount).forEach { (suffix, variant) ->
       val taskName = suite.name + suffix
-      project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java).registerVariant(suite, taskName)
+      plugin.registerVariant(suite, taskName)
       val task = project.tasks.register(taskName, Test::class.java) {
         testClassesDirs = suite.sources.output.classesDirs
         classpath = suite.sources.runtimeClasspath
-        common.forEach { it.execute(this) }
-        variant.execute(this)
+        plugin.configureExecutionTask {
+          common.forEach { it.execute(this) }
+          variant.execute(this)
+        }
       }
       project.tasks.named("check").configure {
         dependsOn(task)

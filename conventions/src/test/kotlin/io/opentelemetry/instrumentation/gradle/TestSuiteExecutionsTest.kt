@@ -378,6 +378,7 @@ class TestSuiteExecutionsTest {
       }
       register("Variant") {}
     }
+    (project as ProjectInternal).evaluate()
 
     assertThat(test("test").systemProperties).containsEntry("selected", "true")
     assertThat(test("testVariant").systemProperties).containsEntry("selected", "true")
@@ -399,12 +400,75 @@ class TestSuiteExecutionsTest {
     }
 
     suites().register("lateTest", JvmTestSuite::class.java)
+    (project as ProjectInternal).evaluate()
 
     assertThat(test("test").systemProperties).containsEntry("selected", "true")
     assertThat(test("lateTest").systemProperties).containsEntry("selected", "true")
     assertThat(test("lateTestVariant").systemProperties).containsEntry("selected", "true")
     assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null).map { it.name })
       .contains("lateTest", "lateTestVariant")
+  }
+
+  @JunitTest
+  fun `overlapping selectors configure earlier variants and realized tasks in phase order`() {
+    val default = test("test")
+    val integration = suites().register("integrationTest", JvmTestSuite::class.java)
+    val untouched = suites().register("untouched", JvmTestSuite::class.java)
+    suites().executions("test", integration.name) {
+      configureDefault { jvmArgs("-XX:+UseSerialGC") }
+      register("Experimental") {
+        jvmArgs("-XX:+HeapDumpOnOutOfMemoryError")
+        telemetryConfig("otel.common", "experimental")
+      }
+      configureEach { jvmArgs("-Xss2m") }
+    }
+
+    val earlyVariant = test("testExperimental")
+    suites().executions("test") {
+      configureDefault { jvmArgs("-XX:+ExitOnOutOfMemoryError") }
+      register("Disabled") { telemetryConfig("otel.common", "disabled") }
+      configureEach {
+        jvmArgs("-XX:-OmitStackTraceInFastThrow")
+        telemetryConfig("otel.common", "shared")
+      }
+    }
+    (project as ProjectInternal).evaluate()
+
+    assertThat(default.jvmArgs)
+      .containsExactly("-Xss2m", "-XX:-OmitStackTraceInFastThrow", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError")
+    assertThat(default.systemProperties).containsEntry("metadataConfig", "otel.common=shared")
+    assertThat(earlyVariant.jvmArgs)
+      .containsExactly("-Xss2m", "-XX:-OmitStackTraceInFastThrow", "-XX:+HeapDumpOnOutOfMemoryError")
+    assertThat(earlyVariant.systemProperties).containsEntry("metadataConfig", "otel.common=experimental")
+    assertThat(test("testDisabled").jvmArgs).containsExactly("-Xss2m", "-XX:-OmitStackTraceInFastThrow")
+    assertThat(test("testDisabled").systemProperties).containsEntry("metadataConfig", "otel.common=disabled")
+
+    val integrationSuite = integration.get()
+    assertThat(test(integration.name).jvmArgs).containsExactly("-Xss2m", "-XX:+UseSerialGC")
+    assertThat(test("integrationTestExperimental").jvmArgs).containsExactly("-Xss2m", "-XX:+HeapDumpOnOutOfMemoryError")
+    assertBinding(test("integrationTestExperimental"), integrationSuite)
+    untouched.get()
+    assertThat(test(untouched.name).jvmArgs).isEmpty()
+    assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null).map { it.name })
+      .contains("test", "testExperimental", "testDisabled", "integrationTest", "integrationTestExperimental")
+      .doesNotContain("untouched", "integrationTestDisabled")
+  }
+
+  @JunitTest
+  fun `unqualified and named selectors compose for a later registered suite with eager tasks`() {
+    project.tasks.withType(Test::class.java).all {}
+    suites().executions {
+      register("Variant") { jvmArgs("-XX:+HeapDumpOnOutOfMemoryError") }
+    }
+    val lateSuite = suites().register("lateTest", JvmTestSuite::class.java)
+    suites().executions(lateSuite.name) {
+      configureEach { jvmArgs("-Xss2m") }
+    }
+    (project as ProjectInternal).evaluate()
+
+    assertThat(test("lateTestVariant").jvmArgs).containsExactly("-Xss2m", "-XX:+HeapDumpOnOutOfMemoryError")
+    assertThat(test("lateTest").jvmArgs).containsExactly("-Xss2m")
+    assertThat(test("testVariant").jvmArgs).containsExactly("-XX:+HeapDumpOnOutOfMemoryError")
   }
 
   @JunitTest
@@ -441,9 +505,11 @@ class TestSuiteExecutionsTest {
           }
         }
       }
-
-      val default = test(suite.name)
-      val variant = test(suite.name + "Variant")
+    }
+    (project as ProjectInternal).evaluate()
+    for (commonFirst in listOf(true, false)) {
+      val default = test("suite$commonFirst")
+      val variant = test("suite${commonFirst}Variant")
       assertThat(default.jvmArgs).containsExactly("-Xss2m")
       assertThat(default.systemProperties).containsEntry("setting", "common")
       assertThat(default.enabled).isTrue()
@@ -482,9 +548,11 @@ class TestSuiteExecutionsTest {
         }
         register("Variant") {}
       }
-
-      val default = test(testSuite.name)
-      val variant = test(testSuite.name + "Variant")
+    }
+    (project as ProjectInternal).evaluate()
+    for (suiteName in listOf("defaultFirst", "commonFirst")) {
+      val default = test(suiteName)
+      val variant = test(suiteName + "Variant")
       assertThat(default.systemProperties)
         .containsEntry("setting", "default")
         .containsEntry("default.only", "true")
@@ -496,8 +564,8 @@ class TestSuiteExecutionsTest {
       assertThat(variant.jvmArgs).containsExactly("-Xss2m")
       assertThat(variant.filter.excludePatterns).isEmpty()
       assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null).map { it.name })
-        .contains(testSuite.name, testSuite.name + "Variant")
-        .doesNotContain(testSuite.name + "Baseline")
+        .contains(suiteName, suiteName + "Variant")
+        .doesNotContain(suiteName + "Baseline")
     }
   }
 
@@ -516,6 +584,7 @@ class TestSuiteExecutionsTest {
       }
       register("Variant") {}
     }
+    (project as ProjectInternal).evaluate()
 
     assertThat(test("test").systemProperties).containsEntry("suite.default", "test")
     assertThat(test("testVariant").systemProperties).doesNotContainKey("suite.default")
@@ -537,6 +606,7 @@ class TestSuiteExecutionsTest {
         telemetryConfig("otel.shared", "true")
       }
     }
+    (project as ProjectInternal).evaluate()
 
     assertThat(test("test").systemProperties)
       .containsEntry("metadataConfig", "otel.common=base,otel.shared=true")
@@ -589,6 +659,7 @@ class TestSuiteExecutionsTest {
       }
       register("Variant") {}
     }
+    (project as ProjectInternal).evaluate()
     assertThat(configuredTasks).isZero()
     assertThat(providerReads).isZero()
 
@@ -616,6 +687,7 @@ class TestSuiteExecutionsTest {
         systemProperty("default", "true")
       }
     }
+    (project as ProjectInternal).evaluate()
     assertThat(default.systemProperties).containsEntry("common", "true")
     assertThat(default.systemProperties).containsEntry("default", "true")
     assertThat(test("testVariant").systemProperties).containsEntry("common", "true")
@@ -632,6 +704,7 @@ class TestSuiteExecutionsTest {
       }
       register("Variant") {}
     }
+    (project as ProjectInternal).evaluate()
 
     assertThat(configurationCount).isZero()
     assertThat(test("testVariant").systemProperties).doesNotContainKey("default")
@@ -641,22 +714,16 @@ class TestSuiteExecutionsTest {
   }
 
   @JunitTest
-  fun `reject duplicate blocks and empty or duplicate suffixes`() {
-    suite("test").executions {}
-    assertThatThrownBy { suite("test").executions {} }
-      .isInstanceOf(IllegalStateException::class.java)
-      .hasMessage("Declare one executions block per suite")
+  fun `reject empty suffixes and duplicate suffixes across blocks`() {
     assertThatThrownBy {
       suites().register("empty", JvmTestSuite::class.java).get().executions {
         register("") {}
       }
     }.isInstanceOf(IllegalArgumentException::class.java)
-    assertThatThrownBy {
-      suites().register("duplicate", JvmTestSuite::class.java).get().executions {
-        register("Variant") {}
-        register("Variant") {}
-      }
-    }.isInstanceOf(IllegalArgumentException::class.java)
+    suites().executions("test") { register("Variant") {} }
+    assertThatThrownBy { suites().executions("test") { register("Variant") {} } }
+      .isInstanceOf(IllegalArgumentException::class.java)
+      .hasMessageContaining("Execution variant 'Variant' is already registered")
   }
 
   private fun suites() = project.extensions.getByType(TestingExtension::class.java).suites

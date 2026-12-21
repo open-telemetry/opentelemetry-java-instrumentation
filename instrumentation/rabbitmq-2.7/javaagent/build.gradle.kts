@@ -47,24 +47,18 @@ testing.suites {
     }
   }
 
-  executions("test") {
+  executions("test", "reactorTest", "recoveryTest") {
     configureEach {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
     register("Experimental") {
       telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
-    }
-    register("ReceiveSpansDisabled") {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
     }
   }
 
-  executions("reactorTest", "recoveryTest") {
-    configureEach {
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-    }
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.rabbitmq.experimental-span-attributes", "true")
+  executions("test") {
+    register("ReceiveSpansDisabled") {
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
     }
   }
 }

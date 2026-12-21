@@ -123,16 +123,19 @@ to shared infrastructure and other projects using the same conventions.
   JVM settings, filters, and variants belong in execution blocks, not nested in `register<JvmTestSuite>`
   or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
 
-- Declare one executions block per suite, counting shared selectors. Use `executions("suiteA", "suiteB")`
-  to share identical configuration when the suites run under the same conditions. Otherwise, keep
-  separate blocks, even if the configuration is identical.
+- Use `executions("suiteA", "suiteB")` for settings or variants shared by those suites. Add an
+  overlapping block for settings or variants that apply only to a subset. Variant suffixes must
+  be unique within each suite.
   Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
   that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
   suites or rebuild common settings with suite-name checks.
 
 - `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
   baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
-  Declare `configureEach` blocks before any `configureDefault` or variant blocks.
+  All matching `configureEach` actions run in declaration order before default-only or
+  variant-specific configuration, including when the variant is declared in an earlier block.
+  Declare execution blocks during build-script evaluation. If a task is realized before the script
+  finishes, its execution settings are applied after evaluation.
 
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions
