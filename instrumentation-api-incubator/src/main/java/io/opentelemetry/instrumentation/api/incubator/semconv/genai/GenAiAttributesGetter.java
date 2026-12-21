@@ -28,6 +28,16 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
     return null;
   }
 
+  @Nullable
+  default String getRequestPreviousResponseId(REQUEST request) {
+    return null;
+  }
+
+  @Nullable
+  default String getRequestReasoningLevel(REQUEST request) {
+    return null;
+  }
+
   boolean isRequestStreaming(REQUEST request);
 
   @Nullable

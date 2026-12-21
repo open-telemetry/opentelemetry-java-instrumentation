@@ -71,6 +71,11 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
   static final AttributeKey<Long> GEN_AI_USAGE_REASONING_OUTPUT_TOKENS =
       longKey("gen_ai.usage.reasoning.output_tokens");
 
+  private static final AttributeKey<String> GEN_AI_REQUEST_PREVIOUS_RESPONSE_ID =
+      stringKey("gen_ai.request.previous_response.id");
+  private static final AttributeKey<String> GEN_AI_REQUEST_REASONING_LEVEL =
+      stringKey("gen_ai.request.reasoning.level");
+
   /** Creates the GenAI attributes extractor. */
   public static <REQUEST, RESPONSE> AttributesExtractor<REQUEST, RESPONSE> create(
       GenAiAttributesGetter<REQUEST, RESPONSE> attributesGetter) {
@@ -105,6 +110,9 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
     attributes.put(GEN_AI_REQUEST_TOP_K, getter.getRequestTopK(request));
     attributes.put(GEN_AI_REQUEST_TOP_P, getter.getRequestTopP(request));
     attributes.put(GEN_AI_OUTPUT_TYPE, getter.getOutputType(request));
+    attributes.put(
+        GEN_AI_REQUEST_PREVIOUS_RESPONSE_ID, getter.getRequestPreviousResponseId(request));
+    attributes.put(GEN_AI_REQUEST_REASONING_LEVEL, getter.getRequestReasoningLevel(request));
   }
 
   @Override

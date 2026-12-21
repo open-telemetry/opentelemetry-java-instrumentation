@@ -271,14 +271,10 @@ class ServiceErrorTest {
                     equalTo(ERROR_TYPE, expectedErrorType),
                     equalTo(GEN_AI_PROVIDER_NAME, "openai"),
                     equalTo(GEN_AI_OPERATION_NAME, operation.name),
+                    equalTo(OPENAI_API_TYPE, getApiType(operation)),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(SERVER_PORT, server.getPort()),
                     equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                    equalTo(
-                        OPENAI_API_TYPE,
-                        operation == Operation.CHAT || operation == Operation.CHAT_STREAM
-                            ? "chat_completions"
-                            : null),
                     equalTo(
                         GEN_AI_REQUEST_ENCODING_FORMATS,
                         operation == Operation.EMBEDDINGS ? singletonList("base64") : null),
@@ -304,5 +300,14 @@ class ServiceErrorTest {
                             equalTo(SERVER_PORT, server.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                             equalTo(GEN_AI_RESPONSE_MODEL, hasResponse ? MODEL : null))));
+  }
+
+  private static String getApiType(Operation operation) {
+    if (operation == Operation.RESPONSES) {
+      return "responses";
+    } else if (operation == Operation.CHAT || operation == Operation.CHAT_STREAM) {
+      return "chat_completions";
+    }
+    return null;
   }
 }
