@@ -179,10 +179,10 @@ to shared infrastructure and other projects using the same conventions.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
   executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
-  requiring them. Check run/skip decisions against the CI JDK matrix for baseline dependencies and
-  the default test JVM for latest dependencies. Account for project and suite version caps in both
-  modes. Explicit `testJavaVersion` overrides with `testLatestDeps=true` are best effort; do not
-  add gates solely for those combinations.
+  requiring them. Check run/skip decisions against the default test JVM in both dependency modes
+  and the CI JDK matrix for baseline dependencies. Account for project and suite version caps.
+  Explicit `testJavaVersion` overrides with `testLatestDeps=true` are best effort; do not add gates
+  solely for those combinations.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
