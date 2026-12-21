@@ -7,13 +7,13 @@ package io.opentelemetry.javaagent.instrumentation.mcpsdk.v0_14;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOOL_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues.EXECUTE_TOOL;
 import static io.opentelemetry.semconv.incubating.JsonrpcIncubatingAttributes.JSONRPC_REQUEST_ID;
 import static io.opentelemetry.semconv.incubating.McpIncubatingAttributes.MCP_METHOD_NAME;
 import static io.opentelemetry.semconv.incubating.McpIncubatingAttributes.MCP_PROTOCOL_VERSION;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_RESPONSE_STATUS_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.modelcontextprotocol.spec.McpError;
@@ -52,7 +52,6 @@ class McpToolCallAttributesExtractorTest {
   }
 
   @Test
-  @SuppressWarnings("deprecation") // using deprecated semconv
   void extractsJsonRpcErrorCode() {
     McpToolCallRequest request = new McpToolCallRequest("lookup", null);
     AttributesBuilder attributes = Attributes.builder();
@@ -63,11 +62,10 @@ class McpToolCallAttributesExtractorTest {
 
     assertThat(attributes.build().asMap())
         .containsEntry(ERROR_TYPE, "-32601")
-        .containsEntry(RPC_RESPONSE_STATUS_CODE, "-32601");
+        .containsEntry(RPC_STATUS_CODE, "-32601");
   }
 
   @Test
-  @SuppressWarnings("deprecation") // using deprecated semconv
   void handlesJsonRpcErrorWithoutCode() {
     McpToolCallRequest request = new McpToolCallRequest("lookup", null);
     AttributesBuilder attributes = Attributes.builder();
@@ -78,7 +76,7 @@ class McpToolCallAttributesExtractorTest {
 
     assertThat(attributes.build().asMap())
         .containsEntry(ERROR_TYPE, McpError.class.getName())
-        .doesNotContainKey(RPC_RESPONSE_STATUS_CODE);
+        .doesNotContainKey(RPC_STATUS_CODE);
   }
 
   @Test

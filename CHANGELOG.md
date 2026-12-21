@@ -4,6 +4,10 @@
 
 ### ⚠️ Breaking changes
 
+- Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
+  server span names. UI events and requests without a known template retain the underlying
+  servlet route when available.
+
 - DynamoDB and RDS Data API database spans and AWS SDK v1 DynamoDB operation-duration metrics
   omit `server.port` for HTTPS port 443. Queries that filter on the default port should also
   match an absent `server.port` for these operations.
@@ -499,6 +503,13 @@
 
 - Update imports from `io.opentelemetry.instrumentation.api.annotation.support` to
   `io.opentelemetry.instrumentation.annotations.support`, including the `async` subpackage.
+- AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
+  for Cohere Command and Mistral models. Token usage is absent when Bedrock does not report it.
+  Update queries and alerts to treat missing token usage as unknown, not zero.
+- SOFA RPC's `OpenTelemetryClientFilter` and `OpenTelemetryServerFilter` move from
+  `io.opentelemetry.instrumentation.sofarpc.v5_4` to
+  `io.opentelemetry.instrumentation.sofarpc.v5_4.autoconfigure`. Automatic filter discovery is
+  unchanged.
 - Rename `NatsTelemetry.configure(Options.Builder)` to `NatsTelemetry.instrument(Options.Builder)`.
 - Vert.x Redis telemetry now preserves command casing in span names, operation names, and query
   text. Built-in commands use lowercase, for example `get` instead of `GET`.

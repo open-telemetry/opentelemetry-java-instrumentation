@@ -152,6 +152,37 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
+  @MethodSource("db2PlaceholderCodes")
+  void extractsDb2PlaceholderCodes(
+      String dbSystemName,
+      String sqlState,
+      int errorCode,
+      String expectedStatusCode,
+      String expectedErrorType) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+  }
+
+  private static Stream<Arguments> db2PlaceholderCodes() {
+    return Stream.of(
+        argumentSet("Db2 placeholder with SQLSTATE", IBM_DB2, "08001", -99999, "08001", "08001"),
+        argumentSet(
+            "Db2 placeholder without SQLSTATE",
+            IBM_DB2,
+            null,
+            -99999,
+            null,
+            SQLException.class.getName()),
+        argumentSet("Db2 signed vendor code", IBM_DB2, "23505", -803, "-803", "-803"),
+        argumentSet("Non-Db2 vendor code", MYSQL, "HY000", -99999, "-99999", "-99999"));
+  }
+
+  @ParameterizedTest
   @MethodSource("driverCodes")
   void extractsDriverSpecificCodes(String url, String sqlState, int errorCode, String expected) {
     DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
