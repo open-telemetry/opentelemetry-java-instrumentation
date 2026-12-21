@@ -42,7 +42,7 @@ public final class HttpClientRequestState {
   }
 
   @Nullable
-  static HttpClientRequestState take(Channel channel) {
+  private static HttpClientRequestState take(Channel channel) {
     return channel.attr(CLIENT_REQUEST_STATE).getAndSet(null);
   }
 
@@ -69,7 +69,7 @@ public final class HttpClientRequestState {
     }
   }
 
-  void end(@Nullable HttpResponse response, @Nullable Throwable error) {
+  private void end(@Nullable HttpResponse response, @Nullable Throwable error) {
     instrumenter().end(context, request, response != null ? response : partialResponse, error);
   }
 }

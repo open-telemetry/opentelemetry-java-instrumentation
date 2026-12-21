@@ -61,17 +61,7 @@ class Netty38ChannelLifecycleTest {
 
   @Test
   void endsClientRequestWhenWriteFutureFails() {
-    EncoderEmbedder<ChannelBuffer> channel = new EncoderEmbedder<>(new HttpClientCodec());
-    channel
-        .getPipeline()
-        .addFirst(
-            "deferWrite",
-            new SimpleChannelDownstreamHandler() {
-              @Override
-              public void writeRequested(ChannelHandlerContext ctx, MessageEvent event) {
-                // Complete the future from the test, without sending an exception event.
-              }
-            });
+    EncoderEmbedder<ChannelBuffer> channel = newClientWithDeferredWrites();
     IllegalStateException failure = new IllegalStateException("write failed");
     try {
       ChannelFuture write = channel.getPipeline().getChannel().write(newClientRequest());
@@ -89,6 +79,37 @@ class Netty38ChannelLifecycleTest {
                 .hasNoParent()
                 .hasStatus(StatusData.error())
                 .hasException(failure)));
+  }
+
+  @Test
+  void lateWriteFailureDoesNotEndNextClientRequest() {
+    EncoderEmbedder<ChannelBuffer> embedder = newClientWithDeferredWrites();
+    Channel channel = embedder.getPipeline().getChannel();
+    try {
+      ChannelFuture firstWrite = channel.write(newClientRequest());
+      respond(channel, "200 OK");
+      assertThat(testing.spans()).hasSize(1);
+
+      ChannelFuture secondWrite = channel.write(newClientRequest());
+      assertThat(firstWrite.setFailure(new IllegalStateException("late write failure"))).isTrue();
+      assertThat(testing.spans()).hasSize(1);
+      respond(channel, "201 Created");
+      assertThat(secondWrite.setSuccess()).isTrue();
+    } finally {
+      embedder.finish();
+    }
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L)),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 201L)));
   }
 
   @Test
@@ -112,10 +133,7 @@ class Netty38ChannelLifecycleTest {
             });
     try {
       testing.runWithSpan("caller", () -> embedder.offer(newClientRequest()));
-      Channels.fireMessageReceived(
-          channel,
-          ChannelBuffers.copiedBuffer(
-              "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", CharsetUtil.US_ASCII));
+      respond(channel, "200 OK");
     } finally {
       embedder.finish();
     }
@@ -153,5 +171,27 @@ class Netty38ChannelLifecycleTest {
     HttpRequest request = new DefaultHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, "/");
     request.headers().set("Host", "localhost");
     return request;
+  }
+
+  private static EncoderEmbedder<ChannelBuffer> newClientWithDeferredWrites() {
+    EncoderEmbedder<ChannelBuffer> embedder = new EncoderEmbedder<>(new HttpClientCodec());
+    embedder
+        .getPipeline()
+        .addFirst(
+            "deferWrite",
+            new SimpleChannelDownstreamHandler() {
+              @Override
+              public void writeRequested(ChannelHandlerContext ctx, MessageEvent event) {
+                // Complete the future from the test, without sending an exception event.
+              }
+            });
+    return embedder;
+  }
+
+  private static void respond(Channel channel, String status) {
+    Channels.fireMessageReceived(
+        channel,
+        ChannelBuffers.copiedBuffer(
+            "HTTP/1.1 " + status + "\r\nContent-Length: 0\r\n\r\n", CharsetUtil.US_ASCII));
   }
 }

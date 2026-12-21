@@ -9,6 +9,7 @@ import com.google.auto.value.AutoValue;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
+import io.opentelemetry.javaagent.instrumentation.netty.v3_8.VirtualFieldHelper;
 import javax.annotation.Nullable;
 import org.jboss.netty.channel.Channel;
 
@@ -17,7 +18,6 @@ abstract class NettyServerRequestAndContext {
 
   private static final VirtualField<Channel, NettyServerRequestAndContext> REQUEST_STATE =
       VirtualField.find(Channel.class, NettyServerRequestAndContext.class);
-  private static final Object requestLock = new Object();
 
   @Nullable
   static NettyServerRequestAndContext get(Channel channel) {
@@ -25,7 +25,7 @@ abstract class NettyServerRequestAndContext {
   }
 
   static void set(Channel channel, NettyServerRequestAndContext requestAndContext) {
-    synchronized (requestLock) {
+    synchronized (VirtualFieldHelper.requestLock(channel)) {
       REQUEST_STATE.set(channel, requestAndContext);
     }
   }
@@ -40,7 +40,7 @@ abstract class NettyServerRequestAndContext {
 
   boolean remove() {
     Channel channel = request().channel();
-    synchronized (requestLock) {
+    synchronized (VirtualFieldHelper.requestLock(channel)) {
       if (REQUEST_STATE.get(channel) != this) {
         return false;
       }

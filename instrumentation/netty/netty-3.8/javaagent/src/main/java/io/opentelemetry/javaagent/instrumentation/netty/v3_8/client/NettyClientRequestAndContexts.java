@@ -12,6 +12,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
+import io.opentelemetry.javaagent.instrumentation.netty.v3_8.VirtualFieldHelper;
 import java.util.concurrent.CancellationException;
 import javax.annotation.Nullable;
 import org.jboss.netty.channel.Channel;
@@ -23,7 +24,6 @@ abstract class NettyClientRequestAndContexts {
 
   private static final VirtualField<Channel, NettyClientRequestAndContexts> REQUEST_STATE =
       VirtualField.find(Channel.class, NettyClientRequestAndContexts.class);
-  private static final Object requestLock = new Object();
 
   @Nullable
   static NettyClientRequestAndContexts get(Channel channel) {
@@ -31,7 +31,7 @@ abstract class NettyClientRequestAndContexts {
   }
 
   static void set(Channel channel, NettyClientRequestAndContexts requestAndContexts) {
-    synchronized (requestLock) {
+    synchronized (VirtualFieldHelper.requestLock(channel)) {
       REQUEST_STATE.set(channel, requestAndContexts);
     }
   }
@@ -63,7 +63,7 @@ abstract class NettyClientRequestAndContexts {
 
   private boolean remove() {
     Channel channel = request().channel();
-    synchronized (requestLock) {
+    synchronized (VirtualFieldHelper.requestLock(channel)) {
       if (REQUEST_STATE.get(channel) != this) {
         return false;
       }

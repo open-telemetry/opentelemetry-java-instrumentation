@@ -40,15 +40,17 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
 
   @Override
   public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-    HttpClientRequestState state = HttpClientRequestState.take(ctx.channel());
+    HttpClientRequestState state = HttpClientRequestState.get(ctx.channel());
     if (state == null) {
       super.channelInactive(ctx);
       return;
     }
 
-    state.end(null, new ClosedChannelException());
     try (Scope ignored = state.parentContext().makeCurrent()) {
       super.channelInactive(ctx);
+    } finally {
+      // HttpClientCodec can report a missing response after forwarding channelInactive.
+      ctx.executor().execute(() -> state.endIfCurrent(null, new ClosedChannelException()));
     }
   }
 }

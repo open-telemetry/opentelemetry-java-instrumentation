@@ -14,6 +14,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.PrematureChannelClosureException;
 import io.netty.handler.codec.http.DefaultFullHttpRequest;
 import io.netty.handler.codec.http.HttpClientCodec;
 import io.netty.handler.codec.http.HttpMethod;
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class Netty40ChannelLifecycleTest {
 
@@ -38,9 +39,19 @@ class Netty40ChannelLifecycleTest {
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void endsClientRequestWhenChannelClosesBeforeResponseCompletes(boolean partialResponse) {
-    EmbeddedChannel channel = new EmbeddedChannel(new HttpClientCodec());
+  @CsvSource({"false, false", "true, false", "false, true", "true, true"})
+  void endsClientRequestWhenChannelClosesBeforeResponseCompletes(
+      boolean partialResponse, boolean failOnMissingResponse) {
+    AtomicReference<Throwable> caught = new AtomicReference<>();
+    EmbeddedChannel channel =
+        new EmbeddedChannel(
+            new HttpClientCodec(4096, 8192, 8192, failOnMissingResponse),
+            new ChannelInboundHandlerAdapter() {
+              @Override
+              public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                caught.set(cause);
+              }
+            });
     try {
       writeClientRequest(channel);
       if (partialResponse) {
@@ -56,13 +67,21 @@ class Netty40ChannelLifecycleTest {
       finish(channel);
     }
 
+    Throwable expected;
+    if (failOnMissingResponse) {
+      expected = caught.get();
+      assertThat(expected).isInstanceOf(PrematureChannelClosureException.class);
+    } else {
+      assertThat(caught.get()).isNull();
+      expected = new ClosedChannelException();
+    }
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("GET")
                 .hasKind(SpanKind.CLIENT)
                 .hasNoParent()
                 .hasStatus(StatusData.error())
-                .hasException(new ClosedChannelException())
+                .hasException(expected)
                 .satisfies(data ->
                     assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE))
                         .isEqualTo(partialResponse ? 200L : null))));

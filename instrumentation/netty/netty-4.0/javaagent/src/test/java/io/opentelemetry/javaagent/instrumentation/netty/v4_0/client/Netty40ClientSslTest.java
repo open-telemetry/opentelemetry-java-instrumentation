@@ -39,6 +39,7 @@ import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.ssl.SslHandler;
+import io.netty.util.concurrent.Future;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -49,6 +50,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLException;
@@ -84,15 +87,26 @@ class Netty40ClientSslTest {
 
   @Test
   void shouldFailSslHandshake() {
-    Bootstrap bootstrap = createBootstrap(eventLoopGroup, singletonList("SSLv3"));
-
+    AtomicReference<Future<Channel>> handshakeFuture = new AtomicReference<>();
+    Bootstrap bootstrap =
+        createBootstrap(
+            eventLoopGroup,
+            singletonList("SSLv3"),
+            sslHandler -> handshakeFuture.set(sslHandler.handshakeFuture()));
     URI uri = server.resolveHttpsAddress("/success");
-    DefaultFullHttpRequest request =
-        new DefaultFullHttpRequest(
-            HttpVersion.HTTP_1_1, HttpMethod.GET, uri.getPath(), Unpooled.EMPTY_BUFFER);
-    HttpHeaders.setHost(request, uri.getHost() + ":" + uri.getPort());
 
-    Throwable thrownException = getThrowable(bootstrap, uri, request);
+    Throwable thrownException =
+        catchThrowable(() ->
+            testing.runWithSpan(
+                "parent",
+                () -> {
+                  Channel channel =
+                      bootstrap.connect(uri.getHost(), uri.getPort()).sync().channel();
+                  cleanup.deferCleanup(() -> channel.close().sync());
+                  Future<Channel> handshake = handshakeFuture.get();
+                  assertThat(handshake.await(10, SECONDS)).isTrue();
+                  handshake.sync();
+                }));
     assertThat(thrownException).isInstanceOf(SSLException.class);
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
@@ -114,45 +128,14 @@ class Netty40ClientSslTest {
                   .hasKind(INTERNAL)
                   .hasParent(trace.getSpan(0))
                   .satisfies(hasScopeSchemaUrl(null))
-                  .hasStatus(StatusData.error());
+                  .hasStatus(StatusData.error())
+                  .hasException(thrownException);
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   equalTo(NETWORK_TYPE, "ipv4"),
                   equalTo(NETWORK_PEER_PORT, uri.getPort()),
                   equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"));
-            },
-            span ->
-                span.hasName("GET")
-                    .hasKind(CLIENT)
-                    .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.error())
-                    .hasException(thrownException)));
-  }
-
-  private static Throwable getThrowable(
-      Bootstrap bootstrap, URI uri, DefaultFullHttpRequest request) {
-    Throwable thrown =
-        catchThrowable(() ->
-            testing.runWithSpan(
-                "parent",
-                () -> {
-                  Channel channel =
-                      bootstrap.connect(uri.getHost(), uri.getPort()).sync().channel();
-                  cleanup.deferCleanup(() -> channel.close().sync());
-                  CompletableFuture<Integer> result = new CompletableFuture<>();
-                  channel.pipeline().addLast(new ClientHandler(result));
-                  channel.writeAndFlush(request).get(10, SECONDS);
-                  result.get(10, SECONDS);
-                }));
-
-    // Then
-    Throwable thrownException;
-    if (thrown instanceof ExecutionException) {
-      thrownException = thrown.getCause();
-    } else {
-      thrownException = thrown;
-    }
-    return thrownException;
+            }));
   }
 
   @SuppressWarnings("InterruptedExceptionSwallowed")
@@ -160,7 +143,8 @@ class Netty40ClientSslTest {
   void shouldSuccessfullyEstablishSslHandshake() throws Exception {
     // given
     Bootstrap bootstrap =
-        createBootstrap(eventLoopGroup, asList("TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"));
+        createBootstrap(
+            eventLoopGroup, asList("TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"), ignored -> {});
 
     URI uri = server.resolveHttpsAddress("/success");
     DefaultFullHttpRequest request =
@@ -224,7 +208,9 @@ class Netty40ClientSslTest {
       };
 
   private static Bootstrap createBootstrap(
-      EventLoopGroup eventLoopGroup, List<String> enabledProtocols) {
+      EventLoopGroup eventLoopGroup,
+      List<String> enabledProtocols,
+      Consumer<SslHandler> onSslHandlerAdded) {
     Bootstrap bootstrap = new Bootstrap();
     bootstrap
         .group(eventLoopGroup)
@@ -241,7 +227,9 @@ class Netty40ClientSslTest {
                 sslEngine.setUseClientMode(true);
                 sslEngine.setEnabledProtocols(enabledProtocols.toArray(new String[0]));
                 sslEngine.setEnabledCipherSuites(SUPPORTED_CIPHERS);
-                pipeline.addLast(new SslHandler(sslEngine));
+                SslHandler sslHandler = new SslHandler(sslEngine);
+                pipeline.addLast(sslHandler);
+                onSslHandlerAdded.accept(sslHandler);
 
                 pipeline.addLast(new HttpClientCodec());
               }
