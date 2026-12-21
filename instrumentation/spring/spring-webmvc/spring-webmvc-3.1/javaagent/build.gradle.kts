@@ -57,7 +57,7 @@ testing.suites {
 }
 
 testing.executions {
-  suite("test") {
+  allSuites {
     allExecutions {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
@@ -70,7 +70,6 @@ testing.executions {
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
-      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.common.view-telemetry.enabled", "true")
     }
     execution("Experimental") {

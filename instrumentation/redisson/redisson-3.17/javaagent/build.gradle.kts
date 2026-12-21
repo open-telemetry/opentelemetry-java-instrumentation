@@ -64,11 +64,16 @@ testing.suites {
 }
 
 testing.executions {
-  suite("redisson324Test") {
+  suites("test", "redisson324Test", "redisson344Test") {
     allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
+    }
+  }
+
+  suite("redisson324Test") {
+    allExecutions {
       filter {
         includeTestsMatching("*RedissonClientTest.configuredMasterSlaveServerTarget")
         includeTestsMatching("*RedissonClientTest.configuredSingleServerTarget")
@@ -78,19 +83,8 @@ testing.executions {
 
   suite("redisson344Test") {
     allExecutions {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
       filter {
         includeTestsMatching("*RedissonUnixSocketTest.*")
-      }
-    }
-  }
-
-  suite("test") {
-    allExecutions {
-      if (otelProps.denyUnsafe) {
-        enabled = false
       }
     }
   }

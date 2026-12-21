@@ -48,12 +48,6 @@ testing.suites {
 }
 
 testing.executions {
-  suite("test") {
-    execution("Experimental") {
-      telemetryConfig("otel.instrumentation.kubernetes-client.experimental-span-attributes", "true")
-    }
-  }
-
   suite("version22Test") {
     allExecutions {
       // client-java-api 22.0.0+ requires Java 11+
@@ -61,7 +55,9 @@ testing.executions {
         enabled = false
       }
     }
+  }
 
+  suites("test", "version22Test") {
     execution("Experimental") {
       telemetryConfig("otel.instrumentation.kubernetes-client.experimental-span-attributes", "true")
     }

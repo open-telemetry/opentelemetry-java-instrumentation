@@ -106,17 +106,13 @@ testing.executions {
         enabled = false
       }
     }
+
+    execution("Experimental") {
+      telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
+    }
   }
 
-  suites("test", "version26Test") {
-    execution("Experimental") {
-      telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
-    }
-  }
   suite("version25Test") {
-    execution("Experimental") {
-      telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
-    }
     execution("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("CouchbaseQuerySanitizationTest")

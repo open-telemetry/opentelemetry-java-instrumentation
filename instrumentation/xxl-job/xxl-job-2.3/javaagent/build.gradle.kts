@@ -50,19 +50,15 @@ testing.suites {
 }
 
 testing.executions {
-  suite("test") {
-    execution("Experimental") {
-      telemetryConfig("otel.instrumentation.xxl-job.experimental-span-attributes", "true")
-    }
-  }
-
   suite("xxlJob33Test") {
     allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
+  }
 
+  allSuites {
     execution("Experimental") {
       telemetryConfig("otel.instrumentation.xxl-job.experimental-span-attributes", "true")
     }

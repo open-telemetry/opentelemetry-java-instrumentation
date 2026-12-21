@@ -104,12 +104,17 @@ testing.suites {
 }
 
 testing.executions {
-  suite("testJava17") {
+  suites("testJava17", "testNativeImage") {
     allExecutions {
-      systemProperty("metadataConfig", "Java17")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
+    }
+  }
+
+  suite("testJava17") {
+    allExecutions {
+      systemProperty("metadataConfig", "Java17")
     }
 
     defaultExecution {
@@ -149,14 +154,6 @@ testing.executions {
     allExecutions {
       systemProperty("metadataConfig", "Java21")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
-        enabled = false
-      }
-    }
-  }
-
-  suite("testNativeImage") {
-    allExecutions {
-      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }

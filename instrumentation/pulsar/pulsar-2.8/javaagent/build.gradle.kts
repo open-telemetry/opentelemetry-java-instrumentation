@@ -67,28 +67,38 @@ testing.suites {
 }
 
 testing.executions {
-  suite("version5Test") {
+  suites("test", "version5Test") {
     allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
+    }
+  }
+
+  suite("version5Test") {
+    allExecutions {
       val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
-    defaultExecution {
-      filter {
-        includeTestsMatching("PulsarClientV5Test")
-      }
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-    }
+  }
 
+  suites("test", "version5Test") {
     execution("ReceiveSpanDisabled") {
       filter {
         includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       include("**/PulsarClientSuppressReceiveSpansTest.*")
+    }
+  }
+
+  suite("version5Test") {
+    defaultExecution {
+      filter {
+        includeTestsMatching("PulsarClientV5Test")
+      }
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
     execution("Experimental") {
@@ -101,23 +111,11 @@ testing.executions {
   }
 
   suite("test") {
-    allExecutions {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
-    }
     defaultExecution {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-    }
-
-    execution("ReceiveSpanDisabled") {
-      filter {
-        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
-      }
-      include("**/PulsarClientSuppressReceiveSpansTest.*")
     }
 
     execution("Experimental") {

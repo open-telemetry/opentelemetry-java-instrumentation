@@ -73,16 +73,11 @@ testing.suites {
 }
 
 testing.executions {
-  suite("test") {
+  val controllerTelemetrySuites =
+    if (otelProps.testLatestDeps) arrayOf("test", "vaadinLatestTest") else arrayOf("test")
+  suites(*controllerTelemetrySuites) {
     execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
-    }
-  }
-  if (otelProps.testLatestDeps) {
-    suite("vaadinLatestTest") {
-      execution("ControllerTelemetry") {
-        telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
-      }
     }
   }
 }

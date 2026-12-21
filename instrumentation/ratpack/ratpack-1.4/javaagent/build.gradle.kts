@@ -85,24 +85,22 @@ testing.suites {
 }
 
 testing.executions {
-  val controllerTelemetryDisabled = Action<Test> {
-    filter {
-      includeTestsMatching(
-        "io.opentelemetry.javaagent.instrumentation.ratpack.v1_4.server.RatpackErrorContextTest"
-      )
-    }
-    systemProperty("otel.instrumentation.common.controller-telemetry.enabled", false)
-    systemProperties.remove("metadataConfig")
-  }
-
   suite("test") {
     allExecutions {
       systemProperty("ratpack14Test", true)
     }
-    execution("ControllerTelemetryDisabled", controllerTelemetryDisabled)
   }
-  suite("version17Test") {
-    execution("ControllerTelemetryDisabled", controllerTelemetryDisabled)
+
+  allSuites {
+    execution("ControllerTelemetryDisabled") {
+      filter {
+        includeTestsMatching(
+          "io.opentelemetry.javaagent.instrumentation.ratpack.v1_4.server.RatpackErrorContextTest"
+        )
+      }
+      systemProperty("otel.instrumentation.common.controller-telemetry.enabled", false)
+      systemProperties.remove("metadataConfig")
+    }
   }
 }
 
