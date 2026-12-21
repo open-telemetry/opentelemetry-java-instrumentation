@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.thread.internal;
+package io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal;
 
 import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvider;
