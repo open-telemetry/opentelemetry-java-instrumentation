@@ -41,6 +41,12 @@ disableShadowRelocate=true
 
 This can make tests fail or pass incorrectly. Use it only for debugging.
 
+To check that the unshaded agent starts successfully in a separate JVM:
+
+```shell
+./gradlew -PdisableShadowRelocate=true :javaagent:test --tests '*AgentLoadedIntoBootstrapTest.agentLoadsWhenSeparateJvmIsLaunched'
+```
+
 ## Missing GraalVM hints
 
 Enable the GraalVM tracing agent in `build.gradle.kts`:

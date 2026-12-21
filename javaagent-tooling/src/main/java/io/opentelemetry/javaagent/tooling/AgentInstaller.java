@@ -330,11 +330,25 @@ public class AgentInstaller {
       return ignored == IgnoreAllow.IGNORE;
     });
 
+    // Without shadow relocation, application bridge targets have the same names as the
+    // agent's own bootstrap API. Applying the bridges to that API makes them call themselves.
+    boolean unshadedBootstrapApi = !Context.class.getName().contains(".shaded.");
     return agentBuilder
         .ignore(any(), new IgnoredClassLoadersMatcher(ignoredClassLoadersTrie))
         .or(new IgnoredTypesMatcher(builder.buildIgnoredTypesTrie()))
         .or((typeDescription, classLoader, module, classBeingRedefined, protectionDomain) ->
+            unshadedBootstrapApi
+                && classLoader == null
+                && isOpenTelemetryBridgeTarget(typeDescription))
+        .or((typeDescription, classLoader, module, classBeingRedefined, protectionDomain) ->
             HelperInjector.isInjectedClass(classLoader, typeDescription.getName()));
+  }
+
+  private static boolean isOpenTelemetryBridgeTarget(TypeDescription type) {
+    String name = type.getName();
+    return name.startsWith("io.opentelemetry.api.")
+        || name.startsWith("io.opentelemetry.context.")
+        || name.startsWith("io.opentelemetry.instrumentation.api.");
   }
 
   private static void addHttpServerResponseCustomizers(ClassLoader extensionClassLoader) {
