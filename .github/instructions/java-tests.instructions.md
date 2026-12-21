@@ -16,12 +16,18 @@ The remaining sections apply to test code and shared testing modules.
 - Keep library and javaagent instrumentation tests separate. Do not activate both for the same
   library in one JVM. Cross-process tests may use different forms in different processes to verify
   context propagation.
-- Supplement integration coverage with focused unit tests for nontrivial helper logic and shared
-  infrastructure when they cover behavior beyond the integration tests. Choose cases for distinct
-  behavior and important edge cases, not to enumerate every implementation branch or combination
-  of mocked responses. For direct javaagent helper tests, use same-package access and follow the
+- A straightforward fix, such as restoring the previous thread state on exit, need not come with
+  a test for hypothetical nesting. Add a dedicated edge-case test when it reproduces a reported
+  problem, exercises realistic library usage, or protects nontrivial logic that is hard to verify
+  by inspection. The more artificial the setup, the stronger the justification needed. Showing
+  that a sequence of direct advice or helper calls can fail is not enough on its own.
+- Test shared mechanisms centrally. Repeat an edge case in an instrumentation only when it
+  exercises additional behavior specific to that instrumentation.
+- Use focused unit tests for nontrivial helper logic that is hard to isolate through normal library
+  operations and not already covered by integration tests. Choose cases for distinct behavior
+  rather than enumerating branches or combinations of mocked responses.
+  For direct javaagent helper tests, use same-package access and follow the
   [Gradle suite placement rules](instrumentation-gradle.instructions.md#dependencies-classpaths-and-naming).
-  Use direct helper tests for cases that are hard to isolate through normal library operations.
 - In ordinary instrumentation integration tests, assert emitted telemetry rather than inspecting
   helpers through reflection or `AgentClassLoaderAccess`, even when the test needs transformed
   classes or agent-populated state. Reserve those mechanisms for tests of class loading, helper
