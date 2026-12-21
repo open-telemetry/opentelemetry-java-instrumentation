@@ -39,6 +39,7 @@ import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.core.interceptor.ExecutionAttribute;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
+import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.protocols.jsoncore.JsonNode;
 import software.amazon.awssdk.protocols.jsoncore.JsonNodeParser;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
@@ -107,11 +108,6 @@ public final class BedrockRuntimeImpl {
 
   private static final JsonNodeParser jsonParser = JsonNode.parser();
   private static final DocumentUnmarshaller documentUnmarshaller = new DocumentUnmarshaller();
-
-  // used to approximate input/output token count for Cohere and Mistral AI models,
-  // which don't provide these values in the response body.
-  // https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-prepare.html
-  private static final double CHARS_PER_TOKEN = 6.0;
 
   private enum ModelFamily {
     AMAZON_NOVA,
@@ -582,7 +578,8 @@ public final class BedrockRuntimeImpl {
     if (sdkResponse instanceof InvokeModelResponse) {
       return getUsageInputTokens(
           executionAttributes,
-          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE));
+          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE),
+          response.getSdkHttpResponse());
     }
 
     TokenUsage usage = getConverseTokenUsage(response);
@@ -601,10 +598,15 @@ public final class BedrockRuntimeImpl {
 
   @Nullable
   private static Long getUsageInputTokens(
-      ExecutionAttributes executionAttributes, InvokeModelRequest request) {
+      ExecutionAttributes executionAttributes,
+      InvokeModelRequest request,
+      SdkHttpResponse response) {
     String modelId = request.modelId();
     if (modelId == null) {
       return null;
+    }
+    if (usesBedrockTokenCounts(modelId)) {
+      return getHeaderTokenCount(response, "x-amzn-bedrock-input-token-count");
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
     if (!body.isMap()) {
@@ -627,28 +629,6 @@ public final class BedrockRuntimeImpl {
       count = usage.asMap().get("input_tokens");
     } else if (modelId.contains("meta.llama")) {
       count = body.asMap().get("prompt_token_count");
-    } else if (modelId.contains("cohere.command-r")) {
-      // approximate input tokens based on prompt length
-      Document requestBody = executionAttributes.getAttribute(INVOKE_MODEL_REQUEST_BODY);
-      if (requestBody == null || !requestBody.isMap()) {
-        return null;
-      }
-      String prompt = requestBody.asMap().get("message").asString();
-      if (prompt == null) {
-        return null;
-      }
-      count = Document.fromNumber(Math.ceil(prompt.length() / CHARS_PER_TOKEN));
-    } else if (modelId.contains("cohere.command") || modelId.contains("mistral.mistral")) {
-      // approximate input tokens based on prompt length
-      Document requestBody = executionAttributes.getAttribute(INVOKE_MODEL_REQUEST_BODY);
-      if (requestBody == null || !requestBody.isMap()) {
-        return null;
-      }
-      String prompt = requestBody.asMap().get("prompt").asString();
-      if (prompt == null) {
-        return null;
-      }
-      count = Document.fromNumber(Math.ceil(prompt.length() / CHARS_PER_TOKEN));
     }
     if (count != null && count.isNumber()) {
       return count.asNumber().longValue();
@@ -692,7 +672,8 @@ public final class BedrockRuntimeImpl {
     if (sdkResponse instanceof InvokeModelResponse) {
       return getUsageOutputTokens(
           executionAttributes,
-          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE));
+          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE),
+          response.getSdkHttpResponse());
     }
 
     TokenUsage usage = getConverseTokenUsage(response);
@@ -704,10 +685,15 @@ public final class BedrockRuntimeImpl {
 
   @Nullable
   private static Long getUsageOutputTokens(
-      ExecutionAttributes executionAttributes, InvokeModelRequest request) {
+      ExecutionAttributes executionAttributes,
+      InvokeModelRequest request,
+      SdkHttpResponse response) {
     String modelId = request.modelId();
     if (modelId == null) {
       return null;
+    }
+    if (usesBedrockTokenCounts(modelId)) {
+      return getHeaderTokenCount(response, "x-amzn-bedrock-output-token-count");
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
     if (!body.isMap()) {
@@ -742,44 +728,38 @@ public final class BedrockRuntimeImpl {
       count = usage.asMap().get("output_tokens");
     } else if (modelId.contains("meta.llama")) {
       count = body.asMap().get("generation_token_count");
-    } else if (modelId.contains("cohere.command-r")) {
-      Document text = body.asMap().get("text");
-      if (text == null || !text.isString()) {
-        return null;
-      }
-      count = Document.fromNumber(Math.ceil(text.asString().length() / CHARS_PER_TOKEN));
-    } else if (modelId.contains("cohere.command")) {
-      Document generations = body.asMap().get("generations");
-      if (generations == null || !generations.isList()) {
-        return null;
-      }
-      long outputLength = 0;
-      for (Document generation : generations.asList()) {
-        Document text = generation.asMap().get("text");
-        if (text == null || !text.isString()) {
-          continue;
-        }
-        outputLength += text.asString().length();
-      }
-      count = Document.fromNumber(Math.ceil(outputLength / CHARS_PER_TOKEN));
-    } else if (modelId.contains("mistral.mistral")) {
-      Document outputs = body.asMap().get("outputs");
-      if (outputs == null || !outputs.isList()) {
-        return null;
-      }
-      long outputLength = 0;
-      for (Document output : outputs.asList()) {
-        Document text = output.asMap().get("text");
-        if (text == null || !text.isString()) {
-          continue;
-        }
-        outputLength += text.asString().length();
-      }
-      count = Document.fromNumber(Math.ceil(outputLength / CHARS_PER_TOKEN));
     }
     if (count != null && count.isNumber()) {
       return count.asNumber().longValue();
     }
+    return null;
+  }
+
+  private static boolean usesBedrockTokenCounts(String modelId) {
+    return modelId.contains("cohere.command") || modelId.contains("mistral.mistral");
+  }
+
+  @Nullable
+  private static Long getHeaderTokenCount(SdkHttpResponse response, String header) {
+    return response
+        .firstMatchingHeader(header)
+        .map(value -> parseTokenCount(value, header))
+        .map(Integer::longValue)
+        .orElse(null);
+  }
+
+  @Nullable
+  private static Integer parseTokenCount(String value, String field) {
+    try {
+      int count = Integer.parseInt(value);
+      if (count >= 0) {
+        return count;
+      }
+    } catch (NumberFormatException e) {
+      logger.log(FINE, "Invalid Bedrock token count in {0}", field);
+      return null;
+    }
+    logger.log(FINE, "Invalid Bedrock token count in {0}", field);
     return null;
   }
 
@@ -1425,7 +1405,44 @@ public final class BedrockRuntimeImpl {
         handleEventAmazonNova(result);
       } else if (requestModel.contains("anthropic.claude")) {
         handleEventAnthropicClaude(result);
+      } else if (usesBedrockTokenCounts(requestModel)) {
+        handleInvocationMetrics(result);
       }
+    }
+
+    private void handleInvocationMetrics(Document result) {
+      if (!result.isMap()) {
+        return;
+      }
+      Document metrics = result.asMap().get("amazon-bedrock-invocationMetrics");
+      if (metrics == null || !metrics.isMap()) {
+        return;
+      }
+      Integer input = getInvocationMetric(metrics, "inputTokenCount");
+      Integer output = getInvocationMetric(metrics, "outputTokenCount");
+      if (input != null || output != null) {
+        TokenUsage.Builder builder = usage == null ? TokenUsage.builder() : usage.toBuilder();
+        if (input != null) {
+          builder.inputTokens(input);
+        }
+        if (output != null) {
+          builder.outputTokens(output);
+        }
+        usage = builder.build();
+      }
+    }
+
+    @Nullable
+    private static Integer getInvocationMetric(Document metrics, String field) {
+      Document count = metrics.asMap().get(field);
+      if (count == null) {
+        return null;
+      }
+      if (count.isNumber()) {
+        return parseTokenCount(count.asNumber().toString(), field);
+      }
+      logger.log(FINE, "Invalid Bedrock token count in {0}", field);
+      return null;
     }
 
     private void handleEventAmazonTitan(Document result) {

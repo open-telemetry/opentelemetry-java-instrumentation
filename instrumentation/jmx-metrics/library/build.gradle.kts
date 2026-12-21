@@ -40,7 +40,6 @@ dependencies {
   camelTestApp(project(":instrumentation:jmx-metrics:test-apps:test-camel-app", configuration = "camelTestApp"))
   weblogicTestApp(project(":instrumentation:jmx-metrics:test-apps:test-weblogic-app", configuration = "weblogicTestApp"))
 
-  testImplementation("io.opentelemetry.javaagent:opentelemetry-testing-common")
   testImplementation("org.testcontainers:testcontainers")
 
   testImplementation("org.testcontainers:testcontainers-junit-jupiter")

@@ -212,6 +212,7 @@ instrumentation/development:
       # mappings use `target=service_name`; the target can be a hostname, IP address, or target
       # including a port or path. Flat mappings cannot express service namespaces or targets
       # containing commas or equals signs; use declarative `server_service_mapping` for those cases.
+      # Each declarative mapping requires `service_name`, `service_namespace`, or both.
       # Each list entry is an object with the following properties:
       #   target (string, required): Server address or complete configured target to match
       #     against.
@@ -414,14 +415,43 @@ instrumentation/development:
         included: []
 
       # Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML
-      # files. These rules are added to any rules loaded from files.
+      # files. These rules are added to any rules loaded from files. Each rule requires at least one
+      # MBean ObjectName or pattern in `bean` or `beans`, and a nonempty `mapping` or at least one
+      # registered handler in `handler` or `handlers`. Mappings and handlers can be combined.
       # Each list entry is an object with the following properties:
       #   bean (string): MBean ObjectName or pattern to match.
-      #   mapping (object): MBean attribute names mapped to metric definitions.
+      #   beans (array): List of MBean ObjectNames or patterns to match, in addition to `bean` if
+      #     set.
+      #   handler (string): Registered metric handler for the matched MBeans, such as
+      #     `cassandra-compaction-progress` for `org.apache.cassandra.db:type=CompactionManager`.
+      #   handlers (array): List of registered metric handler names, in addition to `handler` if
+      #     set.
+      #   prefix (string): Nonempty prefix prepended to mapped metric names.
+      #   mapping (object): MBean attribute names mapped to metric definitions. Each definition
+      #     accepts `metric` and `desc`, plus overrides for `type`, `metricAttribute`, `unit`,
+      #     `sourceUnit`, and `dropNegativeValues`.
+      #   type (string): Default metric type for mappings. Use `counter`, `updowncounter`,
+      #     `gauge`, or `state` (with a state mapping in `metricAttribute`).
+      #   metricAttribute (object): Default metric attributes for mappings. Values are
+      #     `param(name)`, `beanattr(name)`, or `const(value)` expressions, optionally wrapped in
+      #     `lowercase(...)`, or a state mapping object. Metric-level attributes override rule-level
+      #     attributes with the same key.
+      #   unit (string): Default output unit for mappings. A metric definition that specifies
+      #     neither a unit nor a state mapping requires a rule-level unit.
+      #   sourceUnit (string): Default input unit for mappings. Use a supported conversion to the
+      #     output unit, such as `ms` to `s`.
+      #   dropNegativeValues (boolean): Default for discarding negative values in non-state
+      #     mappings.
       # Example:
       #   rules:
-      #     - bean: java.lang:type=Threading
-      #       mapping: {ThreadCount: {metric: app.thread.count, type: updowncounter, desc: The current number of threads, unit: '1'}}
+      #     - bean: java.lang:type=Runtime
+      #       prefix: app.
+      #       mapping: {Uptime: {metric: jvm.uptime, desc: Time since JVM startup}}
+      #       type: gauge
+      #       metricAttribute: {source: const(jmx)}
+      #       unit: s
+      #       sourceUnit: ms
+      #       dropNegativeValues: false
       rules: []
     jsp:
       # Enables experimental span attributes `jsp.forwardOrigin`, `jsp.requestURL`, `jsp.compiler`,
