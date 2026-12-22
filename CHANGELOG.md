@@ -4,8 +4,7 @@
 
 ### ⚠️ Breaking changes
 
-- Finatra instrumentation requires 18.9.1 or later. Rename
-  `otel.instrumentation.finatra-2.9.enabled` to `otel.instrumentation.finatra-18.9.enabled`
+- Rename `otel.instrumentation.finatra-2.9.enabled` to `otel.instrumentation.finatra-18.9.enabled`
   and update controller span filters to use the scope `io.opentelemetry.finatra-18.9`.
 
 - Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
