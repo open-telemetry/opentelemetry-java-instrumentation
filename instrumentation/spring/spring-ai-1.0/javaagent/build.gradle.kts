@@ -61,6 +61,10 @@ testing.suites {
     register("CaptureMessageContent") {
       telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
     }
+    register("ExceptionSignalLogs") {
+      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
+      filter.includeTestsMatching("ChatModelTest.errorEmitsConfiguredExceptionSignal")
+    }
   }
 }
 
