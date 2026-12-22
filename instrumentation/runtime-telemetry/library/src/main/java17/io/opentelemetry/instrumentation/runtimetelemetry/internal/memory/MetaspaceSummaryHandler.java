@@ -38,9 +38,6 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean committedSelected;
-  private final boolean limitSelected;
 
   private volatile long classUsage = 0;
   private volatile long classCommitted = 0;
@@ -62,10 +59,7 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   private MetaspaceSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
-    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
-    limitSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT);
-    if (usageSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
@@ -76,7 +70,7 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
                 measurement.record(totalUsage, ATTR_MEMORY_METASPACE);
               }));
     }
-    if (committedSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
@@ -87,7 +81,7 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
                 measurement.record(totalCommitted, ATTR_MEMORY_METASPACE);
               }));
     }
-    if (limitSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_LIMIT)
@@ -116,13 +110,13 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
         event,
         "classSpace",
         classSpace -> {
-          if (committedSelected && classSpace.hasField(Constants.COMMITTED)) {
+          if (classSpace.hasField(Constants.COMMITTED)) {
             classCommitted = classSpace.getLong(Constants.COMMITTED);
           }
-          if (usageSelected && classSpace.hasField(Constants.USED)) {
+          if (classSpace.hasField(Constants.USED)) {
             classUsage = classSpace.getLong(Constants.USED);
           }
-          if (limitSelected && classSpace.hasField(Constants.RESERVED)) {
+          if (classSpace.hasField(Constants.RESERVED)) {
             classLimit = classSpace.getLong(Constants.RESERVED);
           }
         });
@@ -131,13 +125,13 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
         event,
         "metaspace",
         metaspace -> {
-          if (committedSelected && metaspace.hasField(Constants.COMMITTED)) {
+          if (metaspace.hasField(Constants.COMMITTED)) {
             totalCommitted = metaspace.getLong(Constants.COMMITTED);
           }
-          if (usageSelected && metaspace.hasField(Constants.USED)) {
+          if (metaspace.hasField(Constants.USED)) {
             totalUsage = metaspace.getLong(Constants.USED);
           }
-          if (limitSelected && metaspace.hasField(Constants.RESERVED)) {
+          if (metaspace.hasField(Constants.RESERVED)) {
             totalLimit = metaspace.getLong(Constants.RESERVED);
           }
         });

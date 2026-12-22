@@ -45,9 +45,6 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean usageAfterSelected;
-  private final boolean committedSelected;
 
   private volatile long usageEden = 0;
   private volatile long usageEdenAfter = 0;
@@ -68,10 +65,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
 
   private G1HeapSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
-    usageAfterSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER);
-    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
-    if (usageSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
@@ -82,7 +76,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(usageSurvivor, ATTR_MEMORY_SURVIVOR);
               }));
     }
-    if (usageAfterSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_AFTER)
@@ -93,7 +87,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(usageSurvivorAfter, ATTR_MEMORY_SURVIVOR);
               }));
     }
-    if (committedSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
@@ -136,8 +130,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
   }
 
   private void recordValues(RecordedEvent event, boolean before) {
-    boolean recordUsage = before ? usageSelected : usageAfterSelected;
-    if (recordUsage && event.hasField(EDEN_USED_SIZE)) {
+    if (event.hasField(EDEN_USED_SIZE)) {
       if (before) {
         usageEden = event.getLong(EDEN_USED_SIZE);
       } else {
@@ -145,7 +138,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
       }
     }
 
-    if (recordUsage && event.hasField(SURVIVOR_USED_SIZE)) {
+    if (event.hasField(SURVIVOR_USED_SIZE)) {
       if (before) {
         usageSurvivor = event.getLong(SURVIVOR_USED_SIZE);
       } else {
@@ -153,7 +146,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
       }
     }
 
-    if (committedSelected && event.hasField(EDEN_TOTAL_SIZE)) {
+    if (event.hasField(EDEN_TOTAL_SIZE)) {
       committedEden = event.getLong(EDEN_TOTAL_SIZE);
     }
   }
