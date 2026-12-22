@@ -125,13 +125,12 @@ to shared infrastructure and other projects using the same conventions.
 - Use `allSuites` when settings or variants should apply to every JVM suite, including later
   registrations. Use named selectors such as `suites("suiteA", "suiteB")` for
   subsets or when a future unrelated suite should not inherit the settings, filters, or variants.
-  Explicitly selected suites must already be declared. Add an overlapping named selector for
-  subset-specific configuration rather than checking suite names inside a shared block.
+  Add an overlapping named selector for subset-specific configuration rather than checking suite
+  names inside a shared block.
 
 - `allExecutions` applies to the default execution and every variant. `defaultExecution` applies
-  only to the existing test task. `execution("Suffix")` adds a variant. For each suite, declare
-  shared settings before default or variant settings, including across overlapping selectors.
-  Shared settings apply once per task, in declaration order. Suffixes must be unique per suite.
+  only to the existing test task. `execution("Suffix")` adds a variant. Shared settings apply
+  once per task, in declaration order.
 
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions

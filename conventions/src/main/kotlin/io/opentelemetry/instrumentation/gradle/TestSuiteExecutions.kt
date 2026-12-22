@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.gradle
 
 import org.gradle.api.Action
-import org.gradle.api.InvalidUserDataException
 import org.gradle.api.JavaVersion
 import org.gradle.api.NamedDomainObjectCollection
 import org.gradle.api.Plugin
@@ -79,11 +78,7 @@ class ProjectTestExecutions internal constructor() {
     val jvmSuites = suites.withType(JvmTestSuite::class.java)
     val namedPlans = selectors.flatMap { it.first.orEmpty() }.distinct().associateWith { name ->
       require(name in suites.names) { "Test suite '$name' does not exist" }
-      try {
-        suites.named(name, JvmTestSuite::class.java)
-      } catch (e: InvalidUserDataException) {
-        throw IllegalArgumentException("Test suite '$name' is not a JVM test suite", e)
-      }
+      require(name in jvmSuites.names) { "Test suite '$name' is not a JVM test suite" }
       planFor(name)
     }
     // Unnamed suites, including future registrations, match only the allSuites selectors.
