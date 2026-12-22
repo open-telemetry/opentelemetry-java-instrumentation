@@ -27,15 +27,10 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.context.ContextKey;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -201,19 +196,35 @@ class RmiTest {
   @ParameterizedTest
   @EnumSource(ParentSelection.class)
   void serverParentSelectionUsesInvocationContext(ParentSelection selection) throws Exception {
-    AmbientService service = new AmbientService();
+    LegacyEchoService service = new LegacyEchoService();
+    Span ambientSpan =
+        Span.wrap(
+            SpanContext.create(
+                "12345678901234567890123456789012",
+                "1234567890123456",
+                TraceFlags.getSampled(),
+                TraceState.getDefault()));
+    Runnable setInvocationContext =
+        () ->
+            service.invocationContext =
+                Context.current().with(ambientSpan).with(LegacyEchoService.SERVER_VALUE, "local");
+    if (selection == ParentSelection.SUPPRESSED_SERVER) {
+      suppressInstrumentation(setInvocationContext);
+    } else {
+      setInvocationContext.run();
+    }
+
     Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
     autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
 
-    AmbientCall call = new AmbientCall(selection == ParentSelection.SUPPRESSED_SERVER);
     if (selection == ParentSelection.NOT_PROPAGATED) {
       suppressInstrumentation(() ->
-          assertThatCode(() ->
-                  assertThat(((AmbientCall) client.echo(call)).serverValue).isEqualTo("local"))
+          assertThatCode(() -> assertThat(client.echo("argument")).isEqualTo("local"))
               .doesNotThrowAnyException());
       assertThat(testing.spans()).isEmpty();
     } else {
-      assertThat(((AmbientCall) client.echo(call)).serverValue).isEqualTo("local");
+      assertThat(client.echo("argument")).isEqualTo("local");
       testing.waitAndAssertTraces(trace -> {
         if (selection == ParentSelection.SUPPRESSED_SERVER) {
           trace.hasSpansSatisfyingExactly(span -> span.hasKind(SpanKind.CLIENT).hasNoParent());
@@ -235,56 +246,6 @@ class RmiTest {
     PROPAGATED,
     NOT_PROPAGATED,
     SUPPRESSED_SERVER
-  }
-
-  static final class AmbientService implements Echo {
-    @Override
-    public AmbientCall echo(Object argument) {
-      AmbientCall call = (AmbientCall) argument;
-      call.serverValue = Context.current().get(AmbientCall.KEY);
-      return call;
-    }
-  }
-
-  private static final class AmbientCall implements Serializable {
-    private static final long serialVersionUID = 1L;
-    private static final ContextKey<String> KEY = ContextKey.named("rmi-test");
-    private static final SpanContext PARENT =
-        SpanContext.create(
-            "12345678901234567890123456789012",
-            "1234567890123456",
-            TraceFlags.getSampled(),
-            TraceState.getDefault());
-
-    private final boolean suppressServer;
-    private boolean reply;
-    private String serverValue;
-    private transient Scope ambientScope;
-
-    private AmbientCall(boolean suppressServer) {
-      this.suppressServer = suppressServer;
-    }
-
-    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
-      input.defaultReadObject();
-      if (reply) {
-        return;
-      }
-      Context[] base = {Context.current()};
-      if (suppressServer) {
-        suppressInstrumentation(() -> base[0] = Context.current());
-      }
-      ambientScope = base[0].with(Span.wrap(PARENT)).with(KEY, "local").makeCurrent();
-    }
-
-    private void writeObject(ObjectOutputStream output) throws IOException {
-      // The reply is written after the server span has closed its scope.
-      if (ambientScope != null) {
-        ambientScope.close();
-        reply = true;
-      }
-      output.defaultWriteObject();
-    }
   }
 
   @Test

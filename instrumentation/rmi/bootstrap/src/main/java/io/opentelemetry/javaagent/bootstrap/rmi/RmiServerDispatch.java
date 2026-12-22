@@ -70,19 +70,14 @@ public final class RmiServerDispatch {
   }
 
   @Nullable
-  public static RmiServerDispatch take(Remote target) {
+  public static Context takeParentContext(Remote target) {
     RmiServerDispatch dispatch = current.get();
     if (dispatch == null || !dispatch.inputReleased || dispatch.target != target) {
       return null;
     }
     // Calls made by the remote method are local, including calls on the same target.
     dispatch.clear();
-    return dispatch;
-  }
-
-  @Nullable
-  public Context extractParentContext(Context base) {
-    return payload.extractParentContext(
-        base, GlobalOpenTelemetry.getPropagators().getTextMapPropagator());
+    return dispatch.payload.extractParentContext(
+        Context.current(), GlobalOpenTelemetry.getPropagators().getTextMapPropagator());
   }
 }
