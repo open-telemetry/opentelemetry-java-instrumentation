@@ -78,9 +78,16 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
               serverContext.context(),
               serverContext.request().getRequest(),
               response);
-        } else if (response.status().codeClass() != HttpStatusClass.INFORMATIONAL) {
-          // 1xx responses (100 Continue, 103 Early Hints) are interim: the final response ends
-          // the span.
+        } else if (response.status().codeClass() == HttpStatusClass.INFORMATIONAL) {
+          // 1xx responses (100 Continue, 103 Early Hints) are interim: the final response ends the
+          // span. If the interim write fails there may be no final response, so record the failure.
+          writePromise.addListener(future -> {
+            if (!future.isSuccess() && serverContexts.peekFirst() == serverContext) {
+              serverContexts.pollFirst();
+              end(serverContext.context(), serverContext.request(), null, writePromise);
+            }
+          });
+        } else {
           // Headers and body all sent together, we have the response information in the msg.
           beforeCommitHandler.handle(serverContext.context(), (HttpResponse) msg);
           serverContexts.pollFirst();
