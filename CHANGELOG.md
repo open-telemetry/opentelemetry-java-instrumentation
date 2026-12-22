@@ -519,7 +519,6 @@
   `io.opentelemetry.javaagent.instrumentation` no longer declare `Automatic-Module-Name`.
   This includes `opentelemetry-testing-common`. If a JAR can be used as an automatic module,
   JPMS derives its name from the filename. Use `jar --describe-module --file <jar>` to check.
-
 - Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
   `io.opentelemetry.instrumentation.config.bridge` to
   `io.opentelemetry.instrumentation.declarativeconfig.bridge`.

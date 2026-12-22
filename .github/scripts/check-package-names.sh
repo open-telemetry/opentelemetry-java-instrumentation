@@ -32,7 +32,6 @@ check_source_set() {
       module_path=${dir%%/src/main/java*}
       module_name=${module_path#instrumentation-}
       case "$module_path" in
-        instrumentation-annotations-support) module_name=api-annotation-support ;;
         instrumentation-annotations-support-testing) continue ;;
       esac
     else
