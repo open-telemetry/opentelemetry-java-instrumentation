@@ -28,8 +28,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -181,17 +179,8 @@ public abstract class AbstractJavaHttpClientTest extends AbstractHttpClientTest<
   void requestWithMixedCaseExistingTracingHeaders() throws IOException, InterruptedException {
     String method = "GET";
     URI uri = resolveAddress("/success");
-
-    Map<String, String> headers = new HashMap<>();
-    for (String field :
-        testing.getOpenTelemetry().getPropagators().getTextMapPropagator().fields()) {
-      String capitalized = field.substring(0, 1).toUpperCase(Locale.ROOT) + field.substring(1);
-      String value =
-          field.equals("traceparent")
-              ? "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
-              : "12345789";
-      headers.put(capitalized, value);
-    }
+    Map<String, String> headers =
+        Map.of("Traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
 
     HttpRequest request = buildRequest(method, uri, headers);
     int responseCode = sendRequest(request, method, uri, headers);

@@ -37,6 +37,9 @@ public final class HttpHeadersSetter {
             headerMap,
             (carrier, key, value) -> {
               if (carrier != null) {
+                // TreeMap.put preserves the existing key when a case-insensitive match is found,
+                // so remove first to ensure the injected header name replaces any differently cased
+                // key.
                 carrier.remove(key);
                 carrier.put(key, singletonList(value));
               }
