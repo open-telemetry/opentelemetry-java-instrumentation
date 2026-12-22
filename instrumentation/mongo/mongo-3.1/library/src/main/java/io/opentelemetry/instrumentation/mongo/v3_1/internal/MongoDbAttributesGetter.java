@@ -36,6 +36,7 @@ class MongoDbAttributesGetter
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String MONGODB = "mongodb";
 
+  private static final String BULK_WRITE = "bulkWrite";
   private static final String HIDDEN_CHAR = "?";
   private static final Set<String> COMMANDS_WITH_COLLECTION_NAME_AS_VALUE =
       new HashSet<>(
@@ -188,7 +189,16 @@ class MongoDbAttributesGetter
     if (errorCode != null) {
       return errorCode;
     }
-    return error == null ? null : error.getClass().getName();
+    if (error != null) {
+      return error.getClass().getName();
+    }
+    if (response != null && BULK_WRITE.equals(response.getCommandName())) {
+      BsonDocument document = response.getResponse();
+      if (hasBulkWriteErrors(document) || document.isDocument("writeConcernError")) {
+        return "_OTHER";
+      }
+    }
+    return null;
   }
 
   @Nullable
@@ -197,7 +207,10 @@ class MongoDbAttributesGetter
       CommandStartedEvent request,
       @Nullable CommandSucceededEvent response,
       @Nullable Throwable error) {
-    Integer writeErrorCode = getWriteErrorCode(response);
+    Integer writeErrorCode =
+        response != null && BULK_WRITE.equals(response.getCommandName())
+            ? getServerWriteErrorCode(response)
+            : getWriteErrorCode(response);
     if (writeErrorCode != null) {
       return writeErrorCode.toString();
     }
@@ -250,6 +263,12 @@ class MongoDbAttributesGetter
       return null;
     }
     BsonDocument document = response.getResponse();
+    if (BULK_WRITE.equals(response.getCommandName()) && hasBulkWriteErrors(document)) {
+      Integer code = getBulkWriteErrorCode(document);
+      if (code != null) {
+        return code;
+      }
+    }
     BsonValue writeErrors = document.get("writeErrors");
     if (writeErrors != null && writeErrors.isArray()) {
       for (BsonValue writeError : writeErrors.asArray()) {
@@ -261,6 +280,37 @@ class MongoDbAttributesGetter
     }
     Integer code = errorCode(document.get("writeConcernError"));
     return code != null && code > 0 ? code : null;
+  }
+
+  private static boolean hasBulkWriteErrors(BsonDocument document) {
+    BsonValue count = document.get("nErrors");
+    return count != null && count.isInt32() && count.asInt32().getValue() > 0;
+  }
+
+  @Nullable
+  private static Integer getBulkWriteErrorCode(BsonDocument document) {
+    // nErrors counts failures across all cursor batches, but only firstBatch belongs to this reply.
+    BsonValue cursor = document.get("cursor");
+    if (cursor == null || !cursor.isDocument()) {
+      return null;
+    }
+    BsonValue firstBatch = cursor.asDocument().get("firstBatch");
+    if (firstBatch == null || !firstBatch.isArray()) {
+      return null;
+    }
+    for (BsonValue entry : firstBatch.asArray()) {
+      if (!entry.isDocument()) {
+        continue;
+      }
+      BsonValue ok = entry.asDocument().get("ok");
+      if (ok != null && ok.isNumber() && ok.asNumber().doubleValue() == 0) {
+        Integer code = errorCode(entry);
+        if (code != null && code > 0) {
+          return code;
+        }
+      }
+    }
+    return null;
   }
 
   @Nullable
