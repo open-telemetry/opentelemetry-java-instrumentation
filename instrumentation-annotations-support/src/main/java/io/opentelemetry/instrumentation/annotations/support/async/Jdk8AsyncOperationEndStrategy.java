@@ -56,12 +56,14 @@ public enum Jdk8AsyncOperationEndStrategy implements AsyncOperationEndStrategy {
       return false;
     }
 
+    Object potentialResponse = null;
+    Throwable error = null;
     try {
-      Object potentialResponse = future.join();
-      instrumenter.end(context, request, tryToGetResponse(responseType, potentialResponse), null);
+      potentialResponse = future.join();
     } catch (Throwable t) {
-      instrumenter.end(context, request, null, t);
+      error = t;
     }
+    instrumenter.end(context, request, tryToGetResponse(responseType, potentialResponse), error);
     return true;
   }
 
