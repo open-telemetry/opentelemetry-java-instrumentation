@@ -179,8 +179,9 @@ to shared infrastructure and other projects using the same conventions.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
   executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
-  requiring them, using the configured test JVM rather than the build JVM. Keep opt-in smoke-test
-  matrices and benchmarks out of `check`.
+  requiring them. Check run/skip decisions against the default test JVM in both dependency modes
+  and the CI JDK matrix for baseline dependencies. Account for project and suite version caps.
+  Do not add gates solely to support explicit `testJavaVersion` overrides with `testLatestDeps=true`.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
@@ -188,18 +189,19 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Dependencies, classpaths, and naming
 
-- Put direct helper tests in the project that defines the helper, even when the javaagent uses it.
-  Ordinary Java and library projects normally use `src/test`.
+- Prefer direct helper tests in the project that defines the helper. Keep version-specific tests
+  in a consumer project when it already provides the required test classpath and moving them
+  would require a separate suite. Ordinary Java and library projects normally use `src/test`.
 
 - In projects applying `otel.javaagent-testing` directly or through `otel.javaagent-instrumentation`,
-  use `unitTests()` inside `testing.suites` for direct helper tests. Put them under
-  `src/unitTests/java` so they run without the agent.
+  run direct helper tests without the agent. Use `unitTests()` inside `testing.suites` and put
+  the tests under `src/unitTests/java` when using the default unit test suite.
 
 - Reuse convention-provided dependencies and compiler options, such as `testing-common` and
   `-parameters`, instead of declaring them again.
 
-- When helper tests need a separate dependency classpath, use `unitTests("nameUnitTests")` in the
-  existing `javaagent` module.
+- When a `javaagent` project needs a separate suite for direct helper tests with a distinct
+  dependency classpath, use `unitTests("nameUnitTests")` in that project.
 
 - Use fixed versions for third-party dependencies in `unitTests()`. Use the module's baseline unless
   the test requires a different version. Use `baseVersion(...).orLatest(...)` only when the

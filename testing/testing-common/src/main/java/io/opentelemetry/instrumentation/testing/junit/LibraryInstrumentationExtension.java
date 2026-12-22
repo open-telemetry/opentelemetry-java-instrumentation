@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
-import static java.util.Collections.emptySet;
-
 import io.opentelemetry.instrumentation.testing.LibraryTestRunner;
 import java.util.Set;
 
@@ -32,7 +30,7 @@ import java.util.Set;
  */
 public class LibraryInstrumentationExtension extends InstrumentationExtension {
   public static LibraryInstrumentationExtension create() {
-    return new LibraryInstrumentationExtension(emptySet());
+    return builder().build();
   }
 
   public static Builder<LibraryInstrumentationExtension> builder() {

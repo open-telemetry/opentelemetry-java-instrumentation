@@ -40,7 +40,10 @@ import reactor.core.publisher.Mono;
     classes = SpringCloudGatewayRouteIntegrationTest.TestApplication.class)
 class SpringCloudGatewayRouteIntegrationTest {
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.spring-webflux-5.3")
+          .build();
 
   @Value("${local.server.port}")
   private int port;
