@@ -87,12 +87,13 @@ final class TracingServerInterceptor implements ServerInterceptor {
     }
 
     Context context = instrumenter.start(parentContext, request);
-    TracingServerCall<REQUEST, RESPONSE> tracingCall = new TracingServerCall<>(call, context, request);
+    TracingServerCall<REQUEST, RESPONSE> tracingCall =
+        new TracingServerCall<>(call, context, request);
 
     try (Scope ignored = context.makeCurrent()) {
       return tracingCall.start(headers, next);
     } catch (Throwable t) {
-      tracingCall.end(Status.UNKNOWN, t);
+      tracingCall.end(Status.UNKNOWN, t, /* recordExperimentalAttributes= */ false);
       throw t;
     }
   }
@@ -143,17 +144,18 @@ final class TracingServerInterceptor implements ServerInterceptor {
       try {
         delegate().close(status, trailers);
       } catch (Throwable t) {
-        end(status, t);
+        end(status, t, /* recordExperimentalAttributes= */ false);
         throw t;
       }
     }
 
-    private void end(Status response, @Nullable Throwable error) {
+    private void end(
+        Status response, @Nullable Throwable error, boolean recordExperimentalAttributes) {
       // Application close failures can overlap the listener's terminal notification.
       if (!ended.compareAndSet(false, true)) {
         return;
       }
-      if (captureExperimentalSpanAttributes) {
+      if (recordExperimentalAttributes) {
         Span span = Span.fromContext(context);
         span.setAttribute(GRPC_RECEIVED_MESSAGE_COUNT, RECEIVED_MESSAGE_ID_UPDATER.get(this));
         span.setAttribute(GRPC_SENT_MESSAGE_COUNT, SENT_MESSAGE_ID_UPDATER.get(this));
@@ -187,7 +189,7 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onHalfClose();
         } catch (Throwable t) {
-          end(Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, /* recordExperimentalAttributes= */ false);
           throw t;
         }
       }
@@ -197,10 +199,10 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onCancel();
         } catch (Throwable t) {
-          end(Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, captureExperimentalSpanAttributes);
           throw t;
         }
-        end(Status.CANCELLED, null);
+        end(Status.CANCELLED, null, captureExperimentalSpanAttributes);
       }
 
       @Override
@@ -208,13 +210,16 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onComplete();
         } catch (Throwable t) {
-          end(Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, captureExperimentalSpanAttributes);
           throw t;
         }
         if (status == null) {
           status = Status.UNKNOWN;
         }
-        end(status, GrpcSpanStatusExtractor.isServerError(status) ? status.getCause() : null);
+        end(
+            status,
+            GrpcSpanStatusExtractor.isServerError(status) ? status.getCause() : null,
+            captureExperimentalSpanAttributes);
       }
 
       @Override
@@ -222,7 +227,7 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onReady();
         } catch (Throwable t) {
-          end(Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, captureExperimentalSpanAttributes);
           throw t;
         }
       }
