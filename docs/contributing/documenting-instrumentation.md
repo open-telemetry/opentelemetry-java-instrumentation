@@ -283,9 +283,9 @@ system-property form is a scalar or map. For these, keep `type` describing the f
   must be a subset of `properties`.
 
 The generated `docs/declarative-configuration-example.yaml` emits the empty-list default for a
-structured list and documents the entry shape in the comment above it, using each property's
-`example` (falling back to its `default`, then to a `<property-name>` placeholder) for the sample
-entry.
+structured list and documents all properties in the comment above it. The sample entry uses each
+property's `example`, falling back to its `default`. If neither is set, the sample uses a
+`<property-name>` placeholder for required properties and omits optional ones.
 
 For example, `server_service_mapping` is a `target=service_name` map as a flat property but a list
 of `{target, service_name, service_namespace}` objects in declarative configuration. A flat target
@@ -295,7 +295,9 @@ can be a hostname, IP address, or target including a port or path:
 configurations:
   - name: otel.instrumentation.common.server-service-mapping
     declarative_name: java.common.server_service_mapping
-    description: Maps server addresses or configured targets to logical server service identities.
+    description: >-
+      Maps server addresses or configured targets to logical server service identities.
+      Each declarative mapping requires `service_name`, `service_namespace`, or both.
     type: map
     default: ""
     declarative_type: structured_list

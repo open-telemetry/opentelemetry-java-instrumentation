@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
@@ -56,12 +57,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
 import software.amazon.awssdk.protocols.json.internal.marshall.DocumentTypeJsonMarshaller;
 import software.amazon.awssdk.protocols.json.internal.unmarshall.document.DocumentUnmarshaller;
@@ -125,6 +128,30 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
   protected BedrockRuntimeAsyncClient configureBedrockRuntimeClient(
       BedrockRuntimeAsyncClient client) {
     return telemetry.instrumentBedrockRuntimeClient(client);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "amazon.titan-embed-text-v1, embeddings",
+    "amazon.titan-embed-image-v1, embeddings",
+    "bedrock/amazon.titan-embed-text-v2:0, embeddings",
+    "my-target/us.cohere.embed-v4:0, embeddings",
+    "global.amazon.nova-2-multimodal-embeddings-v1:0, embeddings",
+    "cohere.embed-multilingual-v3, embeddings",
+    "twelvelabs.marengo-embed-3-0-v1:0, embeddings",
+    "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings",
+    "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.cohere.embed-v4:0, embeddings",
+    "amazon.titan-text-lite-v1, text_completion",
+    "cohere.command-r-v1:0, chat"
+  })
+  void classifiesInvokeModelOperation(String model, String operation) {
+    ExecutionAttributes attributes =
+        new ExecutionAttributes()
+            .putAttribute(
+                SDK_REQUEST_ATTRIBUTE, InvokeModelRequest.builder().modelId(model).build());
+
+    assertThat(new BedrockRuntimeAttributesGetter().getOperationName(attributes))
+        .isEqualTo(operation);
   }
 
   @ParameterizedTest
@@ -241,8 +268,8 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
                 .toolConfig(currentWeatherToolConfig())
                 .build());
 
-    String seattleToolUseId0 = "";
-    String sanFranciscoToolUseId0 = "";
+    String seattleToolUseId = "";
+    String sanFranciscoToolUseId = "";
     for (ContentBlock content : response0.output().message().content()) {
       if (content.toolUse() == null) {
         continue;
@@ -250,17 +277,15 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
       String toolUseId = content.toolUse().toolUseId();
       switch (content.toolUse().input().asMap().get("location").asString()) {
         case "Seattle":
-          seattleToolUseId0 = toolUseId;
+          seattleToolUseId = toolUseId;
           break;
         case "San Francisco":
-          sanFranciscoToolUseId0 = toolUseId;
+          sanFranciscoToolUseId = toolUseId;
           break;
         default:
           throw new IllegalArgumentException("Invalid tool use: " + content.toolUse());
       }
     }
-    String seattleToolUseId = seattleToolUseId0;
-    String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -317,34 +342,15 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
+    Value<?> toolCalls =
+        Value.of(
+            converseWeatherToolCall(seattleToolUseId, null),
+            converseWeatherToolCall(sanFranciscoToolUseId, null));
+
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("tool_use")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))))));
+            assertConverseUserMessage(spanCtx0, null),
+            assertConverseChoice(spanCtx0, "tool_use", toolCalls, null));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -448,51 +454,11 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("end_turn")),
-                            KeyValue.of("index", Value.of(0)))));
+            assertConverseUserMessage(spanCtx1, null),
+            assertConverseAssistantMessage(spanCtx1, toolCalls, null),
+            assertConverseToolMessage(spanCtx1, seattleToolUseId, null),
+            assertConverseToolMessage(spanCtx1, sanFranciscoToolUseId, null),
+            assertConverseChoice(spanCtx1, "end_turn", null, null));
   }
 
   @Test
@@ -574,23 +540,21 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
     List<ToolUseBlock> toolUses =
         responseChunksTools.stream().map(ToolUseBlock.Builder::build).collect(toList());
 
-    String seattleToolUseId0 = "";
-    String sanFranciscoToolUseId0 = "";
+    String seattleToolUseId = "";
+    String sanFranciscoToolUseId = "";
     for (ToolUseBlock toolUse : toolUses) {
       String toolUseId = toolUse.toolUseId();
       switch (toolUse.input().asMap().get("location").asString()) {
         case "Seattle":
-          seattleToolUseId0 = toolUseId;
+          seattleToolUseId = toolUseId;
           break;
         case "San Francisco":
-          sanFranciscoToolUseId0 = toolUseId;
+          sanFranciscoToolUseId = toolUseId;
           break;
         default:
           throw new IllegalArgumentException("Invalid tool use: " + toolUse);
       }
     }
-    String seattleToolUseId = seattleToolUseId0;
-    String sanFranciscoToolUseId = sanFranciscoToolUseId0;
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -647,34 +611,15 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     SpanContext spanCtx0 = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
+    Value<?> toolCalls =
+        Value.of(
+            converseWeatherToolCall(seattleToolUseId, null),
+            converseWeatherToolCall(sanFranciscoToolUseId, null));
+
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx0)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("tool_use")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))))));
+            assertConverseUserMessage(spanCtx0, null),
+            assertConverseChoice(spanCtx0, "tool_use", toolCalls, null));
 
     // Clear to allow asserting telemetry of user request and tool result processing separately.
     getTesting().clearData();
@@ -797,51 +742,11 @@ class Aws2BedrockRuntimeTest extends AbstractAws2BedrockRuntimeTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "toolCalls",
-                                Value.of(
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(seattleToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
-                                        KeyValue.of("name", Value.of("get_current_weather")),
-                                        KeyValue.of("id", Value.of(sanFranciscoToolUseId)),
-                                        KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(seattleToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(sanFranciscoToolUseId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, AWS_BEDROCK),
-                        equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("end_turn")),
-                            KeyValue.of("index", Value.of(0)))));
+            assertConverseUserMessage(spanCtx1, null),
+            assertConverseAssistantMessage(spanCtx1, toolCalls, null),
+            assertConverseToolMessage(spanCtx1, seattleToolUseId, null),
+            assertConverseToolMessage(spanCtx1, sanFranciscoToolUseId, null),
+            assertConverseChoice(spanCtx1, "end_turn", null, null));
   }
 
   private static ToolConfiguration currentWeatherToolConfig() {

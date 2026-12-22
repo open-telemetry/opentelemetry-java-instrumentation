@@ -51,7 +51,10 @@ import org.testcontainers.elasticsearch.ElasticsearchContainer;
 @SuppressWarnings("deprecation") // using deprecated semconv
 class ElasticsearchRest7Test {
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.apache-httpasyncclient-4.1")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

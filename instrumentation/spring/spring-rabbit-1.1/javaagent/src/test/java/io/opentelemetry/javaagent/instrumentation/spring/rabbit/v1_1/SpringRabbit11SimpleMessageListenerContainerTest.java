@@ -36,7 +36,10 @@ class SpringRabbit11SimpleMessageListenerContainerTest {
   private static final String SPRING_INSTRUMENTATION_NAME = "io.opentelemetry.spring-rabbit-1.1";
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.rabbitmq-2.7")
+          .build();
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();

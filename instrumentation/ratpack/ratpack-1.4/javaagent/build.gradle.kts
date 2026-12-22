@@ -77,7 +77,6 @@ testing.suites {
   register<JvmTestSuite>("version17Test") {
     dependencies {
       implementation(project(":instrumentation:ratpack:ratpack-1.4:testing"))
-      implementation(project(":instrumentation:ratpack:ratpack-1.7:library"))
       val ratpackVersion = baseVersion("1.7.0").orLatest()
       implementation("io.ratpack:ratpack-core:$ratpackVersion")
       implementation("io.ratpack:ratpack-test:$ratpackVersion")

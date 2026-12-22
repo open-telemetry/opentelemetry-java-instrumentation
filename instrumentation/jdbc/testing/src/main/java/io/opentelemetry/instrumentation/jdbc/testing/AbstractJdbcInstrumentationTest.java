@@ -101,7 +101,6 @@ public abstract class AbstractJdbcInstrumentationTest {
   }
 
   private static final String DATABASE_NAME = "jdbcUnitTest";
-  private static final String DATABASE_NAME_LOWER = DATABASE_NAME.toLowerCase(Locale.ROOT);
   private static final Map<String, String> JDBC_URLS;
   private static final Map<String, String> JDBC_DRIVER_CLASS_NAMES;
   private static final Map<String, String> jdbcUserNames = new HashMap<>();
@@ -441,7 +440,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(
                                 DB_QUERY_SUMMARY,
@@ -488,7 +487,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasStatus(StatusData.error())
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, query),
                             equalTo(DB_QUERY_SUMMARY, "SELECT table_does_not_exist"),
                             equalTo(DB_RESPONSE_STATUS_CODE, expectedErrorCode),
@@ -730,7 +729,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(
                                 DB_QUERY_SUMMARY,
@@ -771,7 +770,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(
                                 DB_QUERY_SUMMARY,
@@ -815,7 +814,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(
                                 DB_QUERY_SUMMARY,
@@ -986,7 +985,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, query),
                             equalTo(DB_QUERY_SUMMARY, "CREATE TABLE " + table))));
   }
@@ -1226,7 +1225,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, query),
                             equalTo(DB_QUERY_SUMMARY, "CREATE TABLE " + table))));
   }
@@ -1332,7 +1331,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(
                                 DB_QUERY_SUMMARY, table == null ? "SELECT" : "SELECT " + table))));
@@ -1406,14 +1405,14 @@ public abstract class AbstractJdbcInstrumentationTest {
                                   equalTo(
                                       DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
                                   equalTo(DB_USER, null),
-                                  equalTo(DB_NAMESPACE, "jdbcunittest"),
+                                  equalTo(DB_NAMESPACE, DATABASE_NAME),
                                   equalTo(DB_CONNECTION_STRING, null))));
           // sqlite-jdbc executes extra statements during connection init
           if (ds instanceof SQLiteDataSource && hasSqliteConnectionInitializationSpans()) {
             assertions.add(span ->
-                span.hasName("jdbcunittest").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1)));
+                span.hasName(DATABASE_NAME).hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1)));
             assertions.add(span ->
-                span.hasName("jdbcunittest").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1)));
+                span.hasName(DATABASE_NAME).hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1)));
           }
           trace.hasSpansSatisfyingExactly(assertions);
         });
@@ -1572,7 +1571,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                     .hasKind(SpanKind.CLIENT)
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, HSQLDB),
-                        equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
                         equalTo(DB_QUERY_TEXT, "SELECT 3 FROM INFORMATION_SCHEMA.SYSTEM_USERS"),
                         equalTo(DB_QUERY_SUMMARY, "SELECT INFORMATION_SCHEMA.SYSTEM_USERS")));
     for (int i = 0; i < numQueries; i++) {
@@ -1765,7 +1764,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                             .hasParent(trace.getSpan(0))
                             .hasAttributesSatisfyingExactly(
                                 equalTo(DB_SYSTEM_NAME, "h2database"),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                                equalTo(DB_NAMESPACE, DATABASE_NAME),
                                 equalTo(DB_QUERY_TEXT, scenario.queryText),
                                 equalTo(DB_QUERY_SUMMARY, scenario.summary),
                                 equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize))),
@@ -1781,7 +1780,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                 .hasParent(trace.getSpan(0))
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                    equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
                     equalTo(DB_QUERY_SUMMARY, "BATCH"),
                     equalTo(DB_OPERATION_BATCH_SIZE, 0L)));
   }
@@ -1915,7 +1914,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
                             equalTo(DB_QUERY_SUMMARY, "BATCH INSERT " + tableName),
                             equalTo(DB_OPERATION_BATCH_SIZE, 2L))));
@@ -2008,7 +2007,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                 .hasParent(trace.getSpan(0))
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                    equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
                     equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
                     equalTo(DB_QUERY_SUMMARY, "BATCH INSERT " + tableName),
                     equalTo(DB_OPERATION_BATCH_SIZE, batchSize)));
@@ -2066,7 +2065,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
                             equalTo(DB_QUERY_SUMMARY, "INSERT " + tableName)),
                 span ->
@@ -2075,7 +2074,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             // COMMIT is not extracted from db.query.text - it's an explicit
                             // transaction operation
                             equalTo(DB_OPERATION_NAME, "COMMIT"))));
@@ -2118,7 +2117,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
                             equalTo(DB_QUERY_SUMMARY, "INSERT " + tableName)),
                 span ->
@@ -2127,7 +2126,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             // ROLLBACK is not extracted from db.query.text - it's an explicit
                             // transaction operation
                             equalTo(DB_OPERATION_NAME, "ROLLBACK"))));
@@ -2163,7 +2162,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                     .hasException(emitExceptionAsSpanEvents() ? error : null)
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, "h2database"),
-                        equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
                         equalTo(DB_OPERATION_NAME, operation),
                         equalTo(ERROR_TYPE, error.getSQLState() + "/" + error.getErrorCode()),
                         equalTo(

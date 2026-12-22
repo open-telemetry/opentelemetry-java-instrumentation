@@ -337,13 +337,12 @@ final class OpenTelemetryConnection implements InvocationHandler {
     return CompletableFutureBridge.wrap(
         future,
         parentContext,
-        (result, exception) -> {
-          if (result != null) {
-            NatsRequest response = NatsRequest.create(delegate, result);
-            instrumenter.end(context, notNullNatsRequest, response, exception);
-          } else {
-            instrumenter.end(context, notNullNatsRequest, null, exception);
-          }
+        (result, replyError) -> {
+          NatsRequest response = result == null ? null : NatsRequest.create(delegate, result);
+          // The future tracks the reply, not whether JNATS queued the publish.
+          // JNATS reports discarded messages separately via ErrorListener.messageDiscarded.
+          Throwable operationError = notNullNatsRequest.isJetStreamSettlement() ? replyError : null;
+          instrumenter.end(context, notNullNatsRequest, response, operationError);
         });
   }
 

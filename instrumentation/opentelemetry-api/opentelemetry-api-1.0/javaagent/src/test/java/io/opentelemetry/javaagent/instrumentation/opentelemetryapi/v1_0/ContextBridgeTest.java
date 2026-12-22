@@ -33,7 +33,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ContextBridgeTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+          .build();
 
   private static final ContextKey<String> ANIMAL = ContextKey.named("animal");
 
