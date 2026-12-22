@@ -465,6 +465,13 @@ public abstract class AbstractJdbcInstrumentationTest {
     Statement statement = connection.createStatement();
     cleanup.deferCleanup(statement);
 
+    if (system.equals("h2")) {
+      // H2 reports a different code when the database has no user tables.
+      statement.execute("CREATE TABLE IF NOT EXISTS status_code_test_setup (id INT)");
+      testing().waitForTraces(1);
+      testing().clearData();
+    }
+
     String query = "SELECT * FROM table_does_not_exist";
     SQLException error =
         catchThrowableOfType(
@@ -472,10 +479,6 @@ public abstract class AbstractJdbcInstrumentationTest {
             SQLException.class);
 
     assertThat((Throwable) error).isNotNull();
-    String expectedErrorCode =
-        expectedDriverCode != null
-            ? expectedDriverCode
-            : error.getSQLState() + "/" + error.getErrorCode();
 
     testing()
         .waitAndAssertTraces(trace ->
@@ -490,9 +493,11 @@ public abstract class AbstractJdbcInstrumentationTest {
                             equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, query),
                             equalTo(DB_QUERY_SUMMARY, "SELECT table_does_not_exist"),
-                            equalTo(DB_RESPONSE_STATUS_CODE, expectedErrorCode),
-                            equalTo(ERROR_TYPE, expectedErrorCode))
+                            equalTo(DB_RESPONSE_STATUS_CODE, expectedDriverCode),
+                            equalTo(ERROR_TYPE, expectedDriverCode))
                         .hasException(emitExceptionAsSpanEvents() ? error : null)));
+
+    assertFailedOperationDuration(expectedDriverCode);
 
     if (emitExceptionAsLogs()) {
       testing()
@@ -564,7 +569,7 @@ public abstract class AbstractJdbcInstrumentationTest {
 
   private static Stream<Arguments> failedStatementDrivers() {
     return Stream.of(
-        argumentSet("H2 combines both codes", new org.h2.Driver(), "h2", null),
+        argumentSet("H2 uses the vendor code", new org.h2.Driver(), "h2", "42102"),
         argumentSet("Derby uses SQLSTATE", new EmbeddedDriver(), "derby", "42X05"),
         argumentSet("HyperSQL uses the signed vendor code", new JDBCDriver(), "hsqldb", "-5501"));
   }
@@ -2164,10 +2169,10 @@ public abstract class AbstractJdbcInstrumentationTest {
                         equalTo(DB_SYSTEM_NAME, "h2database"),
                         equalTo(DB_NAMESPACE, DATABASE_NAME),
                         equalTo(DB_OPERATION_NAME, operation),
-                        equalTo(ERROR_TYPE, error.getSQLState() + "/" + error.getErrorCode()),
-                        equalTo(
-                            DB_RESPONSE_STATUS_CODE,
-                            error.getSQLState() + "/" + error.getErrorCode()))));
+                        equalTo(ERROR_TYPE, "90007"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "90007"))));
+
+    assertFailedOperationDuration("90007");
 
     if (emitExceptionAsLogs()) {
       testing()
@@ -2178,6 +2183,19 @@ public abstract class AbstractJdbcInstrumentationTest {
                   .hasException(error)
                   .hasTotalAttributeCount(3));
     }
+  }
+
+  private void assertFailedOperationDuration(String expectedCode) {
+    testing()
+        .waitAndAssertMetrics(
+            "io.opentelemetry.jdbc",
+            metric ->
+                metric
+                    .hasName("db.client.operation.duration")
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasAttribute(DB_RESPONSE_STATUS_CODE, expectedCode)
+                            .hasAttribute(ERROR_TYPE, expectedCode)));
   }
 
   static Stream<Arguments> failedTransactionOperations() {

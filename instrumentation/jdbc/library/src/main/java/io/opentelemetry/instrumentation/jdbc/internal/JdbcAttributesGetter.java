@@ -28,6 +28,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String CLICKHOUSE = "clickhouse";
   private static final String DERBY = "derby";
+  private static final String H2DATABASE = "h2database";
   private static final String HSQLDB = "hsqldb";
   private static final String IBM_DB2 = "ibm.db2";
 
@@ -113,10 +114,39 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
     if (vendorCode != null
         && (CLICKHOUSE.equals(dbSystemName)
             || HSQLDB.equals(dbSystemName)
-            || OCEANBASE.equals(dbSystemName))) {
+            || OCEANBASE.equals(dbSystemName)
+            || (H2DATABASE.equals(dbSystemName) && h2DerivesSqlState(sqlException)))) {
       return vendorCode;
     }
     return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
+  }
+
+  private static boolean h2DerivesSqlState(SQLException exception) {
+    SQLException source = exception;
+    if ("org.h2.jdbc.JdbcBatchUpdateException".equals(exception.getClass().getName())) {
+      // H2 copies the first batch failure's codes into the batch exception.
+      source = exception.getNextException();
+      if (source == null) {
+        return false;
+      }
+    }
+    if (!source.getClass().getName().startsWith("org.h2.jdbc.JdbcSQL")) {
+      return false;
+    }
+
+    // H2's numeric factories derive SQLSTATE. Callback wrappers and TCP decoding can construct
+    // the same exception types with a supplied SQLSTATE, so require a numeric factory call.
+    StackTraceElement[] frames = source.getStackTrace();
+    String factoryClass = "org.h2.message.DbException";
+    String factoryMethod = "getJdbcSQLException";
+    if (frames.length < 2
+        || !factoryClass.equals(frames[0].getClassName())
+        || !factoryMethod.equals(frames[0].getMethodName())
+        || !factoryClass.equals(frames[1].getClassName())) {
+      return false;
+    }
+    String caller = frames[1].getMethodName();
+    return factoryMethod.equals(caller) || "get".equals(caller) || "getSyntaxError".equals(caller);
   }
 
   @Override
