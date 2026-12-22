@@ -19,12 +19,6 @@ public class StateHolder {
     return currentState;
   }
 
-  public void closeScope() {
-    if (state != null) {
-      state.getScope().close();
-    }
-  }
-
   @Nullable
   public State getState() {
     return state;

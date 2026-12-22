@@ -52,7 +52,7 @@ class StreamTaskInstrumentation implements TypeInstrumentation {
       }
       StateHolder.State state = stateHolder.getState();
       if (state != null) {
-        stateHolder.closeScope();
+        state.getScope().close();
         instrumenter().end(state.getContext(), state.getRequest(), null, throwable);
       }
     }
