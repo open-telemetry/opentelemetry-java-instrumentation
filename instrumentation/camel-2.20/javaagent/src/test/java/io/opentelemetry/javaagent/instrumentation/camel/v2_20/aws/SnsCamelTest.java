@@ -21,7 +21,10 @@ import org.slf4j.LoggerFactory;
 class SnsCamelTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-sdk-1.11")
+          .build();
 
   private static final Logger logger = LoggerFactory.getLogger(SnsCamelTest.class);
 
