@@ -2287,7 +2287,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                     .hasName("gen_ai.client.token.usage")
                     .hasHistogramPointsSatisfying(
                         tokenUsagePoint(modelId, INPUT, 5), tokenUsagePoint(modelId, OUTPUT, 10)),
-            metric -> metric.hasName("gen_ai.client.operation.duration"));
+            metric -> metric.hasName("gen_ai.client.inference.duration"));
   }
 
   @Test
@@ -2436,7 +2436,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .filteredOn(
             metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
         .extracting(metric -> metric.getName())
-        .contains("gen_ai.client.operation.duration")
+        .contains("gen_ai.client.inference.duration")
         .doesNotContain("gen_ai.client.token.usage");
   }
 
@@ -2502,7 +2502,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric.hasName("gen_ai.client.token.usage").hasHistogramPointsSatisfying(points),
-            metric -> metric.hasName("gen_ai.client.operation.duration"));
+            metric -> metric.hasName("gen_ai.client.inference.duration"));
   }
 
   private static Consumer<HistogramPointAssert> tokenUsagePoint(
