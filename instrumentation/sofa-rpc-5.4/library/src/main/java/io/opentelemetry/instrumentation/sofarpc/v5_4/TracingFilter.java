@@ -141,6 +141,8 @@ final class TracingFilter extends Filter {
         SofaRpcRequest request) {
       this.instrumenter = instrumenter;
       this.context = context;
+      // Capture detached metadata: SofaRpcRequest would strongly retain the SofaRequest weak key
+      // in VirtualField fallback storage.
       remoteAddress = request.remoteAddress();
       localAddress = request.localAddress();
       providerInfo = request.providerInfo();

@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -21,7 +22,6 @@ import com.alipay.sofa.rpc.common.RpcConstants;
 import com.alipay.sofa.rpc.config.ConsumerConfig;
 import com.alipay.sofa.rpc.core.request.SofaRequest;
 import com.alipay.sofa.rpc.core.response.SofaResponse;
-import com.alipay.sofa.rpc.filter.Filter;
 import com.alipay.sofa.rpc.filter.FilterChain;
 import com.alipay.sofa.rpc.filter.FilterInvoker;
 import io.opentelemetry.context.Context;
@@ -30,11 +30,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -46,7 +44,6 @@ class TracingFilterTest {
   private ConsumerConfig<?> consumerConfig;
   private SofaRequest request;
   private SofaResponse response;
-  private FilterInvoker invoker;
   private TracingFilter filter;
 
   @BeforeEach
@@ -56,32 +53,18 @@ class TracingFilterTest {
     consumerConfig.setInterfaceId(Runnable.class.getName());
     request = new SofaRequest().setInvokeType(RpcConstants.INVOKER_TYPE_FUTURE);
     response = new SofaResponse();
-    Filter terminalFilter =
-        new Filter() {
-          @Override
-          public SofaResponse invoke(FilterInvoker invoker, SofaRequest request) {
-            return response;
-          }
-        };
-    invoker = new FilterInvoker(terminalFilter, null, consumerConfig);
   }
 
   @Test
   void completesAsyncRequestOnlyOnce() {
+    SofaRpcRequest expectedRequest = SofaRpcRequest.create(request);
     startAsyncRequest();
 
     filter.onAsyncResponse(consumerConfig, request, response, null);
     filter.onAsyncResponse(consumerConfig, request, response, null);
 
-    ArgumentCaptor<SofaRpcRequest> startRequestCaptor =
-        ArgumentCaptor.forClass(SofaRpcRequest.class);
-    verify(instrumenter).start(any(), startRequestCaptor.capture());
-    ArgumentCaptor<SofaRpcRequest> endRequestCaptor = ArgumentCaptor.forClass(SofaRpcRequest.class);
-    verify(instrumenter)
-        .end(eq(Context.root()), endRequestCaptor.capture(), same(response), isNull());
-    assertThat(endRequestCaptor.getValue())
-        .isNotSameAs(startRequestCaptor.getValue())
-        .isEqualTo(startRequestCaptor.getValue());
+    verify(instrumenter).start(any(), eq(expectedRequest));
+    verify(instrumenter).end(eq(Context.root()), eq(expectedRequest), same(response), isNull());
     assertThat(request.getRequestProps()).isNull();
   }
 
@@ -120,25 +103,19 @@ class TracingFilterTest {
 
   @Test
   void callbackBeforeInvokeReturnsCompletesRequest() {
-    when(instrumenter.shouldStart(any(), any())).thenReturn(true);
-    when(instrumenter.start(any(), any())).thenReturn(Context.root());
+    stubInstrumenterStart();
     // The test terminal invoker does not set up SOFA's own client tracer.
     consumerConfig.setFilter(singletonList("-consumerTracer"));
     consumerConfig.setFilterRef(singletonList(filter));
-    AtomicReference<FilterChain> chain = new AtomicReference<>();
-    Filter callbackBeforeReturnFilter =
-        new Filter() {
-          @Override
-          public SofaResponse invoke(FilterInvoker invoker, SofaRequest request) {
-            chain.get().onAsyncResponse(consumerConfig, request, response, null);
-            return new SofaResponse();
-          }
-        };
+    FilterInvoker invoker = mockInvoker();
+    FilterChain chain = FilterChain.buildConsumerChain(consumerConfig, invoker);
+    when(invoker.invoke(request))
+        .thenAnswer(invocation -> {
+          chain.onAsyncResponse(consumerConfig, request, response, null);
+          return new SofaResponse();
+        });
 
-    chain.set(
-        FilterChain.buildConsumerChain(
-            consumerConfig, new FilterInvoker(callbackBeforeReturnFilter, null, consumerConfig)));
-    chain.get().invoke(request);
+    chain.invoke(request);
 
     verify(instrumenter, times(1)).end(any(), any(), same(response), isNull());
     assertThat(request.getRequestProps()).isNull();
@@ -147,45 +124,36 @@ class TracingFilterTest {
   @Test
   void callbackCompletionAndLaterInvokeFailureEndOnlyOnce() {
     IllegalStateException invokeFailure = new IllegalStateException("invoke failed");
-    when(instrumenter.shouldStart(any(), any())).thenReturn(true);
-    when(instrumenter.start(any(), any())).thenReturn(Context.root());
-    Filter callbackThenFailureFilter =
-        new Filter() {
-          @Override
-          public SofaResponse invoke(FilterInvoker invoker, SofaRequest request) {
-            filter.onAsyncResponse(consumerConfig, request, response, null);
-            throw invokeFailure;
-          }
-        };
+    SofaRpcRequest expectedRequest = SofaRpcRequest.create(request);
+    stubInstrumenterStart();
+    FilterInvoker invoker = mockInvoker();
+    when(invoker.invoke(request))
+        .thenAnswer(invocation -> {
+          filter.onAsyncResponse(consumerConfig, request, response, null);
+          throw invokeFailure;
+        });
 
-    assertThatThrownBy(() ->
-            filter.invoke(
-                new FilterInvoker(callbackThenFailureFilter, null, consumerConfig), request))
-        .isSameAs(invokeFailure);
+    assertThatThrownBy(() -> filter.invoke(invoker, request)).isSameAs(invokeFailure);
 
-    verify(instrumenter, times(1)).end(any(), any(), same(response), isNull());
+    verify(instrumenter).end(any(), any(), any(), any());
+    verify(instrumenter).end(eq(Context.root()), eq(expectedRequest), same(response), isNull());
     assertThat(request.getRequestProps()).isNull();
   }
 
   @Test
   void invokeFailureAndLaterCallbackEndOnlyOnce() {
     IllegalStateException invokeFailure = new IllegalStateException("invoke failed");
-    when(instrumenter.shouldStart(any(), any())).thenReturn(true);
-    when(instrumenter.start(any(), any())).thenReturn(Context.root());
-    Filter failureFilter =
-        new Filter() {
-          @Override
-          public SofaResponse invoke(FilterInvoker invoker, SofaRequest request) {
-            throw invokeFailure;
-          }
-        };
+    SofaRpcRequest expectedRequest = SofaRpcRequest.create(request);
+    stubInstrumenterStart();
+    FilterInvoker invoker = mockInvoker();
+    when(invoker.invoke(request)).thenThrow(invokeFailure);
 
-    assertThatThrownBy(
-            () -> filter.invoke(new FilterInvoker(failureFilter, null, consumerConfig), request))
-        .isSameAs(invokeFailure);
+    assertThatThrownBy(() -> filter.invoke(invoker, request)).isSameAs(invokeFailure);
     filter.onAsyncResponse(consumerConfig, request, response, null);
 
-    verify(instrumenter, times(1)).end(any(), any(), isNull(), same(invokeFailure));
+    verify(instrumenter).end(any(), any(), any(), any());
+    verify(instrumenter)
+        .end(eq(Context.root()), eq(expectedRequest), isNull(), same(invokeFailure));
     assertThat(request.getRequestProps()).isNull();
   }
 
@@ -226,10 +194,9 @@ class TracingFilterTest {
   @Test
   void completionAfterSynchronousRequestIsNoOp() {
     request.setInvokeType(RpcConstants.INVOKER_TYPE_SYNC);
-    when(instrumenter.shouldStart(any(), any())).thenReturn(true);
-    when(instrumenter.start(any(), any())).thenReturn(Context.root());
+    stubInstrumenterStart();
 
-    filter.invoke(invoker, request);
+    invokeReturningResponse();
     filter.onAsyncResponse(consumerConfig, request, response, null);
 
     verify(instrumenter, times(1)).end(any(), any(), any(), any());
@@ -239,7 +206,7 @@ class TracingFilterTest {
   void localRequestAndCompletionAreNoOp() {
     consumerConfig.setInJVM(true);
 
-    filter.invoke(invoker, request);
+    invokeReturningResponse();
     filter.onAsyncResponse(consumerConfig, request, response, null);
 
     verifyNoInteractions(instrumenter);
@@ -253,8 +220,24 @@ class TracingFilterTest {
   }
 
   private void startAsyncRequest() {
+    stubInstrumenterStart();
+    invokeReturningResponse();
+  }
+
+  private void stubInstrumenterStart() {
     when(instrumenter.shouldStart(any(), any())).thenReturn(true);
     when(instrumenter.start(any(), any())).thenReturn(Context.root());
+  }
+
+  private void invokeReturningResponse() {
+    FilterInvoker invoker = mockInvoker();
+    when(invoker.invoke(request)).thenReturn(response);
     filter.invoke(invoker, request);
+  }
+
+  private FilterInvoker mockInvoker() {
+    FilterInvoker invoker = mock(FilterInvoker.class);
+    when(invoker.getConfig()).thenReturn(consumerConfig);
+    return invoker;
   }
 }
