@@ -22,18 +22,34 @@ public final class UnstashScope {
 
   @Nullable private Scope scope;
 
-  public static ScopedThreadValue<UnstashScope> currentUnstashScope() {
-    return currentUnstashScope;
+  private UnstashScope() {}
+
+  @Nullable
+  static UnstashScope start() {
+    return currentUnstashScope.set(new UnstashScope());
   }
 
-  public void switchTo(@Nullable Context context) {
+  static void end(@Nullable UnstashScope previous) {
+    UnstashScope unstashScope = currentUnstashScope();
+    if (unstashScope != null) {
+      unstashScope.close();
+    }
+    currentUnstashScope.restore(previous);
+  }
+
+  @Nullable
+  static UnstashScope currentUnstashScope() {
+    return currentUnstashScope.get();
+  }
+
+  void switchTo(@Nullable Context context) {
     close();
     // a message stashed without a context was sent in the root context, make root current so that
     // it doesn't run in the context of the message that triggered the unstash
     scope = (context != null ? context : Context.root()).makeCurrent();
   }
 
-  public void close() {
+  private void close() {
     if (scope != null) {
       scope.close();
       scope = null;

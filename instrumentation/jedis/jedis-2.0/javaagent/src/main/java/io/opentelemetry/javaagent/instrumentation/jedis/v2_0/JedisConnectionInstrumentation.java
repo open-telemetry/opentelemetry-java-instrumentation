@@ -170,7 +170,7 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         return new AdviceScope(null, null, request, null);
       }
       Context parentContext = Context.current();
-      JedisClusterCommandContext clusterCommandContext = currentCommandContext().get();
+      JedisClusterCommandContext clusterCommandContext = currentCommandContext();
       if (clusterCommandContext != null) {
         if (clusterCommandContext.isAcquiringConnection()) {
           if (CONNECTION_HEALTH_CHECK_COMMAND.equals(request.getOperationName())) {

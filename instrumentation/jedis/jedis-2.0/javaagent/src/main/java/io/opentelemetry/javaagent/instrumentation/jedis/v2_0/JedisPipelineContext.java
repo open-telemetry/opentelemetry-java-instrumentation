@@ -21,11 +21,11 @@ public final class JedisPipelineContext {
   private static final VirtualField<Queable, BatchState> BATCH_STATE =
       VirtualField.find(Queable.class, BatchState.class);
 
-  public static ScopedThreadValue<Queable> currentBatch() {
+  static ScopedThreadValue<Queable> currentBatch() {
     return currentBatch;
   }
 
-  public static ScopedThreadValue<TransactionFraming> currentTransactionFraming() {
+  static ScopedThreadValue<TransactionFraming> currentTransactionFraming() {
     return currentTransactionFraming;
   }
 
@@ -42,11 +42,11 @@ public final class JedisPipelineContext {
   }
 
   public static boolean inTransactionFraming() {
-    return currentTransactionFraming().get() != null;
+    return currentTransactionFraming.get() != null;
   }
 
   public static void captureTransactionFramingPeer(JedisRequest request) {
-    TransactionFraming framing = currentTransactionFraming().get();
+    TransactionFraming framing = currentTransactionFraming.get();
     if (framing == null) {
       return;
     }
@@ -58,7 +58,7 @@ public final class JedisPipelineContext {
   }
 
   public static boolean capture(JedisRequest request) {
-    Queable batch = currentBatch().get();
+    Queable batch = currentBatch.get();
     if (batch == null) {
       return false;
     }

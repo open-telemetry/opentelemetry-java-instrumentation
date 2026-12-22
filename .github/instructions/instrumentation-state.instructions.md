@@ -209,7 +209,8 @@ javaagent instrumentation, not library-only code.
   belongs to another operation.
 
 - Keep a holder private in the class that owns the state or its lifecycle. If no class is a natural
-  owner, use the narrowest helper the callers can share.
+  owner, use the narrowest helper the callers can share. Prefer returning the value to callers that
+  only read the holder.
 
 - Use a focused bootstrap owner when a handoff crosses class-loader boundaries that prevent the
   callers from sharing an ordinary helper.

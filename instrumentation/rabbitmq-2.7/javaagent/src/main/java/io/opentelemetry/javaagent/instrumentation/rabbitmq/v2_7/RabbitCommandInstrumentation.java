@@ -44,7 +44,7 @@ class RabbitCommandInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void setSpanNameAddHeaders(@Advice.This Command command) {
 
-      Context context = currentRabbitContext().get();
+      Context context = currentRabbitContext();
       if (context != null && command.getMethod() != null) {
         RabbitInstrumenterHelper.onCommand(Span.fromContext(context), command);
       }

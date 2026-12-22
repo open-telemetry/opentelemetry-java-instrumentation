@@ -6,13 +6,23 @@
 package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
 import io.opentelemetry.context.Context;
+import javax.annotation.Nullable;
 
-public final class RabbitCommandContext {
+final class RabbitCommandContext {
 
   private static final ThreadLocal<Context> currentRabbitContext = new ThreadLocal<>();
 
-  public static ThreadLocal<Context> currentRabbitContext() {
-    return currentRabbitContext;
+  @Nullable
+  static Context currentRabbitContext() {
+    return currentRabbitContext.get();
+  }
+
+  static void set(Context context) {
+    currentRabbitContext.set(context);
+  }
+
+  static void clear() {
+    currentRabbitContext.remove();
   }
 
   private RabbitCommandContext() {}

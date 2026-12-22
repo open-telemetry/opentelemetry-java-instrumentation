@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitCommandContext.currentRabbitContext;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitInstrumenterHelper.helper;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.channelInstrumenter;
@@ -158,7 +157,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         }
 
         Context context = channelInstrumenter(request).start(parentContext, request);
-        currentRabbitContext().set(context);
+        RabbitCommandContext.set(context);
         helper().setChannelAndMethod(context, request);
 
         return new ChannelMethodAdviceScope(callDepth, context, context.makeCurrent(), request);
@@ -174,7 +173,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
 
         scope.close();
 
-        currentRabbitContext().remove();
+        RabbitCommandContext.clear();
         channelInstrumenter(request).end(context, request, null, throwable);
       }
     }
@@ -256,7 +255,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         }
 
         Context context = channelInstrumenter(request).start(parentContext, request);
-        currentRabbitContext().set(context);
+        RabbitCommandContext.set(context);
         helper().setChannelAndMethod(context, request);
 
         return new ChannelPublishAdviceScope(callDepth, context, context.makeCurrent(), request);
@@ -272,7 +271,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
 
         scope.close();
 
-        currentRabbitContext().remove();
+        RabbitCommandContext.clear();
         channelInstrumenter(request).end(context, request, null, throwable);
       }
     }

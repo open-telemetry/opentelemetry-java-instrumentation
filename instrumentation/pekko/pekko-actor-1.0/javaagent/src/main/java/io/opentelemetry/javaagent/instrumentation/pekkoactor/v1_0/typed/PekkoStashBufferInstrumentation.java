@@ -54,16 +54,12 @@ class PekkoStashBufferInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static UnstashScope enter() {
-      return currentUnstashScope().set(new UnstashScope());
+      return UnstashScope.start();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void exit(@Advice.Enter @Nullable UnstashScope previous) {
-      UnstashScope unstashScope = currentUnstashScope().get();
-      if (unstashScope != null) {
-        unstashScope.close();
-      }
-      currentUnstashScope().restore(previous);
+      UnstashScope.end(previous);
     }
   }
 
@@ -72,7 +68,7 @@ class PekkoStashBufferInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void exit(@Advice.Return StashBufferImpl.Node<?> node) {
-      UnstashScope unstashScope = currentUnstashScope().get();
+      UnstashScope unstashScope = currentUnstashScope();
       if (unstashScope != null) {
         unstashScope.switchTo(STASH_NODE_CONTEXT.get(node));
       }

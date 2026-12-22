@@ -68,7 +68,7 @@ public final class RocketMqBatchSendHelper {
   }
 
   public void beforeBatchEncode(Message batch) {
-    BatchSendState state = currentBatchSendState().get();
+    BatchSendState state = currentBatchSendState.get();
     if (state == null || state.request != null) {
       return;
     }
