@@ -14,9 +14,9 @@ dependencies {
   testLibrary("org.apache.tomcat.embed:tomcat-embed-jasper:10.0.0")
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       filter {
         includeTestsMatching("*requestBodyCapture*")
       }

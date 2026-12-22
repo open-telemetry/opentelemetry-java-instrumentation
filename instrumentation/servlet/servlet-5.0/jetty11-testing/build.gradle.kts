@@ -21,16 +21,16 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_11)
 }
 
-testing.suites {
-  executions("test") {
-    register("RequestParameterCapture") {
+testing.executions {
+  suite("test") {
+    execution("RequestParameterCapture") {
       filter {
         includeTestsMatching("*captureRequestParameters")
       }
       jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.included=test-?arameter")
     }
 
-    register("RequestBodyCapture") {
+    execution("RequestBodyCapture") {
       filter {
         includeTestsMatching("*requestBodyCapture*")
       }
