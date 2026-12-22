@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.sofarpc.v5_4;
 
+import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,6 +23,7 @@ import com.alipay.sofa.rpc.config.ConsumerConfig;
 import com.alipay.sofa.rpc.core.request.SofaRequest;
 import com.alipay.sofa.rpc.core.response.SofaResponse;
 import com.alipay.sofa.rpc.filter.Filter;
+import com.alipay.sofa.rpc.filter.FilterChain;
 import com.alipay.sofa.rpc.filter.FilterInvoker;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
@@ -121,28 +123,26 @@ class TracingFilterTest {
   }
 
   @Test
-  void publicApiCompletionFallsBackToLibraryFilter() {
-    startAsyncRequest();
-
-    SofaRpcTelemetry.completeAsyncResponse(request, response, null);
-
-    verify(instrumenter, times(1)).end(eq(Context.root()), any(), same(response), isNull());
-  }
-
-  @Test
   void callbackBeforeInvokeReturnsCompletesRequest() {
     when(instrumenter.shouldStart(any(), any())).thenReturn(true);
     when(instrumenter.start(any(), any())).thenReturn(Context.root());
+    // The test terminal invoker does not set up SOFA's own client tracer.
+    consumerConfig.setFilter(singletonList("-consumerTracer"));
+    consumerConfig.setFilterRef(singletonList(filter));
+    AtomicReference<FilterChain> chain = new AtomicReference<>();
     Filter callbackBeforeReturnFilter =
         new Filter() {
           @Override
           public SofaResponse invoke(FilterInvoker invoker, SofaRequest request) {
-            filter.onAsyncResponse(consumerConfig, request, response, null);
-            return response;
+            chain.get().onAsyncResponse(consumerConfig, request, response, null);
+            return new SofaResponse();
           }
         };
 
-    filter.invoke(new FilterInvoker(callbackBeforeReturnFilter, null, consumerConfig), request);
+    chain.set(
+        FilterChain.buildConsumerChain(
+            consumerConfig, new FilterInvoker(callbackBeforeReturnFilter, null, consumerConfig)));
+    chain.get().invoke(request);
 
     verify(instrumenter, times(1)).end(any(), any(), same(response), isNull());
     assertThat(request.getRequestProps()).isNull();

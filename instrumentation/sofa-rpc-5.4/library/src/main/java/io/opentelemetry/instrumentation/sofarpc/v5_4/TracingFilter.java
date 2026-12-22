@@ -46,25 +46,29 @@ final class TracingFilter extends Filter {
       return invoker.invoke(request);
     }
     Context context = instrumenter.start(parentContext, sofaRpcRequest);
-    boolean isAsync = isClientSide && request.isAsync();
-    if (isAsync) {
-      ASYNC_STATE_FIELD.set(request, new AsyncState(instrumenter, context, sofaRpcRequest));
+    AsyncState asyncState = null;
+    // Generic calls may not have an invocation type until the downstream filter resolves it.
+    if (isClientSide && (request.getInvokeType() == null || request.isAsync())) {
+      asyncState = new AsyncState(instrumenter, context, sofaRpcRequest);
+      ASYNC_STATE_FIELD.set(request, asyncState);
     }
 
     SofaResponse response;
     try (Scope ignored = context.makeCurrent()) {
       response = invoker.invoke(request);
     } catch (Throwable t) {
-      if (isAsync) {
-        completeAsyncRequest(request, null, t);
+      if (asyncState != null) {
+        asyncState.complete(request, null, t);
       } else {
         instrumenter.end(context, sofaRpcRequest, null, t);
       }
       throw t;
     }
 
-    if (!isAsync) {
+    if (asyncState == null) {
       instrumenter.end(context, sofaRpcRequest, response, extractException(response));
+    } else if (!request.isAsync()) {
+      asyncState.complete(request, response, null);
     }
 
     return response;
@@ -116,21 +120,10 @@ final class TracingFilter extends Filter {
     if (!isClientSide) {
       return;
     }
-    completeAsyncRequest(request, response, exception);
-  }
-
-  // Completes an asynchronous request at most once across transport failures, standard filter
-  // callbacks, and custom completion callbacks.
-  static void completeAsyncRequest(
-      SofaRequest request, @Nullable SofaResponse response, @Nullable Throwable exception) {
     AsyncState asyncState = ASYNC_STATE_FIELD.get(request);
-    if (asyncState == null || !asyncState.tryComplete()) {
-      return;
+    if (asyncState != null) {
+      asyncState.complete(request, response, exception);
     }
-    ASYNC_STATE_FIELD.set(request, null);
-
-    Throwable error = exception != null ? exception : extractException(response);
-    asyncState.end(request, response, error);
   }
 
   private static final class AsyncState {
@@ -153,12 +146,13 @@ final class TracingFilter extends Filter {
       providerInfo = request.providerInfo();
     }
 
-    private boolean tryComplete() {
-      return completed.compareAndSet(false, true);
-    }
-
-    private void end(
-        SofaRequest request, @Nullable SofaResponse response, @Nullable Throwable error) {
+    private void complete(
+        SofaRequest request, @Nullable SofaResponse response, @Nullable Throwable exception) {
+      if (!completed.compareAndSet(false, true)) {
+        return;
+      }
+      ASYNC_STATE_FIELD.set(request, null);
+      Throwable error = exception != null ? exception : extractException(response);
       SofaRpcRequest endRequest =
           SofaRpcRequest.create(request, remoteAddress, localAddress, providerInfo);
       instrumenter.end(context, endRequest, response, error);
