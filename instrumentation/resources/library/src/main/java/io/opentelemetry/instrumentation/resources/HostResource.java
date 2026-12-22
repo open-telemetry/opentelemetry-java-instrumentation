@@ -22,6 +22,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,7 +46,6 @@ public final class HostResource {
   private static final Logger logger = Logger.getLogger(HostResource.class.getName());
 
   private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-  private static final List<String> HOST_NAME_ENV_VARS = asList("HOSTNAME", "COMPUTERNAME");
 
   // copied from HostIncubatingAttributes
   private static final AttributeKey<String> HOST_ID = AttributeKey.stringKey("host.id");
@@ -122,29 +123,13 @@ public final class HostResource {
         INSTANCE.getAttributes().toBuilder().put(HOST_ID, hostId).build(), SchemaUrls.V1_40_0);
   }
 
-  // visible for testing
+  // Visible for testing
   static Resource buildResource() {
-    return buildResource(System::getenv);
-  }
-
-  // visible for testing
-  static Resource buildResource(Function<String, String> getEnv) {
     AttributesBuilder attributes = Attributes.builder();
-    for (String name : HOST_NAME_ENV_VARS) {
-      String hostName;
-      try {
-        hostName = getEnv.apply(name);
-      } catch (SecurityException e) {
-        logger.log(FINE, "Unable to read host name from " + name, e);
-        continue;
-      }
-      if (hostName != null) {
-        String trimmed = hostName.trim();
-        if (!trimmed.isEmpty()) {
-          attributes.put(HOST_NAME, trimmed);
-          break;
-        }
-      }
+    try {
+      attributes.put(HOST_NAME, InetAddress.getLocalHost().getHostName());
+    } catch (UnknownHostException ignored) {
+      // Ignore
     }
     String osArch = null;
     try {

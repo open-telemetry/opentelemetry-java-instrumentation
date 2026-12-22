@@ -513,8 +513,6 @@
 - AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
   for Cohere Command and Mistral models. Token usage is absent when Bedrock does not report it.
   Update queries and alerts to treat missing token usage as unknown, not zero.
-- AWS SDK v2 `HTTP request failure` span events no longer include `aws.http.error_message`.
-  Use `http.response.status_code` to group failed attempts.
 - SOFA RPC's `OpenTelemetryClientFilter` and `OpenTelemetryServerFilter` move from
   `io.opentelemetry.instrumentation.sofarpc.v5_4` to
   `io.opentelemetry.instrumentation.sofarpc.v5_4.autoconfigure`. Automatic filter discovery is

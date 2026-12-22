@@ -52,6 +52,6 @@ configurations:
     default: false
   - name: otel.instrumentation.aws-sdk.experimental-record-individual-http-error
     declarative_name: java.aws_sdk.record_individual_http_error/development
-    description: Record an SDK span event with the status code for each unsuccessful HTTP response. Does not capture response bodies.
+    description: Determines whether errors returned by each individual HTTP request should be recorded as events for the SDK span.
     type: boolean
     default: false

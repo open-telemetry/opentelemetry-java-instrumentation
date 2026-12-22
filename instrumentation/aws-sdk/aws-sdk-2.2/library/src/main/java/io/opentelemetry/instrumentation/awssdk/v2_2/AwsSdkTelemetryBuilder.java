@@ -80,10 +80,12 @@ public final class AwsSdkTelemetryBuilder {
   }
 
   /**
-   * Sets whether to record an SDK span event with the status code for each unsuccessful HTTP
-   * response.
+   * Sets whether errors returned by each individual HTTP request should be recorded as events for
+   * the SDK span.
    *
-   * <p>This option is off by default. It does not capture response bodies.
+   * <p>This option is off by default. If enabled, the HTTP error code and the error message will be
+   * captured and associated with the span. This provides detailed insights into errors on a
+   * per-request basis. The error message is the first 32 KB of the response body, decoded as UTF-8.
    */
   @CanIgnoreReturnValue
   public AwsSdkTelemetryBuilder setRecordIndividualHttpError(boolean recordIndividualHttpError) {

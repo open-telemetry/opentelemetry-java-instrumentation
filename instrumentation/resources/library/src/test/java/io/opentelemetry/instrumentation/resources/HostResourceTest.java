@@ -44,42 +44,13 @@ class HostResourceTest {
   @Test
   void shouldCreateRuntimeAttributes() {
     // when
-    Resource resource = HostResource.buildResource(name -> "test-host");
+    Resource resource = HostResource.buildResource();
     Attributes attributes = resource.getAttributes();
 
     // then
     assertThat(resource.getSchemaUrl()).isEqualTo(SchemaUrls.V1_40_0);
-    assertThat(attributes.get(HOST_NAME)).isEqualTo("test-host");
+    assertThat(attributes.get(HOST_NAME)).isNotBlank();
     assertThat(attributes.get(HOST_ARCH)).isNotBlank();
-  }
-
-  @ParameterizedTest
-  @CsvSource({
-    "unix-host, windows-host, unix-host",
-    ", windows-host, windows-host",
-    "'   ', windows-host, windows-host",
-    "' unix-host ', , unix-host",
-    ", ,"
-  })
-  void hostNameFromEnvironment(String hostName, String computerName, String expected) {
-    Resource resource =
-        HostResource.buildResource(name -> "HOSTNAME".equals(name) ? hostName : computerName);
-
-    assertThat(resource.getAttribute(HOST_NAME)).isEqualTo(expected);
-    assertThat(resource.getAttribute(HOST_ARCH)).isNotBlank();
-  }
-
-  @Test
-  void fallsBackWhenHostnameAccessIsDenied() {
-    Resource resource =
-        HostResource.buildResource(name -> {
-          if (name.equals("HOSTNAME")) {
-            throw new SecurityException("Environment access denied");
-          }
-          return "windows-host";
-        });
-
-    assertThat(resource.getAttribute(HOST_NAME)).isEqualTo("windows-host");
   }
 
   @Test
