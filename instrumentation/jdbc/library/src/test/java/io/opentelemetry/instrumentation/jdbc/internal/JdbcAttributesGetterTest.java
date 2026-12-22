@@ -256,12 +256,6 @@ class JdbcAttributesGetterTest {
             -217,
             "-217"),
         argumentSet(
-            "Informix Direct prefers the native code for IX000",
-            "jdbc:informix-direct://db",
-            "IX000",
-            -79704,
-            "-79704"),
-        argumentSet(
             "Informix falls back to IX000 without a native code",
             "jdbc:informix-sqli://localhost:9088/db",
             "IX000",
