@@ -178,11 +178,14 @@ to shared infrastructure and other projects using the same conventions.
   Wire standalone `Test` tasks separately.
 
 - Keep conditional selectors or executions under their compatibility, JDK, and resource gates:
-  an unconditional selector can add otherwise unselected suites to `check`. Apply JDK gates to
-  every execution requiring them. Check run/skip decisions against the default test JVM in both
-  dependency modes and the CI JDK matrix for baseline dependencies. Account for project and suite
-  version caps. Do not add gates solely to support explicit `testJavaVersion` overrides with
-  `testLatestDeps=true`.
+  an unconditional selector can add otherwise unselected suites to `check`. Check run/skip decisions
+  against the default test JVM in both dependency modes and the CI JDK matrix for baseline
+  dependencies. Account for project and suite version caps. Do not add gates solely to support
+  explicit `testJavaVersion` overrides with `testLatestDeps=true`.
+
+- In instrumentation build scripts, only assign `enabled = false` to test tasks so gates preserve
+  disablement such as `-PskipTests=true`. Apply shared gates, including JDK gates, to all affected
+  executions instead of copying another task's `enabled` value.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
