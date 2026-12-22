@@ -66,8 +66,10 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.PropertySources;
 
 /**
  * Create {@link io.opentelemetry.api.OpenTelemetry} bean if bean is missing.
@@ -96,8 +98,9 @@ public class OpenTelemetryAutoConfiguration {
     static class PropertiesConfig {
 
       @Bean
-      OtlpExporterProperties otlpExporterProperties(ConfigurableEnvironment environment) {
-        Binder binder = otelPropertiesBinder(environment);
+      OtlpExporterProperties otlpExporterProperties(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        Binder binder = otelPropertiesBinder(applicationContext, environment);
         OtlpExporterProperties properties = new OtlpExporterProperties();
         bindMap(binder, "otel.exporter.otlp.headers", properties.getHeaders());
         bindMap(binder, "otel.exporter.otlp.traces.headers", properties.getTraces().getHeaders());
@@ -107,9 +110,10 @@ public class OpenTelemetryAutoConfiguration {
       }
 
       @Bean
-      OtelResourceProperties otelResourceProperties(ConfigurableEnvironment environment) {
+      OtelResourceProperties otelResourceProperties(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
         OtelResourceProperties properties = new OtelResourceProperties();
-        otelPropertiesBinder(environment)
+        otelPropertiesBinder(applicationContext, environment)
             .bind("otel.resource.attributes", Bindable.mapOf(String.class, String.class))
             .ifBound(properties::setAttributes);
         return properties;
@@ -127,13 +131,28 @@ public class OpenTelemetryAutoConfiguration {
        * ConfigurationPropertiesBinding} converters during binding, which would otherwise reject the
        * {@code key1=value1,key2=value2} map format.
        */
-      private static Binder otelPropertiesBinder(ConfigurableEnvironment environment) {
+      private static Binder otelPropertiesBinder(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        PropertySources propertySources = propertySources(applicationContext, environment);
         ApplicationConversionService conversionService = new ApplicationConversionService();
         conversionService.addConverter(new OtelMapConverter());
         return new Binder(
-            ConfigurationPropertySources.get(environment),
-            new PropertySourcesPlaceholdersResolver(environment),
+            ConfigurationPropertySources.from(propertySources),
+            new PropertySourcesPlaceholdersResolver(propertySources),
             conversionService);
+      }
+
+      // same lookup as Spring Boot's @ConfigurationProperties binding, so that local properties
+      // of a single PropertySourcesPlaceholderConfigurer are still bound
+      private static PropertySources propertySources(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        Map<String, PropertySourcesPlaceholderConfigurer> configurers =
+            applicationContext.getBeansOfType(
+                PropertySourcesPlaceholderConfigurer.class, false, false);
+        if (configurers.size() == 1) {
+          return configurers.values().iterator().next().getAppliedPropertySources();
+        }
+        return environment.getPropertySources();
       }
 
       @Bean

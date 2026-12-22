@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +37,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.env.Environment;
 import org.springframework.format.support.DefaultFormattingConversionService;
@@ -104,6 +106,30 @@ class SpringConfigPropertiesTest {
         .run(context ->
             assertThat(getConfig(context).getMap(key))
                 .containsExactly(entry("a", "1"), entry("b", "2")));
+  }
+
+  @Test
+  @DisplayName(
+      "should map values from the local properties of a PropertySourcesPlaceholderConfigurer")
+  void mapValuesFromPlaceholderConfigurerLocalProperties() {
+    this.contextRunner
+        .withBean(
+            PropertySourcesPlaceholderConfigurer.class,
+            () -> {
+              Properties properties = new Properties();
+              properties.setProperty("otel.exporter.otlp.headers", "a=1,b=2");
+              properties.setProperty("otel.resource.attributes.k", "v");
+              PropertySourcesPlaceholderConfigurer configurer =
+                  new PropertySourcesPlaceholderConfigurer();
+              configurer.setProperties(properties);
+              return configurer;
+            })
+        .run(context -> {
+          ConfigProperties config = getConfig(context);
+          assertThat(config.getMap("otel.exporter.otlp.headers"))
+              .containsExactly(entry("a", "1"), entry("b", "2"));
+          assertThat(config.getMap("otel.resource.attributes")).containsExactly(entry("k", "v"));
+        });
   }
 
   @ParameterizedTest
