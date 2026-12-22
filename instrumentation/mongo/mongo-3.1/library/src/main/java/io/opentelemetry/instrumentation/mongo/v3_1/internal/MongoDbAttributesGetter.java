@@ -263,13 +263,10 @@ class MongoDbAttributesGetter
       return null;
     }
     BsonDocument document = response.getResponse();
-    if (BULK_WRITE.equals(response.getCommandName()) && hasBulkWriteErrors(document)) {
-      Integer code = getBulkWriteErrorCode(document);
-      if (code != null) {
-        return code;
-      }
-    }
-    BsonValue writeErrors = document.get("writeErrors");
+    BsonValue writeErrors =
+        BULK_WRITE.equals(response.getCommandName())
+            ? getBulkWriteErrorBatch(document)
+            : document.get("writeErrors");
     if (writeErrors != null && writeErrors.isArray()) {
       for (BsonValue writeError : writeErrors.asArray()) {
         Integer code = errorCode(writeError);
@@ -288,29 +285,13 @@ class MongoDbAttributesGetter
   }
 
   @Nullable
-  private static Integer getBulkWriteErrorCode(BsonDocument document) {
+  private static BsonValue getBulkWriteErrorBatch(BsonDocument document) {
+    if (!hasBulkWriteErrors(document)) {
+      return null;
+    }
     // nErrors counts failures across all cursor batches, but only firstBatch belongs to this reply.
     BsonValue cursor = document.get("cursor");
-    if (cursor == null || !cursor.isDocument()) {
-      return null;
-    }
-    BsonValue firstBatch = cursor.asDocument().get("firstBatch");
-    if (firstBatch == null || !firstBatch.isArray()) {
-      return null;
-    }
-    for (BsonValue entry : firstBatch.asArray()) {
-      if (!entry.isDocument()) {
-        continue;
-      }
-      BsonValue ok = entry.asDocument().get("ok");
-      if (ok != null && ok.isNumber() && ok.asNumber().doubleValue() == 0) {
-        Integer code = errorCode(entry);
-        if (code != null && code > 0) {
-          return code;
-        }
-      }
-    }
-    return null;
+    return cursor != null && cursor.isDocument() ? cursor.asDocument().get("firstBatch") : null;
   }
 
   @Nullable

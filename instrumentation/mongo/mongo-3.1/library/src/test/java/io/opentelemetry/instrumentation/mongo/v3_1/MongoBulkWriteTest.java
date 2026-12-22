@@ -78,35 +78,32 @@ class MongoBulkWriteTest {
         argumentSet(
             "partial success uses the first usable code from a failed write",
             "bulkWrite",
-            "{\"ok\": 1, \"nErrors\": 3, \"nInserted\": 1, \"cursor\": {\"firstBatch\": [{\"ok\":"
-                + " 1, \"idx\": 0, \"n\": 1}, {\"ok\": 0, \"idx\": 1, \"code\": 0}, {\"ok\": 0.0,"
-                + " \"idx\": 2, \"code\": 11000}, {\"ok\": 0, \"idx\": 3, \"code\": 121}]}}",
+            "{ok: 1, nErrors: 3, cursor: {firstBatch: ["
+                + "{ok: 1}, {ok: 0, code: 0}, {ok: 0.0, code: 11000}, {ok: 0, code: 121}]}}",
             "11000",
             "11000"),
         argumentSet(
             "errors not present in the first batch have no response code",
             "bulkWrite",
-            "{\"ok\": 1, \"nErrors\": 1, \"cursor\": {\"id\": 42, \"firstBatch\": []}}",
+            "{ok: 1, nErrors: 1, cursor: {id: 42, firstBatch: []}}",
             "_OTHER",
             null),
         argumentSet(
             "write concern error supplies the code when no write error is available",
             "bulkWrite",
-            "{\"ok\": 1, \"nErrors\": 1, \"cursor\": {\"firstBatch\": []}, \"writeConcernError\":"
-                + " {\"code\": 64}}",
+            "{ok: 1, nErrors: 1, cursor: {firstBatch: []}, writeConcernError: {code: 64}}",
             "64",
             "64"),
         argumentSet(
             "verbose successful writes do not report an error",
             "bulkWrite",
-            "{\"ok\": 1, \"nErrors\": 0, \"cursor\": {\"firstBatch\": [{\"ok\": 1, \"idx\": 0,"
-                + " \"n\": 1}]}}",
+            "{ok: 1, nErrors: 0, cursor: {firstBatch: [{ok: 1}]}}",
             null,
             null),
         argumentSet(
             "a successful getMore can return failed writes without failing itself",
             "getMore",
-            "{\"ok\": 1, \"cursor\": {\"nextBatch\": [{\"ok\": 0, \"idx\": 1, \"code\": 11000}]}}",
+            "{ok: 1, cursor: {nextBatch: [{ok: 0, code: 11000}]}}",
             null,
             null));
   }
