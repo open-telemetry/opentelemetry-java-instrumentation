@@ -14,6 +14,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_MESSAGE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchException;
 
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisCommandTimeoutException;
 import io.lettuce.core.RedisConnectionException;
 import io.lettuce.core.RedisFuture;
 import io.lettuce.core.RedisURI;
@@ -44,6 +46,7 @@ import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -466,5 +469,40 @@ class LettuceSyncClientTest extends AbstractLettuceClientTest {
                       equalTo(DB_QUERY_TEXT, "SHUTDOWN NOSAVE"),
                       equalTo(DB_OPERATION_NAME, "SHUTDOWN"))));
     });
+  }
+
+  @Test
+  void testCommandTimeout() {
+    StatefulRedisConnection<String, String> timeoutConnection = redisClient.connect();
+    cleanup.deferCleanup(timeoutConnection);
+    if (connectionTelemetryEnabled()) {
+      testing.waitForTraces(1);
+    }
+    testing.clearData();
+    timeoutConnection.setTimeout(Duration.ofMillis(300));
+
+    // the timeout exception is only thrown to the caller, the command itself gets cancelled
+    Exception exception = catchException(() -> timeoutConnection.sync().blpop(5, "TIMEOUT_LIST"));
+
+    assertThat(exception).isInstanceOf(RedisCommandTimeoutException.class);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("BLPOP " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasException(exception)
+                .hasAttributesSatisfyingExactly(
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, port),
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_QUERY_TEXT, "BLPOP TIMEOUT_LIST 5"),
+                    equalTo(DB_OPERATION_NAME, "BLPOP"),
+                    equalTo(ERROR_TYPE, "io.lettuce.core.RedisCommandTimeoutException"))));
+
+    assertErrorTypeMetric(
+        "io.opentelemetry.lettuce-5.0", "io.lettuce.core.RedisCommandTimeoutException", 1);
   }
 }

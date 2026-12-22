@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.lettuce.core.ConnectionFuture;
+import io.lettuce.core.LettuceFutures;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisCommandExecutionException;
 import io.lettuce.core.RedisFuture;
@@ -61,6 +62,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -670,6 +672,48 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation") // LettuceFutures is deprecated in some of the tested versions
+  void testCancelCommandWhileAwaitingIt() throws InterruptedException {
+    // the server keeps blocking on the cancelled command, so don't use the shared connection
+    StatefulRedisConnection<String, String> blockedConnection = redisClient.connect();
+    cleanup.deferCleanup(blockedConnection);
+    if (connectionTelemetryEnabled()) {
+      testing.waitForTraces(1);
+    }
+    testing.clearData();
+
+    RedisFuture<?> redisFuture = blockedConnection.async().blpop(30, "CANCELLED_LIST");
+    AtomicReference<Throwable> thrown = new AtomicReference<>();
+    Thread waiter =
+        new Thread(() ->
+            thrown.set(
+                catchThrowable(() -> LettuceFutures.awaitOrCancel(redisFuture, 20, SECONDS))));
+    waiter.start();
+    await().until(() -> waiter.getState() == Thread.State.TIMED_WAITING);
+
+    // unlike a timeout, a cancellation requested by the application is not an error
+    redisFuture.cancel(true);
+    waiter.join();
+
+    assertThat(thrown.get()).isInstanceOf(CancellationException.class);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("BLPOP " + host + ":" + port)
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.unset())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(SERVER_ADDRESS, host),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                    equalTo(NETWORK_PEER_PORT, port),
+                    equalTo(DB_SYSTEM_NAME, REDIS),
+                    equalTo(DB_NAMESPACE, "0"),
+                    equalTo(DB_QUERY_TEXT, "BLPOP CANCELLED_LIST 30"),
+                    equalTo(DB_OPERATION_NAME, "BLPOP"),
+                    equalTo(booleanKey("lettuce.command.cancelled"), experimental(true)))));
+  }
+
+  @Test
   void emptyDeferredFlushEmitsNoSpans() {
     disableAutoFlush();
     connection.flushCommands();
@@ -739,20 +783,6 @@ class LettuceAsyncClientTest extends AbstractLettuceClientTest {
                     equalTo(ERROR_TYPE, errorCode))));
 
     assertErrorTypeMetric("io.opentelemetry.lettuce-5.0", errorCode, 1);
-  }
-
-  private static void assertErrorTypeMetric(
-      String instrumentationName, String errorType, long count) {
-    testing.waitAndAssertMetrics(
-        instrumentationName,
-        metrics ->
-            metrics
-                .hasName("db.client.operation.duration")
-                .hasHistogramPointsSatisfying(point ->
-                    point
-                        .hasCount(count)
-                        .hasAttributesSatisfying(attributes ->
-                            assertThat(attributes.get(ERROR_TYPE)).isEqualTo(errorType))));
   }
 
   @Test

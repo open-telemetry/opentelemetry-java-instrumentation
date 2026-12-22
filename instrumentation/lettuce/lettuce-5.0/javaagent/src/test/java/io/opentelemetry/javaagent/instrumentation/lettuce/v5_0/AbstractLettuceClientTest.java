@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.lettuce.v5_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import io.lettuce.core.ClientOptions;
@@ -97,6 +99,19 @@ abstract class AbstractLettuceClientTest {
     testing.clearData();
 
     action.accept(statefulConnection, containerPort);
+  }
+
+  static void assertErrorTypeMetric(String instrumentationName, String errorType, long count) {
+    testing.waitAndAssertMetrics(
+        instrumentationName,
+        metrics ->
+            metrics
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(count)
+                        .hasAttributesSatisfying(attributes ->
+                            assertThat(attributes.get(ERROR_TYPE)).isEqualTo(errorType))));
   }
 
   static void shutdown(RedisClient redisClient) {

@@ -87,7 +87,7 @@ class LettuceEndpointInstrumentation implements TypeInstrumentation {
       }
       Context context = instrumenter().start(parentContext, command);
       if (expectsResponse(command)) {
-        asyncCommand.handleAsync(new EndCommandAsyncBiFunction<>(context, command));
+        asyncCommand.handleAsync(new EndCommandAsyncBiFunction<>(context, command, asyncCommand));
       } else {
         instrumenter().end(context, command, null, null);
       }
