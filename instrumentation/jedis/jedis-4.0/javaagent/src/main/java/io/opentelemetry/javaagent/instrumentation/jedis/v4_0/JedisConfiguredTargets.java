@@ -10,6 +10,7 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.util.Collection;
+import java.util.Objects;
 import javax.annotation.Nullable;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisClusterInfoCache;
@@ -18,9 +19,9 @@ import redis.clients.jedis.providers.ConnectionProvider;
 import redis.clients.jedis.util.Pool;
 
 public class JedisConfiguredTargets {
-  private static final VirtualField<JedisSocketFactory, ConfiguredTarget>
+  private static final VirtualField<JedisSocketFactory, SocketFactoryTarget>
       SOCKET_FACTORY_CONFIGURED_TARGET =
-          VirtualField.find(JedisSocketFactory.class, ConfiguredTarget.class);
+          VirtualField.find(JedisSocketFactory.class, SocketFactoryTarget.class);
 
   private static final VirtualField<Pool<?>, ConfiguredTarget> SENTINEL_POOL_CONFIGURED_TARGET =
       VirtualField.find(Pool.class, ConfiguredTarget.class);
@@ -38,15 +39,31 @@ public class JedisConfiguredTargets {
 
   public static void setSocketFactoryTarget(
       JedisSocketFactory socketFactory, HostAndPort hostAndPort) {
+    String host = hostAndPort.getHost();
+    int port = hostAndPort.getPort();
     SOCKET_FACTORY_CONFIGURED_TARGET.set(
-        socketFactory, ConfiguredTarget.create(currentOrDirectTarget(hostAndPort)));
+        socketFactory, new SocketFactoryTarget(host, port, currentOrDirectTarget(host, port)));
   }
 
   @Nullable
   static RedisServerTarget socketFactoryTarget(@Nullable JedisSocketFactory socketFactory) {
-    ConfiguredTarget configuredTarget =
+    SocketFactoryTarget configuredTarget =
         socketFactory == null ? null : SOCKET_FACTORY_CONFIGURED_TARGET.get(socketFactory);
     return configuredTarget == null ? null : configuredTarget.target;
+  }
+
+  @Nullable
+  static RedisServerTarget selectedSocketFactoryTarget(
+      JedisSocketFactory socketFactory, HostAndPort selected) {
+    String host = selected.getHost();
+    int port = selected.getPort();
+    SocketFactoryTarget configuredTarget = SOCKET_FACTORY_CONFIGURED_TARGET.get(socketFactory);
+    if (configuredTarget != null
+        && configuredTarget.port == port
+        && Objects.equals(configuredTarget.host, host)) {
+      return configuredTarget.target;
+    }
+    return RedisServerTarget.ofHostAndPort(host, port);
   }
 
   public static void setSentinelPoolTarget(Pool<?> pool, @Nullable RedisServerTarget target) {
@@ -103,15 +120,28 @@ public class JedisConfiguredTargets {
   }
 
   @Nullable
-  private static RedisServerTarget currentOrDirectTarget(HostAndPort hostAndPort) {
+  private static RedisServerTarget currentOrDirectTarget(@Nullable String host, int port) {
     ConfiguredTarget configuredTarget = Context.current().get(CURRENT_CONFIGURED_TARGET);
     if (configuredTarget != null) {
       return configuredTarget.target;
     }
-    return RedisServerTarget.ofHostAndPort(hostAndPort.getHost(), hostAndPort.getPort());
+    return RedisServerTarget.ofHostAndPort(host, port);
   }
 
   private JedisConfiguredTargets() {}
+
+  static final class SocketFactoryTarget {
+    @Nullable private final String host;
+    private final int port;
+    @Nullable private final RedisServerTarget target;
+
+    private SocketFactoryTarget(
+        @Nullable String host, int port, @Nullable RedisServerTarget target) {
+      this.host = host;
+      this.port = port;
+      this.target = target;
+    }
+  }
 
   static final class ConfiguredTarget {
     private static final ConfiguredTarget UNREPRESENTABLE = new ConfiguredTarget(null);

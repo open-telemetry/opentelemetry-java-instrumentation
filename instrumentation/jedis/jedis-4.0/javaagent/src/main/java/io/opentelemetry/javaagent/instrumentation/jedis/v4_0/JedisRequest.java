@@ -75,6 +75,14 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
     return create(connection, command, arguments);
   }
 
+  JedisRequest withServerTarget(@Nullable RedisServerTarget target) {
+    JedisRequest request =
+        new AutoValue_JedisRequest(
+            target, getDatabaseIndex(), getOperationName(), getQueryText(), getBatchSize());
+    request.connection = connection;
+    return request;
+  }
+
   public static JedisRequest createPipeline(List<JedisRequest> requests) {
     return createBatch(requests, "PIPELINE");
   }

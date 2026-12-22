@@ -11,6 +11,7 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbSchemaUrls;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -61,14 +62,23 @@ public class JedisSingletons {
 
   public static void setConnectionInfo(
       Connection connection, JedisSocketFactory socketFactory, @Nullable Object clientConfig) {
-    CONNECTION_INFO.set(connection, JedisConnectionInfo.create(socketFactory, clientConfig));
+    JedisConnectionInfo info = JedisConnectionInfo.create(socketFactory, clientConfig);
+    JedisConnectionInfo connectedInfo = CONNECTION_INFO.get(connection);
+    CONNECTION_INFO.set(
+        connection,
+        connectedInfo != null && connection.isConnected()
+            ? info.withServerTarget(connectedInfo.getServerTarget())
+            : info);
   }
 
-  public static void refreshServerTarget(Connection connection, JedisSocketFactory socketFactory) {
+  public static void refreshServerTarget(
+      Connection connection, @Nullable RedisServerTarget target) {
     JedisConnectionInfo connectionInfo = CONNECTION_INFO.get(connection);
-    if (connectionInfo != null) {
-      CONNECTION_INFO.set(connection, connectionInfo.withSocketFactoryTarget(socketFactory));
-    }
+    CONNECTION_INFO.set(
+        connection,
+        connectionInfo == null
+            ? new JedisConnectionInfo(target, null)
+            : connectionInfo.withServerTarget(target));
   }
 
   private JedisSingletons() {}

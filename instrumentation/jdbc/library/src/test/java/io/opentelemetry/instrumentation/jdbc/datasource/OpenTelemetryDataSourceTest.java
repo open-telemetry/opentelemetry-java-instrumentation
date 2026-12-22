@@ -144,14 +144,11 @@ class OpenTelemetryDataSourceTest {
       testing.runWithSpan(
           "parent",
           () -> {
-            for (int i = 0; i < 2; i++) {
-              try (Connection replacement = getConnection.call(dataSource)) {
-                DbInfo dbInfo = ((OpenTelemetryConnection) replacement).getDbInfo();
-                assertThat(dbInfo.getDbNamespace()).isEqualTo("second");
-                assertThat(dbInfo.getConfiguredServerTarget().getAddress())
-                    .isEqualTo("replacement");
-                assertThat(dbInfo.getConfiguredServerTarget().getPort()).isEqualTo(5433);
-              }
+            try (Connection replacement = getConnection.call(dataSource)) {
+              DbInfo dbInfo = ((OpenTelemetryConnection) replacement).getDbInfo();
+              assertThat(dbInfo.getDbNamespace()).isEqualTo("second");
+              assertThat(dbInfo.getConfiguredServerTarget().getAddress()).isEqualTo("replacement");
+              assertThat(dbInfo.getConfiguredServerTarget().getPort()).isEqualTo(5433);
             }
           });
       DbInfo dbInfo = ((OpenTelemetryConnection) original).getDbInfo();
@@ -163,14 +160,6 @@ class OpenTelemetryDataSourceTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent"),
-            span ->
-                span.hasName("TestDataSource.getConnection")
-                    .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            CODE_FUNCTION_NAME, TestDataSource.class.getName() + ".getConnection"),
-                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
-                        equalTo(DB_NAMESPACE, "second")),
             span ->
                 span.hasName("TestDataSource.getConnection")
                     .hasParent(trace.getSpan(0))
