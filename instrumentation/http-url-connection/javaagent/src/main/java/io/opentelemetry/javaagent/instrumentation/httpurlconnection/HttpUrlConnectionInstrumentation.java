@@ -20,7 +20,9 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.ProtocolException;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -118,26 +120,24 @@ class HttpUrlConnectionInstrumentation implements TypeInstrumentation {
           GetOutputStreamContext.set(
               httpUrlState.context, connectionClass, methodName, requestMethod);
 
-          if (throwable != null) {
-            if (responseCode >= 400) {
-              // HttpURLConnection unnecessarily throws exception on error response.
-              // None of the other http clients do this, so not recording the exception on the span
-              // to be consistent with the telemetry for other http clients.
-              instrumenter().end(httpUrlState.context, connection, responseCode, null);
-            } else {
-              instrumenter()
-                  .end(
-                      httpUrlState.context,
-                      connection,
-                      responseCode > 0 ? responseCode : httpUrlState.statusCode,
-                      throwable);
-            }
-            httpUrlState.finish();
-          } else if (methodName.equals("getInputStream") && responseCode > 0) {
-            // responseCode field is sometimes not populated.
-            // We can't call getResponseCode() due to some unwanted side-effects
-            // (e.g. breaks getOutputStream).
-            instrumenter().end(httpUrlState.context, connection, responseCode, null);
+          boolean statusFromInputStream = methodName.equals("getInputStream") && responseCode > 0;
+          if (throwable != null || statusFromInputStream) {
+            // Don't call getResponseCode() when the field is unpopulated: it can send the request.
+            int statusCode = responseCode > 0 ? responseCode : httpUrlState.statusCode;
+            boolean httpError = responseCode >= 400;
+            // getHeaderField() calls getInputStream() again. A rejected Expect: 100-continue
+            // can throw ProtocolException with a status code but no cached input stream or error.
+            boolean headersAvailable =
+                statusFromInputStream
+                    && (throwable == null
+                        || (httpError
+                            && throwable instanceof IOException
+                            && !(throwable instanceof ProtocolException)));
+            HttpUrlResponse response =
+                statusCode > 0 ? new HttpUrlResponse(statusCode, headersAvailable) : null;
+            // Don't record the exception that HttpURLConnection throws for an HTTP error response.
+            instrumenter()
+                .end(httpUrlState.context, connection, response, httpError ? null : throwable);
             httpUrlState.finish();
           }
         } finally {

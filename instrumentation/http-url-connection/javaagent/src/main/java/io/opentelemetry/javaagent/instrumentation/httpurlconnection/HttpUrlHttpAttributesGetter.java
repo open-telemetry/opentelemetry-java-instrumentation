@@ -16,7 +16,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 class HttpUrlHttpAttributesGetter
-    implements HttpClientAttributesGetter<HttpURLConnection, Integer> {
+    implements HttpClientAttributesGetter<HttpURLConnection, HttpUrlResponse> {
 
   @Override
   public String getHttpRequestMethod(HttpURLConnection connection) {
@@ -36,15 +36,14 @@ class HttpUrlHttpAttributesGetter
 
   @Override
   public Integer getHttpResponseStatusCode(
-      HttpURLConnection connection, Integer statusCode, @Nullable Throwable error) {
-    return statusCode;
+      HttpURLConnection connection, HttpUrlResponse response, @Nullable Throwable error) {
+    return response.statusCode;
   }
 
   @Override
   public List<String> getHttpResponseHeader(
-      HttpURLConnection connection, @Nullable Integer statusCode, String name) {
-    // getHeaderField() can initiate a request when no response has been received yet.
-    if (statusCode == null || statusCode <= 0) {
+      HttpURLConnection connection, HttpUrlResponse response, String name) {
+    if (!response.headersAvailable) {
       return emptyList();
     }
     String value = connection.getHeaderField(name);
@@ -52,13 +51,15 @@ class HttpUrlHttpAttributesGetter
   }
 
   @Override
-  public String getNetworkProtocolName(HttpURLConnection connection, @Nullable Integer integer) {
+  public String getNetworkProtocolName(
+      HttpURLConnection connection, @Nullable HttpUrlResponse response) {
     // HttpURLConnection hardcodes the protocol name&version
     return "http";
   }
 
   @Override
-  public String getNetworkProtocolVersion(HttpURLConnection connection, @Nullable Integer integer) {
+  public String getNetworkProtocolVersion(
+      HttpURLConnection connection, @Nullable HttpUrlResponse response) {
     // HttpURLConnection hardcodes the protocol name&version
     return "1.1";
   }

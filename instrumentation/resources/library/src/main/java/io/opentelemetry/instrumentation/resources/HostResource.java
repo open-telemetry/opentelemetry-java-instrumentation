@@ -122,7 +122,7 @@ public final class HostResource {
         INSTANCE.getAttributes().toBuilder().put(HOST_ID, hostId).build(), SchemaUrls.V1_40_0);
   }
 
-  // Visible for testing
+  // visible for testing
   static Resource buildResource() {
     return buildResource(System::getenv);
   }
@@ -130,16 +130,21 @@ public final class HostResource {
   // visible for testing
   static Resource buildResource(Function<String, String> getEnv) {
     AttributesBuilder attributes = Attributes.builder();
-    try {
-      for (String name : HOST_NAME_ENV_VARS) {
-        String hostName = getEnv.apply(name);
-        if (hostName != null && !hostName.trim().isEmpty()) {
-          attributes.put(HOST_NAME, hostName.trim());
+    for (String name : HOST_NAME_ENV_VARS) {
+      String hostName;
+      try {
+        hostName = getEnv.apply(name);
+      } catch (SecurityException e) {
+        logger.log(FINE, "Unable to read host name from " + name, e);
+        continue;
+      }
+      if (hostName != null) {
+        String trimmed = hostName.trim();
+        if (!trimmed.isEmpty()) {
+          attributes.put(HOST_NAME, trimmed);
           break;
         }
       }
-    } catch (SecurityException e) {
-      logger.log(FINE, "Skipping host name detection: {0}", e.toString());
     }
     String osArch = null;
     try {

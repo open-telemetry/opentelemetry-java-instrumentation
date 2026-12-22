@@ -21,7 +21,7 @@ final class SecurityManagerExtension implements BeforeEachCallback, AfterEachCal
   @Override
   public void beforeEach(ExtensionContext context) {
     context.getStore(NAMESPACE).put(SecurityManager.class, System.getSecurityManager());
-    System.setSecurityManager(BlockPropertiesAccess.INSTANCE);
+    System.setSecurityManager(BlockResourceAccess.INSTANCE);
   }
 
   @Override
@@ -30,9 +30,9 @@ final class SecurityManagerExtension implements BeforeEachCallback, AfterEachCal
         (SecurityManager) context.getStore(NAMESPACE).get(SecurityManager.class));
   }
 
-  private static class BlockPropertiesAccess extends SecurityManager {
+  private static class BlockResourceAccess extends SecurityManager {
 
-    private static final BlockPropertiesAccess INSTANCE = new BlockPropertiesAccess();
+    private static final BlockResourceAccess INSTANCE = new BlockResourceAccess();
 
     private static final Set<String> BLOCKED_PROPERTIES = new HashSet<>();
 
@@ -50,6 +50,11 @@ final class SecurityManagerExtension implements BeforeEachCallback, AfterEachCal
 
     @Override
     public void checkPermission(Permission perm) {
+      if (perm instanceof RuntimePermission
+          && (perm.getName().equals("getenv.HOSTNAME")
+              || perm.getName().equals("getenv.COMPUTERNAME"))) {
+        throw new SecurityException("Host name environment access not allowed.");
+      }
       if (perm instanceof PropertyPermission) {
         if (BLOCKED_PROPERTIES.contains(perm.getName())) {
           throw new SecurityException("Property access not allowed.");

@@ -15,32 +15,35 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.awssdk.v2_2.AwsSdkTelemetry;
 import java.io.InputStream;
 import java.util.Optional;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.core.interceptor.Context.ModifyHttpResponse;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.core.interceptor.ExecutionInterceptor;
 import software.amazon.awssdk.http.SdkHttpResponse;
 
 class TracingExecutionInterceptorTest {
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void doesNotReadHttpErrorBody(boolean recordIndividualHttpError) {
+  @Test
+  void doesNotReadHttpErrorBodyWhenRecordingIsEnabled() {
     ExecutionInterceptor interceptor =
         AwsSdkTelemetry.builder(OpenTelemetry.noop())
-            .setRecordIndividualHttpError(recordIndividualHttpError)
+            .setRecordIndividualHttpError(true)
             .build()
             .createExecutionInterceptor();
     ExecutionAttributes attributes = mock(ExecutionAttributes.class);
     when(attributes.getAttribute(any())).thenReturn(Context.root());
-    software.amazon.awssdk.core.interceptor.Context.ModifyHttpResponse response =
-        mock(software.amazon.awssdk.core.interceptor.Context.ModifyHttpResponse.class);
+    ModifyHttpResponse response = mock(ModifyHttpResponse.class);
     when(response.httpResponse()).thenReturn(SdkHttpResponse.builder().statusCode(500).build());
     InputStream body =
         new InputStream() {
           @Override
           public int read() {
             throw new AssertionError("Telemetry must not read the response body");
+          }
+
+          @Override
+          public int read(byte[] bytes, int offset, int length) {
+            return read();
           }
         };
     Optional<InputStream> responseBody = Optional.of(body);

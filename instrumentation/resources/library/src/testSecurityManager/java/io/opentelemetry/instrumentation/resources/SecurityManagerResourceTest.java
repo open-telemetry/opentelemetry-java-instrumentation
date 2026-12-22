@@ -25,7 +25,7 @@ class SecurityManagerResourceTest {
 
   @Test
   void hostResourceTestEmpty() {
-    Attributes attributes = HostResource.buildResource(name -> null).getAttributes();
+    Attributes attributes = HostResource.buildResource().getAttributes();
     assertThat(attributes.asMap()).isEmpty();
   }
 

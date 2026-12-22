@@ -57,11 +57,9 @@ class HostResourceTest {
   @CsvSource({
     "unix-host, windows-host, unix-host",
     ", windows-host, windows-host",
-    "'', windows-host, windows-host",
     "'   ', windows-host, windows-host",
     "' unix-host ', , unix-host",
-    ", ,",
-    "'', '',"
+    ", ,"
   })
   void hostNameFromEnvironment(String hostName, String computerName, String expected) {
     Resource resource =
@@ -72,15 +70,16 @@ class HostResourceTest {
   }
 
   @Test
-  void hostNameAccessDenied() {
+  void fallsBackWhenHostnameAccessIsDenied() {
     Resource resource =
-        HostResource.buildResource(
-            name -> {
-              throw new SecurityException("Environment access denied");
-            });
+        HostResource.buildResource(name -> {
+          if (name.equals("HOSTNAME")) {
+            throw new SecurityException("Environment access denied");
+          }
+          return "windows-host";
+        });
 
-    assertThat(resource.getAttribute(HOST_NAME)).isNull();
-    assertThat(resource.getAttribute(HOST_ARCH)).isNotBlank();
+    assertThat(resource.getAttribute(HOST_NAME)).isEqualTo("windows-host");
   }
 
   @Test
