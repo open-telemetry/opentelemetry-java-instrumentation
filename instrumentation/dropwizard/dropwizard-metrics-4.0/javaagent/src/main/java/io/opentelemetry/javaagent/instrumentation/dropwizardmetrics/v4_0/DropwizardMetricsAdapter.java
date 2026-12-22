@@ -132,13 +132,23 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
         };
     WeakRefConsumer<ObservableDoubleMeasurement> weakCallback =
         new WeakRefConsumer<>(new WeakReference<>(callback));
-    ObservableDoubleGauge otelGauge =
-        otelMeter.gaugeBuilder(sanitizedName).buildWithCallback(weakCallback);
-    weakCallback.closeWhenCollected(otelGauge);
-    GaugeRegistration previous =
-        gaugeRegistrations.put(name, new GaugeRegistration(callback, otelGauge));
+    GaugeRegistration registration = new GaugeRegistration(callback);
+    GaugeRegistration previous = gaugeRegistrations.put(name, registration);
     if (previous != null) {
-      previous.gauge.close();
+      previous.close();
+    }
+    boolean registered = false;
+    try {
+      ObservableDoubleGauge otelGauge =
+          otelMeter.gaugeBuilder(sanitizedName).buildWithCallback(weakCallback);
+      weakCallback.closeWhenCollected(otelGauge);
+      registration.setGauge(otelGauge);
+      registered = true;
+    } finally {
+      if (!registered) {
+        gaugeRegistrations.remove(name, registration);
+        registration.close();
+      }
     }
   }
 
@@ -146,7 +156,7 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
   public void onGaugeRemoved(String name) {
     GaugeRegistration registration = gaugeRegistrations.remove(name);
     if (registration != null) {
-      registration.gauge.close();
+      registration.close();
     }
   }
 
@@ -242,12 +252,35 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
     @SuppressWarnings("UnusedVariable")
     private final Consumer<ObservableDoubleMeasurement> callback;
 
-    private final ObservableDoubleGauge gauge;
+    @Nullable private ObservableDoubleGauge gauge;
 
-    private GaugeRegistration(
-        Consumer<ObservableDoubleMeasurement> callback, ObservableDoubleGauge gauge) {
+    private boolean closed;
+
+    private GaugeRegistration(Consumer<ObservableDoubleMeasurement> callback) {
       this.callback = callback;
-      this.gauge = gauge;
+    }
+
+    private void setGauge(ObservableDoubleGauge gauge) {
+      synchronized (this) {
+        if (!closed) {
+          this.gauge = gauge;
+          return;
+        }
+      }
+      // Removal or replacement may finish before SDK registration returns.
+      gauge.close();
+    }
+
+    private void close() {
+      ObservableDoubleGauge gauge;
+      synchronized (this) {
+        closed = true;
+        gauge = this.gauge;
+        this.gauge = null;
+      }
+      if (gauge != null) {
+        gauge.close();
+      }
     }
   }
 }

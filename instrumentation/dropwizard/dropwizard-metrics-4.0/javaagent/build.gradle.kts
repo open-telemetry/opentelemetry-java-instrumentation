@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -17,4 +19,13 @@ dependencies {
 
 tasks.test {
   jvmArgs("-Dotel.instrumentation.dropwizard-metrics.enabled=true")
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("io.dropwizard.metrics:metrics-core:4.0.0")
+      runtimeOnly(project(":javaagent-bootstrap"))
+    }
+  }
 }
