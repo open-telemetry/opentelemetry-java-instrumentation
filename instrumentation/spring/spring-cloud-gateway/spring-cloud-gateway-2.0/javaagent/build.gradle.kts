@@ -42,16 +42,16 @@ dependencies {
   latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:2.1.+") // see spring-cloud-gateway-2.2:testing module
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
       jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
     }
-    register("ExperimentalAttributes") {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.spring-cloud-gateway.experimental-span-attributes", "true")
     }
   }

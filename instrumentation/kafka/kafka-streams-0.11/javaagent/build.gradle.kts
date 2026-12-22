@@ -42,22 +42,25 @@ testing.suites {
       implementation("org.apache.kafka:kafka-streams:0.11.0.0")
     }
   }
-  executions("test") {
+}
 
-    configureDefault {
+testing.executions {
+  suite("test") {
+
+    defaultExecution {
       filter {
         excludeTestsMatching("KafkaStreamsSuppressReceiveSpansTest")
       }
     }
 
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("KafkaStreamsSuppressReceiveSpansTest")
       }
       include("**/KafkaStreamsSuppressReceiveSpansTest.*")
     }
 
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       filter {
         excludeTestsMatching("KafkaStreamsSuppressReceiveSpansTest")
       }
@@ -67,7 +70,7 @@ testing.suites {
       )
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         excludeTestsMatching("KafkaStreamsSuppressReceiveSpansTest")
       }

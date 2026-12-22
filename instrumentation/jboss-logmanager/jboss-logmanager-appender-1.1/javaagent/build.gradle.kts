@@ -27,27 +27,27 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // TODO run tests both with and without experimental log attributes
       jvmArgs("-Dotel.instrumentation.jboss-logmanager.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.java-util-logging.experimental-log-attributes=true")
     }
-    configureDefault {
+    defaultExecution {
       jvmArgs(
         "-Dotel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included=exact,prefix.*,single?,excluded*,otel.event.name",
         "-Dotel.instrumentation.jboss-logmanager.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
       )
       systemProperty("testMdcConfiguration", "new")
     }
-    register("CaptureTemplateAndArguments") {
+    execution("CaptureTemplateAndArguments") {
       jvmArgs(
         "-Dotel.instrumentation.jboss-logmanager.experimental.capture-template=true",
         "-Dotel.instrumentation.jboss-logmanager.experimental.capture-arguments=true",
       )
     }
-    register("ExcludedOnlyMdcAttributes") {
+    execution("ExcludedOnlyMdcAttributes") {
       filter {
         includeTestsMatching("JbossLogmanagerTest.testMdc")
       }
