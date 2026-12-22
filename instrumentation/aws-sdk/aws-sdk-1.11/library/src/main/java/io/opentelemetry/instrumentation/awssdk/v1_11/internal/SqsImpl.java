@@ -11,12 +11,15 @@ import com.amazonaws.AmazonWebServiceRequest;
 import com.amazonaws.Request;
 import com.amazonaws.Response;
 import com.amazonaws.services.sqs.AmazonSQS;
+import com.amazonaws.services.sqs.model.BatchResultErrorEntry;
 import com.amazonaws.services.sqs.model.DeleteMessageBatchRequest;
+import com.amazonaws.services.sqs.model.DeleteMessageBatchResult;
 import com.amazonaws.services.sqs.model.MessageAttributeValue;
 import com.amazonaws.services.sqs.model.ReceiveMessageRequest;
 import com.amazonaws.services.sqs.model.ReceiveMessageResult;
 import com.amazonaws.services.sqs.model.SendMessageBatchRequest;
 import com.amazonaws.services.sqs.model.SendMessageBatchRequestEntry;
+import com.amazonaws.services.sqs.model.SendMessageBatchResult;
 import com.amazonaws.services.sqs.model.SendMessageRequest;
 import com.amazonaws.services.sqs.model.SendMessageResult;
 import io.opentelemetry.api.trace.Span;
@@ -251,6 +254,26 @@ public final class SqsImpl {
           ((SendMessageRequest) request.getOriginalRequest()).getMessageAttributes().keySet());
     }
     return emptyList();
+  }
+
+  @Nullable
+  static String getBatchErrorType(@Nullable Object response) {
+    List<BatchResultErrorEntry> failures;
+    if (response instanceof SendMessageBatchResult) {
+      failures = ((SendMessageBatchResult) response).getFailed();
+    } else if (response instanceof DeleteMessageBatchResult) {
+      failures = ((DeleteMessageBatchResult) response).getFailed();
+    } else {
+      return null;
+    }
+
+    for (BatchResultErrorEntry failure : failures) {
+      String code = failure.getCode();
+      if (code != null && !code.trim().isEmpty()) {
+        return code;
+      }
+    }
+    return failures.isEmpty() ? null : "_OTHER";
   }
 
   @Nullable

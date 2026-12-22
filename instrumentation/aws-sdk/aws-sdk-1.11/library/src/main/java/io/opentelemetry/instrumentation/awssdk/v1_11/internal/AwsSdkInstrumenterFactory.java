@@ -243,6 +243,7 @@ public final class AwsSdkInstrumenterFactory {
         singletonList(messagingAttributeExtractor),
         builder -> {
           builder.addOperationMetrics(MessagingProducerMetrics.get());
+          builder.setSpanStatusExtractor(getter::extractSpanStatus);
           builder.setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL);
           setMessagingSendExceptionEventExtractor(builder);
           builder.addSpanLinksExtractor((spanLinks, parentContext, request) -> {
@@ -284,6 +285,7 @@ public final class AwsSdkInstrumenterFactory {
           builder.addOperationMetrics(MessagingConsumerMetrics.get());
           builder.setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL);
           setMessagingSettleExceptionEventExtractor(builder);
+          builder.setSpanStatusExtractor(getter::extractSpanStatus);
         },
         true);
   }

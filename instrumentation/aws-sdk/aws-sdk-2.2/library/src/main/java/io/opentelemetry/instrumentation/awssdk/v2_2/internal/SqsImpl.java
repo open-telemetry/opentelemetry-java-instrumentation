@@ -38,7 +38,9 @@ import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.core.interceptor.SdkExecutionAttribute;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.BatchResultErrorEntry;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchRequest;
+import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchResponse;
 import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageAttributeValue;
@@ -46,6 +48,7 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
 import software.amazon.awssdk.services.sqs.model.SendMessageBatchRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry;
+import software.amazon.awssdk.services.sqs.model.SendMessageBatchResponse;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
 
@@ -478,6 +481,26 @@ public final class SqsImpl {
       return ((SendMessageRequest) request).messageAttributes().keySet();
     }
     return emptyList();
+  }
+
+  @Nullable
+  static String getBatchErrorType(@Nullable SdkResponse response) {
+    List<BatchResultErrorEntry> failures;
+    if (response instanceof SendMessageBatchResponse) {
+      failures = ((SendMessageBatchResponse) response).failed();
+    } else if (response instanceof DeleteMessageBatchResponse) {
+      failures = ((DeleteMessageBatchResponse) response).failed();
+    } else {
+      return null;
+    }
+
+    for (BatchResultErrorEntry failure : failures) {
+      String code = failure.code();
+      if (code != null && !code.trim().isEmpty()) {
+        return code;
+      }
+    }
+    return failures.isEmpty() ? null : "_OTHER";
   }
 
   static String getMessageId(SdkResponse response) {

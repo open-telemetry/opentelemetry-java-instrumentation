@@ -13,3 +13,10 @@ For more information, see the respective public setters in the `AwsSdkTelemetryB
 | `otel.instrumentation.aws-sdk.message-create-spans.enabled`              | Boolean | `true`  | Emit a create span for each eligible message of an SQS batch send. Overrides the common messaging setting.                            |
 | `otel.instrumentation.common.messaging.message-create-spans.enabled`     | Boolean | `true`  | Default for batch-send message creation spans when an instrumentation-specific setting is not configured.                             |
 | `otel.instrumentation.genai.capture-message-content`                     | Boolean | `false` | v2 only, record content of user and LLM messages when using Bedrock.                                                                  |
+
+## SQS batch failures
+
+If any entry in `SendMessageBatch` or `DeleteMessageBatch` fails, the span has status `ERROR`, even
+when SQS returns HTTP 200. The span and operation duration use the first non-blank SQS error code,
+or `_OTHER` if none is available. For a mixed send batch, `messaging.client.sent.messages` counts
+every attempted message under the batch's error type, including the successful entries.
