@@ -186,7 +186,10 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
       if (contexts == null) {
         return null;
       }
-      contexts.end(instrumenter(), request, response, null);
+      // Vert.x dispatches 100 Continue to the request before the final response.
+      if (response.statusCode() != 100) {
+        contexts.end(instrumenter(), request, response, null);
+      }
 
       // Scoping all potential callbacks etc to the parent context
       return contexts.parentContext.makeCurrent();
