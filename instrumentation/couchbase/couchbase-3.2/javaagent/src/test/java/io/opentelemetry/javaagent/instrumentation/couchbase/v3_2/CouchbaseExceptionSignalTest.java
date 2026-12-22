@@ -66,7 +66,7 @@ class CouchbaseExceptionSignalTest {
     ClusterEnvironment environment = ClusterEnvironment.builder().build();
     cleanup.deferCleanup(environment::shutdown);
     // The test also runs on SDK versions that expose the tracer only on the environment.
-    @SuppressWarnings("OtelDeprecatedApiUsage")
+    @SuppressWarnings("deprecation")
     RequestTracer tracer = environment.requestTracer();
 
     RequestSpan operation = tracer.requestSpan("get", null);
