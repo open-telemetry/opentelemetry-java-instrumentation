@@ -497,9 +497,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                             equalTo(ERROR_TYPE, expectedDriverCode))
                         .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
-    if (system.equals("h2")) {
-      assertFailedOperationDuration(expectedDriverCode);
-    }
+    assertFailedOperationDuration(expectedDriverCode);
 
     if (emitExceptionAsLogs()) {
       testing()

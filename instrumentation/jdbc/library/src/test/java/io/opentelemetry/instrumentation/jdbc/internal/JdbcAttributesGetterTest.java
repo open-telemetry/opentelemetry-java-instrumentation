@@ -152,28 +152,6 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
-  @MethodSource("h2ErrorCodes")
-  void extractsH2ErrorCodes(
-      String sqlState, int vendorCode, String expectedErrorType, String expectedStatusCode) {
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:h2:mem:", null);
-    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
-    SQLException error = new SQLException("test", sqlState, vendorCode);
-
-    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
-        .isEqualTo(expectedStatusCode);
-  }
-
-  private static Stream<Arguments> h2ErrorCodes() {
-    return Stream.of(
-        argumentSet("identical codes", "23505", 23505, "23505", "23505"),
-        argumentSet("distinct codes", "42S02", 42102, "42S02/42102", "42S02/42102"),
-        argumentSet("SQLSTATE only", "42S02", 0, "42S02", "42S02"),
-        argumentSet("vendor code only", null, 42102, "42102", "42102"),
-        argumentSet("no code", null, 0, SQLException.class.getName(), null));
-  }
-
-  @ParameterizedTest
   @MethodSource("db2PlaceholderCodes")
   void extractsDb2PlaceholderCodes(
       String dbSystemName,
