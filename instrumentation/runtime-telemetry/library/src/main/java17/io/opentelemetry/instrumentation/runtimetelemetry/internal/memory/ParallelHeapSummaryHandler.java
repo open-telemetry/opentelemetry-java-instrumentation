@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getLongOrPrevious;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getSpace;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -15,7 +17,6 @@ import io.opentelemetry.instrumentation.runtimetelemetry.internal.RecordedEventH
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
@@ -51,18 +52,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
   private final boolean committedSelected;
   private final boolean limitSelected;
 
-  // Only the recording-stream thread updates these fields; callbacks read the published snapshot.
-  private long usageEden = 0;
-  private long usageEdenAfter = 0;
-  private long usageSurvivor = 0;
-  private long usageSurvivorAfter = 0;
-  private long usageOld = 0;
-  private long usageOldAfter = 0;
-  private long committedOld = 0;
-  private long committedSurvivor = 0;
-  private long committedEden = 0;
-  private long limitOld = 0;
-  private long limitYoung = 0;
+  // Only the recording stream updates the snapshot.
   private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
   @Nullable
@@ -171,106 +161,38 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
     recordValues(ev, BEFORE.equals(when));
   }
 
-  private static void doIfAvailable(
-      RecordedEvent event, String field, Consumer<RecordedObject> closure) {
-    if (!event.hasField(field)) {
+  private void recordValues(RecordedEvent event, boolean before) {
+    boolean recordBefore = before && usageSelected;
+    boolean recordAfter = !before && usageAfterSelected;
+    boolean recordUsage = recordBefore || recordAfter;
+    if (!recordUsage && !committedSelected && !limitSelected) {
       return;
     }
-    Object value = event.getValue(field);
-    if (value instanceof RecordedObject recordedObject) {
-      closure.accept(recordedObject);
-    }
-  }
 
-  private void recordValues(RecordedEvent event, boolean before) {
-    boolean recordUsage = before ? usageSelected : usageAfterSelected;
-
-    if (recordUsage || committedSelected) {
-      doIfAvailable(
-          event,
-          "edenSpace",
-          edenSpace -> {
-            if (recordUsage && edenSpace.hasField(Constants.USED)) {
-              if (before) {
-                usageEden = edenSpace.getLong(Constants.USED);
-              } else {
-                usageEdenAfter = edenSpace.getLong(Constants.USED);
-              }
-            }
-            if (committedSelected && edenSpace.hasField(SIZE)) {
-              committedEden = edenSpace.getLong(SIZE);
-            }
-          });
-
-      doIfAvailable(
-          event,
-          "fromSpace",
-          fromSpace -> {
-            if (recordUsage && fromSpace.hasField(Constants.USED)) {
-              if (before) {
-                usageSurvivor = fromSpace.getLong(Constants.USED);
-              } else {
-                usageSurvivorAfter = fromSpace.getLong(Constants.USED);
-              }
-            }
-            if (committedSelected && fromSpace.hasField(SIZE)) {
-              committedSurvivor = fromSpace.getLong(SIZE);
-            }
-          });
-    }
-
-    if (recordUsage) {
-      doIfAvailable(
-          event,
-          "oldObjectSpace",
-          oldObjectSpace -> {
-            if (oldObjectSpace.hasField(Constants.USED)) {
-              if (before) {
-                usageOld = oldObjectSpace.getLong(Constants.USED);
-              } else {
-                usageOldAfter = oldObjectSpace.getLong(Constants.USED);
-              }
-            }
-          });
-    }
-
-    if (committedSelected || limitSelected) {
-      doIfAvailable(
-          event,
-          "oldSpace",
-          oldSpace -> {
-            if (committedSelected && oldSpace.hasField(Constants.COMMITTED_SIZE)) {
-              committedOld = oldSpace.getLong(Constants.COMMITTED_SIZE);
-            }
-            if (limitSelected && oldSpace.hasField(Constants.RESERVED_SIZE)) {
-              limitOld = oldSpace.getLong(Constants.RESERVED_SIZE);
-            }
-          });
-    }
-
-    if (limitSelected) {
-      doIfAvailable(
-          event,
-          "youngSpace",
-          oldSpace -> {
-            if (oldSpace.hasField(Constants.RESERVED_SIZE)) {
-              limitYoung = oldSpace.getLong(Constants.RESERVED_SIZE);
-            }
-          });
-    }
+    Snapshot previous = snapshot;
+    RecordedObject edenSpace =
+        recordUsage || committedSelected ? getSpace(event, "edenSpace") : null;
+    RecordedObject fromSpace =
+        recordUsage || committedSelected ? getSpace(event, "fromSpace") : null;
+    RecordedObject oldObjectSpace = recordUsage ? getSpace(event, "oldObjectSpace") : null;
+    RecordedObject oldSpace =
+        committedSelected || limitSelected ? getSpace(event, "oldSpace") : null;
+    RecordedObject youngSpace = limitSelected ? getSpace(event, "youngSpace") : null;
     snapshot =
         new Snapshot(
-            usageEden,
-            usageEdenAfter,
-            usageSurvivor,
-            usageSurvivorAfter,
-            usageOld,
-            usageOldAfter,
-            committedOld,
-            committedSurvivor,
-            committedEden,
-            limitOld,
-            limitYoung);
+            getLongOrPrevious(edenSpace, Constants.USED, recordBefore, previous.usageEden),
+            getLongOrPrevious(edenSpace, Constants.USED, recordAfter, previous.usageEdenAfter),
+            getLongOrPrevious(fromSpace, Constants.USED, recordBefore, previous.usageSurvivor),
+            getLongOrPrevious(fromSpace, Constants.USED, recordAfter, previous.usageSurvivorAfter),
+            getLongOrPrevious(oldObjectSpace, Constants.USED, recordBefore, previous.usageOld),
+            getLongOrPrevious(oldObjectSpace, Constants.USED, recordAfter, previous.usageOldAfter),
+            getLongOrPrevious(
+                oldSpace, Constants.COMMITTED_SIZE, committedSelected, previous.committedOld),
+            getLongOrPrevious(fromSpace, SIZE, committedSelected, previous.committedSurvivor),
+            getLongOrPrevious(edenSpace, SIZE, committedSelected, previous.committedEden),
+            getLongOrPrevious(oldSpace, Constants.RESERVED_SIZE, limitSelected, previous.limitOld),
+            getLongOrPrevious(
+                youngSpace, Constants.RESERVED_SIZE, limitSelected, previous.limitYoung));
   }
 
   @Override

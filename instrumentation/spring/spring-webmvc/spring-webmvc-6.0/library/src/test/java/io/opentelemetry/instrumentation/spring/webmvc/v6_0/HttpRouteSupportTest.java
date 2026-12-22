@@ -17,7 +17,6 @@ import static org.mockito.Mockito.when;
 import static org.springframework.web.util.ServletRequestPathUtils.PATH_ATTRIBUTE;
 
 import io.opentelemetry.context.Context;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,21 +54,25 @@ class HttpRouteSupportTest {
   @Test
   void refreshDuringLookupDoesNotReplaceCapturedMappings() throws NoSuchMethodException {
     RequestMappingHandlerMapping original = mapping("/items/{original}", true);
-    RequestMappingHandlerMapping replacement = mapping("/items/{replacement}", true);
+    RequestMappingHandlerMapping replacement = mapping("/items/{replacement}", false);
     refresh(original);
-    AtomicBoolean refreshOnPathRead = new AtomicBoolean(true);
-    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/items/42") {
-      @Override
-      public Object getAttribute(String name) {
-        if (PATH_ATTRIBUTE.equals(name) && refreshOnPathRead.compareAndSet(true, false)) {
-          refresh(replacement);
-          assertThat(support.getHttpRoute(
-                  Context.root(), new MockHttpServletRequest("GET", "/items/42")))
-              .isEqualTo("/items/{replacement}");
-        }
-        return super.getAttribute(name);
-      }
-    };
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", "/items/42") {
+          private boolean refreshOnPathRead = true;
+
+          @Override
+          public Object getAttribute(String name) {
+            if (PATH_ATTRIBUTE.equals(name) && refreshOnPathRead) {
+              refreshOnPathRead = false;
+              refresh(replacement);
+              assertThat(
+                      support.getHttpRoute(
+                          Context.root(), new MockHttpServletRequest("GET", "/items/42")))
+                  .isEqualTo("/items/{replacement}");
+            }
+            return super.getAttribute(name);
+          }
+        };
     Object previousPath = new Object();
     request.setAttribute(PATH_ATTRIBUTE, previousPath);
 
@@ -80,8 +83,7 @@ class HttpRouteSupportTest {
   @Test
   void refreshToLegacyMappingsDoesNotParseRequestPath() throws NoSuchMethodException {
     refresh(mapping("/items/{pattern}", true));
-    assertThat(support.getHttpRoute(
-            Context.root(), new MockHttpServletRequest("GET", "/items/42")))
+    assertThat(support.getHttpRoute(Context.root(), new MockHttpServletRequest("GET", "/items/42")))
         .isEqualTo("/items/{pattern}");
     refresh(mapping("/items/{legacy}", false));
     MockHttpServletRequest request = spy(new MockHttpServletRequest("GET", "/items/42"));
@@ -103,6 +105,8 @@ class HttpRouteSupportTest {
     return mapping;
   }
 
+  // Mockito's inline mock maker supports the final DispatcherServlet accessor.
+  @SuppressWarnings("CannotMockMethod")
   private void refresh(RequestMappingHandlerMapping mapping) {
     when(dispatcherServlet.getHandlerMappings()).thenReturn(singletonList(mapping));
     applicationContext.publishEvent(new ContextRefreshedEvent(applicationContext));

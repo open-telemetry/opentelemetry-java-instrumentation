@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getLongOrPrevious;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -49,12 +50,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
   private final boolean usageAfterSelected;
   private final boolean committedSelected;
 
-  // Only the recording-stream thread updates these fields; callbacks read the published snapshot.
-  private long usageEden = 0;
-  private long usageEdenAfter = 0;
-  private long usageSurvivor = 0;
-  private long usageSurvivorAfter = 0;
-  private long committedEden = 0;
+  // Only the recording stream updates the snapshot.
   private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0);
 
   @Nullable
@@ -140,29 +136,20 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
   }
 
   private void recordValues(RecordedEvent event, boolean before) {
-    boolean recordUsage = before ? usageSelected : usageAfterSelected;
-    if (recordUsage && event.hasField(EDEN_USED_SIZE)) {
-      if (before) {
-        usageEden = event.getLong(EDEN_USED_SIZE);
-      } else {
-        usageEdenAfter = event.getLong(EDEN_USED_SIZE);
-      }
+    boolean recordBefore = before && usageSelected;
+    boolean recordAfter = !before && usageAfterSelected;
+    if (!recordBefore && !recordAfter && !committedSelected) {
+      return;
     }
 
-    if (recordUsage && event.hasField(SURVIVOR_USED_SIZE)) {
-      if (before) {
-        usageSurvivor = event.getLong(SURVIVOR_USED_SIZE);
-      } else {
-        usageSurvivorAfter = event.getLong(SURVIVOR_USED_SIZE);
-      }
-    }
-
-    if (committedSelected && event.hasField(EDEN_TOTAL_SIZE)) {
-      committedEden = event.getLong(EDEN_TOTAL_SIZE);
-    }
+    Snapshot previous = snapshot;
     snapshot =
         new Snapshot(
-            usageEden, usageEdenAfter, usageSurvivor, usageSurvivorAfter, committedEden);
+            getLongOrPrevious(event, EDEN_USED_SIZE, recordBefore, previous.usageEden),
+            getLongOrPrevious(event, EDEN_USED_SIZE, recordAfter, previous.usageEdenAfter),
+            getLongOrPrevious(event, SURVIVOR_USED_SIZE, recordBefore, previous.usageSurvivor),
+            getLongOrPrevious(event, SURVIVOR_USED_SIZE, recordAfter, previous.usageSurvivorAfter),
+            getLongOrPrevious(event, EDEN_TOTAL_SIZE, committedSelected, previous.committedEden));
   }
 
   @Override
