@@ -31,6 +31,11 @@ class JedisConnectionInfo {
         JedisConfiguredTargets.socketFactoryTarget(socketFactory), databaseIndex);
   }
 
+  JedisConnectionInfo withSocketFactoryTarget(@Nullable JedisSocketFactory socketFactory) {
+    return new JedisConnectionInfo(
+        JedisConfiguredTargets.socketFactoryTarget(socketFactory), databaseIndex);
+  }
+
   @Nullable
   Long getDatabaseIndex() {
     return databaseIndex;

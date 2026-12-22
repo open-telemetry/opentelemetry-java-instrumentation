@@ -64,5 +64,12 @@ public class JedisSingletons {
     CONNECTION_INFO.set(connection, JedisConnectionInfo.create(socketFactory, clientConfig));
   }
 
+  public static void refreshServerTarget(Connection connection, JedisSocketFactory socketFactory) {
+    JedisConnectionInfo connectionInfo = CONNECTION_INFO.get(connection);
+    if (connectionInfo != null) {
+      CONNECTION_INFO.set(connection, connectionInfo.withSocketFactoryTarget(socketFactory));
+    }
+  }
+
   private JedisSingletons() {}
 }

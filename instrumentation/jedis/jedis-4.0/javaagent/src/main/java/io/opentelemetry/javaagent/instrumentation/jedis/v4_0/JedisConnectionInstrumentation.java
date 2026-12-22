@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisSingletons.instrumenter;
+import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisSingletons.refreshServerTarget;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisSingletons.setConnectionInfo;
 import static java.util.Arrays.asList;
 import static net.bytebuddy.matcher.ElementMatchers.is;
@@ -38,6 +39,9 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
   @Override
   public void transform(TypeTransformer transformer) {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
+
+    transformer.applyAdviceToMethod(
+        named("connect").and(takesArguments(0)), getClass().getName() + "$ConnectAdvice");
 
     transformer.applyAdviceToMethod(
         named("sendCommand").and(takesArguments(named("redis.clients.jedis.CommandArguments"))),
@@ -123,6 +127,25 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         @Advice.FieldValue("socketFactory") JedisSocketFactory socketFactory,
         @Advice.Argument(value = 1, optional = true) @Nullable Object clientConfig) {
       setConnectionInfo(connection, socketFactory, clientConfig);
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class ConnectAdvice {
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static boolean onEnter(@Advice.This Connection connection) {
+      return connection.isConnected();
+    }
+
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.This Connection connection,
+        @Advice.FieldValue("socketFactory") JedisSocketFactory socketFactory,
+        @Advice.Enter boolean wasConnected) {
+      // A new socket uses the factory's current target; an open socket keeps its snapshot.
+      if (!wasConnected && connection.isConnected()) {
+        refreshServerTarget(connection, socketFactory);
+      }
     }
   }
 
