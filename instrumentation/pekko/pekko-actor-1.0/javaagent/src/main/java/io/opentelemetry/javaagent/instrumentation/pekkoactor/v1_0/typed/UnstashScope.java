@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.typed;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import javax.annotation.Nullable;
 
 /**
@@ -16,7 +17,14 @@ import javax.annotation.Nullable;
  */
 public final class UnstashScope {
 
+  private static final ScopedThreadValue<UnstashScope> currentUnstashScope =
+      new ScopedThreadValue<>();
+
   @Nullable private Scope scope;
+
+  public static ScopedThreadValue<UnstashScope> currentUnstashScope() {
+    return currentUnstashScope;
+  }
 
   public void switchTo(@Nullable Context context) {
     close();

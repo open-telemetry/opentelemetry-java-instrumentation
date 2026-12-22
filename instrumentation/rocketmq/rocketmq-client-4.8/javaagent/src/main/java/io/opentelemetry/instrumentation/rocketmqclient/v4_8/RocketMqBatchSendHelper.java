@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
 
-import static io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8.RocketMqSingletons.currentBatchSendState;
-
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
@@ -15,6 +13,7 @@ import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +26,9 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.common.message.Message;
 
 public final class RocketMqBatchSendHelper {
+
+  private static final ScopedThreadValue<BatchSendState> currentBatchSendState =
+      new ScopedThreadValue<>();
 
   private static final VirtualField<Message, BatchSendState> BATCH_SEND_STATE =
       VirtualField.find(Message.class, BatchSendState.class);
@@ -59,6 +61,10 @@ public final class RocketMqBatchSendHelper {
         Context.current(),
         RocketMqNamespaceUtil.getNamespace(producer),
         callbackCompletionExpected);
+  }
+
+  public static ScopedThreadValue<BatchSendState> currentBatchSendState() {
+    return currentBatchSendState;
   }
 
   public void beforeBatchEncode(Message batch) {
