@@ -32,11 +32,13 @@ dependencies {
 
 testing.suites {
   unitTests()
+}
 
-  executions("test") {
+testing.executions {
+  suite("test") {
     // OpenEJB calls Policy.setPolicy, which newer JDKs no longer support.
     maxJavaVersion = JavaVersion.VERSION_23
-    configureEach {
+    allExecutions {
       jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
     }
   }

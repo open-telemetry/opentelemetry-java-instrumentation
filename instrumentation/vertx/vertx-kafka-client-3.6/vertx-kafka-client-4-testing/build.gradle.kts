@@ -29,13 +29,15 @@ testing.suites {
       implementation("io.vertx:vertx-codegen:$version")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.kafka.experimental-span-attributes=true")
     }
   }

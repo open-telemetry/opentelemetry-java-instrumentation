@@ -11,9 +11,9 @@ dependencies {
   testImplementation(project(":instrumentation:openai:openai-java-1.1:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  suite("test") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
   }

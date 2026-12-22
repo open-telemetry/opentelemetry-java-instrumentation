@@ -54,9 +54,11 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  if (!otelProps.testLatestDeps) {
-    executions("test", "vertx42Test") {
+if (!otelProps.testLatestDeps) {
+  testing.executions {
+    suites("test", "vertx42Test") {
       // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
       maxJavaVersion = JavaVersion.VERSION_21
     }

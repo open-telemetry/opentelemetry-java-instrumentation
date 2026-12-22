@@ -76,9 +76,11 @@ testing.suites {
       options.release.set(11)
     }
   }
+}
 
-  executions("version5Test") {
-    configureEach {
+testing.executions {
+  suite("version5Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
         enabled = false
       }
