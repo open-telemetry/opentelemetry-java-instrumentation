@@ -61,9 +61,11 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  executions("redisson324Test") {
-    configureEach {
+testing.executions {
+  suite("redisson324Test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -74,8 +76,8 @@ testing.suites {
     }
   }
 
-  executions("redisson344Test") {
-    configureEach {
+  suite("redisson344Test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -85,8 +87,8 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }

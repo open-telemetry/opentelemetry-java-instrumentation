@@ -67,15 +67,17 @@ testing.suites {
       implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
     }
   }
+}
 
-  executions {
-    configureEach {
+testing.executions {
+  allSuites {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
     }
   }

@@ -322,9 +322,11 @@ testing.suites {
       implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
     }
   }
+}
 
-  executions("testSpring2", "testSpring3", "testSpring4") {
-    configureEach {
+testing.executions {
+  suites("testSpring2", "testSpring3", "testSpring4") {
+    allExecutions {
       enabled = testSpring3
     }
   }

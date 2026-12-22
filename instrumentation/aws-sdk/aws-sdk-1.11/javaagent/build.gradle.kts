@@ -104,28 +104,30 @@ testing.suites {
       implementation("com.amazonaws:aws-java-sdk-sqs:${baseVersion("1.11.106").orLatest()}")
     }
   }
+}
 
-  executions("test") {
+testing.executions {
+  suite("test") {
     if (otelProps.testLatestDeps) {
-      configureDefault {
+      defaultExecution {
         enabled = false
       }
     } else {
-      register("ExperimentalAttributes") {
+      execution("ExperimentalAttributes") {
         systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       }
     }
   }
 
-  executions("testSqs") {
-    register("ReceiveTelemetry") {
+  suite("testSqs") {
+    execution("ReceiveTelemetry") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
   }
 
-  executions("version1_11_106Test") {
-    register("ExperimentalAttributes") {
+  suite("version1_11_106Test") {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
     }
   }

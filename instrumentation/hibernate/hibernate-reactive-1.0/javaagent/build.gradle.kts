@@ -62,35 +62,37 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("test") {
+testing.executions {
+  suite("test") {
     if (!otelProps.testLatestDeps) {
       // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
       maxJavaVersion = JavaVersion.VERSION_21
     }
 
-    configureEach {
+    allExecutions {
       if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
         enabled = false
       }
     }
   }
 
-  executions("hibernateReactive2Test") {
+  suite("hibernateReactive2Test") {
     if (!otelProps.testLatestDeps) {
       // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
       maxJavaVersion = JavaVersion.VERSION_21
     }
 
-    configureEach {
+    allExecutions {
       if (testJavaVersion.isJava8) {
         enabled = false
       }
     }
   }
 
-  executions("hibernateReactive4Test") {
-    configureEach {
+  suite("hibernateReactive4Test") {
+    allExecutions {
       if (testJavaVersion.isJava8 || testJavaVersion.isJava11) {
         enabled = false
       }

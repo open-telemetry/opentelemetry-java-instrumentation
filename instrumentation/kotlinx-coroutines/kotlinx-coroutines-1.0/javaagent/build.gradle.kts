@@ -104,9 +104,11 @@ testing.suites {
       implementation(project(":instrumentation-annotations"))
     }
   }
+}
 
-  executions("version13Test", "test") {
-    configureDefault {
+testing.executions {
+  suites("version13Test", "test") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
   }

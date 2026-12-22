@@ -70,15 +70,17 @@ testing.suites {
       implementation("org.seleniumhq.selenium:selenium-java:4.8.3")
     }
   }
+}
 
-  executions("test") {
-    register("ControllerTelemetry") {
+testing.executions {
+  suite("test") {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }
   if (otelProps.testLatestDeps) {
-    executions("vaadinLatestTest") {
-      register("ControllerTelemetry") {
+    suite("vaadinLatestTest") {
+      execution("ControllerTelemetry") {
         telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       }
     }
