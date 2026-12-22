@@ -216,6 +216,7 @@ public class TargetSystemTest {
     config.put("otel.exporter.otlp.protocol", "grpc");
     // short export interval for testing
     config.put("otel.metric.export.interval", "5s");
+    config.put("otel.jmx.discovery.delay", "5s");
     // the agent only provides the machinery, the JMX instrumentation is added on top of it
     config.put("otel.javaagent.experimental.initializer.jar", JMX_INSTRUMENTATION_PATH);
     return config;
