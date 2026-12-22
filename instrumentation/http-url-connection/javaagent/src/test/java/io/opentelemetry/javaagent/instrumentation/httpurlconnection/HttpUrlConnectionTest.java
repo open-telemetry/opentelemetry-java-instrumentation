@@ -13,6 +13,7 @@ import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMap
 import static io.opentelemetry.javaagent.instrumentation.httpurlconnection.StreamUtils.readLines;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
@@ -42,6 +43,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.HttpRetryException;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -58,6 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
 import java.util.stream.Stream;
+import org.assertj.core.api.ThrowingConsumer;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -325,6 +328,78 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
   @MethodSource("errorResponseCases")
   void captureResponseHeadersWithoutRestartingRequest(boolean expectContinue, boolean readResponse)
       throws Exception {
+    String method = expectContinue ? "POST" : "GET";
+    URL url =
+        sendRequestAndCheckNoReplay(
+            "HTTP/1.1 417 Expectation Failed\r\n",
+            connection -> {
+              if (expectContinue) {
+                connection.setRequestMethod(method);
+                connection.setRequestProperty("Expect", "100-continue");
+                connection.setDoOutput(true);
+                connection.setChunkedStreamingMode(0);
+              }
+              assertThatThrownBy(
+                      readResponse ? connection::getInputStream : connection::getOutputStream)
+                  .isInstanceOf(expectContinue ? ProtocolException.class : IOException.class);
+            });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(method)
+                .hasKind(CLIENT)
+                .hasStatus(StatusData.error())
+                .hasEventsSatisfyingExactly()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(HTTP_RESPONSE_STATUS_CODE, 417),
+                    equalTo(ERROR_TYPE, "417"),
+                    equalTo(HTTP_REQUEST_METHOD, method),
+                    equalTo(URL_FULL, url.toString()),
+                    equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                    equalTo(SERVER_ADDRESS, url.getHost()),
+                    equalTo(SERVER_PORT, url.getPort()),
+                    equalTo(
+                        SERVER_SERVICE_NAME,
+                        url.getHost().equals("127.0.0.1") ? expectedMappedServiceName() : null),
+                    equalTo(
+                        stringArrayKey("http.response.header.x-test-response"),
+                        expectContinue ? null : singletonList("test")))));
+  }
+
+  @Test
+  void captureResponseHeadersFromStreamingRedirect() throws Exception {
+    sendRequestAndCheckNoReplay(
+        "HTTP/1.1 302 Found\r\nLocation: /redirect\r\n",
+        connection -> {
+          connection.setRequestMethod("POST");
+          connection.setDoOutput(true);
+          connection.setFixedLengthStreamingMode(0);
+          connection.setInstanceFollowRedirects(true);
+          connection.getOutputStream().close();
+
+          assertThatThrownBy(connection::getInputStream).isInstanceOf(HttpRetryException.class);
+        });
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("POST")
+                .hasKind(CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfying(
+                    asList(
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 302),
+                        equalTo(
+                            stringArrayKey("http.response.header.x-test-response"),
+                            singletonList("test"))))
+                .hasEventsSatisfyingExactly(event ->
+                    event
+                        .hasName("exception")
+                        .hasAttributesSatisfying(
+                            asList(equalTo(EXCEPTION_TYPE, HttpRetryException.class.getName()))))));
+  }
+
+  private static URL sendRequestAndCheckNoReplay(
+      String responseHead, ThrowingConsumer<HttpURLConnection> request) throws Exception {
     try (ServerSocketChannel server = ServerSocketChannel.open()) {
       InetAddress loopback = InetAddress.getLoopbackAddress();
       server.bind(new InetSocketAddress(loopback, 0));
@@ -339,7 +414,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 // Read the request headers before sending a final response.
               }
               String response =
-                  "HTTP/1.1 417 Expectation Failed\r\n"
+                  responseHead
                       + "Content-Length: 0\r\n"
                       + "X-Test-Response: test\r\n"
                       + "Connection: close\r\n\r\n";
@@ -361,16 +436,9 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
               .toURL();
       HttpURLConnection connection = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
       try {
-        if (expectContinue) {
-          connection.setRequestMethod("POST");
-          connection.setRequestProperty("Expect", "100-continue");
-          connection.setDoOutput(true);
-          connection.setChunkedStreamingMode(0);
-        }
         connection.setConnectTimeout((int) CONNECTION_TIMEOUT.toMillis());
         connection.setReadTimeout((int) READ_TIMEOUT.toMillis());
-        assertThatThrownBy(readResponse ? connection::getInputStream : connection::getOutputStream)
-            .isInstanceOf(expectContinue ? ProtocolException.class : IOException.class);
+        request.accept(connection);
       } finally {
         connection.disconnect();
       }
@@ -381,18 +449,8 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
       try (SocketChannel unexpected = server.accept()) {
         assertThat(unexpected).isNull();
       }
+      return url;
     }
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasKind(CLIENT)
-                .hasStatus(StatusData.error())
-                .hasAttributesSatisfying(
-                    asList(
-                        equalTo(HTTP_RESPONSE_STATUS_CODE, 417),
-                        equalTo(
-                            stringArrayKey("http.response.header.x-test-response"),
-                            expectContinue ? null : singletonList("test"))))));
   }
 
   @ParameterizedTest

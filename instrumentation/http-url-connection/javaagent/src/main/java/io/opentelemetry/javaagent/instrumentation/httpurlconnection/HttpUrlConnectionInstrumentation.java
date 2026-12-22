@@ -21,6 +21,7 @@ import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.io.IOException;
+import java.net.HttpRetryException;
 import java.net.HttpURLConnection;
 import java.net.ProtocolException;
 import javax.annotation.Nullable;
@@ -120,19 +121,27 @@ class HttpUrlConnectionInstrumentation implements TypeInstrumentation {
           GetOutputStreamContext.set(
               httpUrlState.context, connectionClass, methodName, requestMethod);
 
-          boolean statusFromInputStream = methodName.equals("getInputStream") && responseCode > 0;
+          boolean inputStream = methodName.equals("getInputStream");
+          boolean statusFromInputStream = inputStream && responseCode > 0;
           if (throwable != null || statusFromInputStream) {
             // Don't call getResponseCode() when the field is unpopulated: it can send the request.
             int statusCode = responseCode > 0 ? responseCode : httpUrlState.statusCode;
             boolean httpError = responseCode >= 400;
+            // A streaming redirect clears responseCode but caches the exception and headers.
+            boolean cachedRedirect =
+                inputStream
+                    && throwable instanceof HttpRetryException
+                    && statusCode >= 300
+                    && statusCode < 400;
             // getHeaderField() calls getInputStream() again. A rejected Expect: 100-continue
             // can throw ProtocolException with a status code but no cached input stream or error.
             boolean headersAvailable =
-                statusFromInputStream
-                    && (throwable == null
-                        || (httpError
-                            && throwable instanceof IOException
-                            && !(throwable instanceof ProtocolException)));
+                cachedRedirect
+                    || (statusFromInputStream
+                        && (throwable == null
+                            || (httpError
+                                && throwable instanceof IOException
+                                && !(throwable instanceof ProtocolException))));
             HttpUrlResponse response =
                 statusCode > 0 ? new HttpUrlResponse(statusCode, headersAvailable) : null;
             // Don't record the exception that HttpURLConnection throws for an HTTP error response.
