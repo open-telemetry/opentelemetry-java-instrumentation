@@ -89,10 +89,21 @@ public class JakartaServletServiceAdvice {
       // thus must happen after the helper.start(...) call as we rely on marker attribute being
       // set to know if wrapping is needed or not.
       // and only when the server span is recorded, otherwise the body would be buffered for nothing
-      wrappedRequest =
-          Span.fromContext(contextToUpdate).isRecording()
-              ? Servlet5Singletons.wrapForBodyCaptureIfNeeded(request)
-              : request;
+      wrappedRequest = wrapForBodyCapture(contextToUpdate, request);
+    }
+
+    private static HttpServletRequest wrapForBodyCapture(
+        Context context, HttpServletRequest request) {
+      if (!Span.fromContext(context).isRecording()) {
+        return request;
+      }
+      try {
+        return Servlet5Singletons.wrapForBodyCaptureIfNeeded(request);
+      } catch (Throwable t) {
+        // body capture is best effort: a failure here must not prevent the scope and the span from
+        // being closed, as the exception would be suppressed by the advice
+        return request;
+      }
     }
 
     public HttpServletRequest getWrappedRequest() {
