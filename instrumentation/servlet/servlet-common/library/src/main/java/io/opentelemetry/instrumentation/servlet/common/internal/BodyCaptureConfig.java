@@ -52,6 +52,19 @@ public class BodyCaptureConfig {
     return new BodyCaptureConfig();
   }
 
+  /**
+   * Returns a copy of this configuration, which is not affected by later changes to this instance.
+   *
+   * @return a copy of this configuration
+   */
+  public BodyCaptureConfig copy() {
+    BodyCaptureConfig result = new BodyCaptureConfig();
+    result.enabled = enabled;
+    result.maxSize = maxSize;
+    result.mediaTypes = mediaTypes;
+    return result;
+  }
+
   public static BodyCaptureConfig fromDeclarativeConfig(
       @Nullable DeclarativeConfigProperties baseConfig) {
     BodyCaptureConfig result = createDefault();

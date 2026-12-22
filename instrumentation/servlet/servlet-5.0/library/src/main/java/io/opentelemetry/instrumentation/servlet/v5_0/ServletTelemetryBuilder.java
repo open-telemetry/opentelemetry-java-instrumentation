@@ -69,8 +69,6 @@ public final class ServletTelemetryBuilder {
         ServletInstrumenterBuilder.create(
             INSTRUMENTATION_NAME, openTelemetry, httpAttributesGetter, Servlet5Accessor.INSTANCE);
     builder = servletBuilder.getBuilder();
-    // the config is mutated by the experimental setters, it is read when building
-    servletBuilder.setCaptureRequestBody(requestBodyCaptureConfig);
   }
 
   /** Customizes the {@link SpanStatusExtractor} by transforming the default instance. */
@@ -170,9 +168,12 @@ public final class ServletTelemetryBuilder {
 
   /** Returns a new instance with the configured settings. */
   public ServletTelemetry build() {
+    // snapshot, so that later changes to this builder don't affect the instances already built
+    BodyCaptureConfig bodyCaptureConfig = requestBodyCaptureConfig.copy();
+    servletBuilder.setCaptureRequestBody(bodyCaptureConfig);
     return new ServletTelemetry(
         servletBuilder.build(HttpSpanNameExtractor.create(httpAttributesGetter)),
         addTraceIdRequestAttribute,
-        requestBodyCaptureConfig);
+        bodyCaptureConfig);
   }
 }
