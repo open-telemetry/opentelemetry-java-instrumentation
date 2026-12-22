@@ -124,13 +124,13 @@ public abstract class InstrumentationTestRunner {
   @SuppressWarnings("varargs")
   public final void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator, Consumer<TraceAssert>... assertions) {
-    waitAndAssertTraces(traceComparator, asList(assertions), true, emptySet());
+    waitAndAssertTraces(traceComparator, asList(assertions), true);
   }
 
   public void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions) {
-    waitAndAssertTraces(traceComparator, assertions, true, emptySet());
+    waitAndAssertTraces(traceComparator, assertions, true);
   }
 
   @SafeVarargs
@@ -142,7 +142,7 @@ public abstract class InstrumentationTestRunner {
 
   public <T extends Consumer<TraceAssert>> void waitAndAssertTracesWithoutScopeVersionVerification(
       Iterable<T> assertions) {
-    waitAndAssertTraces(null, assertions, false, emptySet());
+    waitAndAssertTraces(null, assertions, false);
   }
 
   @SafeVarargs
@@ -152,7 +152,16 @@ public abstract class InstrumentationTestRunner {
   }
 
   public <T extends Consumer<TraceAssert>> void waitAndAssertTraces(Iterable<T> assertions) {
-    waitAndAssertTraces(null, assertions, true, emptySet());
+    waitAndAssertTraces(null, assertions, true);
+  }
+
+  // TODO: Migrate the remaining HTTP fixtures, smoke tests, and direct runner callers to
+  // scope-name validation and remove this unchecked path.
+  public void waitAndAssertTraces(
+      @Nullable Comparator<List<SpanData>> traceComparator,
+      Iterable<? extends Consumer<TraceAssert>> assertions,
+      boolean verifyScopeVersion) {
+    waitAndAssertTraces(traceComparator, assertions, verifyScopeVersion, false, emptySet());
   }
 
   public void waitAndAssertTraces(
@@ -160,23 +169,38 @@ public abstract class InstrumentationTestRunner {
       Iterable<? extends Consumer<TraceAssert>> assertions,
       boolean verifyScopeVersion,
       Set<String> allowedSpanScopes) {
+    waitAndAssertTraces(traceComparator, assertions, verifyScopeVersion, true, allowedSpanScopes);
+  }
+
+  private void waitAndAssertTraces(
+      @Nullable Comparator<List<SpanData>> traceComparator,
+      Iterable<? extends Consumer<TraceAssert>> assertions,
+      boolean verifyScopeVersion,
+      boolean verifyScopeNames,
+      Set<String> allowedSpanScopes) {
     List<Consumer<TraceAssert>> assertionsList = new ArrayList<>();
     assertions.forEach(assertionsList::add);
 
     awaitUntilAsserted(() ->
-        doAssertTraces(traceComparator, assertionsList, verifyScopeVersion, allowedSpanScopes));
+        doAssertTraces(
+            traceComparator,
+            assertionsList,
+            verifyScopeVersion,
+            verifyScopeNames,
+            allowedSpanScopes));
   }
 
   private void doAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
       List<Consumer<TraceAssert>> assertionsList,
       boolean verifyScopeVersion,
+      boolean verifyScopeNames,
       Set<String> allowedSpanScopes) {
     List<List<SpanData>> traces = waitForTraces(assertionsList.size());
     if (verifyScopeVersion) {
       TelemetryDataUtil.assertScopeVersion(traces);
     }
-    if (!allowedSpanScopes.isEmpty()) {
+    if (verifyScopeNames) {
       assertSpanScopeNames(traces, allowedSpanScopes);
     }
     if (traceComparator != null) {

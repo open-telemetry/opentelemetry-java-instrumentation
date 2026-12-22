@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.server;
 
-import io.opentelemetry.javaagent.bootstrap.rmi.ContextPayload;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
@@ -13,7 +12,7 @@ import java.util.HashMap;
 import java.util.Map;
 import javax.annotation.Nullable;
 
-public final class SpringRmiServerRequest implements ContextPayload.Carrier {
+public final class SpringRmiServerRequest {
 
   private static final ClassValue<Map<MethodSignature, String>> rpcMethods =
       new ClassValue<Map<MethodSignature, String>>() {
@@ -43,22 +42,11 @@ public final class SpringRmiServerRequest implements ContextPayload.Carrier {
 
   @Nullable private final Class<?> serviceInterface;
   private final MethodSignature methodSignature;
-  @Nullable private final ContextPayload payload;
 
   SpringRmiServerRequest(
-      @Nullable Class<?> serviceInterface,
-      String methodName,
-      @Nullable Class<?>[] parameterTypes,
-      @Nullable ContextPayload payload) {
+      @Nullable Class<?> serviceInterface, String methodName, @Nullable Class<?>[] parameterTypes) {
     this.serviceInterface = serviceInterface;
     this.methodSignature = new MethodSignature(methodName, parameterTypes);
-    this.payload = payload;
-  }
-
-  @Override
-  @Nullable
-  public ContextPayload payload() {
-    return payload;
   }
 
   String rpcMethod() {

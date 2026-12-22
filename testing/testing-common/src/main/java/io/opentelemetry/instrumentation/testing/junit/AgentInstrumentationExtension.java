@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
-import static java.util.Collections.emptySet;
-
 import io.opentelemetry.instrumentation.testing.AgentTestRunner;
 import java.util.Set;
 
@@ -35,7 +33,7 @@ import java.util.Set;
  */
 public class AgentInstrumentationExtension extends InstrumentationExtension {
   public static AgentInstrumentationExtension create() {
-    return new AgentInstrumentationExtension(emptySet());
+    return builder().build();
   }
 
   public static Builder<AgentInstrumentationExtension> builder() {

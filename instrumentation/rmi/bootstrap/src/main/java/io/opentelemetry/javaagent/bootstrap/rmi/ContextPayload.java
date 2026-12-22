@@ -5,12 +5,13 @@
 
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
-import static java.util.Collections.emptySet;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.propagation.TextMapGetter;
+import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import java.io.IOException;
 import java.io.ObjectInput;
@@ -93,26 +94,27 @@ public class ContextPayload {
     }
   }
 
-  public interface Carrier {
-    @Nullable
-    ContextPayload payload();
+  @Nullable
+  Context extractParentContext(Context base, TextMapPropagator propagator) {
+    // Keep server-local values, but do not mistake the ambient span for a propagated parent.
+    Context extracted =
+        propagator.extract(base.with(Span.getInvalid()), this, ContextPayloadGetter.INSTANCE);
+    return Span.fromContext(extracted).getSpanContext().isValid() ? extracted : null;
   }
 
-  public static <T extends Carrier> TextMapGetter<T> getter() {
-    return new TextMapGetter<T>() {
-      @Override
-      public Iterable<String> keys(T carrier) {
-        ContextPayload value = carrier.payload();
-        return value == null ? emptySet() : value.context.keySet();
-      }
+  private enum ContextPayloadGetter implements TextMapGetter<ContextPayload> {
+    INSTANCE;
 
-      @Override
-      @Nullable
-      public String get(@Nullable T carrier, String key) {
-        ContextPayload value = carrier == null ? null : carrier.payload();
-        return value == null ? null : value.context.get(key);
-      }
-    };
+    @Override
+    public Iterable<String> keys(ContextPayload carrier) {
+      return carrier.context.keySet();
+    }
+
+    @Override
+    @Nullable
+    public String get(@Nullable ContextPayload carrier, String key) {
+      return carrier == null ? null : carrier.context.get(key);
+    }
   }
 
   private enum ContextPayloadSetter implements TextMapSetter<ContextPayload> {

@@ -31,10 +31,6 @@ muzzle {
   }
 }
 
-tasks.withType<Test>().configureEach {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
-}
-
 dependencies {
   // we compile against 3.4.0, so we could use reactor.util.context.ContextView
   // instrumentation is tested against 3.1.0.RELEASE

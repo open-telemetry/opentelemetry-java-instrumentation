@@ -39,16 +39,14 @@ instrumentation/development:
     stability_opt_in_list: ''
   java:
     apache_elasticjob:
-      # Enables experimental span attributes `job.system`, `scheduling.apache-elasticjob.job.name`,
-      # `scheduling.apache-elasticjob.task.id`, `scheduling.apache-elasticjob.sharding.item.index`,
-      # `scheduling.apache-elasticjob.sharding.total.count`,
-      # `scheduling.apache-elasticjob.sharding.item.parameter`, and
-      # `scheduling.apache-elasticjob.job.type`.
+      # Enables experimental span attributes `job.system`, `elasticjob.job.name`,
+      # `elasticjob.task.id`, `elasticjob.sharding.item.index`, `elasticjob.sharding.total.count`,
+      # `elasticjob.sharding.item.parameter`, and `elasticjob.job.type`.
       experimental_span_attributes/development: false
     apache_shenyu:
-      # Enables experimental `apache-shenyu.meta.` prefixed span attributes `app-name`,
-      # `service-name`, `context-path`, `param-types`, `id`, `method-name`, `rpc-type`, `path` and
-      # `rpc-ext`.
+      # Enables experimental `shenyu.metadata.` prefixed span attributes `app_name`, `service_name`,
+      # `context_path`, `param_types`, `id`, `method_name`, `rpc_type`, `path`, `rpc_ext`, and
+      # `enabled`.
       experimental_span_attributes/development: false
     aws_lambda:
       # Flush timeout in milliseconds.
@@ -214,6 +212,7 @@ instrumentation/development:
       # mappings use `target=service_name`; the target can be a hostname, IP address, or target
       # including a port or path. Flat mappings cannot express service namespaces or targets
       # containing commas or equals signs; use declarative `server_service_mapping` for those cases.
+      # Each declarative mapping requires `service_name`, `service_namespace`, or both.
       # Each list entry is an object with the following properties:
       #   target (string, required): Server address or complete configured target to match
       #     against.
@@ -378,9 +377,8 @@ instrumentation/development:
 
         # A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
         # attributes. `*` matches any number of characters and `?` matches one character. No MDC
-        # attributes are captured unless included or excluded patterns, or the deprecated
-        # otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes setting, are
-        # configured. `*` captures all MDC attributes.
+        # attributes are captured unless included or excluded patterns are configured. `*` captures
+        # all MDC attributes.
         included: []
     jdbc:
       # Sets whether the query parameters should be captured as span attributes named
@@ -417,14 +415,43 @@ instrumentation/development:
         included: []
 
       # Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML
-      # files. These rules are added to any rules loaded from files.
+      # files. These rules are added to any rules loaded from files. Each rule requires at least one
+      # MBean ObjectName or pattern in `bean` or `beans`, and a nonempty `mapping` or at least one
+      # registered handler in `handler` or `handlers`. Mappings and handlers can be combined.
       # Each list entry is an object with the following properties:
       #   bean (string): MBean ObjectName or pattern to match.
-      #   mapping (object): MBean attribute names mapped to metric definitions.
+      #   beans (array): List of MBean ObjectNames or patterns to match, in addition to `bean` if
+      #     set.
+      #   handler (string): Registered metric handler for the matched MBeans, such as
+      #     `cassandra-compaction-progress` for `org.apache.cassandra.db:type=CompactionManager`.
+      #   handlers (array): List of registered metric handler names, in addition to `handler` if
+      #     set.
+      #   prefix (string): Nonempty prefix prepended to mapped metric names.
+      #   mapping (object): MBean attribute names mapped to metric definitions. Each definition
+      #     accepts `metric` and `desc`, plus overrides for `type`, `metricAttribute`, `unit`,
+      #     `sourceUnit`, and `dropNegativeValues`.
+      #   type (string): Default metric type for mappings. Use `counter`, `updowncounter`,
+      #     `gauge`, or `state` (with a state mapping in `metricAttribute`).
+      #   metricAttribute (object): Default metric attributes for mappings. Values are
+      #     `param(name)`, `beanattr(name)`, or `const(value)` expressions, optionally wrapped in
+      #     `lowercase(...)`, or a state mapping object. Metric-level attributes override rule-level
+      #     attributes with the same key.
+      #   unit (string): Default output unit for mappings. A metric definition that specifies
+      #     neither a unit nor a state mapping requires a rule-level unit.
+      #   sourceUnit (string): Default input unit for mappings. Use a supported conversion to the
+      #     output unit, such as `ms` to `s`.
+      #   dropNegativeValues (boolean): Default for discarding negative values in non-state
+      #     mappings.
       # Example:
       #   rules:
-      #     - bean: java.lang:type=Threading
-      #       mapping: {ThreadCount: {metric: app.thread.count, type: updowncounter, desc: The current number of threads, unit: '1'}}
+      #     - bean: java.lang:type=Runtime
+      #       prefix: app.
+      #       mapping: {Uptime: {metric: jvm.uptime, desc: Time since JVM startup}}
+      #       type: gauge
+      #       metricAttribute: {source: const(jmx)}
+      #       unit: s
+      #       sourceUnit: ms
+      #       dropNegativeValues: false
       rules: []
     jsp:
       # Enables experimental span attributes `jsp.forwardOrigin`, `jsp.requestURL`, `jsp.compiler`,
@@ -446,8 +473,8 @@ instrumentation/development:
         # Enable context propagation for Kafka message producers.
         enabled: true
     kubernetes_client:
-      # Enables experimental span attributes `kubernetes-client.namespace` and
-      # `kubernetes-client.name` for Kubernetes API requests.
+      # Enables experimental span attributes `kubernetes_client.object.namespace` and
+      # `kubernetes_client.object.name` for Kubernetes API requests.
       experimental_span_attributes/development: false
     lettuce:
       connection_telemetry:
@@ -505,8 +532,18 @@ instrumentation/development:
         # "*" captures all context data attributes.
         included: []
     log4j_context_data:
-      # Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
-      add_baggage: false
+      baggage:
+        # Comma-separated list of case-sensitive glob patterns for baggage keys not to add. Patterns
+        # match keys before the "baggage." prefix is added. "*" matches any number of characters and
+        # "?" matches one character. Excluded patterns take precedence over included patterns. If
+        # only excluded patterns are configured, all other baggage entries are added.
+        excluded: []
+
+        # Comma-separated list of case-sensitive glob patterns for baggage keys to add. Patterns
+        # match keys before the "baggage." prefix is added. "*" matches any number of characters and
+        # "?" matches one character. No keys are added if both lists are empty. Use "*" to include
+        # all keys.
+        included: []
     logback_appender:
       # Enables the capture of log message arguments as separate attributes.
       capture_arguments/development: false
@@ -591,9 +628,8 @@ instrumentation/development:
       # All methods to be excluded from auto-instrumentation by annotation-based advices.
       exclude_methods: ''
     powerjob:
-      # Enables experimental span attributes `job.system`, `scheduling.powerjob.job.id`,
-      # `scheduling.powerjob.job.param`, `scheduling.powerjob.job.instance.param`, and
-      # `scheduling.powerjob.job.type`.
+      # Enables experimental span attributes `job.system`, `powerjob.job.id`, `powerjob.job.param`,
+      # `powerjob.job.instance.param`, and `powerjob.job.type`.
       experimental_span_attributes/development: false
     pulsar:
       # Apache Pulsar Client:
@@ -710,8 +746,9 @@ instrumentation/development:
         # lead to a high number of spans being created.
         enabled: false
     spring_cloud_gateway:
-      # Enables experimental `spring-cloud-gateway.route` attributes (e.g.,
-      # `spring-cloud-gateway.route.id`, `spring-cloud-gateway.route.uri`, etc.) on spans.
+      # Enables experimental span attributes `spring.cloud.gateway.route.id` and
+      # `spring.cloud.gateway.route.uri`. WebFlux also captures `spring.cloud.gateway.route.order`
+      # and `spring.cloud.gateway.route.filter.size`.
       experimental_span_attributes/development: false
     spring_integration:
       # A list of Spring channel name patterns that will be intercepted.
@@ -733,8 +770,8 @@ instrumentation/development:
           # attribute.
           granted_authority_prefix: ROLE_
     spring_webmvc:
-      # Enables the capture of experimental span attributes `spring-webmvc.view.name` and
-      # `spring-webmvc.view.type`.
+      # Enables the capture of experimental span attributes `spring.webmvc.view.name` and
+      # `spring.webmvc.view.type`.
       experimental_span_attributes/development: false
     spymemcached:
       # Enables experimental span attributes `spymemcached.result` and
@@ -745,6 +782,6 @@ instrumentation/development:
       # `twilio.parentSid`, and `twilio.status`.
       experimental_span_attributes/development: false
     xxl_job:
-      # Enables experimental span attributes `job.system`, `scheduling.xxl-job.glue.type`, and
-      # `scheduling.xxl-job.job.id`.
+      # Enables experimental span attributes `job.system`, `xxl_job.glue.type`, and
+      # `xxl_job.job.id`.
       experimental_span_attributes/development: false

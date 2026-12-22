@@ -160,12 +160,17 @@ testing.suites {
       )
     }
   }
+
+  executions("testBedrockRuntime") {
+    register("ExceptionSignalLogs") {
+      jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
+      systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
+      filter.includeTestsMatching("Aws2BedrockRuntimeTest.failureEmitsConfiguredExceptionSignal")
+    }
+  }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

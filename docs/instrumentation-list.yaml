@@ -71,7 +71,8 @@ definitions:
         identities. Flat mappings use `target=service_name`; the target can be a hostname,
         IP address, or target including a port or path. Flat mappings cannot express
         service namespaces or targets containing commas or equals signs; use declarative
-        `server_service_mapping` for those cases.
+        `server_service_mapping` for those cases. Each declarative mapping requires
+        `service_name`, `service_namespace`, or both.
       type: map
       default: ''
       declarative_type: structured_list
@@ -169,7 +170,7 @@ definitions:
     java.jmx.rules:
       declarative_name: java.jmx.rules
       description: |
-        Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML files. These rules are added to any rules loaded from files.
+        Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML files. These rules are added to any rules loaded from files. Each rule requires at least one MBean ObjectName or pattern in `bean` or `beans`, and a nonempty `mapping` or at least one registered handler in `handler` or `handlers`. Mappings and handlers can be combined.
       type: list
       default: ''
       declarative_type: structured_list
@@ -179,16 +180,59 @@ definitions:
           bean:
             type: string
             description: MBean ObjectName or pattern to match.
-            example: java.lang:type=Threading
+            example: java.lang:type=Runtime
+          beans:
+            type: array
+            description: List of MBean ObjectNames or patterns to match, in addition
+              to `bean` if set.
+          handler:
+            type: string
+            description: Registered metric handler for the matched MBeans, such as
+              `cassandra-compaction-progress` for `org.apache.cassandra.db:type=CompactionManager`.
+          handlers:
+            type: array
+            description: List of registered metric handler names, in addition to `handler`
+              if set.
+          prefix:
+            type: string
+            description: Nonempty prefix prepended to mapped metric names.
+            example: app.
           mapping:
             type: object
-            description: MBean attribute names mapped to metric definitions.
+            description: MBean attribute names mapped to metric definitions. Each
+              definition accepts `metric` and `desc`, plus overrides for `type`, `metricAttribute`,
+              `unit`, `sourceUnit`, and `dropNegativeValues`.
             example:
-              ThreadCount:
-                metric: app.thread.count
-                type: updowncounter
-                desc: The current number of threads
-                unit: '1'
+              Uptime:
+                metric: jvm.uptime
+                desc: Time since JVM startup
+          type:
+            type: string
+            description: Default metric type for mappings. Use `counter`, `updowncounter`,
+              `gauge`, or `state` (with a state mapping in `metricAttribute`).
+            default: gauge
+          metricAttribute:
+            type: object
+            description: Default metric attributes for mappings. Values are `param(name)`,
+              `beanattr(name)`, or `const(value)` expressions, optionally wrapped
+              in `lowercase(...)`, or a state mapping object. Metric-level attributes
+              override rule-level attributes with the same key.
+            example:
+              source: const(jmx)
+          unit:
+            type: string
+            description: Default output unit for mappings. A metric definition that
+              specifies neither a unit nor a state mapping requires a rule-level unit.
+            example: s
+          sourceUnit:
+            type: string
+            description: Default input unit for mappings. Use a supported conversion
+              to the output unit, such as `ms` to `s`.
+            example: ms
+          dropNegativeValues:
+            type: boolean
+            description: Default for discarding negative values in non-state mappings.
+            default: false
     messaging.batch-send.message-creation-spans.enabled:
       name: otel.instrumentation.common.messaging.message-create-spans.enabled
       declarative_name: java.common.messaging.message_create_spans.enabled
@@ -238,14 +282,14 @@ definitions:
       name: otel.instrumentation.apache-elasticjob.experimental-span-attributes
       declarative_name: java.apache_elasticjob.experimental_span_attributes/development
       description: |
-        Enables experimental span attributes `job.system`, `scheduling.apache-elasticjob.job.name`, `scheduling.apache-elasticjob.task.id`, `scheduling.apache-elasticjob.sharding.item.index`, `scheduling.apache-elasticjob.sharding.total.count`, `scheduling.apache-elasticjob.sharding.item.parameter`, and `scheduling.apache-elasticjob.job.type`.
+        Enables experimental span attributes `job.system`, `elasticjob.job.name`, `elasticjob.task.id`, `elasticjob.sharding.item.index`, `elasticjob.sharding.total.count`, `elasticjob.sharding.item.parameter`, and `elasticjob.job.type`.
       type: boolean
       default: false
     otel.instrumentation.apache-shenyu.experimental-span-attributes:
       name: otel.instrumentation.apache-shenyu.experimental-span-attributes
       declarative_name: java.apache_shenyu.experimental_span_attributes/development
       description: |
-        Enables experimental `apache-shenyu.meta.` prefixed span attributes `app-name`, `service-name`, `context-path`, `param-types`, `id`, `method-name`, `rpc-type`, `path` and `rpc-ext`.
+        Enables experimental `shenyu.metadata.` prefixed span attributes `app_name`, `service_name`, `context_path`, `param_types`, `id`, `method_name`, `rpc_type`, `path`, `rpc_ext`, and `enabled`.
       type: boolean
       default: false
     otel.instrumentation.aws-lambda.flush-timeout:
@@ -620,15 +664,6 @@ definitions:
         Enables the capture of the log message arguments.
       type: boolean
       default: false
-    otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes:
-      name: otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes
-      declarative_name: java.jboss_logmanager.capture_mdc_attributes/development
-      description: |
-        Deprecated: use `otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included` instead. Entries are matched as exact MDC keys rather than as glob patterns, except that a list containing only `*` captures all MDC attributes; in a multi-entry list, `*` and `?` are literal characters. It is ignored when an included or excluded pattern is configured, and it may be removed in the next minor release.
-      type: list
-      default: ''
-      deprecated: true
-      replaced_by: otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included
     otel.instrumentation.jboss-logmanager.experimental.capture-template:
       name: otel.instrumentation.jboss-logmanager.experimental.capture-template
       declarative_name: java.jboss_logmanager.capture_template/development
@@ -649,7 +684,7 @@ definitions:
       name: otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included
       declarative_name: java.jboss_logmanager.mdc_attributes/development.included
       description: |
-        A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. `*` matches any number of characters and `?` matches one character. No MDC attributes are captured unless included or excluded patterns, or the deprecated otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes setting, are configured. `*` captures all MDC attributes.
+        A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log attributes. `*` matches any number of characters and `?` matches one character. No MDC attributes are captured unless included or excluded patterns are configured. `*` captures all MDC attributes.
       type: list
       default: ''
       examples:
@@ -724,7 +759,7 @@ definitions:
       name: otel.instrumentation.kubernetes-client.experimental-span-attributes
       declarative_name: java.kubernetes_client.experimental_span_attributes/development
       description: |
-        Enables experimental span attributes `kubernetes-client.namespace` and `kubernetes-client.name` for Kubernetes API requests.
+        Enables experimental span attributes `kubernetes_client.object.namespace` and `kubernetes_client.object.name` for Kubernetes API requests.
       type: boolean
       default: false
     otel.instrumentation.lettuce.connection-telemetry.enabled:
@@ -832,13 +867,20 @@ definitions:
       examples:
       - custom-mdc-key
       - request-*,user-?
-    otel.instrumentation.log4j-context-data.add-baggage:
-      name: otel.instrumentation.log4j-context-data.add-baggage
-      declarative_name: java.log4j_context_data.add_baggage
+    otel.instrumentation.log4j-context-data.baggage.excluded:
+      name: otel.instrumentation.log4j-context-data.baggage.excluded
+      declarative_name: java.log4j_context_data.baggage.excluded
       description: |
-        Enables adding baggage entries to the Log4j ThreadContext, prefixed with "baggage.".
-      type: boolean
-      default: false
+        Comma-separated list of case-sensitive glob patterns for baggage keys not to add. Patterns match keys before the "baggage." prefix is added. "*" matches any number of characters and "?" matches one character. Excluded patterns take precedence over included patterns. If only excluded patterns are configured, all other baggage entries are added.
+      type: list
+      default: ''
+    otel.instrumentation.log4j-context-data.baggage.included:
+      name: otel.instrumentation.log4j-context-data.baggage.included
+      declarative_name: java.log4j_context_data.baggage.included
+      description: |
+        Comma-separated list of case-sensitive glob patterns for baggage keys to add. Patterns match keys before the "baggage." prefix is added. "*" matches any number of characters and "?" matches one character. No keys are added if both lists are empty. Use "*" to include all keys.
+      type: list
+      default: ''
     otel.instrumentation.logback-appender.experimental-log-attributes:
       name: otel.instrumentation.logback-appender.experimental-log-attributes
       declarative_name: java.logback_appender.experimental_log_attributes/development
@@ -1027,7 +1069,7 @@ definitions:
       name: otel.instrumentation.powerjob.experimental-span-attributes
       declarative_name: java.powerjob.experimental_span_attributes/development
       description: |
-        Enables experimental span attributes `job.system`, `scheduling.powerjob.job.id`, `scheduling.powerjob.job.param`, `scheduling.powerjob.job.instance.param`, and `scheduling.powerjob.job.type`.
+        Enables experimental span attributes `job.system`, `powerjob.job.id`, `powerjob.job.param`, `powerjob.job.instance.param`, and `powerjob.job.type`.
       type: boolean
       default: false
     otel.instrumentation.pulsar.experimental-span-attributes-1dc7e7de:
@@ -1170,15 +1212,6 @@ definitions:
       description: Enables capturing the experimental `servlet.timeout` span attribute.
       type: boolean
       default: false
-    otel.instrumentation.servlet.experimental.capture-request-parameters:
-      name: otel.instrumentation.servlet.experimental.capture-request-parameters
-      declarative_name: java.servlet.capture_request_parameters/development
-      description: |
-        Deprecated include-only alias for `otel.instrumentation.servlet.experimental.request-parameters.included`. It does not support glob patterns: an entry containing `*` or `?` is ignored with a warning, and every other entry is matched as a literal request parameter name. It may be removed in the next minor release.
-      type: list
-      default: ''
-      deprecated: true
-      replaced_by: otel.instrumentation.servlet.experimental.request-parameters.included
     otel.instrumentation.servlet.experimental.request-parameters.excluded-3246c2b5:
       name: otel.instrumentation.servlet.experimental.request-parameters.excluded
       declarative_name: java.servlet.request_parameters/development.excluded
@@ -1248,7 +1281,7 @@ definitions:
       name: otel.instrumentation.spring-cloud-gateway.experimental-span-attributes
       declarative_name: java.spring_cloud_gateway.experimental_span_attributes/development
       description: |
-        Enables experimental `spring-cloud-gateway.route` attributes (e.g., `spring-cloud-gateway.route.id`, `spring-cloud-gateway.route.uri`, etc.) on spans.
+        Enables experimental span attributes `spring.cloud.gateway.route.id` and `spring.cloud.gateway.route.uri`. WebFlux also captures `spring.cloud.gateway.route.order` and `spring.cloud.gateway.route.filter.size`.
       type: boolean
       default: false
     otel.instrumentation.spring-integration.global-channel-interceptor-patterns:
@@ -1282,7 +1315,7 @@ definitions:
       name: otel.instrumentation.spring-webmvc.experimental-span-attributes
       declarative_name: java.spring_webmvc.experimental_span_attributes/development
       description: |
-        Enables the capture of experimental span attributes `spring-webmvc.view.name` and `spring-webmvc.view.type`.
+        Enables the capture of experimental span attributes `spring.webmvc.view.name` and `spring.webmvc.view.type`.
       type: boolean
       default: false
     otel.instrumentation.spymemcached.experimental-span-attributes:
@@ -1315,7 +1348,7 @@ definitions:
       name: otel.instrumentation.xxl-job.experimental-span-attributes
       declarative_name: java.xxl_job.experimental_span_attributes/development
       description: |
-        Enables experimental span attributes `job.system`, `scheduling.xxl-job.glue.type`, and `scheduling.xxl-job.job.id`.
+        Enables experimental span attributes `job.system`, `xxl_job.glue.type`, and `xxl_job.job.id`.
       type: boolean
       default: false
     otel.jmx.config:
@@ -2202,13 +2235,15 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
-    http.client.request.duration-1db63e26:
+    http.client.request.duration-018c1010:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
       instrument: histogram
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -2221,13 +2256,15 @@ definitions:
         type: LONG
       - name: url.template
         type: STRING
-    http.client.request.duration-8b86cd19:
+    http.client.request.duration-67effc12:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
       instrument: histogram
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -2236,8 +2273,6 @@ definitions:
         type: STRING
       - name: server.port
         type: LONG
-      - name: url.template
-        type: STRING
     http.client.request.duration-98bb5f3b:
       name: http.client.request.duration
       description: Duration of HTTP client requests.
@@ -2260,6 +2295,44 @@ definitions:
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: network.protocol.version
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+    http.client.request.duration-b260dd4e:
+      name: http.client.request.duration
+      description: Duration of HTTP client requests.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: http.request.method
+        type: STRING
+      - name: http.response.status_code
+        type: LONG
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.template
+        type: STRING
+    http.client.request.duration-ba24f1da:
+      name: http.client.request.duration
+      description: Duration of HTTP client requests.
+      instrument: histogram
+      data_type: HISTOGRAM
+      unit: s
+      attributes:
+      - name: error.type
+        type: STRING
       - name: http.request.method
         type: STRING
       - name: http.response.status_code
@@ -2704,426 +2777,426 @@ definitions:
         type: BOOLEAN
       - name: jvm.thread.state
         type: STRING
-    kafka.consumer.assigned_partitions-5f2d0714:
+    kafka.consumer.assigned_partitions-9b230ea5:
       name: kafka.consumer.assigned_partitions
       description: The number of partitions currently assigned to this consumer
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.bytes_consumed_rate-677c9140:
+    kafka.consumer.bytes_consumed_rate-91ac9285:
       name: kafka.consumer.bytes_consumed_rate
       description: The average number of bytes consumed per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.bytes_consumed_total-12947b8d:
+    kafka.consumer.bytes_consumed_total-d88d15a3:
       name: kafka.consumer.bytes_consumed_total
       description: The total number of bytes consumed
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.commit_latency_avg-010ecf40:
+    kafka.consumer.commit_latency_avg-3266f7b0:
       name: kafka.consumer.commit_latency_avg
       description: The average time taken for a commit request
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.commit_latency_max-fc6a2be6:
+    kafka.consumer.commit_latency_max-936e6bc6:
       name: kafka.consumer.commit_latency_max
       description: The max time taken for a commit request
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.commit_rate-0c3aae4b:
+    kafka.consumer.commit_rate-0ca80bad:
       name: kafka.consumer.commit_rate
       description: The number of commit calls per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.commit_sync_time_ns_total-efd9677a:
+    kafka.consumer.commit_sync_time_ns_total-dea07832:
       name: kafka.consumer.commit_sync_time_ns_total
       description: The total time the consumer has spent in commitSync in nanoseconds
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.commit_total-d8205321:
+    kafka.consumer.commit_total-0524d88b:
       name: kafka.consumer.commit_total
       description: The total number of commit calls
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.committed_time_ns_total-16877cb3:
+    kafka.consumer.committed_time_ns_total-38a9f66d:
       name: kafka.consumer.committed_time_ns_total
       description: The total time the consumer has spent in committed in nanoseconds
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.connection_close_rate-a9c91eeb:
+    kafka.consumer.connection_close_rate-b918479d:
       name: kafka.consumer.connection_close_rate
       description: The number of connections closed per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.connection_close_total-a7897234:
+    kafka.consumer.connection_close_total-b38fe00a:
       name: kafka.consumer.connection_close_total
       description: The total number of connections closed
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.connection_count-b68f044c:
+    kafka.consumer.connection_count-47eb664e:
       name: kafka.consumer.connection_count
       description: The current number of active connections.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.connection_creation_rate-ad21bcd0:
+    kafka.consumer.connection_creation_rate-04afa72c:
       name: kafka.consumer.connection_creation_rate
       description: The number of new connections established per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.connection_creation_total-c0a7bf78:
+    kafka.consumer.connection_creation_total-0ea9b65e:
       name: kafka.consumer.connection_creation_total
       description: The total number of new connections established
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.failed_authentication_rate-b6bd2d7a:
+    kafka.consumer.failed_authentication_rate-5c47595e:
       name: kafka.consumer.failed_authentication_rate
       description: The number of connections with failed authentication per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.failed_authentication_total-c7d24404:
+    kafka.consumer.failed_authentication_total-d157b041:
       name: kafka.consumer.failed_authentication_total
       description: The total number of connections with failed authentication
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.failed_reauthentication_rate-ed22def6:
+    kafka.consumer.failed_reauthentication_rate-6b1b965c:
       name: kafka.consumer.failed_reauthentication_rate
       description: The number of failed re-authentication of connections per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.failed_reauthentication_total-c735df10:
+    kafka.consumer.failed_reauthentication_total-df40f227:
       name: kafka.consumer.failed_reauthentication_total
       description: The total number of failed re-authentication of connections
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.failed_rebalance_rate_per_hour-723e8b66:
+    kafka.consumer.failed_rebalance_rate_per_hour-b060f328:
       name: kafka.consumer.failed_rebalance_rate_per_hour
       description: The number of failed rebalance events per hour
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.failed_rebalance_total-c79a209f:
+    kafka.consumer.failed_rebalance_total-a68daf8a:
       name: kafka.consumer.failed_rebalance_total
       description: The total number of failed rebalance events
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.fetch_latency_avg-c32ee3a8:
+    kafka.consumer.fetch_latency_avg-eb6c225e:
       name: kafka.consumer.fetch_latency_avg
       description: The average time taken for a fetch request.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.fetch_latency_max-d9c78b75:
+    kafka.consumer.fetch_latency_max-0ccff09b:
       name: kafka.consumer.fetch_latency_max
       description: The max time taken for any fetch request.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.fetch_rate-b9250308:
+    kafka.consumer.fetch_rate-ae96f8a9:
       name: kafka.consumer.fetch_rate
       description: The number of fetch requests per second.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.fetch_size_avg-f52d877e:
+    kafka.consumer.fetch_size_avg-7648a59a:
       name: kafka.consumer.fetch_size_avg
       description: The average number of bytes fetched per request
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.fetch_size_max-5abcc685:
+    kafka.consumer.fetch_size_max-0882de08:
       name: kafka.consumer.fetch_size_max
       description: The maximum number of bytes fetched per request
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.fetch_throttle_time_avg-11f87396:
+    kafka.consumer.fetch_throttle_time_avg-cb764b1a:
       name: kafka.consumer.fetch_throttle_time_avg
       description: The average throttle time in ms
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.fetch_throttle_time_max-a716c191:
+    kafka.consumer.fetch_throttle_time_max-5512f06e:
       name: kafka.consumer.fetch_throttle_time_max
       description: The maximum throttle time in ms
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.fetch_total-9d09818d:
+    kafka.consumer.fetch_total-f1bf9bf5:
       name: kafka.consumer.fetch_total
       description: The total number of fetch requests.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.heartbeat_rate-8cb2af4e:
+    kafka.consumer.heartbeat_rate-6979de9d:
       name: kafka.consumer.heartbeat_rate
       description: The number of heartbeats per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.heartbeat_response_time_max-15ed35ff:
+    kafka.consumer.heartbeat_response_time_max-18ab477d:
       name: kafka.consumer.heartbeat_response_time_max
       description: The max time taken to receive a response to a heartbeat request
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.heartbeat_total-ffc8a49f:
+    kafka.consumer.heartbeat_total-c52e5129:
       name: kafka.consumer.heartbeat_total
       description: The total number of heartbeats
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.incoming_byte_rate-aa366cac:
+    kafka.consumer.incoming_byte_rate-95c56e3b:
       name: kafka.consumer.incoming_byte_rate
       description: The number of bytes read off all sockets per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.incoming_byte_total-40c552cf:
+    kafka.consumer.incoming_byte_total-96a338b3:
       name: kafka.consumer.incoming_byte_total
       description: The total number of bytes read off all sockets
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.io_ratio-02ca9691:
+    kafka.consumer.io_ratio-27d39ac5:
       name: kafka.consumer.io_ratio
       description: The fraction of time the I/O thread spent doing I/O
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.io_time_ns_avg-6ae8ce45:
+    kafka.consumer.io_time_ns_avg-5642b34e:
       name: kafka.consumer.io_time_ns_avg
       description: The average length of time for I/O per select call in nanoseconds.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.io_time_ns_total-8ee82127:
+    kafka.consumer.io_time_ns_total-ab716139:
       name: kafka.consumer.io_time_ns_total
       description: The total time the I/O thread spent doing I/O
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.io_wait_ratio-da8005ed:
+    kafka.consumer.io_wait_ratio-b1ae0e2d:
       name: kafka.consumer.io_wait_ratio
       description: The fraction of time the I/O thread spent waiting
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.io_wait_time_ns_avg-204c0fdc:
+    kafka.consumer.io_wait_time_ns_avg-76806e81:
       name: kafka.consumer.io_wait_time_ns_avg
       description: The average length of time the I/O thread spent waiting for a socket
         ready for reads or writes in nanoseconds.
@@ -3131,88 +3204,88 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.io_wait_time_ns_total-b75233cc:
+    kafka.consumer.io_wait_time_ns_total-c61ac811:
       name: kafka.consumer.io_wait_time_ns_total
       description: The total time the I/O thread spent waiting
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.io_waittime_total-a453d0e2:
+    kafka.consumer.io_waittime_total-c3280559:
       name: kafka.consumer.io_waittime_total
       description: The total time the I/O thread spent waiting
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.iotime_total-931ad8b4:
+    kafka.consumer.iotime_total-a38f8769:
       name: kafka.consumer.iotime_total
       description: The total time the I/O thread spent doing I/O
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.join_rate-b5bf5c90:
+    kafka.consumer.join_rate-72970082:
       name: kafka.consumer.join_rate
       description: The number of group joins per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.join_time_avg-18db16c8:
+    kafka.consumer.join_time_avg-0763a3ba:
       name: kafka.consumer.join_time_avg
       description: The average time taken for a group rejoin
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.join_time_max-cda17a1e:
+    kafka.consumer.join_time_max-9233db49:
       name: kafka.consumer.join_time_max
       description: The max time taken for a group rejoin
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.join_total-37eca8e8:
+    kafka.consumer.join_total-4338cb83:
       name: kafka.consumer.join_total
       description: The total number of group joins
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.last_heartbeat_seconds_ago-00d45f42:
+    kafka.consumer.last_heartbeat_seconds_ago-bed3717b:
       name: kafka.consumer.last_heartbeat_seconds_ago
       description: The number of seconds since the last coordinator heartbeat was
         sent
@@ -3220,33 +3293,33 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.last_poll_seconds_ago-407652c3:
+    kafka.consumer.last_poll_seconds_ago-3d8d5379:
       name: kafka.consumer.last_poll_seconds_ago
       description: The number of seconds since the last poll() invocation.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.last_rebalance_seconds_ago-aa8ecde2:
+    kafka.consumer.last_rebalance_seconds_ago-227602be:
       name: kafka.consumer.last_rebalance_seconds_ago
       description: The number of seconds since the last successful rebalance event
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.network_io_rate-3735fe1b:
+    kafka.consumer.network_io_rate-d1697a6b:
       name: kafka.consumer.network_io_rate
       description: The number of network operations (reads or writes) on all connections
         per second
@@ -3254,11 +3327,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.network_io_total-81bdf250:
+    kafka.consumer.network_io_total-eb723836:
       name: kafka.consumer.network_io_total
       description: The total number of network operations (reads or writes) on all
         connections
@@ -3266,37 +3339,37 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.outgoing_byte_rate-d7c41c4f:
+    kafka.consumer.outgoing_byte_rate-b2609e5b:
       name: kafka.consumer.outgoing_byte_rate
       description: The number of outgoing bytes sent to all servers per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.outgoing_byte_total-605ebd43:
+    kafka.consumer.outgoing_byte_total-c0cfc904:
       name: kafka.consumer.outgoing_byte_total
       description: The total number of outgoing bytes sent to all servers
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.partition_assigned_latency_avg-3ef9d4e1:
+    kafka.consumer.partition_assigned_latency_avg-781c3a3a:
       name: kafka.consumer.partition_assigned_latency_avg
       description: The average time taken for a partition-assigned rebalance listener
         callback
@@ -3304,11 +3377,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.partition_assigned_latency_max-3c854413:
+    kafka.consumer.partition_assigned_latency_max-c400fd64:
       name: kafka.consumer.partition_assigned_latency_max
       description: The max time taken for a partition-assigned rebalance listener
         callback
@@ -3316,11 +3389,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.partition_revoked_latency_avg-bcaba41d:
+    kafka.consumer.partition_revoked_latency_avg-5d8453b4:
       name: kafka.consumer.partition_revoked_latency_avg
       description: The average time taken for a partition-revoked rebalance listener
         callback
@@ -3328,22 +3401,22 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.partition_revoked_latency_max-1628f894:
+    kafka.consumer.partition_revoked_latency_max-5840f7df:
       name: kafka.consumer.partition_revoked_latency_max
       description: The max time taken for a partition-revoked rebalance listener callback
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.poll_idle_ratio_avg-67d771aa:
+    kafka.consumer.poll_idle_ratio_avg-ab189023:
       name: kafka.consumer.poll_idle_ratio_avg
       description: The average fraction of time the consumer's poll() is idle as opposed
         to waiting for the user code to process records.
@@ -3351,11 +3424,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.rebalance_latency_avg-c86d0e89:
+    kafka.consumer.rebalance_latency_avg-509f0bf5:
       name: kafka.consumer.rebalance_latency_avg
       description: The average time taken for a group to complete a successful rebalance,
         which may be composed of several failed re-trials until it succeeded
@@ -3363,11 +3436,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.rebalance_latency_max-4525c300:
+    kafka.consumer.rebalance_latency_max-2c7bb353:
       name: kafka.consumer.rebalance_latency_max
       description: The max time taken for a group to complete a successful rebalance,
         which may be composed of several failed re-trials until it succeeded
@@ -3375,11 +3448,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.rebalance_latency_total-55d2b07f:
+    kafka.consumer.rebalance_latency_total-8b80d6ef:
       name: kafka.consumer.rebalance_latency_total
       description: The total number of milliseconds this consumer has spent in successful
         rebalances since creation
@@ -3387,11 +3460,11 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.rebalance_rate_per_hour-f5ff97fc:
+    kafka.consumer.rebalance_rate_per_hour-7496a32f:
       name: kafka.consumer.rebalance_rate_per_hour
       description: The number of successful rebalance events per hour, each event
         is composed of several failed re-trials until it succeeded
@@ -3399,11 +3472,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.rebalance_total-500afe22:
+    kafka.consumer.rebalance_total-b1145b7b:
       name: kafka.consumer.rebalance_total
       description: The total number of successful rebalance events, each event is
         composed of several failed re-trials until it succeeded
@@ -3411,37 +3484,52 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.records_consumed_rate-d9b9d3d8:
+    kafka.consumer.records_consumed_rate-d5bb8f34:
       name: kafka.consumer.records_consumed_rate
       description: The average number of records consumed per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_consumed_total-22bc6ebc:
+    kafka.consumer.records_consumed_total-ef0fa1a0:
       name: kafka.consumer.records_consumed_total
       description: The total number of records consumed
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lag-2c8cdab4:
+    kafka.consumer.records_lag-071b2681:
+      name: kafka.consumer.records_lag
+      description: The latest lag of the partition
+      instrument: gauge
+      data_type: DOUBLE_GAUGE
+      unit: ''
+      attributes:
+      - name: client_id
+        type: STRING
+      - name: kafka.cluster.id
+        type: STRING
+      - name: partition
+        type: STRING
+      - name: topic
+        type: STRING
+    kafka.consumer.records_lag-41cfe4ad:
       name: kafka.consumer.records_lag
       description: 'The latest lag of the partition. Note: For topic names with periods
         (.), an additional metric with underscores is emitted. However, the periods
@@ -3451,7 +3539,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3459,14 +3547,14 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lag-2eb7971a:
-      name: kafka.consumer.records_lag
-      description: The latest lag of the partition
+    kafka.consumer.records_lag_avg-0b1fc40e:
+      name: kafka.consumer.records_lag_avg
+      description: The average lag of the partition
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3474,7 +3562,7 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lag_avg-364be561:
+    kafka.consumer.records_lag_avg-6473ff7f:
       name: kafka.consumer.records_lag_avg
       description: 'The average lag of the partition. Note: For topic names with periods
         (.), an additional metric with underscores is emitted. However, the periods
@@ -3484,7 +3572,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3492,22 +3580,7 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lag_avg-e945faee:
-      name: kafka.consumer.records_lag_avg
-      description: The average lag of the partition
-      instrument: gauge
-      data_type: DOUBLE_GAUGE
-      unit: ''
-      attributes:
-      - name: client-id
-        type: STRING
-      - name: kafka.cluster.id
-        type: STRING
-      - name: partition
-        type: STRING
-      - name: topic
-        type: STRING
-    kafka.consumer.records_lag_max-15894c41:
+    kafka.consumer.records_lag_max-b15dbf39:
       name: kafka.consumer.records_lag_max
       description: The maximum lag in terms of number of records for any partition
         in this window
@@ -3515,7 +3588,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3523,7 +3596,7 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lag_max-6f65fad6:
+    kafka.consumer.records_lag_max-ff1a234d:
       name: kafka.consumer.records_lag_max
       description: 'The maximum lag in terms of number of records for any partition
         in this window. NOTE: This is based on current offset and not committed offset'
@@ -3531,7 +3604,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3539,7 +3612,7 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lead-1991cb14:
+    kafka.consumer.records_lead-157365f6:
       name: kafka.consumer.records_lead
       description: 'The latest lead of the partition. Note: For topic names with periods
         (.), an additional metric with underscores is emitted. However, the periods
@@ -3549,7 +3622,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3557,14 +3630,14 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lead-e96d4e05:
+    kafka.consumer.records_lead-9769c74e:
       name: kafka.consumer.records_lead
       description: The latest lead of the partition
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3572,7 +3645,7 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lead_avg-868a21eb:
+    kafka.consumer.records_lead_avg-13a0b220:
       name: kafka.consumer.records_lead_avg
       description: 'The average lead of the partition. Note: For topic names with
         periods (.), an additional metric with underscores is emitted. However, the
@@ -3582,7 +3655,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3590,14 +3663,14 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lead_avg-d109ff97:
+    kafka.consumer.records_lead_avg-8f02f01a:
       name: kafka.consumer.records_lead_avg
       description: The average lead of the partition
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3605,7 +3678,7 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_lead_min-4e65ea74:
+    kafka.consumer.records_lead_min-4946670b:
       name: kafka.consumer.records_lead_min
       description: The minimum lead in terms of number of records for any partition
         in this window
@@ -3613,7 +3686,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -3621,124 +3694,124 @@ definitions:
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.records_per_request_avg-f0d9f606:
+    kafka.consumer.records_per_request_avg-5835b495:
       name: kafka.consumer.records_per_request_avg
       description: The average number of records in each request
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.consumer.request_latency_avg-b493f642:
+    kafka.consumer.request_latency_avg-aa2dc21e:
       name: kafka.consumer.request_latency_avg
       description: ''
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.request_latency_max-88210cdf:
+    kafka.consumer.request_latency_max-541a570b:
       name: kafka.consumer.request_latency_max
       description: ''
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.request_rate-fd916ad7:
+    kafka.consumer.request_rate-d09f50d4:
       name: kafka.consumer.request_rate
       description: The number of requests sent per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.request_size_avg-0ffeb751:
+    kafka.consumer.request_size_avg-dfa1dabb:
       name: kafka.consumer.request_size_avg
       description: The average size of requests sent.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.request_size_max-f09b423b:
+    kafka.consumer.request_size_max-d8ace351:
       name: kafka.consumer.request_size_max
       description: The maximum size of any request sent.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.request_total-9732164f:
+    kafka.consumer.request_total-967c4ee2:
       name: kafka.consumer.request_total
       description: The total number of requests sent
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.response_rate-495ac992:
+    kafka.consumer.response_rate-0cc061aa:
       name: kafka.consumer.response_rate
       description: The number of responses received per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.response_total-bf9c900b:
+    kafka.consumer.response_total-c014a34c:
       name: kafka.consumer.response_total
       description: The total number of responses received
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.consumer.select_rate-45db861b:
+    kafka.consumer.select_rate-5d357ff5:
       name: kafka.consumer.select_rate
       description: The number of times the I/O layer checked for new I/O to perform
         per second
@@ -3746,11 +3819,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.select_total-ab48483e:
+    kafka.consumer.select_total-8ffd7b54:
       name: kafka.consumer.select_total
       description: The total number of times the I/O layer checked for new I/O to
         perform
@@ -3758,11 +3831,11 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.successful_authentication_no_reauth_total-ffdbd504:
+    kafka.consumer.successful_authentication_no_reauth_total-b4d96756:
       name: kafka.consumer.successful_authentication_no_reauth_total
       description: The total number of connections with successful authentication
         where the client does not support re-authentication
@@ -3770,187 +3843,187 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.successful_authentication_rate-2cb3879c:
+    kafka.consumer.successful_authentication_rate-b0ee3158:
       name: kafka.consumer.successful_authentication_rate
       description: The number of connections with successful authentication per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.successful_authentication_total-f9d49eea:
+    kafka.consumer.successful_authentication_total-983be0c6:
       name: kafka.consumer.successful_authentication_total
       description: The total number of connections with successful authentication
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.successful_reauthentication_rate-ce402806:
+    kafka.consumer.successful_reauthentication_rate-89c7921d:
       name: kafka.consumer.successful_reauthentication_rate
       description: The number of successful re-authentication of connections per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.successful_reauthentication_total-e9fbfcc9:
+    kafka.consumer.successful_reauthentication_total-8de7c23f:
       name: kafka.consumer.successful_reauthentication_total
       description: The total number of successful re-authentication of connections
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.sync_rate-7e5afa4f:
+    kafka.consumer.sync_rate-6063930f:
       name: kafka.consumer.sync_rate
       description: The number of group syncs per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.sync_time_avg-11c52f55:
+    kafka.consumer.sync_time_avg-64b2156f:
       name: kafka.consumer.sync_time_avg
       description: The average time taken for a group sync
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.sync_time_max-60a6556a:
+    kafka.consumer.sync_time_max-947a6128:
       name: kafka.consumer.sync_time_max
       description: The max time taken for a group sync
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.sync_total-0a15fb45:
+    kafka.consumer.sync_total-12561f18:
       name: kafka.consumer.sync_total
       description: The total number of group syncs
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.time_between_poll_avg-7c1f448a:
-      name: kafka.consumer.time_between_poll_avg
-      description: The average delay between invocations of poll().
-      instrument: gauge
-      data_type: DOUBLE_GAUGE
-      unit: ''
-      attributes:
-      - name: client-id
-        type: STRING
-      - name: kafka.cluster.id
-        type: STRING
-    kafka.consumer.time_between_poll_avg-bf475425:
+    kafka.consumer.time_between_poll_avg-b2e23565:
       name: kafka.consumer.time_between_poll_avg
       description: The average delay between invocations of poll() in milliseconds.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.time_between_poll_max-9ddc422a:
-      name: kafka.consumer.time_between_poll_max
-      description: The max delay between invocations of poll().
+    kafka.consumer.time_between_poll_avg-b4368d6c:
+      name: kafka.consumer.time_between_poll_avg
+      description: The average delay between invocations of poll().
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.consumer.time_between_poll_max-ff33c9d0:
+    kafka.consumer.time_between_poll_max-0d8e39dd:
       name: kafka.consumer.time_between_poll_max
       description: The max delay between invocations of poll() in milliseconds.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.batch_size_avg-ca4755da:
+    kafka.consumer.time_between_poll_max-589c56c8:
+      name: kafka.consumer.time_between_poll_max
+      description: The max delay between invocations of poll().
+      instrument: gauge
+      data_type: DOUBLE_GAUGE
+      unit: ''
+      attributes:
+      - name: client_id
+        type: STRING
+      - name: kafka.cluster.id
+        type: STRING
+    kafka.producer.batch_size_avg-c25b774b:
       name: kafka.producer.batch_size_avg
       description: The average number of bytes sent per partition per-request.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.batch_size_max-7547e8de:
+    kafka.producer.batch_size_max-cbbe99a9:
       name: kafka.producer.batch_size_max
       description: The max number of bytes sent per partition per-request.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.batch_split_rate-bf8c23ec:
+    kafka.producer.batch_split_rate-074ad663:
       name: kafka.producer.batch_split_rate
       description: The average number of batch splits per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.batch_split_total-c71d8309:
+    kafka.producer.batch_split_total-65df11b8:
       name: kafka.producer.batch_split_total
       description: The total number of batch splits
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.buffer_available_bytes-22d2cdf9:
+    kafka.producer.buffer_available_bytes-718a9d42:
       name: kafka.producer.buffer_available_bytes
       description: The total amount of buffer memory that is not being used (either
         unallocated or in the free list).
@@ -3958,11 +4031,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.buffer_exhausted_rate-1d3fa684:
+    kafka.producer.buffer_exhausted_rate-3de666af:
       name: kafka.producer.buffer_exhausted_rate
       description: The average per-second number of record sends that are dropped
         due to buffer exhaustion
@@ -3970,11 +4043,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.buffer_exhausted_total-0d4824da:
+    kafka.producer.buffer_exhausted_total-8151f86c:
       name: kafka.producer.buffer_exhausted_total
       description: The total number of record sends that are dropped due to buffer
         exhaustion
@@ -3982,11 +4055,11 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.buffer_total_bytes-11fe6040:
+    kafka.producer.buffer_total_bytes-d5e142fe:
       name: kafka.producer.buffer_total_bytes
       description: The maximum amount of buffer memory the client can use (whether
         or not it is currently used).
@@ -3994,70 +4067,70 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.bufferpool_wait_ratio-9471500a:
+    kafka.producer.bufferpool_wait_ratio-77a831e8:
       name: kafka.producer.bufferpool_wait_ratio
       description: The fraction of time an appender waits for space allocation.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.bufferpool_wait_time_ns_total-78ba3e8a:
+    kafka.producer.bufferpool_wait_time_ns_total-e742a4e1:
       name: kafka.producer.bufferpool_wait_time_ns_total
       description: The total time in nanoseconds an appender waits for space allocation.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.bufferpool_wait_time_total-93c44b13:
+    kafka.producer.bufferpool_wait_time_total-a49bd1a5:
       name: kafka.producer.bufferpool_wait_time_total
       description: The total time an appender waits for space allocation.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.byte_rate-53fd5932:
+    kafka.producer.byte_rate-99fc3a1b:
       name: kafka.producer.byte_rate
       description: The average number of bytes sent per second for a topic.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.byte_total-5a12fda2:
+    kafka.producer.byte_total-44f7a239:
       name: kafka.producer.byte_total
       description: The total number of bytes sent for a topic.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.compression_rate-7e6afd9e:
+    kafka.producer.compression_rate-0eee9bf0:
       name: kafka.producer.compression_rate
       description: The average compression rate of record batches for a topic, defined
         as the average ratio of the compressed batch size over the uncompressed size.
@@ -4065,26 +4138,37 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.compression_rate-eeff64aa:
+    kafka.producer.compression_rate-86a5ebe2:
       name: kafka.producer.compression_rate
       description: The average compression rate of record batches for a topic.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.compression_rate_avg-2297fa34:
+    kafka.producer.compression_rate_avg-a46cd42a:
+      name: kafka.producer.compression_rate_avg
+      description: The average compression rate of record batches.
+      instrument: gauge
+      data_type: DOUBLE_GAUGE
+      unit: ''
+      attributes:
+      - name: client_id
+        type: STRING
+      - name: kafka.cluster.id
+        type: STRING
+    kafka.producer.compression_rate_avg-d18ce481:
       name: kafka.producer.compression_rate_avg
       description: The average compression rate of record batches, defined as the
         average ratio of the compressed batch size over the uncompressed size.
@@ -4092,202 +4176,191 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.compression_rate_avg-90e64bea:
-      name: kafka.producer.compression_rate_avg
-      description: The average compression rate of record batches.
-      instrument: gauge
-      data_type: DOUBLE_GAUGE
-      unit: ''
-      attributes:
-      - name: client-id
-        type: STRING
-      - name: kafka.cluster.id
-        type: STRING
-    kafka.producer.connection_close_rate-c9c42487:
+    kafka.producer.connection_close_rate-3b7b56ec:
       name: kafka.producer.connection_close_rate
       description: The number of connections closed per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.connection_close_total-a0c23236:
+    kafka.producer.connection_close_total-01dda503:
       name: kafka.producer.connection_close_total
       description: The total number of connections closed
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.connection_count-0304143e:
+    kafka.producer.connection_count-24b4d86b:
       name: kafka.producer.connection_count
       description: The current number of active connections.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.connection_creation_rate-d519c944:
+    kafka.producer.connection_creation_rate-a8102212:
       name: kafka.producer.connection_creation_rate
       description: The number of new connections established per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.connection_creation_total-a48782e0:
+    kafka.producer.connection_creation_total-7146de77:
       name: kafka.producer.connection_creation_total
       description: The total number of new connections established
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.failed_authentication_rate-cfe9f736:
+    kafka.producer.failed_authentication_rate-30ad2963:
       name: kafka.producer.failed_authentication_rate
       description: The number of connections with failed authentication per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.failed_authentication_total-777d77e5:
+    kafka.producer.failed_authentication_total-bab9e042:
       name: kafka.producer.failed_authentication_total
       description: The total number of connections with failed authentication
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.failed_reauthentication_rate-2a955487:
+    kafka.producer.failed_reauthentication_rate-33b7a4b3:
       name: kafka.producer.failed_reauthentication_rate
       description: The number of failed re-authentication of connections per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.failed_reauthentication_total-fe1a293a:
+    kafka.producer.failed_reauthentication_total-f2e2b181:
       name: kafka.producer.failed_reauthentication_total
       description: The total number of failed re-authentication of connections
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.flush_time_ns_total-47bd28c0:
+    kafka.producer.flush_time_ns_total-5fa3a0f9:
       name: kafka.producer.flush_time_ns_total
       description: Total time producer has spent in flush in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.incoming_byte_rate-6b69f184:
+    kafka.producer.incoming_byte_rate-c3a28a04:
       name: kafka.producer.incoming_byte_rate
       description: The number of bytes read off all sockets per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.incoming_byte_total-bbf8921a:
+    kafka.producer.incoming_byte_total-16af94f3:
       name: kafka.producer.incoming_byte_total
       description: The total number of bytes read off all sockets
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.io_ratio-47f14080:
+    kafka.producer.io_ratio-4223c825:
       name: kafka.producer.io_ratio
       description: The fraction of time the I/O thread spent doing I/O
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.io_time_ns_avg-5a47799e:
+    kafka.producer.io_time_ns_avg-1befc2ed:
       name: kafka.producer.io_time_ns_avg
       description: The average length of time for I/O per select call in nanoseconds.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.io_time_ns_total-6893583a:
+    kafka.producer.io_time_ns_total-ac6ed15a:
       name: kafka.producer.io_time_ns_total
       description: The total time the I/O thread spent doing I/O
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.io_wait_ratio-8b1262cb:
+    kafka.producer.io_wait_ratio-c0ed472f:
       name: kafka.producer.io_wait_ratio
       description: The fraction of time the I/O thread spent waiting
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.io_wait_time_ns_avg-a7b4985b:
+    kafka.producer.io_wait_time_ns_avg-ee0855e3:
       name: kafka.producer.io_wait_time_ns_avg
       description: The average length of time the I/O thread spent waiting for a socket
         ready for reads or writes in nanoseconds.
@@ -4295,66 +4368,66 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.io_wait_time_ns_total-d429fb29:
+    kafka.producer.io_wait_time_ns_total-e81fee38:
       name: kafka.producer.io_wait_time_ns_total
       description: The total time the I/O thread spent waiting
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.io_waittime_total-822a6d69:
+    kafka.producer.io_waittime_total-7c81f888:
       name: kafka.producer.io_waittime_total
       description: The total time the I/O thread spent waiting
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.iotime_total-ef51b14d:
+    kafka.producer.iotime_total-b48d03ee:
       name: kafka.producer.iotime_total
       description: The total time the I/O thread spent doing I/O
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.metadata_age-ae019935:
+    kafka.producer.metadata_age-e00c2030:
       name: kafka.producer.metadata_age
       description: The age in seconds of the current producer metadata being used.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.metadata_wait_time_ns_total-f5e7d211:
+    kafka.producer.metadata_wait_time_ns_total-b494ebcf:
       name: kafka.producer.metadata_wait_time_ns_total
       description: Total time producer has spent waiting on topic metadata in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.network_io_rate-3b16cccb:
+    kafka.producer.network_io_rate-b0430743:
       name: kafka.producer.network_io_rate
       description: The number of network operations (reads or writes) on all connections
         per second
@@ -4362,11 +4435,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.network_io_total-59350ce8:
+    kafka.producer.network_io_total-1e56aa35:
       name: kafka.producer.network_io_total
       description: The total number of network operations (reads or writes) on all
         connections
@@ -4374,59 +4447,59 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.outgoing_byte_rate-46144d24:
+    kafka.producer.outgoing_byte_rate-ebe235ab:
       name: kafka.producer.outgoing_byte_rate
       description: The number of outgoing bytes sent to all servers per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.outgoing_byte_total-20322fc5:
+    kafka.producer.outgoing_byte_total-4025f4ae:
       name: kafka.producer.outgoing_byte_total
       description: The total number of outgoing bytes sent to all servers
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.produce_throttle_time_avg-977e45b3:
+    kafka.producer.produce_throttle_time_avg-147be3ef:
       name: kafka.producer.produce_throttle_time_avg
       description: The average time in ms a request was throttled by a broker
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.produce_throttle_time_max-ccb20481:
+    kafka.producer.produce_throttle_time_max-f0c6330b:
       name: kafka.producer.produce_throttle_time_max
       description: The maximum time in ms a request was throttled by a broker
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.record_error_rate-d0772386:
+    kafka.producer.record_error_rate-b81e2b47:
       name: kafka.producer.record_error_rate
       description: The average per-second number of record sends that resulted in
         errors
@@ -4434,248 +4507,248 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.record_error_total-869fbc1b:
+    kafka.producer.record_error_total-08305a56:
       name: kafka.producer.record_error_total
       description: The total number of record sends that resulted in errors
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.record_queue_time_avg-05ee7c0f:
+    kafka.producer.record_queue_time_avg-74032e45:
       name: kafka.producer.record_queue_time_avg
       description: The average time in ms record batches spent in the send buffer.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.record_queue_time_max-6544411e:
+    kafka.producer.record_queue_time_max-a9bbc3c8:
       name: kafka.producer.record_queue_time_max
       description: The maximum time in ms record batches spent in the send buffer.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.record_retry_rate-a6668272:
+    kafka.producer.record_retry_rate-64640b43:
       name: kafka.producer.record_retry_rate
       description: The average per-second number of retried record sends
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.record_retry_total-41e21b5f:
+    kafka.producer.record_retry_total-42f586d8:
       name: kafka.producer.record_retry_total
       description: The total number of retried record sends
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.record_send_rate-550b2414:
+    kafka.producer.record_send_rate-0e651c3a:
       name: kafka.producer.record_send_rate
       description: The average number of records sent per second.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.record_send_total-a145b861:
+    kafka.producer.record_send_total-c9742700:
       name: kafka.producer.record_send_total
       description: The total number of records sent.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
       - name: topic
         type: STRING
-    kafka.producer.record_size_avg-ccd5c8bf:
+    kafka.producer.record_size_avg-4c2330e6:
       name: kafka.producer.record_size_avg
       description: The average record size
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.record_size_max-5deb746f:
+    kafka.producer.record_size_max-c72bf7ed:
       name: kafka.producer.record_size_max
       description: The maximum record size
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.records_per_request_avg-1fc965cd:
+    kafka.producer.records_per_request_avg-af974bc7:
       name: kafka.producer.records_per_request_avg
       description: The average number of records per request.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.request_latency_avg-0096430b:
+    kafka.producer.request_latency_avg-373e9806:
       name: kafka.producer.request_latency_avg
       description: The average request latency in ms
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.request_latency_max-efff28b0:
+    kafka.producer.request_latency_max-ef4b0ed1:
       name: kafka.producer.request_latency_max
       description: The maximum request latency in ms
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.request_rate-919077dd:
+    kafka.producer.request_rate-b92f8547:
       name: kafka.producer.request_rate
       description: The number of requests sent per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.request_size_avg-7648b6ea:
+    kafka.producer.request_size_avg-a8b585b2:
       name: kafka.producer.request_size_avg
       description: The average size of requests sent.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.request_size_max-e206b952:
+    kafka.producer.request_size_max-4d07eafb:
       name: kafka.producer.request_size_max
       description: The maximum size of any request sent.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.request_total-ec94813a:
+    kafka.producer.request_total-21f6ba04:
       name: kafka.producer.request_total
       description: The total number of requests sent
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.requests_in_flight-bfabefab:
+    kafka.producer.requests_in_flight-41fabbb8:
       name: kafka.producer.requests_in_flight
       description: The current number of in-flight requests awaiting a response.
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.response_rate-fd0c5f38:
+    kafka.producer.response_rate-c7ac1056:
       name: kafka.producer.response_rate
       description: The number of responses received per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.response_total-bf9bb3a2:
+    kafka.producer.response_total-bcb6c75f:
       name: kafka.producer.response_total
       description: The total number of responses received
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-      - name: node-id
+      - name: node_id
         type: STRING
-    kafka.producer.select_rate-a41644d4:
+    kafka.producer.select_rate-2ab26a56:
       name: kafka.producer.select_rate
       description: The number of times the I/O layer checked for new I/O to perform
         per second
@@ -4683,11 +4756,11 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.select_total-48a9e108:
+    kafka.producer.select_total-78d3cb53:
       name: kafka.producer.select_total
       description: The total number of times the I/O layer checked for new I/O to
         perform
@@ -4695,11 +4768,11 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.successful_authentication_no_reauth_total-901b48ec:
+    kafka.producer.successful_authentication_no_reauth_total-729abdbb:
       name: kafka.producer.successful_authentication_no_reauth_total
       description: The total number of connections with successful authentication
         where the client does not support re-authentication
@@ -4707,121 +4780,121 @@ definitions:
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.successful_authentication_rate-f5f7041c:
+    kafka.producer.successful_authentication_rate-22d21462:
       name: kafka.producer.successful_authentication_rate
       description: The number of connections with successful authentication per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.successful_authentication_total-b9c5f13a:
+    kafka.producer.successful_authentication_total-ba048924:
       name: kafka.producer.successful_authentication_total
       description: The total number of connections with successful authentication
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.successful_reauthentication_rate-7d372fac:
+    kafka.producer.successful_reauthentication_rate-3d8b71c9:
       name: kafka.producer.successful_reauthentication_rate
       description: The number of successful re-authentication of connections per second
       instrument: gauge
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.successful_reauthentication_total-5ac1e446:
+    kafka.producer.successful_reauthentication_total-53b8af84:
       name: kafka.producer.successful_reauthentication_total
       description: The total number of successful re-authentication of connections
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.txn_abort_time_ns_total-e78813d3:
+    kafka.producer.txn_abort_time_ns_total-eeaa22ba:
       name: kafka.producer.txn_abort_time_ns_total
       description: Total time producer has spent in abortTransaction in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.txn_begin_time_ns_total-c5840e3b:
+    kafka.producer.txn_begin_time_ns_total-19b52358:
       name: kafka.producer.txn_begin_time_ns_total
       description: Total time producer has spent in beginTransaction in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.txn_commit_time_ns_total-20044d9f:
+    kafka.producer.txn_commit_time_ns_total-90a7ce08:
       name: kafka.producer.txn_commit_time_ns_total
       description: Total time producer has spent in commitTransaction in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.txn_init_time_ns_total-2e7b36eb:
+    kafka.producer.txn_init_time_ns_total-c1813bc6:
       name: kafka.producer.txn_init_time_ns_total
       description: Total time producer has spent in initTransactions in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.txn_prepare_time_ns_total-af2ea89b:
+    kafka.producer.txn_prepare_time_ns_total-4d1e57f9:
       name: kafka.producer.txn_prepare_time_ns_total
       description: Total time producer has spent in prepareTransaction in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.txn_send_offsets_time_ns_total-4e40f91a:
+    kafka.producer.txn_send_offsets_time_ns_total-d8757a6a:
       name: kafka.producer.txn_send_offsets_time_ns_total
       description: Total time producer has spent in sendOffsetsToTransaction in nanoseconds.
       instrument: counter
       data_type: DOUBLE_SUM
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    kafka.producer.waiting_threads-804fb397:
+    kafka.producer.waiting_threads-9d1e268a:
       name: kafka.producer.waiting_threads
       description: The number of user threads blocked waiting for buffer memory to
         enqueue their records
@@ -4829,7 +4902,7 @@ definitions:
       data_type: DOUBLE_GAUGE
       unit: ''
       attributes:
-      - name: client-id
+      - name: client_id
         type: STRING
       - name: kafka.cluster.id
         type: STRING
@@ -6035,19 +6108,19 @@ libraries:
       attributes:
       - name: code.function.name
         type: STRING
+      - name: elasticjob.job.name
+        type: STRING
+      - name: elasticjob.job.type
+        type: STRING
+      - name: elasticjob.sharding.item.index
+        type: LONG
+      - name: elasticjob.sharding.item.parameter
+        type: STRING
+      - name: elasticjob.sharding.total.count
+        type: LONG
+      - name: elasticjob.task.id
+        type: STRING
       - name: job.system
-        type: STRING
-      - name: scheduling.apache-elasticjob.job.name
-        type: STRING
-      - name: scheduling.apache-elasticjob.job.type
-        type: STRING
-      - name: scheduling.apache-elasticjob.sharding.item.index
-        type: LONG
-      - name: scheduling.apache-elasticjob.sharding.item.parameter
-        type: STRING
-      - name: scheduling.apache-elasticjob.sharding.total.count
-        type: LONG
-      - name: scheduling.apache-elasticjob.task.id
         type: STRING
 - name: apache-httpasyncclient-4.1
   display_name: Apache HttpAsyncClient
@@ -8639,6 +8712,8 @@ libraries:
       attributes:
       - name: http.request.method
         type: STRING
+      - name: http.response.status_code
+        type: LONG
       - name: url.full
         type: STRING
     - span_kind: PRODUCER
@@ -8712,6 +8787,8 @@ libraries:
         type: STRING
       - name: http.request.method
         type: STRING
+      - name: http.response.status_code
+        type: LONG
       - name: url.full
         type: STRING
     - span_kind: PRODUCER
@@ -8745,30 +8822,6 @@ libraries:
     - messaging.client.operation.duration-215161fc
     - messaging.client.sent.messages-95b151d6
     - messaging.process.duration-ab69b365
-  - when: otel.instrumentation.common.span-suppression-strategy=span-kind
-    spans:
-    - span_kind: CLIENT
-      attributes:
-      - name: http.request.method
-        type: STRING
-      - name: http.response.status_code
-        type: LONG
-      - name: url.full
-        type: STRING
-    - span_kind: INTERNAL
-      attributes:
-      - name: http.request.method
-        type: STRING
-      - name: url.full
-        type: STRING
-    - span_kind: SERVER
-      attributes:
-      - name: http.request.method
-        type: STRING
-      - name: http.response.status_code
-        type: LONG
-      - name: url.full
-        type: STRING
 - name: cassandra-3.0
   display_name: Cassandra Driver
   description: |
@@ -11352,7 +11405,6 @@ libraries:
   configuration_refs:
   - otel.instrumentation.jboss-logmanager.experimental-log-attributes
   - otel.instrumentation.jboss-logmanager.experimental.capture-arguments
-  - otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes
   - otel.instrumentation.jboss-logmanager.experimental.capture-template
   - otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.excluded
   - otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included
@@ -12476,168 +12528,168 @@ libraries:
         type: STRING
   - when: otel.instrumentation.kafka-clients-metrics.enabled=true
     metric_refs:
-    - kafka.consumer.assigned_partitions-5f2d0714
-    - kafka.consumer.bytes_consumed_rate-677c9140
-    - kafka.consumer.bytes_consumed_total-12947b8d
-    - kafka.consumer.commit_latency_avg-010ecf40
-    - kafka.consumer.commit_latency_max-fc6a2be6
-    - kafka.consumer.commit_rate-0c3aae4b
-    - kafka.consumer.commit_sync_time_ns_total-efd9677a
-    - kafka.consumer.commit_total-d8205321
-    - kafka.consumer.committed_time_ns_total-16877cb3
-    - kafka.consumer.connection_close_rate-a9c91eeb
-    - kafka.consumer.connection_close_total-a7897234
-    - kafka.consumer.connection_count-b68f044c
-    - kafka.consumer.connection_creation_rate-ad21bcd0
-    - kafka.consumer.connection_creation_total-c0a7bf78
-    - kafka.consumer.failed_authentication_rate-b6bd2d7a
-    - kafka.consumer.failed_authentication_total-c7d24404
-    - kafka.consumer.failed_reauthentication_rate-ed22def6
-    - kafka.consumer.failed_reauthentication_total-c735df10
-    - kafka.consumer.failed_rebalance_rate_per_hour-723e8b66
-    - kafka.consumer.failed_rebalance_total-c79a209f
-    - kafka.consumer.fetch_latency_avg-c32ee3a8
-    - kafka.consumer.fetch_latency_max-d9c78b75
-    - kafka.consumer.fetch_rate-b9250308
-    - kafka.consumer.fetch_size_avg-f52d877e
-    - kafka.consumer.fetch_size_max-5abcc685
-    - kafka.consumer.fetch_throttle_time_avg-11f87396
-    - kafka.consumer.fetch_throttle_time_max-a716c191
-    - kafka.consumer.fetch_total-9d09818d
-    - kafka.consumer.heartbeat_rate-8cb2af4e
-    - kafka.consumer.heartbeat_response_time_max-15ed35ff
-    - kafka.consumer.heartbeat_total-ffc8a49f
-    - kafka.consumer.incoming_byte_rate-aa366cac
-    - kafka.consumer.incoming_byte_total-40c552cf
-    - kafka.consumer.io_ratio-02ca9691
-    - kafka.consumer.io_time_ns_avg-6ae8ce45
-    - kafka.consumer.io_time_ns_total-8ee82127
-    - kafka.consumer.io_wait_ratio-da8005ed
-    - kafka.consumer.io_wait_time_ns_avg-204c0fdc
-    - kafka.consumer.io_wait_time_ns_total-b75233cc
-    - kafka.consumer.join_rate-b5bf5c90
-    - kafka.consumer.join_time_avg-18db16c8
-    - kafka.consumer.join_time_max-cda17a1e
-    - kafka.consumer.join_total-37eca8e8
-    - kafka.consumer.last_heartbeat_seconds_ago-00d45f42
-    - kafka.consumer.last_poll_seconds_ago-407652c3
-    - kafka.consumer.last_rebalance_seconds_ago-aa8ecde2
-    - kafka.consumer.network_io_rate-3735fe1b
-    - kafka.consumer.network_io_total-81bdf250
-    - kafka.consumer.outgoing_byte_rate-d7c41c4f
-    - kafka.consumer.outgoing_byte_total-605ebd43
-    - kafka.consumer.partition_assigned_latency_avg-3ef9d4e1
-    - kafka.consumer.partition_assigned_latency_max-3c854413
-    - kafka.consumer.poll_idle_ratio_avg-67d771aa
-    - kafka.consumer.rebalance_latency_avg-c86d0e89
-    - kafka.consumer.rebalance_latency_max-4525c300
-    - kafka.consumer.rebalance_latency_total-55d2b07f
-    - kafka.consumer.rebalance_rate_per_hour-f5ff97fc
-    - kafka.consumer.rebalance_total-500afe22
-    - kafka.consumer.records_consumed_rate-d9b9d3d8
-    - kafka.consumer.records_consumed_total-22bc6ebc
-    - kafka.consumer.records_lag-2c8cdab4
-    - kafka.consumer.records_lag_avg-364be561
-    - kafka.consumer.records_lag_max-6f65fad6
-    - kafka.consumer.records_lead-1991cb14
-    - kafka.consumer.records_lead_avg-868a21eb
-    - kafka.consumer.records_lead_min-4e65ea74
-    - kafka.consumer.records_per_request_avg-f0d9f606
-    - kafka.consumer.request_latency_avg-b493f642
-    - kafka.consumer.request_latency_max-88210cdf
-    - kafka.consumer.request_rate-fd916ad7
-    - kafka.consumer.request_size_avg-0ffeb751
-    - kafka.consumer.request_size_max-f09b423b
-    - kafka.consumer.request_total-9732164f
-    - kafka.consumer.response_rate-495ac992
-    - kafka.consumer.response_total-bf9c900b
-    - kafka.consumer.select_rate-45db861b
-    - kafka.consumer.select_total-ab48483e
-    - kafka.consumer.successful_authentication_no_reauth_total-ffdbd504
-    - kafka.consumer.successful_authentication_rate-2cb3879c
-    - kafka.consumer.successful_authentication_total-f9d49eea
-    - kafka.consumer.successful_reauthentication_rate-ce402806
-    - kafka.consumer.successful_reauthentication_total-e9fbfcc9
-    - kafka.consumer.sync_rate-7e5afa4f
-    - kafka.consumer.sync_time_avg-11c52f55
-    - kafka.consumer.sync_time_max-60a6556a
-    - kafka.consumer.sync_total-0a15fb45
-    - kafka.consumer.time_between_poll_avg-bf475425
-    - kafka.consumer.time_between_poll_max-ff33c9d0
-    - kafka.producer.batch_size_avg-ca4755da
-    - kafka.producer.batch_size_max-7547e8de
-    - kafka.producer.batch_split_rate-bf8c23ec
-    - kafka.producer.batch_split_total-c71d8309
-    - kafka.producer.buffer_available_bytes-22d2cdf9
-    - kafka.producer.buffer_exhausted_rate-1d3fa684
-    - kafka.producer.buffer_exhausted_total-0d4824da
-    - kafka.producer.buffer_total_bytes-11fe6040
-    - kafka.producer.bufferpool_wait_ratio-9471500a
-    - kafka.producer.bufferpool_wait_time_ns_total-78ba3e8a
-    - kafka.producer.byte_rate-53fd5932
-    - kafka.producer.byte_total-5a12fda2
-    - kafka.producer.compression_rate-7e6afd9e
-    - kafka.producer.compression_rate_avg-2297fa34
-    - kafka.producer.connection_close_rate-c9c42487
-    - kafka.producer.connection_close_total-a0c23236
-    - kafka.producer.connection_count-0304143e
-    - kafka.producer.connection_creation_rate-d519c944
-    - kafka.producer.connection_creation_total-a48782e0
-    - kafka.producer.failed_authentication_rate-cfe9f736
-    - kafka.producer.failed_authentication_total-777d77e5
-    - kafka.producer.failed_reauthentication_rate-2a955487
-    - kafka.producer.failed_reauthentication_total-fe1a293a
-    - kafka.producer.flush_time_ns_total-47bd28c0
-    - kafka.producer.incoming_byte_rate-6b69f184
-    - kafka.producer.incoming_byte_total-bbf8921a
-    - kafka.producer.io_ratio-47f14080
-    - kafka.producer.io_time_ns_avg-5a47799e
-    - kafka.producer.io_time_ns_total-6893583a
-    - kafka.producer.io_wait_ratio-8b1262cb
-    - kafka.producer.io_wait_time_ns_avg-a7b4985b
-    - kafka.producer.io_wait_time_ns_total-d429fb29
-    - kafka.producer.metadata_age-ae019935
-    - kafka.producer.metadata_wait_time_ns_total-f5e7d211
-    - kafka.producer.network_io_rate-3b16cccb
-    - kafka.producer.network_io_total-59350ce8
-    - kafka.producer.outgoing_byte_rate-46144d24
-    - kafka.producer.outgoing_byte_total-20322fc5
-    - kafka.producer.produce_throttle_time_avg-977e45b3
-    - kafka.producer.produce_throttle_time_max-ccb20481
-    - kafka.producer.record_error_rate-d0772386
-    - kafka.producer.record_error_total-869fbc1b
-    - kafka.producer.record_queue_time_avg-05ee7c0f
-    - kafka.producer.record_queue_time_max-6544411e
-    - kafka.producer.record_retry_rate-a6668272
-    - kafka.producer.record_retry_total-41e21b5f
-    - kafka.producer.record_send_rate-550b2414
-    - kafka.producer.record_send_total-a145b861
-    - kafka.producer.record_size_avg-ccd5c8bf
-    - kafka.producer.record_size_max-5deb746f
-    - kafka.producer.records_per_request_avg-1fc965cd
-    - kafka.producer.request_latency_avg-0096430b
-    - kafka.producer.request_latency_max-efff28b0
-    - kafka.producer.request_rate-919077dd
-    - kafka.producer.request_size_avg-7648b6ea
-    - kafka.producer.request_size_max-e206b952
-    - kafka.producer.request_total-ec94813a
-    - kafka.producer.requests_in_flight-bfabefab
-    - kafka.producer.response_rate-fd0c5f38
-    - kafka.producer.response_total-bf9bb3a2
-    - kafka.producer.select_rate-a41644d4
-    - kafka.producer.select_total-48a9e108
-    - kafka.producer.successful_authentication_no_reauth_total-901b48ec
-    - kafka.producer.successful_authentication_rate-f5f7041c
-    - kafka.producer.successful_authentication_total-b9c5f13a
-    - kafka.producer.successful_reauthentication_rate-7d372fac
-    - kafka.producer.successful_reauthentication_total-5ac1e446
-    - kafka.producer.txn_abort_time_ns_total-e78813d3
-    - kafka.producer.txn_begin_time_ns_total-c5840e3b
-    - kafka.producer.txn_commit_time_ns_total-20044d9f
-    - kafka.producer.txn_init_time_ns_total-2e7b36eb
-    - kafka.producer.txn_prepare_time_ns_total-af2ea89b
-    - kafka.producer.txn_send_offsets_time_ns_total-4e40f91a
-    - kafka.producer.waiting_threads-804fb397
+    - kafka.consumer.assigned_partitions-9b230ea5
+    - kafka.consumer.bytes_consumed_rate-91ac9285
+    - kafka.consumer.bytes_consumed_total-d88d15a3
+    - kafka.consumer.commit_latency_avg-3266f7b0
+    - kafka.consumer.commit_latency_max-936e6bc6
+    - kafka.consumer.commit_rate-0ca80bad
+    - kafka.consumer.commit_sync_time_ns_total-dea07832
+    - kafka.consumer.commit_total-0524d88b
+    - kafka.consumer.committed_time_ns_total-38a9f66d
+    - kafka.consumer.connection_close_rate-b918479d
+    - kafka.consumer.connection_close_total-b38fe00a
+    - kafka.consumer.connection_count-47eb664e
+    - kafka.consumer.connection_creation_rate-04afa72c
+    - kafka.consumer.connection_creation_total-0ea9b65e
+    - kafka.consumer.failed_authentication_rate-5c47595e
+    - kafka.consumer.failed_authentication_total-d157b041
+    - kafka.consumer.failed_reauthentication_rate-6b1b965c
+    - kafka.consumer.failed_reauthentication_total-df40f227
+    - kafka.consumer.failed_rebalance_rate_per_hour-b060f328
+    - kafka.consumer.failed_rebalance_total-a68daf8a
+    - kafka.consumer.fetch_latency_avg-eb6c225e
+    - kafka.consumer.fetch_latency_max-0ccff09b
+    - kafka.consumer.fetch_rate-ae96f8a9
+    - kafka.consumer.fetch_size_avg-7648a59a
+    - kafka.consumer.fetch_size_max-0882de08
+    - kafka.consumer.fetch_throttle_time_avg-cb764b1a
+    - kafka.consumer.fetch_throttle_time_max-5512f06e
+    - kafka.consumer.fetch_total-f1bf9bf5
+    - kafka.consumer.heartbeat_rate-6979de9d
+    - kafka.consumer.heartbeat_response_time_max-18ab477d
+    - kafka.consumer.heartbeat_total-c52e5129
+    - kafka.consumer.incoming_byte_rate-95c56e3b
+    - kafka.consumer.incoming_byte_total-96a338b3
+    - kafka.consumer.io_ratio-27d39ac5
+    - kafka.consumer.io_time_ns_avg-5642b34e
+    - kafka.consumer.io_time_ns_total-ab716139
+    - kafka.consumer.io_wait_ratio-b1ae0e2d
+    - kafka.consumer.io_wait_time_ns_avg-76806e81
+    - kafka.consumer.io_wait_time_ns_total-c61ac811
+    - kafka.consumer.join_rate-72970082
+    - kafka.consumer.join_time_avg-0763a3ba
+    - kafka.consumer.join_time_max-9233db49
+    - kafka.consumer.join_total-4338cb83
+    - kafka.consumer.last_heartbeat_seconds_ago-bed3717b
+    - kafka.consumer.last_poll_seconds_ago-3d8d5379
+    - kafka.consumer.last_rebalance_seconds_ago-227602be
+    - kafka.consumer.network_io_rate-d1697a6b
+    - kafka.consumer.network_io_total-eb723836
+    - kafka.consumer.outgoing_byte_rate-b2609e5b
+    - kafka.consumer.outgoing_byte_total-c0cfc904
+    - kafka.consumer.partition_assigned_latency_avg-781c3a3a
+    - kafka.consumer.partition_assigned_latency_max-c400fd64
+    - kafka.consumer.poll_idle_ratio_avg-ab189023
+    - kafka.consumer.rebalance_latency_avg-509f0bf5
+    - kafka.consumer.rebalance_latency_max-2c7bb353
+    - kafka.consumer.rebalance_latency_total-8b80d6ef
+    - kafka.consumer.rebalance_rate_per_hour-7496a32f
+    - kafka.consumer.rebalance_total-b1145b7b
+    - kafka.consumer.records_consumed_rate-d5bb8f34
+    - kafka.consumer.records_consumed_total-ef0fa1a0
+    - kafka.consumer.records_lag-41cfe4ad
+    - kafka.consumer.records_lag_avg-6473ff7f
+    - kafka.consumer.records_lag_max-ff1a234d
+    - kafka.consumer.records_lead-157365f6
+    - kafka.consumer.records_lead_avg-13a0b220
+    - kafka.consumer.records_lead_min-4946670b
+    - kafka.consumer.records_per_request_avg-5835b495
+    - kafka.consumer.request_latency_avg-aa2dc21e
+    - kafka.consumer.request_latency_max-541a570b
+    - kafka.consumer.request_rate-d09f50d4
+    - kafka.consumer.request_size_avg-dfa1dabb
+    - kafka.consumer.request_size_max-d8ace351
+    - kafka.consumer.request_total-967c4ee2
+    - kafka.consumer.response_rate-0cc061aa
+    - kafka.consumer.response_total-c014a34c
+    - kafka.consumer.select_rate-5d357ff5
+    - kafka.consumer.select_total-8ffd7b54
+    - kafka.consumer.successful_authentication_no_reauth_total-b4d96756
+    - kafka.consumer.successful_authentication_rate-b0ee3158
+    - kafka.consumer.successful_authentication_total-983be0c6
+    - kafka.consumer.successful_reauthentication_rate-89c7921d
+    - kafka.consumer.successful_reauthentication_total-8de7c23f
+    - kafka.consumer.sync_rate-6063930f
+    - kafka.consumer.sync_time_avg-64b2156f
+    - kafka.consumer.sync_time_max-947a6128
+    - kafka.consumer.sync_total-12561f18
+    - kafka.consumer.time_between_poll_avg-b2e23565
+    - kafka.consumer.time_between_poll_max-0d8e39dd
+    - kafka.producer.batch_size_avg-c25b774b
+    - kafka.producer.batch_size_max-cbbe99a9
+    - kafka.producer.batch_split_rate-074ad663
+    - kafka.producer.batch_split_total-65df11b8
+    - kafka.producer.buffer_available_bytes-718a9d42
+    - kafka.producer.buffer_exhausted_rate-3de666af
+    - kafka.producer.buffer_exhausted_total-8151f86c
+    - kafka.producer.buffer_total_bytes-d5e142fe
+    - kafka.producer.bufferpool_wait_ratio-77a831e8
+    - kafka.producer.bufferpool_wait_time_ns_total-e742a4e1
+    - kafka.producer.byte_rate-99fc3a1b
+    - kafka.producer.byte_total-44f7a239
+    - kafka.producer.compression_rate-0eee9bf0
+    - kafka.producer.compression_rate_avg-d18ce481
+    - kafka.producer.connection_close_rate-3b7b56ec
+    - kafka.producer.connection_close_total-01dda503
+    - kafka.producer.connection_count-24b4d86b
+    - kafka.producer.connection_creation_rate-a8102212
+    - kafka.producer.connection_creation_total-7146de77
+    - kafka.producer.failed_authentication_rate-30ad2963
+    - kafka.producer.failed_authentication_total-bab9e042
+    - kafka.producer.failed_reauthentication_rate-33b7a4b3
+    - kafka.producer.failed_reauthentication_total-f2e2b181
+    - kafka.producer.flush_time_ns_total-5fa3a0f9
+    - kafka.producer.incoming_byte_rate-c3a28a04
+    - kafka.producer.incoming_byte_total-16af94f3
+    - kafka.producer.io_ratio-4223c825
+    - kafka.producer.io_time_ns_avg-1befc2ed
+    - kafka.producer.io_time_ns_total-ac6ed15a
+    - kafka.producer.io_wait_ratio-c0ed472f
+    - kafka.producer.io_wait_time_ns_avg-ee0855e3
+    - kafka.producer.io_wait_time_ns_total-e81fee38
+    - kafka.producer.metadata_age-e00c2030
+    - kafka.producer.metadata_wait_time_ns_total-b494ebcf
+    - kafka.producer.network_io_rate-b0430743
+    - kafka.producer.network_io_total-1e56aa35
+    - kafka.producer.outgoing_byte_rate-ebe235ab
+    - kafka.producer.outgoing_byte_total-4025f4ae
+    - kafka.producer.produce_throttle_time_avg-147be3ef
+    - kafka.producer.produce_throttle_time_max-f0c6330b
+    - kafka.producer.record_error_rate-b81e2b47
+    - kafka.producer.record_error_total-08305a56
+    - kafka.producer.record_queue_time_avg-74032e45
+    - kafka.producer.record_queue_time_max-a9bbc3c8
+    - kafka.producer.record_retry_rate-64640b43
+    - kafka.producer.record_retry_total-42f586d8
+    - kafka.producer.record_send_rate-0e651c3a
+    - kafka.producer.record_send_total-c9742700
+    - kafka.producer.record_size_avg-4c2330e6
+    - kafka.producer.record_size_max-c72bf7ed
+    - kafka.producer.records_per_request_avg-af974bc7
+    - kafka.producer.request_latency_avg-373e9806
+    - kafka.producer.request_latency_max-ef4b0ed1
+    - kafka.producer.request_rate-b92f8547
+    - kafka.producer.request_size_avg-a8b585b2
+    - kafka.producer.request_size_max-4d07eafb
+    - kafka.producer.request_total-21f6ba04
+    - kafka.producer.requests_in_flight-41fabbb8
+    - kafka.producer.response_rate-c7ac1056
+    - kafka.producer.response_total-bcb6c75f
+    - kafka.producer.select_rate-2ab26a56
+    - kafka.producer.select_total-78d3cb53
+    - kafka.producer.successful_authentication_no_reauth_total-729abdbb
+    - kafka.producer.successful_authentication_rate-22d21462
+    - kafka.producer.successful_authentication_total-ba048924
+    - kafka.producer.successful_reauthentication_rate-3d8b71c9
+    - kafka.producer.successful_reauthentication_total-53b8af84
+    - kafka.producer.txn_abort_time_ns_total-eeaa22ba
+    - kafka.producer.txn_begin_time_ns_total-19b52358
+    - kafka.producer.txn_commit_time_ns_total-90a7ce08
+    - kafka.producer.txn_init_time_ns_total-c1813bc6
+    - kafka.producer.txn_prepare_time_ns_total-4d1e57f9
+    - kafka.producer.txn_send_offsets_time_ns_total-d8757a6a
+    - kafka.producer.waiting_threads-9d1e268a
     - messaging.client.operation.duration-3a29924c
     - messaging.client.sent.messages-4c9e4d57
 - name: kafka-clients-2.6
@@ -12656,158 +12708,158 @@ libraries:
   telemetry:
   - when: KafkaTelemetry.metricConfigProperties()
     metric_refs:
-    - kafka.consumer.assigned_partitions-5f2d0714
-    - kafka.consumer.bytes_consumed_rate-677c9140
-    - kafka.consumer.bytes_consumed_total-12947b8d
-    - kafka.consumer.commit_latency_avg-010ecf40
-    - kafka.consumer.commit_latency_max-fc6a2be6
-    - kafka.consumer.commit_rate-0c3aae4b
-    - kafka.consumer.commit_total-d8205321
-    - kafka.consumer.connection_close_rate-a9c91eeb
-    - kafka.consumer.connection_close_total-a7897234
-    - kafka.consumer.connection_count-b68f044c
-    - kafka.consumer.connection_creation_rate-ad21bcd0
-    - kafka.consumer.connection_creation_total-c0a7bf78
-    - kafka.consumer.failed_authentication_rate-b6bd2d7a
-    - kafka.consumer.failed_authentication_total-c7d24404
-    - kafka.consumer.failed_reauthentication_rate-ed22def6
-    - kafka.consumer.failed_reauthentication_total-c735df10
-    - kafka.consumer.failed_rebalance_rate_per_hour-723e8b66
-    - kafka.consumer.failed_rebalance_total-c79a209f
-    - kafka.consumer.fetch_latency_avg-c32ee3a8
-    - kafka.consumer.fetch_latency_max-d9c78b75
-    - kafka.consumer.fetch_rate-b9250308
-    - kafka.consumer.fetch_size_avg-f52d877e
-    - kafka.consumer.fetch_size_max-5abcc685
-    - kafka.consumer.fetch_throttle_time_avg-11f87396
-    - kafka.consumer.fetch_throttle_time_max-a716c191
-    - kafka.consumer.fetch_total-9d09818d
-    - kafka.consumer.heartbeat_rate-8cb2af4e
-    - kafka.consumer.heartbeat_response_time_max-15ed35ff
-    - kafka.consumer.heartbeat_total-ffc8a49f
-    - kafka.consumer.incoming_byte_rate-aa366cac
-    - kafka.consumer.incoming_byte_total-40c552cf
-    - kafka.consumer.io_ratio-02ca9691
-    - kafka.consumer.io_time_ns_avg-6ae8ce45
-    - kafka.consumer.io_wait_ratio-da8005ed
-    - kafka.consumer.io_wait_time_ns_avg-204c0fdc
-    - kafka.consumer.io_waittime_total-a453d0e2
-    - kafka.consumer.iotime_total-931ad8b4
-    - kafka.consumer.join_rate-b5bf5c90
-    - kafka.consumer.join_time_avg-18db16c8
-    - kafka.consumer.join_time_max-cda17a1e
-    - kafka.consumer.join_total-37eca8e8
-    - kafka.consumer.last_heartbeat_seconds_ago-00d45f42
-    - kafka.consumer.last_poll_seconds_ago-407652c3
-    - kafka.consumer.last_rebalance_seconds_ago-aa8ecde2
-    - kafka.consumer.network_io_rate-3735fe1b
-    - kafka.consumer.network_io_total-81bdf250
-    - kafka.consumer.outgoing_byte_rate-d7c41c4f
-    - kafka.consumer.outgoing_byte_total-605ebd43
-    - kafka.consumer.partition_assigned_latency_avg-3ef9d4e1
-    - kafka.consumer.partition_assigned_latency_max-3c854413
-    - kafka.consumer.partition_revoked_latency_avg-bcaba41d
-    - kafka.consumer.partition_revoked_latency_max-1628f894
-    - kafka.consumer.poll_idle_ratio_avg-67d771aa
-    - kafka.consumer.rebalance_latency_avg-c86d0e89
-    - kafka.consumer.rebalance_latency_max-4525c300
-    - kafka.consumer.rebalance_latency_total-55d2b07f
-    - kafka.consumer.rebalance_rate_per_hour-f5ff97fc
-    - kafka.consumer.rebalance_total-500afe22
-    - kafka.consumer.records_consumed_rate-d9b9d3d8
-    - kafka.consumer.records_consumed_total-22bc6ebc
-    - kafka.consumer.records_lag-2eb7971a
-    - kafka.consumer.records_lag_avg-e945faee
-    - kafka.consumer.records_lag_max-15894c41
-    - kafka.consumer.records_lead-e96d4e05
-    - kafka.consumer.records_lead_avg-d109ff97
-    - kafka.consumer.records_lead_min-4e65ea74
-    - kafka.consumer.records_per_request_avg-f0d9f606
-    - kafka.consumer.request_rate-fd916ad7
-    - kafka.consumer.request_size_avg-0ffeb751
-    - kafka.consumer.request_size_max-f09b423b
-    - kafka.consumer.request_total-9732164f
-    - kafka.consumer.response_rate-495ac992
-    - kafka.consumer.response_total-bf9c900b
-    - kafka.consumer.select_rate-45db861b
-    - kafka.consumer.select_total-ab48483e
-    - kafka.consumer.successful_authentication_no_reauth_total-ffdbd504
-    - kafka.consumer.successful_authentication_rate-2cb3879c
-    - kafka.consumer.successful_authentication_total-f9d49eea
-    - kafka.consumer.successful_reauthentication_rate-ce402806
-    - kafka.consumer.successful_reauthentication_total-e9fbfcc9
-    - kafka.consumer.sync_rate-7e5afa4f
-    - kafka.consumer.sync_time_avg-11c52f55
-    - kafka.consumer.sync_time_max-60a6556a
-    - kafka.consumer.sync_total-0a15fb45
-    - kafka.consumer.time_between_poll_avg-7c1f448a
-    - kafka.consumer.time_between_poll_max-9ddc422a
-    - kafka.producer.batch_size_avg-ca4755da
-    - kafka.producer.batch_size_max-7547e8de
-    - kafka.producer.batch_split_rate-bf8c23ec
-    - kafka.producer.batch_split_total-c71d8309
-    - kafka.producer.buffer_available_bytes-22d2cdf9
-    - kafka.producer.buffer_exhausted_rate-1d3fa684
-    - kafka.producer.buffer_exhausted_total-0d4824da
-    - kafka.producer.buffer_total_bytes-11fe6040
-    - kafka.producer.bufferpool_wait_ratio-9471500a
-    - kafka.producer.bufferpool_wait_time_total-93c44b13
-    - kafka.producer.byte_rate-53fd5932
-    - kafka.producer.byte_total-5a12fda2
-    - kafka.producer.compression_rate-eeff64aa
-    - kafka.producer.compression_rate_avg-90e64bea
-    - kafka.producer.connection_close_rate-c9c42487
-    - kafka.producer.connection_close_total-a0c23236
-    - kafka.producer.connection_count-0304143e
-    - kafka.producer.connection_creation_rate-d519c944
-    - kafka.producer.connection_creation_total-a48782e0
-    - kafka.producer.failed_authentication_rate-cfe9f736
-    - kafka.producer.failed_authentication_total-777d77e5
-    - kafka.producer.failed_reauthentication_rate-2a955487
-    - kafka.producer.failed_reauthentication_total-fe1a293a
-    - kafka.producer.incoming_byte_rate-6b69f184
-    - kafka.producer.incoming_byte_total-bbf8921a
-    - kafka.producer.io_ratio-47f14080
-    - kafka.producer.io_time_ns_avg-5a47799e
-    - kafka.producer.io_wait_ratio-8b1262cb
-    - kafka.producer.io_wait_time_ns_avg-a7b4985b
-    - kafka.producer.io_waittime_total-822a6d69
-    - kafka.producer.iotime_total-ef51b14d
-    - kafka.producer.metadata_age-ae019935
-    - kafka.producer.network_io_rate-3b16cccb
-    - kafka.producer.network_io_total-59350ce8
-    - kafka.producer.outgoing_byte_rate-46144d24
-    - kafka.producer.outgoing_byte_total-20322fc5
-    - kafka.producer.produce_throttle_time_avg-977e45b3
-    - kafka.producer.produce_throttle_time_max-ccb20481
-    - kafka.producer.record_error_rate-d0772386
-    - kafka.producer.record_error_total-869fbc1b
-    - kafka.producer.record_queue_time_avg-05ee7c0f
-    - kafka.producer.record_queue_time_max-6544411e
-    - kafka.producer.record_retry_rate-a6668272
-    - kafka.producer.record_retry_total-41e21b5f
-    - kafka.producer.record_send_rate-550b2414
-    - kafka.producer.record_send_total-a145b861
-    - kafka.producer.record_size_avg-ccd5c8bf
-    - kafka.producer.record_size_max-5deb746f
-    - kafka.producer.records_per_request_avg-1fc965cd
-    - kafka.producer.request_latency_avg-0096430b
-    - kafka.producer.request_latency_max-efff28b0
-    - kafka.producer.request_rate-919077dd
-    - kafka.producer.request_size_avg-7648b6ea
-    - kafka.producer.request_size_max-e206b952
-    - kafka.producer.request_total-ec94813a
-    - kafka.producer.requests_in_flight-bfabefab
-    - kafka.producer.response_rate-fd0c5f38
-    - kafka.producer.response_total-bf9bb3a2
-    - kafka.producer.select_rate-a41644d4
-    - kafka.producer.select_total-48a9e108
-    - kafka.producer.successful_authentication_no_reauth_total-901b48ec
-    - kafka.producer.successful_authentication_rate-f5f7041c
-    - kafka.producer.successful_authentication_total-b9c5f13a
-    - kafka.producer.successful_reauthentication_rate-7d372fac
-    - kafka.producer.successful_reauthentication_total-5ac1e446
-    - kafka.producer.waiting_threads-804fb397
+    - kafka.consumer.assigned_partitions-9b230ea5
+    - kafka.consumer.bytes_consumed_rate-91ac9285
+    - kafka.consumer.bytes_consumed_total-d88d15a3
+    - kafka.consumer.commit_latency_avg-3266f7b0
+    - kafka.consumer.commit_latency_max-936e6bc6
+    - kafka.consumer.commit_rate-0ca80bad
+    - kafka.consumer.commit_total-0524d88b
+    - kafka.consumer.connection_close_rate-b918479d
+    - kafka.consumer.connection_close_total-b38fe00a
+    - kafka.consumer.connection_count-47eb664e
+    - kafka.consumer.connection_creation_rate-04afa72c
+    - kafka.consumer.connection_creation_total-0ea9b65e
+    - kafka.consumer.failed_authentication_rate-5c47595e
+    - kafka.consumer.failed_authentication_total-d157b041
+    - kafka.consumer.failed_reauthentication_rate-6b1b965c
+    - kafka.consumer.failed_reauthentication_total-df40f227
+    - kafka.consumer.failed_rebalance_rate_per_hour-b060f328
+    - kafka.consumer.failed_rebalance_total-a68daf8a
+    - kafka.consumer.fetch_latency_avg-eb6c225e
+    - kafka.consumer.fetch_latency_max-0ccff09b
+    - kafka.consumer.fetch_rate-ae96f8a9
+    - kafka.consumer.fetch_size_avg-7648a59a
+    - kafka.consumer.fetch_size_max-0882de08
+    - kafka.consumer.fetch_throttle_time_avg-cb764b1a
+    - kafka.consumer.fetch_throttle_time_max-5512f06e
+    - kafka.consumer.fetch_total-f1bf9bf5
+    - kafka.consumer.heartbeat_rate-6979de9d
+    - kafka.consumer.heartbeat_response_time_max-18ab477d
+    - kafka.consumer.heartbeat_total-c52e5129
+    - kafka.consumer.incoming_byte_rate-95c56e3b
+    - kafka.consumer.incoming_byte_total-96a338b3
+    - kafka.consumer.io_ratio-27d39ac5
+    - kafka.consumer.io_time_ns_avg-5642b34e
+    - kafka.consumer.io_wait_ratio-b1ae0e2d
+    - kafka.consumer.io_wait_time_ns_avg-76806e81
+    - kafka.consumer.io_waittime_total-c3280559
+    - kafka.consumer.iotime_total-a38f8769
+    - kafka.consumer.join_rate-72970082
+    - kafka.consumer.join_time_avg-0763a3ba
+    - kafka.consumer.join_time_max-9233db49
+    - kafka.consumer.join_total-4338cb83
+    - kafka.consumer.last_heartbeat_seconds_ago-bed3717b
+    - kafka.consumer.last_poll_seconds_ago-3d8d5379
+    - kafka.consumer.last_rebalance_seconds_ago-227602be
+    - kafka.consumer.network_io_rate-d1697a6b
+    - kafka.consumer.network_io_total-eb723836
+    - kafka.consumer.outgoing_byte_rate-b2609e5b
+    - kafka.consumer.outgoing_byte_total-c0cfc904
+    - kafka.consumer.partition_assigned_latency_avg-781c3a3a
+    - kafka.consumer.partition_assigned_latency_max-c400fd64
+    - kafka.consumer.partition_revoked_latency_avg-5d8453b4
+    - kafka.consumer.partition_revoked_latency_max-5840f7df
+    - kafka.consumer.poll_idle_ratio_avg-ab189023
+    - kafka.consumer.rebalance_latency_avg-509f0bf5
+    - kafka.consumer.rebalance_latency_max-2c7bb353
+    - kafka.consumer.rebalance_latency_total-8b80d6ef
+    - kafka.consumer.rebalance_rate_per_hour-7496a32f
+    - kafka.consumer.rebalance_total-b1145b7b
+    - kafka.consumer.records_consumed_rate-d5bb8f34
+    - kafka.consumer.records_consumed_total-ef0fa1a0
+    - kafka.consumer.records_lag-071b2681
+    - kafka.consumer.records_lag_avg-0b1fc40e
+    - kafka.consumer.records_lag_max-b15dbf39
+    - kafka.consumer.records_lead-9769c74e
+    - kafka.consumer.records_lead_avg-8f02f01a
+    - kafka.consumer.records_lead_min-4946670b
+    - kafka.consumer.records_per_request_avg-5835b495
+    - kafka.consumer.request_rate-d09f50d4
+    - kafka.consumer.request_size_avg-dfa1dabb
+    - kafka.consumer.request_size_max-d8ace351
+    - kafka.consumer.request_total-967c4ee2
+    - kafka.consumer.response_rate-0cc061aa
+    - kafka.consumer.response_total-c014a34c
+    - kafka.consumer.select_rate-5d357ff5
+    - kafka.consumer.select_total-8ffd7b54
+    - kafka.consumer.successful_authentication_no_reauth_total-b4d96756
+    - kafka.consumer.successful_authentication_rate-b0ee3158
+    - kafka.consumer.successful_authentication_total-983be0c6
+    - kafka.consumer.successful_reauthentication_rate-89c7921d
+    - kafka.consumer.successful_reauthentication_total-8de7c23f
+    - kafka.consumer.sync_rate-6063930f
+    - kafka.consumer.sync_time_avg-64b2156f
+    - kafka.consumer.sync_time_max-947a6128
+    - kafka.consumer.sync_total-12561f18
+    - kafka.consumer.time_between_poll_avg-b4368d6c
+    - kafka.consumer.time_between_poll_max-589c56c8
+    - kafka.producer.batch_size_avg-c25b774b
+    - kafka.producer.batch_size_max-cbbe99a9
+    - kafka.producer.batch_split_rate-074ad663
+    - kafka.producer.batch_split_total-65df11b8
+    - kafka.producer.buffer_available_bytes-718a9d42
+    - kafka.producer.buffer_exhausted_rate-3de666af
+    - kafka.producer.buffer_exhausted_total-8151f86c
+    - kafka.producer.buffer_total_bytes-d5e142fe
+    - kafka.producer.bufferpool_wait_ratio-77a831e8
+    - kafka.producer.bufferpool_wait_time_total-a49bd1a5
+    - kafka.producer.byte_rate-99fc3a1b
+    - kafka.producer.byte_total-44f7a239
+    - kafka.producer.compression_rate-86a5ebe2
+    - kafka.producer.compression_rate_avg-a46cd42a
+    - kafka.producer.connection_close_rate-3b7b56ec
+    - kafka.producer.connection_close_total-01dda503
+    - kafka.producer.connection_count-24b4d86b
+    - kafka.producer.connection_creation_rate-a8102212
+    - kafka.producer.connection_creation_total-7146de77
+    - kafka.producer.failed_authentication_rate-30ad2963
+    - kafka.producer.failed_authentication_total-bab9e042
+    - kafka.producer.failed_reauthentication_rate-33b7a4b3
+    - kafka.producer.failed_reauthentication_total-f2e2b181
+    - kafka.producer.incoming_byte_rate-c3a28a04
+    - kafka.producer.incoming_byte_total-16af94f3
+    - kafka.producer.io_ratio-4223c825
+    - kafka.producer.io_time_ns_avg-1befc2ed
+    - kafka.producer.io_wait_ratio-c0ed472f
+    - kafka.producer.io_wait_time_ns_avg-ee0855e3
+    - kafka.producer.io_waittime_total-7c81f888
+    - kafka.producer.iotime_total-b48d03ee
+    - kafka.producer.metadata_age-e00c2030
+    - kafka.producer.network_io_rate-b0430743
+    - kafka.producer.network_io_total-1e56aa35
+    - kafka.producer.outgoing_byte_rate-ebe235ab
+    - kafka.producer.outgoing_byte_total-4025f4ae
+    - kafka.producer.produce_throttle_time_avg-147be3ef
+    - kafka.producer.produce_throttle_time_max-f0c6330b
+    - kafka.producer.record_error_rate-b81e2b47
+    - kafka.producer.record_error_total-08305a56
+    - kafka.producer.record_queue_time_avg-74032e45
+    - kafka.producer.record_queue_time_max-a9bbc3c8
+    - kafka.producer.record_retry_rate-64640b43
+    - kafka.producer.record_retry_total-42f586d8
+    - kafka.producer.record_send_rate-0e651c3a
+    - kafka.producer.record_send_total-c9742700
+    - kafka.producer.record_size_avg-4c2330e6
+    - kafka.producer.record_size_max-c72bf7ed
+    - kafka.producer.records_per_request_avg-af974bc7
+    - kafka.producer.request_latency_avg-373e9806
+    - kafka.producer.request_latency_max-ef4b0ed1
+    - kafka.producer.request_rate-b92f8547
+    - kafka.producer.request_size_avg-a8b585b2
+    - kafka.producer.request_size_max-4d07eafb
+    - kafka.producer.request_total-21f6ba04
+    - kafka.producer.requests_in_flight-41fabbb8
+    - kafka.producer.response_rate-c7ac1056
+    - kafka.producer.response_total-bcb6c75f
+    - kafka.producer.select_rate-2ab26a56
+    - kafka.producer.select_total-78d3cb53
+    - kafka.producer.successful_authentication_no_reauth_total-729abdbb
+    - kafka.producer.successful_authentication_rate-22d21462
+    - kafka.producer.successful_authentication_total-ba048924
+    - kafka.producer.successful_reauthentication_rate-3d8b71c9
+    - kafka.producer.successful_reauthentication_total-53b8af84
+    - kafka.producer.waiting_threads-9d1e268a
   - when: KafkaTelemetryBuilder.setMessagingReceiveTelemetryEnabled(true)
     metric_refs:
     - messaging.client.consumed.messages-ddd13d28
@@ -13184,8 +13236,6 @@ libraries:
         type: LONG
       - name: url.path
         type: STRING
-      - name: url.query
-        type: STRING
       - name: url.scheme
         type: STRING
       - name: user_agent.original
@@ -13291,8 +13341,6 @@ libraries:
       - name: server.port
         type: LONG
       - name: url.path
-        type: STRING
-      - name: url.query
         type: STRING
       - name: url.scheme
         type: STRING
@@ -13528,9 +13576,9 @@ libraries:
         type: STRING
       - name: http.response.status_code
         type: LONG
-      - name: kubernetes-client.name
+      - name: kubernetes_client.object.name
         type: STRING
-      - name: kubernetes-client.namespace
+      - name: kubernetes_client.object.namespace
         type: STRING
       - name: server.address
         type: STRING
@@ -13788,7 +13836,6 @@ libraries:
   - http.server.capture-response-headers
   - http.server.emit-experimental-telemetry
   - otel.instrumentation.servlet.experimental-span-attributes
-  - otel.instrumentation.servlet.experimental.capture-request-parameters
   - otel.instrumentation.servlet.experimental.request-parameters.excluded-dfdd437e
   - otel.instrumentation.servlet.experimental.request-parameters.included-f46546e2
 - name: liberty-dispatcher-20.0
@@ -13867,7 +13914,8 @@ libraries:
   - common.logging.trace-flags-key
   - common.logging.trace-id-key
   - otel.instrumentation.common.mdc.resource-attributes
-  - otel.instrumentation.log4j-context-data.add-baggage
+  - otel.instrumentation.log4j-context-data.baggage.excluded
+  - otel.instrumentation.log4j-context-data.baggage.included
 - name: log4j-context-data-2.17
   display_name: Log4j
   description: |
@@ -13884,7 +13932,8 @@ libraries:
   - common.logging.trace-flags-key
   - common.logging.trace-id-key
   - otel.instrumentation.common.mdc.resource-attributes
-  - otel.instrumentation.log4j-context-data.add-baggage
+  - otel.instrumentation.log4j-context-data.baggage.excluded
+  - otel.instrumentation.log4j-context-data.baggage.included
 - name: log4j-mdc-1.2
   display_name: Log4j
   description: |
@@ -15461,11 +15510,13 @@ libraries:
         type: STRING
       - name: job.system
         type: STRING
-      - name: scheduling.powerjob.job.id
+      - name: powerjob.job.id
         type: LONG
-      - name: scheduling.powerjob.job.param
+      - name: powerjob.job.instance.param
         type: STRING
-      - name: scheduling.powerjob.job.type
+      - name: powerjob.job.param
+        type: STRING
+      - name: powerjob.job.type
         type: STRING
 - name: pulsar-2.8
   display_name: Apache Pulsar Client
@@ -17127,22 +17178,21 @@ libraries:
   source_path: instrumentation/rxjava/rxjava-3.0
   scope:
     name: io.opentelemetry.rxjava-3.0
-  has_standalone_library: true
   has_javaagent: true
   javaagent_target_versions:
   - io.reactivex.rxjava3:rxjava:[3.0.0,3.1.0]
   configuration_refs:
   - otel.instrumentation.rxjava.experimental-span-attributes
-- name: rxjava-3.1.1
+- name: rxjava-3.1
   display_name: RxJava
   description: |
     This instrumentation enables context propagation for RxJava 3 reactive streams and adds support for @WithSpan annotations on methods that return RxJava 3 types. It does not emit any telemetry on its own.
   library_link: https://github.com/ReactiveX/RxJava/tree/3.x
   features:
   - CONTEXT_PROPAGATION
-  source_path: instrumentation/rxjava/rxjava-3.1.1
+  source_path: instrumentation/rxjava/rxjava-3.1
   scope:
-    name: io.opentelemetry.rxjava-3.1.1
+    name: io.opentelemetry.rxjava-3.1
   has_standalone_library: true
   has_javaagent: true
   javaagent_target_versions:
@@ -17181,7 +17231,6 @@ libraries:
   - common.capture-user-name
   - otel.experimental.javascript-snippet-ad834761
   - otel.instrumentation.servlet.experimental-span-attributes
-  - otel.instrumentation.servlet.experimental.capture-request-parameters
   - otel.instrumentation.servlet.experimental.request-parameters.excluded-3246c2b5
   - otel.instrumentation.servlet.experimental.request-parameters.included-7f020657
   - otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
@@ -17244,7 +17293,6 @@ libraries:
   - common.capture-user-name
   - otel.experimental.javascript-snippet-cfa9f908
   - otel.instrumentation.servlet.experimental-span-attributes
-  - otel.instrumentation.servlet.experimental.capture-request-parameters
   - otel.instrumentation.servlet.experimental.request-parameters.excluded-3246c2b5
   - otel.instrumentation.servlet.experimental.request-parameters.included-7f020657
   - otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
@@ -17380,7 +17428,6 @@ libraries:
   - common.capture-user-name
   - otel.experimental.javascript-snippet-ad834761
   - otel.instrumentation.servlet.experimental-span-attributes
-  - otel.instrumentation.servlet.experimental.capture-request-parameters
   - otel.instrumentation.servlet.experimental.request-parameters.excluded-3246c2b5
   - otel.instrumentation.servlet.experimental.request-parameters.included-7f020657
   - otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
@@ -18299,7 +18346,7 @@ libraries:
   telemetry:
   - when: default
     metric_refs:
-    - http.client.request.duration-a64b5297
+    - http.client.request.duration-ba24f1da
     spans:
     - span_kind: CLIENT
       attributes:
@@ -18327,7 +18374,7 @@ libraries:
         type: STRING
   - when: otel.instrumentation.common.controller-telemetry.enabled=true,otel.semconv.exception.signal.preview=logs
     metric_refs:
-    - http.client.request.duration-a64b5297
+    - http.client.request.duration-ba24f1da
     spans:
     - span_kind: CLIENT
       attributes:
@@ -18355,7 +18402,7 @@ libraries:
     - http.client.request.exception-ca66bc45
   - when: otel.instrumentation.http.client.emit-experimental-telemetry=true
     metric_refs:
-    - http.client.request.duration-1db63e26
+    - http.client.request.duration-018c1010
     - http.client.response.body.size-9091bafc
     spans:
     - span_kind: CLIENT
@@ -18398,7 +18445,7 @@ libraries:
   telemetry:
   - when: Experimental.setEmitExperimentalTelemetry(telemetryBuilder, true)
     metric_refs:
-    - http.client.request.duration-8b86cd19
+    - http.client.request.duration-b260dd4e
     - http.client.response.body.size-452193b0
     spans:
     - span_kind: CLIENT
@@ -18421,7 +18468,7 @@ libraries:
         type: STRING
   - when: default
     metric_refs:
-    - http.client.request.duration-98bb5f3b
+    - http.client.request.duration-67effc12
     - http.server.request.duration-4e1d0d72
     spans:
     - span_kind: CLIENT
@@ -18498,7 +18545,9 @@ libraries:
       attributes:
       - name: code.function.name
         type: STRING
-      - name: spring-webmvc.view.type
+      - name: spring.webmvc.view.name
+        type: STRING
+      - name: spring.webmvc.view.type
         type: STRING
 - name: spring-webmvc-5.3
   display_name: Spring WebMVC
@@ -18586,7 +18635,9 @@ libraries:
       attributes:
       - name: code.function.name
         type: STRING
-      - name: spring-webmvc.view.type
+      - name: spring.webmvc.view.name
+        type: STRING
+      - name: spring.webmvc.view.type
         type: STRING
 - name: spring-ws-2.0
   display_name: Spring WS
@@ -18835,7 +18886,6 @@ libraries:
   - http.server.capture-response-headers
   - http.server.emit-experimental-telemetry
   - otel.instrumentation.servlet.experimental-span-attributes
-  - otel.instrumentation.servlet.experimental.capture-request-parameters
   - otel.instrumentation.servlet.experimental.request-parameters.excluded-dfdd437e
   - otel.instrumentation.servlet.experimental.request-parameters.included-f46546e2
   - otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
@@ -18936,7 +18986,6 @@ libraries:
   - http.server.capture-response-headers
   - http.server.emit-experimental-telemetry
   - otel.instrumentation.servlet.experimental-span-attributes
-  - otel.instrumentation.servlet.experimental.capture-request-parameters
   - otel.instrumentation.servlet.experimental.request-parameters.excluded-dfdd437e
   - otel.instrumentation.servlet.experimental.request-parameters.included-f46546e2
   - otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled
@@ -19658,16 +19707,16 @@ libraries:
   has_javaagent: true
   javaagent_target_versions:
   - org.apache.wicket:wicket:[8.0.0,]
-- name: xxl-job-1.9.2
+- name: xxl-job-1.9
   display_name: XXL-Job
   description: This instrumentation enables spans for XXL-Job task executions.
   library_link: https://github.com/xuxueli/xxl-job
-  source_path: instrumentation/xxl-job/xxl-job-1.9.2
+  source_path: instrumentation/xxl-job/xxl-job-1.9
   scope:
-    name: io.opentelemetry.xxl-job-1.9.2
+    name: io.opentelemetry.xxl-job-1.9
   has_javaagent: true
   javaagent_target_versions:
-  - com.xuxueli:xxl-job-core:[1.9.2, 2.1.2)
+  - com.xuxueli:xxl-job-core:[1.9.2, 2.3.0)
   configuration_refs:
   - otel.instrumentation.xxl-job.experimental-span-attributes
   telemetry:
@@ -19685,48 +19734,17 @@ libraries:
         type: STRING
       - name: job.system
         type: STRING
-      - name: scheduling.xxl-job.glue.type
+      - name: xxl_job.glue.type
         type: STRING
-      - name: scheduling.xxl-job.job.id
+      - name: xxl_job.job.id
         type: LONG
-- name: xxl-job-2.1.2
+- name: xxl-job-2.3
   display_name: XXL-Job
   description: This instrumentation enables spans for XXL-Job task executions.
   library_link: https://github.com/xuxueli/xxl-job
-  source_path: instrumentation/xxl-job/xxl-job-2.1.2
+  source_path: instrumentation/xxl-job/xxl-job-2.3
   scope:
-    name: io.opentelemetry.xxl-job-2.1.2
-  has_javaagent: true
-  javaagent_target_versions:
-  - com.xuxueli:xxl-job-core:[2.1.2,2.3.0)
-  configuration_refs:
-  - otel.instrumentation.xxl-job.experimental-span-attributes
-  telemetry:
-  - when: default
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
-  - when: otel.instrumentation.xxl-job.experimental-span-attributes=true
-    spans:
-    - span_kind: INTERNAL
-      attributes:
-      - name: code.function.name
-        type: STRING
-      - name: job.system
-        type: STRING
-      - name: scheduling.xxl-job.glue.type
-        type: STRING
-      - name: scheduling.xxl-job.job.id
-        type: LONG
-- name: xxl-job-2.3.0
-  display_name: XXL-Job
-  description: This instrumentation enables spans for XXL-Job task executions.
-  library_link: https://github.com/xuxueli/xxl-job
-  source_path: instrumentation/xxl-job/xxl-job-2.3.0
-  scope:
-    name: io.opentelemetry.xxl-job-2.3.0
+    name: io.opentelemetry.xxl-job-2.3
   has_javaagent: true
   javaagent_target_versions:
   - com.xuxueli:xxl-job-core:[2.3.0,)
@@ -19747,9 +19765,9 @@ libraries:
         type: STRING
       - name: job.system
         type: STRING
-      - name: scheduling.xxl-job.glue.type
+      - name: xxl_job.glue.type
         type: STRING
-      - name: scheduling.xxl-job.job.id
+      - name: xxl_job.job.id
         type: LONG
 - name: zio-2.0
   display_name: ZIO

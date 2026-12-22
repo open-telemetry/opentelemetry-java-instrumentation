@@ -18,7 +18,6 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcSc
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
-import io.opentelemetry.javaagent.bootstrap.rmi.ContextPayload;
 import io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.client.ClientAttributesGetter;
 import io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.server.ServerAttributesGetter;
 import io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.server.SpringRmiServerRequest;
@@ -58,7 +57,7 @@ public class SpringRmiSingletons {
             .addAttributesExtractor(RpcServerAttributesExtractor.create(rpcAttributesGetter))
             .addOperationMetrics(RpcServerMetrics.get());
     setRpcServerExceptionEventExtractor(builder);
-    return builder.buildServerInstrumenter(ContextPayload.getter());
+    return builder.buildInstrumenter(SpanKindExtractor.alwaysServer());
   }
 
   public static Instrumenter<Method, Void> clientInstrumenter() {

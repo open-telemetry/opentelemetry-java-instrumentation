@@ -5,6 +5,7 @@ import io.opentelemetry.instrumentation.gradle.unitTests
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
+  id("otel.nullaway-conventions")
 }
 
 muzzle {
@@ -42,9 +43,6 @@ testing.suites {
     }
   }
   executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
 
     configureDefault {
       filter {

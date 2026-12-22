@@ -30,18 +30,15 @@ tasks {
 
 testing.suites {
   executions("test") {
-    val ambientContextTests = listOf(
-      "*RmiTest.unpropagatedCallUsesAmbientServerContext",
-      "*RmiTest.serverParentSelectionUsesInvocationContext",
-    )
+    val ambientContextTest = "*RmiTest.serverParentSelectionUsesInvocationContext"
     configureEach {
       jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
     }
     configureDefault {
-      ambientContextTests.forEach { filter.excludeTestsMatching(it) }
+      filter.excludeTestsMatching(ambientContextTest)
     }
     register("AmbientContext") {
-      ambientContextTests.forEach { filter.includeTestsMatching(it) }
+      filter.includeTestsMatching(ambientContextTest)
       // Argument deserialization installs a context outside the agent's propagation hooks.
       jvmArgs("-Dotel.javaagent.experimental.thread-propagation-debugger.enabled=false")
     }

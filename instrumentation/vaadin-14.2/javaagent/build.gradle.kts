@@ -41,6 +41,7 @@ dependencies {
 
   bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
 
+  compileOnly(project(":muzzle")) // For @NoMuzzle
   compileOnly("com.vaadin:flow-server:2.2.0")
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
@@ -50,7 +51,7 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("vaadin14Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:vaadin-14.2:testing"))
       // 14.12 requires license
@@ -70,7 +71,7 @@ testing.suites {
     }
   }
 
-  executions("vaadin14Test") {
+  executions("test") {
     register("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
@@ -84,9 +85,8 @@ testing.suites {
   }
 }
 
-tasks.check {
-  dependsOn(testing.suites.named("vaadin14Test"))
-  if (otelProps.testLatestDeps) {
+if (otelProps.testLatestDeps) {
+  tasks.check {
     dependsOn(testing.suites.named("vaadinLatestTest"))
   }
 }

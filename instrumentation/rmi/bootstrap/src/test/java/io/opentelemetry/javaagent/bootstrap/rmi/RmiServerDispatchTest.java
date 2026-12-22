@@ -37,10 +37,7 @@ class RmiServerDispatchTest {
       RmiServerDispatch.inputReleased(call);
       RmiServerDispatch.disarm(otherCall);
       assertThat(RmiServerDispatch.take(otherTarget)).isNull();
-      assertThat(RmiServerDispatch.take(target))
-          .isNotNull()
-          .extracting(RmiServerDispatch::payload)
-          .isSameAs(payload);
+      assertThat(RmiServerDispatch.take(target)).isNotNull();
 
       RmiServerDispatch.setTarget(target, call);
       RmiServerDispatch.inputReleased(call);
@@ -55,7 +52,7 @@ class RmiServerDispatchTest {
   void closingClaimWindowPreventsFinalReleaseFromRearming(boolean exceptionLogging) {
     RemoteCall call = mock(RemoteCall.class);
     Remote target = new Remote() {};
-    RmiServerDispatch previous = RmiServerDispatch.enter(null, call);
+    RmiServerDispatch previous = RmiServerDispatch.enter(mock(ContextPayload.class), call);
     try {
       RmiServerDispatch.setTarget(target, call);
       RmiServerDispatch.inputReleased(call);
@@ -88,10 +85,7 @@ class RmiServerDispatchTest {
       } finally {
         RmiServerDispatch.exit(outer);
       }
-      assertThat(RmiServerDispatch.take(target))
-          .isNotNull()
-          .extracting(RmiServerDispatch::payload)
-          .isSameAs(payload);
+      assertThat(RmiServerDispatch.take(target)).isNotNull();
     } finally {
       RmiServerDispatch.exit(previous);
     }
