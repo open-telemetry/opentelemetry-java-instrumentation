@@ -30,7 +30,7 @@ public final class VertxSqlClientConstructionState {
     updateInfo(dbSystemName);
   }
 
-  public static ScopedThreadValue<VertxSqlClientConstructionState> currentConstructionState() {
+  static ScopedThreadValue<VertxSqlClientConstructionState> currentConstructionState() {
     return currentConstructionState;
   }
 

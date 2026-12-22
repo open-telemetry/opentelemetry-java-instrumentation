@@ -26,7 +26,7 @@ public final class VertxSqlClientConnectionPoolState {
   private static final VirtualField<PoolWaiter<?>, VertxSqlClientQueryState> WAITER_QUERY =
       VirtualField.find(PoolWaiter.class, VertxSqlClientQueryState.class);
 
-  public static ScopedThreadValue<Submission> currentSubmission() {
+  static ScopedThreadValue<Submission> currentSubmission() {
     return currentSubmission;
   }
 
