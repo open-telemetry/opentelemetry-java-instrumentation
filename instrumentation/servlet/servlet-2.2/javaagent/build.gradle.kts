@@ -36,9 +36,9 @@ dependencies {
   latestDepTestLibrary("org.eclipse.jetty:jetty-servlet:7.+") // see servlet-3.0 module
 }
 
-testing.suites {
-  executions("test") {
-    register("TraceIdRequestAttribute") {
+testing.executions {
+  suite("test") {
+    execution("TraceIdRequestAttribute") {
       filter {
         includeTestsMatching("*traceIdRequestAttributes")
       }

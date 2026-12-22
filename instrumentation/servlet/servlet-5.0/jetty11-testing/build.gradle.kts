@@ -27,9 +27,9 @@ tasks {
   }
 }
 
-testing.suites {
-  executions("test") {
-    register("TraceIdRequestAttribute") {
+testing.executions {
+  suite("test") {
+    execution("TraceIdRequestAttribute") {
       filter {
         includeTestsMatching("*traceIdRequestAttributes")
       }

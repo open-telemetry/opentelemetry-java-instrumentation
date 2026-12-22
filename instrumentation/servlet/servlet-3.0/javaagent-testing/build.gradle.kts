@@ -45,7 +45,7 @@ testing.executions {
       telemetryConfig("otel.instrumentation.common.capture-user-name", "true")
     }
 
-    register("TraceIdRequestAttribute") {
+    execution("TraceIdRequestAttribute") {
       filter {
         includeTestsMatching("*traceIdRequestAttributes")
       }

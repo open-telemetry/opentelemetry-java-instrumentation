@@ -26,7 +26,7 @@ testing.executions {
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-parameter")
     }
 
-    register("TraceIdRequestAttribute") {
+    execution("TraceIdRequestAttribute") {
       filter {
         includeTestsMatching("*traceIdRequestAttributes")
       }
