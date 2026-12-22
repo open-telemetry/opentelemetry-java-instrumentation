@@ -15,13 +15,17 @@ import javax.sql.DataSource;
 
 class TestDataSource implements DataSource {
 
-  private final String url;
+  private String url;
 
   TestDataSource() {
     this(null);
   }
 
   TestDataSource(String url) {
+    this.url = url;
+  }
+
+  void setUrl(String url) {
     this.url = url;
   }
 

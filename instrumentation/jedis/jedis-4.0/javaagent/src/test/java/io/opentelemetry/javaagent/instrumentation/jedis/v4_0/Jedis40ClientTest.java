@@ -1758,6 +1758,69 @@ class Jedis40ClientTest {
                     equalTo(NETWORK_PEER_ADDRESS, ip))));
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void socketFactoryTargetRefreshesForExistingConnection(boolean reconnect) {
+    DefaultJedisSocketFactory delegate = new DefaultJedisSocketFactory(new HostAndPort(host, port));
+    DefaultJedisSocketFactory socketFactory =
+        new DefaultJedisSocketFactory(new HostAndPort("original", 6380)) {
+          @Override
+          public Socket createSocket() {
+            return delegate.createSocket();
+          }
+        };
+    try (Jedis direct = new Jedis(socketFactory)) {
+      direct.set("before", "value");
+      socketFactory.updateHostAndPort(new HostAndPort("replacement", 6381));
+      if (reconnect) {
+        direct.getConnection().disconnect();
+      }
+      direct.set("after", "value");
+      direct.set("converged", "value");
+    }
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET original:6380")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_QUERY_TEXT, "SET before ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(SERVER_ADDRESS, "original"),
+                        equalTo(SERVER_PORT, 6380),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET replacement:6381")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_QUERY_TEXT, "SET after ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(SERVER_ADDRESS, "replacement"),
+                        equalTo(SERVER_PORT, 6381),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET replacement:6381")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_QUERY_TEXT, "SET converged ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(SERVER_ADDRESS, "replacement"),
+                        equalTo(SERVER_PORT, 6381),
+                        equalTo(NETWORK_PEER_PORT, port),
+                        equalTo(NETWORK_PEER_ADDRESS, ip))));
+  }
+
   @Test
   void customSocketFactoryFallsBackToNetworkPeer() {
     DefaultJedisClientConfig clientConfig = DefaultJedisClientConfig.builder().build();

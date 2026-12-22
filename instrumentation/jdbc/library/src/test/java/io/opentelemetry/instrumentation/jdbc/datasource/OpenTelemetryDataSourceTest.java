@@ -128,6 +128,56 @@ class OpenTelemetryDataSourceTest {
     return Stream.of(arguments(getConnection), arguments(getConnectionWithUserAndPass));
   }
 
+  @ParameterizedTest
+  @MethodSource("getConnectionMethodsArguments")
+  void shouldRefreshMetadataAfterReconfiguration(GetConnectionFunction getConnection)
+      throws SQLException {
+    JdbcTelemetry telemetry =
+        JdbcTelemetry.builder(testing.getOpenTelemetry())
+            .setDataSourceInstrumenterEnabled(true)
+            .build();
+    TestDataSource delegate = new TestDataSource("jdbc:postgresql://original:5432/first");
+    DataSource dataSource = telemetry.instrument(delegate);
+
+    try (Connection original = getConnection.call(dataSource)) {
+      delegate.setUrl("jdbc:postgresql://replacement:5433/second");
+      testing.runWithSpan("parent", () -> {
+        for (int i = 0; i < 2; i++) {
+          try (Connection replacement = getConnection.call(dataSource)) {
+            DbInfo dbInfo = ((OpenTelemetryConnection) replacement).getDbInfo();
+            assertThat(dbInfo.getDbNamespace()).isEqualTo("second");
+            assertThat(dbInfo.getConfiguredServerTarget().getAddress()).isEqualTo("replacement");
+            assertThat(dbInfo.getConfiguredServerTarget().getPort()).isEqualTo(5433);
+          }
+        }
+      });
+      DbInfo dbInfo = ((OpenTelemetryConnection) original).getDbInfo();
+      assertThat(dbInfo.getDbNamespace()).isEqualTo("first");
+      assertThat(dbInfo.getConfiguredServerTarget().getAddress()).isEqualTo("original");
+      assertThat(dbInfo.getConfiguredServerTarget().getPort()).isEqualTo(5432);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent"),
+            span ->
+                span.hasName("TestDataSource.getConnection")
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME, TestDataSource.class.getName() + ".getConnection"),
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, "second")),
+            span ->
+                span.hasName("TestDataSource.getConnection")
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME, TestDataSource.class.getName() + ".getConnection"),
+                        equalTo(DB_SYSTEM_NAME, POSTGRESQL),
+                        equalTo(DB_NAMESPACE, "second"))));
+  }
+
   @FunctionalInterface
   interface GetConnectionFunction {
 
