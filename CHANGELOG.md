@@ -519,6 +519,15 @@
   `io.opentelemetry.javaagent.instrumentation` no longer declare `Automatic-Module-Name`.
   This includes `opentelemetry-testing-common`. If a JAR can be used as an automatic module,
   JPMS derives its name from the filename. Use `jar --describe-module --file <jar>` to check.
+- OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
+  `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
+  log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock
+  embedding models, Cohere Rerank 3.5 on Bedrock, and Bedrock `InvokeModel` and
+  `InvokeModelWithResponseStream` requests that hide the model ID, such as provisioned model ARNs,
+  still use `gen_ai.client.operation.exception`.
+- For recognized AWS Bedrock embedding models, span names now start with `embeddings` and metrics use
+  `gen_ai.operation.name=embeddings`, even when exception logging is off. Update trace and metric
+  filters that matched `text_completion` for Titan Embed or `chat` for other embedding models.
 - Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
   `io.opentelemetry.instrumentation.config.bridge` to
   `io.opentelemetry.instrumentation.declarativeconfig.bridge`.

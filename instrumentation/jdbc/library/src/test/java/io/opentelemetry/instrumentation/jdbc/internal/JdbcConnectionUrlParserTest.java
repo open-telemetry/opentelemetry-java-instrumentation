@@ -94,7 +94,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("stdServerName")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build());
   }
 
@@ -356,7 +356,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MYSQL)
             .setHost("stdServerName")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:mysql://my.host").setSystem(MYSQL).setHost("my.host").setPort(3306).build(),
         arg("jdbc:mysql://my.host?user=myuser&password=PW")
@@ -368,32 +368,32 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MYSQL)
             .setHost("my.host")
             .setPort(22)
-            .setName("mydb")
+            .setNamespace("mydb")
             .build(),
         arg("jdbc:mysql://127.0.0.1:22/mydb?user=myuser&password=PW")
             .setProperties(stdProps())
             .setSystem(MYSQL)
             .setHost("127.0.0.1")
             .setPort(22)
-            .setName("mydb")
+            .setNamespace("mydb")
             .build(),
         arg("jdbc:mysql://myuser:password@my.host:22/mydb")
             .setSystem(MYSQL)
             .setHost("my.host")
             .setPort(22)
-            .setName("mydb")
+            .setNamespace("mydb")
             .build(),
         arg("jdbc:mysql:aurora://mdb.host/mdbdb")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mysql:failover://localhost/mdbdb?autoReconnect=true")
             .setSystem(MYSQL)
             .setHost("localhost")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mysql:failover://localhost:1234?autoReconnect=true")
             .setSystem(MYSQL)
@@ -409,58 +409,58 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MYSQL)
             .setHost("127.0.0.1")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("127.0.0.1,127.0.0.1")
             .build(),
         arg("jdbc:mysql:replication://address=(HOST=127.0.0.1)(port=33)(user=mdbuser)(password=PW),address=(host=mdb.host)(port=3306)(user=otheruser)(password=PW)/mdbdb?user=wrong&password=PW")
             .setSystem(MYSQL)
             .setHost("127.0.0.1")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("127.0.0.1:33,mdb.host:3306")
             .build(),
         arg("jdbc:mysql:replication://address=(HOST=mdb.host),address=(host=anotherhost)(port=3306)(user=wrong)(password=PW)/mdbdb?user=mdbuser&password=PW")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("mdb.host,anotherhost")
             .build(),
         arg("jdbc:mysql:replication://address=(host=::1)(port=33)/mydb")
             .setSystem(MYSQL)
             .setHost("::1")
             .setPort(33)
-            .setName("mydb")
+            .setNamespace("mydb")
             .build(),
         arg("jdbc:mysql://address=(host=mdb.host)(port=33)/mdbdb")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mysql://address=(host=mdb.host)(port=33)/mdb%2ddb")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(33)
-            .setName("mdb-db")
+            .setNamespace("mdb-db")
             .build(),
         arg("jdbc:mysql://address=(host=mdb.host)/mdbdb?password=(port=33)")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mysql:replication://address=(host=mdb.host)/mdbdb?password=(port=33)")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mysql://address=(host=mdb.host)(port=33),address=(host=mdb.host2)(port=3306)/mdbdb")
             .setSystem(MYSQL)
             .setHost("mdb.host")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("mdb.host:33,mdb.host2:3306")
             .build(),
         arg("jdbc:mysql:loadbalance://localhost")
@@ -483,14 +483,14 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MYSQL)
             .setHost("::1")
             .setPort(3306)
-            .setName("mydb")
+            .setNamespace("mydb")
             .build(),
         arg("jdbc:mysql:host:3306").setSystem(MYSQL).setHost("host").setPort(3306).build(),
         arg("jdbc:mysql:HOST:3306/SalesDb")
             .setSystem(MYSQL)
             .setHost("HOST")
             .setPort(3306)
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build(),
         arg("jdbc:mysql:host").setSystem(MYSQL).setHost("host").setPort(3306).build(),
         arg("jdbc:mysql:my.host:1234?user=myuser&password=PW")
@@ -616,7 +616,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(CLICKHOUSE)
             .setHost("localhost")
             .setPort(8123)
-            .setName("mydb")
+            .setNamespace("mydb")
             .build(),
         arg("jdbc:clickhouse:https://localhost:8443?ssl=true")
             .setSystem(CLICKHOUSE)
@@ -650,7 +650,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("stdServerName")
             .setPort(9999)
             .setNamespace("stdDatabaseName|stdUserName")
-            .setName("stdDatabaseName")
             .build(),
         arg("jdbc:postgresql://pg.host")
             .setSystem(POSTGRESQL)
@@ -675,7 +674,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("pg.host")
             .setPort(11)
             .setNamespace("pgdb|pguser")
-            .setName("pgdb")
             .build(),
         // currentSchema param takes precedence over user for namespace
         arg("jdbc:postgresql://pg.host:11/pgdb?user=pguser&currentSchema=myschema")
@@ -683,7 +681,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("pg.host")
             .setPort(11)
             .setNamespace("pgdb|myschema")
-            .setName("pgdb")
             .build(),
         // currentSchema without user
         arg("jdbc:postgresql://pg.host/pgdb?currentSchema=myschema")
@@ -691,7 +688,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("pg.host")
             .setPort(5432)
             .setNamespace("pgdb|myschema")
-            .setName("pgdb")
             .build(),
         // currentSchema from connection properties is used when the URL does not specify it
         arg("jdbc:postgresql://pg.host/pgdb")
@@ -700,7 +696,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("pg.host")
             .setPort(5432)
             .setNamespace("pgdb|propertyschema")
-            .setName("pgdb")
             .build(),
         arg("jdbc:postgresql://PG.Host/Sales%44b?CURRENTSCHEMA=Ignored&currentSchema=%52eporting")
             .setProperties(namespaceProperties)
@@ -714,13 +709,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem("postgresql")
             .setHost("pg.host")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .build(),
         arg("jdbc:postgresql://pg.host/SalesDb?USER=Ignored&CURRENTSCHEMA=Ignored")
             .setSystem(POSTGRESQL)
             .setHost("pg.host")
             .setPort(5432)
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build(),
         arg("jdbc:postgresql://PG.Host:6543/SalesDb"
                 + "?serverName=Ignored&PORTNUMBER=1&databaseName=Ignored&%75ser=Ignored&user=AppUser")
@@ -734,13 +729,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("2001:db8::1")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .build(),
         arg("jdbc:postgresql://[2001:db8::1]/pgdb")
             .setSystem(POSTGRESQL)
             .setHost("2001:db8::1")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .build());
   }
 
@@ -764,85 +759,85 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MARIADB)
             .setHost("127.0.0.1")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:localhost/mdbdb")
             .setSystem(MARIADB)
             .setHost("localhost")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:localhost/mdbdb?user=mdbuser&password=PW")
             .setProperties(stdProps())
             .setSystem(MARIADB)
             .setHost("localhost")
             .setPort(9999)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:localhost:33/mdbdb")
             .setProperties(stdProps())
             .setSystem(MARIADB)
             .setHost("localhost")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb://mdb.host:33/mdbdb?user=mdbuser&password=PW")
             .setSystem(MARIADB)
             .setHost("mdb.host")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:aurora://mdb.host/mdbdb")
             .setSystem(MARIADB)
             .setHost("mdb.host")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:failover://mdb.host1:33,mdb.host/mdbdb?characterEncoding=utf8")
             .setSystem(MARIADB)
             .setHost("mdb.host1")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("mdb.host1:33,mdb.host:3306")
             .build(),
         arg("jdbc:mariadb:sequential://mdb.host1,mdb.host2:33/mdbdb")
             .setSystem(MARIADB)
             .setHost("mdb.host1")
             .setPort(3306)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("mdb.host1:3306,mdb.host2:33")
             .build(),
         arg("jdbc:mariadb:loadbalance://127.0.0.1:33,mdb.host/mdbdb")
             .setSystem(MARIADB)
             .setHost("127.0.0.1")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("127.0.0.1:33,mdb.host:3306")
             .build(),
         arg("jdbc:mariadb:loadbalance://127.0.0.1:33/mdbdb")
             .setSystem(MARIADB)
             .setHost("127.0.0.1")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:loadbalance://[2001:0660:7401:0200:0000:0000:0edf:bdd7]:33,mdb.host/mdbdb")
             .setSystem(MARIADB)
             .setHost("2001:0660:7401:0200:0000:0000:0edf:bdd7")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("[2001:0660:7401:0200:0000:0000:0edf:bdd7]:33,mdb.host:3306")
             .build(),
         arg("jdbc:mariadb://address=(host=mdb.host)(port=33)/mdbdb")
             .setSystem(MARIADB)
             .setHost("mdb.host")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         arg("jdbc:mariadb:replication://localhost:33,anotherhost:3306/mdbdb")
             .setSystem(MARIADB)
             .setHost("localhost")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("localhost:33,anotherhost:3306")
             .build(),
         arg("jdbc:mariadb:loadbalance://localhost")
@@ -896,39 +891,38 @@ class JdbcConnectionUrlParserTest {
             .setSystem("microsoft.sql_server")
             .setHost("3ffe:8311:eeee:f70f:0:5eae:10.203.31.9")
             .setPort(1433)
-            .setName("ssinstance")
+            .setNamespace("ssinstance")
             .build(),
         arg("jdbc:sqlserver://;serverName=[3ffe:8311:eeee:f70f:0:5eae:10.203.31.9\\ssinstance]:43")
             .setSystem("microsoft.sql_server")
             .setHost("3ffe:8311:eeee:f70f:0:5eae:10.203.31.9")
             .setPort(43)
-            .setName("ssinstance")
+            .setNamespace("ssinstance")
             .build(),
         arg("jdbc:sqlserver://[3ffe:8311:eeee:f70f:0:5eae:10.203.31.9]\\ssinstance;databaseName=ssdb")
             .setSystem("microsoft.sql_server")
             .setHost("3ffe:8311:eeee:f70f:0:5eae:10.203.31.9")
             .setPort(1433)
             .setNamespace("ssinstance|ssdb")
-            .setName("ssinstance")
             .build(),
         arg("jdbc:sqlserver://[::1]:1433;databaseName=ssdb")
             .setSystem("microsoft.sql_server")
             .setHost("::1")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:sqlserver://ss.host1;instanceName=instance1;databaseName=ssdb")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host1")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:microsoft:sqlserver://;")
             .setProperties(stdProps())
             .setSystem("microsoft.sql_server")
             .setHost("stdServerName")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:sqlserver://SS.Host\\NamedInstance:44;DatabaseName=SalesDb;user=ssuser;password=pw")
             .setSystem("microsoft.sql_server")
@@ -940,40 +934,39 @@ class JdbcConnectionUrlParserTest {
             .setSystem("microsoft.sql_server")
             .setHost("SS.Host")
             .setPort(44)
-            .setName("NamedInstance")
+            .setNamespace("NamedInstance")
             .build(),
         arg("jdbc:sqlserver://ss.host;serverName=althost;DatabaseName=ssdb;")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         // database= alias (shorthand for databaseName)
         arg("jdbc:sqlserver://ss.host;database=ssdb;")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:sqlserver://ss.host\\ssinstance:44;database=ssdb;user=ssuser")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(44)
             .setNamespace("ssinstance|ssdb")
-            .setName("ssinstance")
             .build(),
         arg("jdbc:microsoft:sqlserver://ss.host:44;DatabaseName=ssdb;user=ssuser;password=pw;user=ssuser2;")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(44)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:sqlserver://ss.host:44/urldb;user=ssuser")
             .setProperties(stdProps())
             .setSystem("microsoft.sql_server")
             .setHost("stdServerName")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:sqlserver://ss.host\\ssinstance:44;databaseName=urldb;user=ssuser")
             .setProperties(stdProps())
@@ -981,7 +974,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("stdServerName")
             .setPort(9999)
             .setNamespace("ssinstance|stdDatabaseName")
-            .setName("ssinstance")
             .build(),
 
         // http://jtds.sourceforge.net/faq.html#urlFormat
@@ -989,19 +981,19 @@ class JdbcConnectionUrlParserTest {
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:jtds:sqlserver://ss.host:1433/ssdb")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:jtds:sqlserver://ss.host:1433/ssdb;user=ssuser")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .build(),
         arg("jdbc:jtds:sqlserver://SS.Host/SalesDb;INSTANCE=NamedInstance")
             .setSystem("microsoft.sql_server")
@@ -1014,14 +1006,12 @@ class JdbcConnectionUrlParserTest {
             .setHost("ss.host")
             .setPort(1444)
             .setNamespace("ssinstance|ssdb")
-            .setName("ssinstance")
             .build(),
         arg("jdbc:jtds:sqlserver://ss.host:1433/ssdb;instance=ssinstance;user=ssuser")
             .setSystem("microsoft.sql_server")
             .setHost("ss.host")
             .setPort(1433)
             .setNamespace("ssinstance|ssdb")
-            .setName("ssinstance")
             .build(),
         // instance without database — namespace is just the instance name
         arg("jdbc:jtds:sqlserver://ss.host;instance=ssinstance")
@@ -1029,7 +1019,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("ss.host")
             .setPort(1433)
             .setNamespace("ssinstance")
-            .setName("ssinstance")
             .build(),
         // database= alias (shorthand for databaseName) in jTDS URLs
         arg("jdbc:jtds:sqlserver://ss.host/ssdb;instance=ssinstance;database=otherdb")
@@ -1037,7 +1026,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("ss.host")
             .setPort(1433)
             .setNamespace("ssinstance|ssdb")
-            .setName("ssinstance")
             .build(),
         // database= param provides database name when there's no URL path
         arg("jdbc:jtds:sqlserver://ss.host;instance=ssinstance;database=ssdb")
@@ -1045,14 +1033,13 @@ class JdbcConnectionUrlParserTest {
             .setHost("ss.host")
             .setPort(1433)
             .setNamespace("ssinstance|ssdb")
-            .setName("ssinstance")
             .build(),
         arg("jdbc:jtds:sqlserver://ss.host:1444/urldb")
             .setProperties(stdProps())
             .setSystem("microsoft.sql_server")
             .setHost("stdServerName")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:jtds:sqlserver://ss.host:1444/urldb;instance=ssinstance")
             .setProperties(stdProps())
@@ -1060,7 +1047,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("stdServerName")
             .setPort(9999)
             .setNamespace("ssinstance|stdDatabaseName")
-            .setName("ssinstance")
             .build());
   }
 
@@ -1118,71 +1104,71 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("localhost")
             .setPort(55)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:orcluser/PW@//orcl.host:55/orclsn")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(55)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:orcluser/PW@127.0.0.1:orclsn")
             .setSystem("oracle.db")
             .setHost("127.0.0.1")
             .setPort(1521) // Default Oracle port assumed as not specified in the URL
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:orcluser/PW@//orcl.host/orclsn")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(1521) // Default Oracle port assumed as not specified in the URL
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:@//orcl.host:55/orclsn")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(55)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:@ldap://orcl.host:55/some,cn=OracleContext,dc=com")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(55)
-            .setName("some,cn=OracleContext,dc=com")
+            .setNamespace("some,cn=OracleContext,dc=com")
             .setConfiguredServerTarget("ldap://orcl.host:55/some,cn=OracleContext,dc=com", null)
             .build(),
         arg("jdbc:oracle:thin:@ldaps://orcl.host:636/some,cn=OracleContext,dc=com")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(636)
-            .setName("some,cn=OracleContext,dc=com")
+            .setNamespace("some,cn=OracleContext,dc=com")
             .setConfiguredServerTarget("ldaps://orcl.host:636/some,cn=OracleContext,dc=com", null)
             .build(),
         arg("jdbc:oracle:thin:127.0.0.1:orclsn")
             .setSystem("oracle.db")
             .setHost("127.0.0.1")
             .setPort(1521) // Default Oracle port assumed as not specified in the URL
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:orcl.host:orclsn")
             .setProperties(stdProps())
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(9999)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:thin:@(Description=(Address=(Protocol=TCP)(Host=127.0.0.1)(Port=666))"
                 + "(Connect_Data=(Server=DEDICATED)(Service_Name=SalesService)))")
             .setSystem("oracle.db")
             .setHost("127.0.0.1")
             .setPort(666)
-            .setName("SalesService")
+            .setNamespace("SalesService")
             .build(),
         arg("jdbc:oracle:thin:@ ( description = (connect_timeout=90)(retry_count=20)(retry_delay=3) (transport_connect_timeout=3000) (address_list = (load_balance = on) (failover = on) (address = (protocol = tcp)(host = orcl.host1 )(port = 1521 )) (address = (protocol = tcp)(host = orcl.host2)(port = 1521)) (address = (protocol = tcp)(host = orcl.host3)(port = 1521)) (address = (protocol = tcp)(host = orcl.host4)(port = 1521)) ) (connect_data = (server = dedicated) (service_name = orclsn)))")
             .setSystem("oracle.db")
             .setHost("orcl.host1")
             .setPort(1521)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .setServerAddressGroup("orcl.host1,orcl.host2,orcl.host3,orcl.host4")
             .build(),
 
@@ -1191,7 +1177,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(55)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build(),
         arg("jdbc:oracle:oci8:@")
             .setSystem("oracle.db")
@@ -1203,19 +1189,19 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("stdServerName")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:oracle:oci8:@orclsn")
             .setSystem("oracle.db")
             .setPort(1521)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .setNoConfiguredTarget()
             .build(),
         arg("jdbc:oracle:oci:@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=orcl.host)(PORT=55))(CONNECT_DATA=(SERVICE_NAME=orclsn)))")
             .setSystem("oracle.db")
             .setHost("orcl.host")
             .setPort(55)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .build());
   }
 
@@ -1236,33 +1222,33 @@ class JdbcConnectionUrlParserTest {
             .setSystem("ibm.db2")
             .setHost("db2.host")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:db2://db2.host:77/db2db:user=db2user;password=PW;")
             .setSystem("ibm.db2")
             .setHost("db2.host")
             .setPort(77)
-            .setName("db2db")
+            .setNamespace("db2db")
             .build(),
         arg("jdbc:db2://db2.host:77/db2db:user=db2user;password=PW;")
             .setProperties(stdProps())
             .setSystem("ibm.db2")
             .setHost("db2.host")
             .setPort(77)
-            .setName("db2db")
+            .setNamespace("db2db")
             .build(),
         arg("jdbc:as400://AS.Host:66/SalesDb:user=asuser;password=PW;")
             .setSystem("ibm.db2")
             .setHost("AS.Host")
             .setPort(66)
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build(),
         // literal IPv6 address: server.address holds the address without the URL brackets
         arg("jdbc:db2://[::1]:77/db2db")
             .setSystem("ibm.db2")
             .setHost("::1")
             .setPort(77)
-            .setName("db2db")
+            .setNamespace("db2db")
             .build());
   }
 
@@ -1281,13 +1267,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem("sap.hana")
             .setHost("sap.host")
             .setPort(9999)
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
         arg("jdbc:sap://sap.host:88/?databaseName=sapdb&user=sapuser&password=PW")
             .setSystem("sap.hana")
             .setHost("sap.host")
             .setPort(88)
-            .setName("sapdb")
+            .setNamespace("sapdb")
             .build());
   }
 
@@ -1305,13 +1291,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem("ibm.informix")
             .setHost("infxhost")
             .setPort(99)
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build(),
         arg("jdbc:informix-sqli://localhost:9088/stores_demo:INFORMIXSERVER=informix")
             .setSystem("ibm.informix")
             .setHost("localhost")
             .setPort(9088)
-            .setName("stores_demo")
+            .setNamespace("stores_demo")
             .build(),
         arg("jdbc:informix-sqli://infxhost:99")
             .setSystem("ibm.informix")
@@ -1328,13 +1314,16 @@ class JdbcConnectionUrlParserTest {
         // https://www.ibm.com/docs/en/informix-servers/12.10?topic=method-format-database-urls
         arg("jdbc:informix-direct://infxdb:999;user=infxuser;password=PW")
             .setSystem("ibm.informix")
-            .setName("infxdb")
+            .setNamespace("infxdb")
             .build(),
         arg("jdbc:informix-direct://infxdb;user=infxuser;password=PW")
             .setSystem("ibm.informix")
-            .setName("infxdb")
+            .setNamespace("infxdb")
             .build(),
-        arg("jdbc:informix-direct://infxdb").setSystem("ibm.informix").setName("infxdb").build(),
+        arg("jdbc:informix-direct://infxdb")
+            .setSystem("ibm.informix")
+            .setNamespace("infxdb")
+            .build(),
         arg("jdbc:informix-direct:").setSystem("ibm.informix").build());
   }
 
@@ -1351,35 +1340,38 @@ class JdbcConnectionUrlParserTest {
         arg("jdbc:h2:mem:")
             .setProperties(stdProps())
             .setSystem("h2database")
-            .setName("stdDatabaseName")
+            .setNamespace("stdDatabaseName")
             .build(),
-        arg("jdbc:h2:mem:SalesDb").setSystem("h2database").setName("SalesDb").build(),
-        arg("jdbc:h2:MEM:SalesDb").setSystem("h2database").setName("MEM:SalesDb").build(),
+        arg("jdbc:h2:mem:SalesDb").setSystem("h2database").setNamespace("SalesDb").build(),
+        arg("jdbc:h2:MEM:SalesDb").setSystem("h2database").setNamespace("MEM:SalesDb").build(),
         arg("jdbc:h2:tcp://h2.host:111/path/h2db;user=h2user;password=PW")
             .setSystem("h2database")
             .setHost("h2.host")
             .setPort(111)
-            .setName("path/h2db")
+            .setNamespace("path/h2db")
             .build(),
         arg("jdbc:h2:ssl://h2.host:111/path/h2db;user=h2user;password=PW")
             .setSystem("h2database")
             .setHost("h2.host")
             .setPort(111)
-            .setName("path/h2db")
+            .setNamespace("path/h2db")
             .build(),
-        arg("jdbc:h2:/data/h2file").setSystem("h2database").setName("/data/h2file").build(),
+        arg("jdbc:h2:/data/h2file").setSystem("h2database").setNamespace("/data/h2file").build(),
         arg("jdbc:h2:file:~/h2file;USER=h2user;PASSWORD=PW")
             .setSystem("h2database")
-            .setName("~/h2file")
+            .setNamespace("~/h2file")
             .build(),
-        arg("jdbc:h2:file:/data/h2file").setSystem("h2database").setName("/data/h2file").build(),
+        arg("jdbc:h2:file:/data/h2file")
+            .setSystem("h2database")
+            .setNamespace("/data/h2file")
+            .build(),
         arg("jdbc:h2:file:C:/data/h2file")
             .setSystem("h2database")
-            .setName("C:/data/h2file")
+            .setNamespace("C:/data/h2file")
             .build(),
         arg("jdbc:h2:zip:~/db.zip!/h2zip")
             .setSystem("h2database")
-            .setName("~/db.zip!/h2zip")
+            .setNamespace("~/db.zip!/h2zip")
             .build());
   }
 
@@ -1392,36 +1384,40 @@ class JdbcConnectionUrlParserTest {
   private static Stream<Arguments> hsqlDbArguments() {
     return args(
         // http://hsqldb.org/doc/2.0/guide/dbproperties-chapt.html
-        arg("jdbc:hsqldb:hsdb").setSystem(HSQLDB).setName("hsdb").build(),
-        arg("jdbc:hsqldb:hsdb").setProperties(stdProps()).setSystem(HSQLDB).setName("hsdb").build(),
-        arg("jdbc:hsqldb:mem:hsdb").setSystem(HSQLDB).setName("hsdb").build(),
-        arg("jdbc:hsqldb:mem:hsdb;shutdown=true").setSystem(HSQLDB).setName("hsdb").build(),
-        arg("jdbc:hsqldb:mem:hsdb?shutdown=true").setSystem(HSQLDB).setName("hsdb").build(),
-        arg("jdbc:hsqldb:file:hsdb").setSystem(HSQLDB).setName("hsdb").build(),
+        arg("jdbc:hsqldb:hsdb").setSystem(HSQLDB).setNamespace("hsdb").build(),
+        arg("jdbc:hsqldb:hsdb")
+            .setProperties(stdProps())
+            .setSystem(HSQLDB)
+            .setNamespace("hsdb")
+            .build(),
+        arg("jdbc:hsqldb:mem:hsdb").setSystem(HSQLDB).setNamespace("hsdb").build(),
+        arg("jdbc:hsqldb:mem:hsdb;shutdown=true").setSystem(HSQLDB).setNamespace("hsdb").build(),
+        arg("jdbc:hsqldb:mem:hsdb?shutdown=true").setSystem(HSQLDB).setNamespace("hsdb").build(),
+        arg("jdbc:hsqldb:file:hsdb").setSystem(HSQLDB).setNamespace("hsdb").build(),
         arg("jdbc:hsqldb:file:hsdb;user=aUserName;password=3xLVz")
             .setSystem(HSQLDB)
-            .setName("hsdb")
+            .setNamespace("hsdb")
             .build(),
         arg("jdbc:hsqldb:file:hsdb;create=false?user=aUserName&password=3xLVz")
             .setSystem(HSQLDB)
-            .setName("hsdb")
+            .setNamespace("hsdb")
             .build(),
-        arg("jdbc:hsqldb:FILE:/loc/SalesDb").setSystem(HSQLDB).setName("/loc/SalesDb").build(),
-        arg("jdbc:hsqldb:file:C:/hsdb").setSystem(HSQLDB).setName("C:/hsdb").build(),
-        arg("jdbc:hsqldb:res:hsdb").setSystem(HSQLDB).setName("hsdb").build(),
-        arg("jdbc:hsqldb:res:/cp/hsdb").setSystem(HSQLDB).setName("/cp/hsdb").build(),
+        arg("jdbc:hsqldb:FILE:/loc/SalesDb").setSystem(HSQLDB).setNamespace("/loc/SalesDb").build(),
+        arg("jdbc:hsqldb:file:C:/hsdb").setSystem(HSQLDB).setNamespace("C:/hsdb").build(),
+        arg("jdbc:hsqldb:res:hsdb").setSystem(HSQLDB).setNamespace("hsdb").build(),
+        arg("jdbc:hsqldb:res:/cp/hsdb").setSystem(HSQLDB).setNamespace("/cp/hsdb").build(),
         arg("jdbc:hsqldb:hsql://hs.host:333/hsdb")
             .setSystem(HSQLDB)
             .setHost("hs.host")
             .setPort(333)
-            .setName("hsdb")
+            .setNamespace("hsdb")
             .build(),
         arg("jdbc:hsqldb:hsqls://hs.host/hsdb")
             .setSystem(HSQLDB)
             .setHost("hs.host")
             .setPort(9001)
             .setConfiguredServerTarget("hs.host", null)
-            .setName("hsdb")
+            .setNamespace("hsdb")
             .build(),
         arg("jdbc:hsqldb:http://hs.host")
             .setSystem(HSQLDB)
@@ -1433,14 +1429,14 @@ class JdbcConnectionUrlParserTest {
             .setSystem(HSQLDB)
             .setHost("hs.host")
             .setPort(333)
-            .setName("hsdb")
+            .setNamespace("hsdb")
             .build(),
         arg("jdbc:hsqldb:https://127.0.0.1/hsdb")
             .setSystem(HSQLDB)
             .setHost("127.0.0.1")
             .setPort(443)
             .setConfiguredServerTarget("127.0.0.1", null)
-            .setName("hsdb")
+            .setNamespace("hsdb")
             .build());
   }
 
@@ -1455,64 +1451,70 @@ class JdbcConnectionUrlParserTest {
         1527,
         // https://db.apache.org/derby/papers/DerbyClientSpec.html#Connection+URL+Format
         // https://db.apache.org/derby/docs/10.8/devguide/cdevdvlp34964.html
-        arg("jdbc:derby:derbydb").setSystem(DERBY).setName("derbydb").build(),
+        arg("jdbc:derby:derbydb").setSystem(DERBY).setNamespace("derbydb").build(),
         arg("jdbc:derby:derbydb")
             .setProperties(stdProps())
             .setSystem(DERBY)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby:derbydb;user=derbyuser;password=pw")
             .setSystem(DERBY)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
-        arg("jdbc:derby:memory:derbydb").setSystem(DERBY).setName("derbydb").build(),
-        arg("jdbc:derby:memory:;databaseName=derbydb").setSystem(DERBY).setName("derbydb").build(),
+        arg("jdbc:derby:memory:derbydb").setSystem(DERBY).setNamespace("derbydb").build(),
+        arg("jdbc:derby:memory:;databaseName=derbydb")
+            .setSystem(DERBY)
+            .setNamespace("derbydb")
+            .build(),
         arg("jdbc:derby:memory:derbydb;databaseName=altdb")
             .setSystem(DERBY)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby:memory:derbydb;user=derbyuser;password=pw")
             .setSystem(DERBY)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby://Derby.Host:222/memory:derbydb;create=true")
             .setSystem(DERBY)
             .setHost("Derby.Host")
             .setPort(222)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby://derby.host/memory:derbydb;create=true;user=derbyuser;password=pw")
             .setSystem(DERBY)
             .setHost("derby.host")
             .setPort(1527)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby://127.0.0.1:1527/memory:derbydb;create=true;user=derbyuser;password=pw")
             .setSystem(DERBY)
             .setHost("127.0.0.1")
             .setPort(1527)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby:directory:derbydb;user=derbyuser;password=pw")
             .setSystem(DERBY)
-            .setName("derbydb")
+            .setNamespace("derbydb")
             .build(),
         arg("jdbc:derby:classpath:/some/derbydb;user=derbyuser;password=pw")
             .setSystem(DERBY)
-            .setName("/some/derbydb")
+            .setNamespace("/some/derbydb")
             .build(),
         arg("jdbc:derby:jar:/derbydb;user=derbyuser;password=pw")
             .setSystem(DERBY)
-            .setName("/derbydb")
+            .setNamespace("/derbydb")
             .build(),
         arg("jdbc:derby:jar:(~/path/to/db.jar)/other/derbydb;user=derbyuser;password=pw")
             .setSystem(DERBY)
-            .setName("(~/path/to/db.jar)/other/derbydb")
+            .setNamespace("(~/path/to/db.jar)/other/derbydb")
             .build(),
-        arg("jdbc:derby:directory:/path/to/SalesDb").setSystem(DERBY).setName("SalesDb").build(),
+        arg("jdbc:derby:directory:/path/to/SalesDb")
+            .setSystem(DERBY)
+            .setNamespace("SalesDb")
+            .build(),
         arg("jdbc:derby:Directory:/path/to/SalesDb")
             .setSystem(DERBY)
-            .setName("Directory:/path/to/SalesDb")
+            .setNamespace("Directory:/path/to/SalesDb")
             .build());
   }
 
@@ -1529,7 +1531,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("microsoft.sql_server")
             .setHost("server_name")
             .setPort(1433)
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build(),
         arg("jdbc:datadirect:oracle://server_name:1521;ServiceName=your_servicename")
             .setSystem("oracle.db")
@@ -1545,13 +1547,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("server_name")
             .setPort(5432)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build(),
         arg("jdbc:datadirect:db2://server_name:50000;DatabaseName=dbname")
             .setSystem("ibm.db2")
             .setHost("server_name")
             .setPort(50000)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build());
   }
 
@@ -1569,7 +1571,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("microsoft.sql_server")
             .setHost("server_name")
             .setPort(1433)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build(),
         arg("jdbc:tibcosoftware:oracle://server_name:1521;ServiceName=your_servicename")
             .setSystem("oracle.db")
@@ -1585,13 +1587,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("server_name")
             .setPort(5432)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build(),
         arg("jdbc:tibcosoftware:db2://server_name:50000;DatabaseName=dbname")
             .setSystem("ibm.db2")
             .setHost("server_name")
             .setPort(50000)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build());
   }
 
@@ -1613,13 +1615,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("example.com")
             .setPort(50000)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build(),
         arg("jdbc-secretsmanager:oracle:thin:@example.com:50000/ORCL")
             .setSystem("oracle.db")
             .setHost("example.com")
             .setPort(50000)
-            .setName("ORCL")
+            .setNamespace("ORCL")
             .build(),
         arg("jdbc-secretsmanager:sqlserver://example.com:50000")
             .setSystem("microsoft.sql_server")
@@ -1646,13 +1648,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("example.com")
             .setPort(50000)
-            .setName("dbname")
+            .setNamespace("dbname")
             .build(),
         arg("jdbc:tracing:oracle:thin:@example.com:50000/ORCL")
             .setSystem("oracle.db")
             .setHost("example.com")
             .setPort(50000)
-            .setName("ORCL")
+            .setNamespace("ORCL")
             .build(),
         arg("jdbc:tracing:sqlserver://example.com:50000")
             .setSystem("microsoft.sql_server")
@@ -1674,7 +1676,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oceanbase")
             .setHost("host")
             .setPort(3306)
-            .setName("test")
+            .setNamespace("test")
             .build(),
         arg("jdbc:oceanbase:oracle://host:1521")
             .setSystem("oracle.db")
@@ -1685,7 +1687,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("HOST")
             .setPort(1521)
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build());
   }
 
@@ -1701,25 +1703,25 @@ class JdbcConnectionUrlParserTest {
         arg("jdbc:lindorm:table:url=http://HOST:30060/SalesDb")
             .setSystem("lindorm")
             .setHost("HOST")
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .setPort(30060)
             .build(),
         arg("jdbc:lindorm:table:URL=http://HOST:30060/SalesDb")
             .setSystem("lindorm")
             .setHost("HOST")
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .setPort(30060)
             .build(),
         arg("jdbc:lindorm:tsdb:url=http://host:8242/test")
             .setSystem("lindorm")
             .setHost("host")
             .setPort(8242)
-            .setName("test")
+            .setNamespace("test")
             .build(),
         arg("jdbc:lindorm:search:url=http://host:30070/test")
             .setSystem("lindorm")
             .setHost("host")
-            .setName("test")
+            .setNamespace("test")
             .setPort(30070)
             .build());
   }
@@ -1759,14 +1761,13 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("your-cluster.dsql.us-east-1.on.aws")
             .setPort(5432)
-            .setName("postgres")
+            .setNamespace("postgres")
             .build(),
         arg("jdbc:aws-dsql:postgresql://your-cluster.dsql.us-east-1.on.aws:5432/postgres?user=admin")
             .setSystem(POSTGRESQL)
             .setHost("your-cluster.dsql.us-east-1.on.aws")
             .setPort(5432)
             .setNamespace("postgres|admin")
-            .setName("postgres")
             .build(),
         // https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Connecting.html#Aurora.Connecting.JDBCDriverMySQL
         arg("jdbc:aws-wrapper:mysql://")
@@ -1779,7 +1780,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MARIADB)
             .setHost("mdb.host")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         // https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Connecting.html#Aurora.Connecting.JDBCDriverPostgreSQL
         arg("jdbc:aws-wrapper:postgresql://")
@@ -1802,16 +1803,16 @@ class JdbcConnectionUrlParserTest {
         arg("jdbc:sqlite:memory:").setSystem("sqlite").build(),
         arg("jdbc:sqlite:file:/path/SalesDb?mode=memory")
             .setSystem("sqlite")
-            .setName("/path/SalesDb")
+            .setNamespace("/path/SalesDb")
             .build(),
         arg("jdbc:sqlite:file:/path/SalesDb?MODE=MEMORY")
             .setSystem("sqlite")
-            .setName("SalesDb")
+            .setNamespace("SalesDb")
             .build(),
-        arg("jdbc:sqlite:/tmp/app.db").setSystem("sqlite").setName("app.db").build(),
-        arg("jdbc:sqlite:file:app.db").setSystem("sqlite").setName("app.db").build(),
-        arg("jdbc:sqlite:resource:db").setSystem("sqlite").setName("db").build(),
-        arg("jdbc:sqlite:resource:dir/db").setSystem("sqlite").setName("db").build());
+        arg("jdbc:sqlite:/tmp/app.db").setSystem("sqlite").setNamespace("app.db").build(),
+        arg("jdbc:sqlite:file:app.db").setSystem("sqlite").setNamespace("app.db").build(),
+        arg("jdbc:sqlite:resource:db").setSystem("sqlite").setNamespace("db").build(),
+        arg("jdbc:sqlite:resource:dir/db").setSystem("sqlite").setNamespace("db").build());
   }
 
   @ParameterizedTest(name = "{index}: {0}")
@@ -1827,14 +1828,14 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("localhost")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .setServerAddressGroup("pg.host1:5432,pg.host2:5433")
             .build(),
         arg("jdbc:postgresql://pg.host1,pg.host2/pgdb")
             .setSystem(POSTGRESQL)
             .setHost("localhost")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .setServerAddressGroup("pg.host1,pg.host2")
             .build(),
         // a bracketed ipv6 host list is not a legal registry-based authority either, so the uri
@@ -1849,7 +1850,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("localhost")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .setServerAddressGroup("pg.host1,pg.host2")
             .build(),
         // the user info of a url shaped authority ends at its last '@', so a password that holds a
@@ -1858,7 +1859,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("localhost")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .setServerAddressGroup("pg.host1:5432,pg.host2:5433")
             .build(),
         // a password that holds a parenthesis makes the authority look like an address block, and
@@ -1867,7 +1868,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(POSTGRESQL)
             .setHost("localhost")
             .setPort(5432)
-            .setName("pgdb")
+            .setNamespace("pgdb")
             .setMultiTarget()
             .build(),
         // https://dev.mysql.com/doc/connector-j/en/connector-j-multi-host-connections.html
@@ -1875,7 +1876,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MYSQL)
             .setHost("localhost")
             .setPort(3306)
-            .setName("mydb")
+            .setNamespace("mydb")
             .setServerAddressGroup("mysql.host1:3306,mysql.host2:3307")
             .build(),
         // Percent-encoded credentials inside address properties must not affect host boundaries.
@@ -1884,7 +1885,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem(MYSQL)
             .setHost("mdb.host1")
             .setPort(33)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .setServerAddressGroup("mdb.host1:33,mdb.host2:3306")
             .build(),
         // https://learn.microsoft.com/en-us/sql/connect/jdbc/setting-the-connection-properties
@@ -1892,7 +1893,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("microsoft.sql_server")
             .setHost("ss.host1")
             .setPort(1433)
-            .setName("ssdb")
+            .setNamespace("ssdb")
             .setServerAddressGroup("ss.host1,ss.host2")
             .build(),
         arg("jdbc:sqlserver://ss.host1\\instance1:1433;databaseName=ssdb;"
@@ -1901,7 +1902,6 @@ class JdbcConnectionUrlParserTest {
             .setHost("ss.host1")
             .setPort(1433)
             .setNamespace("instance1|ssdb")
-            .setName("instance1")
             .setServerAddressGroup("ss.host1,ss.host2\\instance2")
             .build(),
         arg("jdbc:sqlserver://SS.Host1;instanceName=Instance1;failoverPartner=SS.Host2")
@@ -1923,7 +1923,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("orcl.host1")
             .setPort(1521)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .setServerAddressGroup("orcl.host1:1521,orcl.host2:1522")
             .build(),
         // flattening a DESCRIPTION_LIST would lose each DESCRIPTION's CONNECT_DATA and options
@@ -1935,7 +1935,7 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("orcl.host1")
             .setPort(1521)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .setMultiTarget()
             .build(),
         arg("jdbc:oracle:thin:@(description=(source_route=on)"
@@ -1945,14 +1945,14 @@ class JdbcConnectionUrlParserTest {
             .setSystem("oracle.db")
             .setHost("cman.host")
             .setPort(1630)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .setMultiTarget()
             .build(),
         arg("jdbc:oracle:thin:@//cman.host:1630,orcl.host:1521/orclsn?source_route=on")
             .setSystem("oracle.db")
             .setHost("cman.host")
             .setPort(1630)
-            .setName("orclsn")
+            .setNamespace("orclsn")
             .setMultiTarget()
             .build(),
         arg("jdbc:mariadb:failover://mdb.host:3306/mdbdb")
@@ -1960,7 +1960,7 @@ class JdbcConnectionUrlParserTest {
             .setHost("mdb.host")
             .setPort(3306)
             .setConfiguredServerTarget("mdb.host", null)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build(),
         // a single address block is not a group either, and its password stays out of every field
         arg("jdbc:mariadb:failover://address=(host=mdb.host)(port=3306)(user=mdbuser)"
@@ -1969,7 +1969,7 @@ class JdbcConnectionUrlParserTest {
             .setHost("mdb.host")
             .setPort(3306)
             .setConfiguredServerTarget("mdb.host", null)
-            .setName("mdbdb")
+            .setNamespace("mdbdb")
             .build());
   }
 
@@ -2312,7 +2312,6 @@ class JdbcConnectionUrlParserTest {
       this.url = builder.url;
       this.properties = builder.properties;
 
-      String namespace = builder.namespace != null ? builder.namespace : builder.name;
       ServerTarget configuredServerTarget;
       if (builder.noConfiguredTarget || builder.multiTarget) {
         configuredServerTarget = null;
@@ -2329,7 +2328,7 @@ class JdbcConnectionUrlParserTest {
       this.dbInfo =
           DbInfo.builder()
               .dbSystemName(builder.system)
-              .dbNamespace(namespace)
+              .dbNamespace(builder.namespace)
               .configuredServerTarget(configuredServerTarget)
               .build();
     }
@@ -2366,7 +2365,6 @@ class JdbcConnectionUrlParserTest {
     String host;
     Integer port;
     String namespace;
-    String name;
     String serverAddressGroup;
     ServerTarget configuredServerTarget;
     boolean multiTarget;
@@ -2398,11 +2396,6 @@ class JdbcConnectionUrlParserTest {
 
     ParseTestArgumentBuilder setNamespace(String namespace) {
       this.namespace = namespace;
-      return this;
-    }
-
-    ParseTestArgumentBuilder setName(String name) {
-      this.name = name;
       return this;
     }
 
