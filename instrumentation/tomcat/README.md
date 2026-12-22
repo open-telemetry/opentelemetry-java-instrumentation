@@ -9,18 +9,16 @@ Tomcat support is divided into the following sub-modules:
 - `tomcat-lifecycle-7.0:javaagent` is disabled by default, set
   `otel.instrumentation.tomcat-lifecycle.enabled=true` to enable it. It emits internal
   `Tomcat startup` and `Tomcat shutdown` spans around `Server.start()` and `Server.stop()`, and
-  `Tomcat deploy` and `Tomcat undeploy` spans when a web application is added to or removed from a
-  running host, or started or stopped along with it, for versions `[7,)`. A reload of a web
-  application is reported as an undeploy followed by a deploy. Limitation: Tomcat shutdown may
-  prevent the undeploy/shutdown spans from being reported before the SDK shutdown.
-
-## Settings for the `tomcat-lifecycle-7.0` instrumentation
-
-| System property                                                      | Type    | Default | Description                                                                                                                                                                                                                                                                                        |
-| -------------------------------------------------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `otel.instrumentation.tomcat-lifecycle.enabled`                      | Boolean | `false` | Enables the instrumentation, which is disabled by default.                                                                                                                                                                                                                                         |
-| `otel.instrumentation.tomcat-lifecycle.experimental-span-attributes` | Boolean | `false` | Enables the experimental `tomcat.context` attribute on `Tomcat deploy` and `Tomcat undeploy` spans. Its value is the context name with a leading `/` (`/` for the root application), as in the `tomcat.context` JMX metric attribute. Without it, these spans do not identify the web application. |
+  `Tomcat deploy` and `Tomcat undeploy` spans when a web application is started, re-deployed, added to or removed from a
+  running host. Limitation: Tomcat shutdown may prevent the undeploy/shutdown spans from being reported before the SDK shutdown.
 
 Instrumentations in `tomcat-7.0` and `tomcat-10.0` are mutually exclusive, this is guaranteed by
 `tomcat-10.0` instrumentation checking that its `Request` class uses `jakarta.servlet` classes, and
 the `tomcat-7.0` module doing the opposite check.
+
+## Settings for the `tomcat-lifecycle-7.0` instrumentation
+
+| System property                                                      | Type    | Default | Description                                                                                                     |
+| -------------------------------------------------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `otel.instrumentation.tomcat-lifecycle.enabled`                      | Boolean | `false` | Enables the tomcat lifecycle instrumentation.                                                                   |
+| `otel.instrumentation.tomcat-lifecycle.experimental-span-attributes` | Boolean | `false` | Adds the `tomcat.context` application identifier to deploy and undeploy spans, for a per-application breakdown. |

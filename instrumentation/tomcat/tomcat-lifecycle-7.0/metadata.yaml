@@ -7,6 +7,8 @@ disabled_by_default: true
 configurations:
   - name: otel.instrumentation.tomcat-lifecycle.experimental-span-attributes
     declarative_name: java.tomcat_lifecycle.experimental_span_attributes/development
-    description: Enables the experimental `tomcat.context` span attribute on deploy and undeploy spans.
+    description: >
+      Adds the `tomcat.context` application identifier to deploy and undeploy spans, for a
+      per-application breakdown.
     type: boolean
     default: false
