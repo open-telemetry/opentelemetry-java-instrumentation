@@ -178,7 +178,8 @@ to shared infrastructure and other projects using the same conventions.
   Wire standalone `Test` tasks separately.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
-  executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
+  executions call can add otherwise unselected suites to `check`. Execution gates must not re-enable
+  tasks disabled elsewhere, such as by `-PskipTests=true`. Apply JDK gates to every execution
   requiring them. Check run/skip decisions against the default test JVM in both dependency modes
   and the CI JDK matrix for baseline dependencies. Account for project and suite version caps.
   Do not add gates solely to support explicit `testJavaVersion` overrides with `testLatestDeps=true`.
