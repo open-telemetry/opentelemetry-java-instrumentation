@@ -31,9 +31,9 @@ dependencies {
   testImplementation(project(":instrumentation:grpc-1.6:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // The agent context debug mechanism isn't compatible with the bridge approach which may add a
       // gRPC context to the root.
       jvmArgs("-Dotel.javaagent.experimental.thread-propagation-debugger.enabled=false")
@@ -51,10 +51,10 @@ testing.suites {
         !it.absolutePath.contains("opentelemetry-grpc-1.6")
       }
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.grpc.experimental-span-attributes", "true")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }

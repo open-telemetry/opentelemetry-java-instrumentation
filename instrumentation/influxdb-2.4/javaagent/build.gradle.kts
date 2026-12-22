@@ -64,15 +64,17 @@ testing.suites {
       implementation("org.influxdb:influxdb-java:2.25")
     }
   }
+}
 
-  executions("version214Test") {
-    configureDefault {
+testing.executions {
+  suite("version214Test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("InfluxDbQuerySanitizationDisabledTest")
       }
     }
 
-    register("QuerySanitizationDisabled") {
+    execution("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("InfluxDbQuerySanitizationDisabledTest")
       }
@@ -80,8 +82,8 @@ testing.suites {
     }
   }
 
-  executions("version225Test") {
-    configureEach {
+  suite("version225Test") {
+    allExecutions {
       systemProperty("influxdb.test.client-version", "2.25")
     }
   }

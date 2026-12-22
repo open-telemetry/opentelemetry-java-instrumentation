@@ -22,9 +22,9 @@ dependencies {
   bootstrap(project(":instrumentation:undertow-1.4:bootstrap"))
 }
 
-testing.suites {
-  executions("test") {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  suite("test") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }

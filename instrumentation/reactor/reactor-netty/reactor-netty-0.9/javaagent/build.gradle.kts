@@ -34,14 +34,14 @@ dependencies {
   latestDepTestLibrary("io.projectreactor.netty:reactor-netty:0.+") // see reactor-netty-1.0 modules
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("ReactorNettyConnectionSpanTest")
       }
     }
-    register("ConnectionSpan") {
+    execution("ConnectionSpan") {
       filter {
         includeTestsMatching("ReactorNettyConnectionSpanTest")
       }
