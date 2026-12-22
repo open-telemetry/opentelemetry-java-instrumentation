@@ -45,6 +45,7 @@ import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvide
 import io.opentelemetry.sdk.autoconfigure.spi.internal.DefaultConfigProperties;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -96,17 +97,28 @@ public class OpenTelemetryAutoConfiguration {
 
       @Bean
       OtlpExporterProperties otlpExporterProperties(ConfigurableEnvironment environment) {
+        Binder binder = otelPropertiesBinder(environment);
         OtlpExporterProperties properties = new OtlpExporterProperties();
-        otelPropertiesBinder(environment)
-            .bind("otel.exporter.otlp", Bindable.ofInstance(properties));
+        bindMap(binder, "otel.exporter.otlp.headers", properties.getHeaders());
+        bindMap(binder, "otel.exporter.otlp.traces.headers", properties.getTraces().getHeaders());
+        bindMap(binder, "otel.exporter.otlp.metrics.headers", properties.getMetrics().getHeaders());
+        bindMap(binder, "otel.exporter.otlp.logs.headers", properties.getLogs().getHeaders());
         return properties;
       }
 
       @Bean
       OtelResourceProperties otelResourceProperties(ConfigurableEnvironment environment) {
         OtelResourceProperties properties = new OtelResourceProperties();
-        otelPropertiesBinder(environment).bind("otel.resource", Bindable.ofInstance(properties));
+        otelPropertiesBinder(environment)
+            .bind("otel.resource.attributes", Bindable.mapOf(String.class, String.class))
+            .ifBound(properties::setAttributes);
         return properties;
+      }
+
+      // binding the maps directly keeps native images working without reflection hints for the
+      // property classes
+      private static void bindMap(Binder binder, String name, Map<String, String> target) {
+        binder.bind(name, Bindable.mapOf(String.class, String.class)).ifBound(target::putAll);
       }
 
       /**
