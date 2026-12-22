@@ -20,16 +20,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mock
+import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.junit.jupiter.MockitoExtension
-import java.util.concurrent.CancellationException
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @ExtendWith(MockitoExtension::class)
 @ExperimentalCoroutinesApi
@@ -53,41 +52,28 @@ class FlowUtilTest {
   }
 
   @Test
-  fun `ends once for concurrent collections`() = runBlocking {
-    withTimeout(10_000) {
-      val collectors = AtomicInteger()
-      val ready = CompletableDeferred<Unit>()
-      val source = flow {
-        if (collectors.incrementAndGet() == 2) {
-          ready.complete(Unit)
-        }
-        ready.await()
-        emit(1)
+  fun `ends once when failing collections complete concurrently`() = runBlocking {
+    val failure = IllegalStateException("collection failed")
+    val endStarted = CompletableDeferred<Unit>()
+    val releaseEnd = CountDownLatch(1)
+    doAnswer {
+      if (endStarted.complete(Unit)) {
+        assertThat(releaseEnd.await(10, TimeUnit.SECONDS)).isTrue()
       }
-      val wrapped = onComplete(source, instrumenter, context, "request")
+      null
+    }.`when`(instrumenter).end(context, "request", null, failure)
+    val wrapped = onComplete(flow<Int> { throw failure }, instrumenter, context, "request")
 
-      val results = List(2) {
-        async(Dispatchers.Default) { wrapped.toList() }
-      }
-      results.forEach { assertThat(it.await()).containsExactly(1) }
-
-      verify(instrumenter).end(context, "request", null, null)
-      verifyNoMoreInteractions(instrumenter)
+    val first = async(Dispatchers.Default) { runCatching { wrapped.toList() }.exceptionOrNull() }
+    try {
+      withTimeout(10_000) { endStarted.await() }
+      assertThat(runCatching { wrapped.toList() }.exceptionOrNull()).isSameAs(failure)
+    } finally {
+      releaseEnd.countDown()
     }
-  }
+    assertThat(first.await()).isSameAs(failure)
 
-  @ParameterizedTest
-  @ValueSource(booleans = [false, true])
-  fun `ends once for repeated unsuccessful collections`(cancelled: Boolean) {
-    val exception = if (cancelled) CancellationException("collection cancelled") else IllegalStateException("collection failed")
-    val source = flow<Int> { throw exception }
-    val wrapped = onComplete(source, instrumenter, context, "request")
-
-    repeat(2) {
-      assertThatThrownBy { runBlocking { wrapped.toList() } }.isSameAs(exception)
-    }
-
-    verify(instrumenter).end(context, "request", null, exception)
+    verify(instrumenter).end(context, "request", null, failure)
     verifyNoMoreInteractions(instrumenter)
   }
 

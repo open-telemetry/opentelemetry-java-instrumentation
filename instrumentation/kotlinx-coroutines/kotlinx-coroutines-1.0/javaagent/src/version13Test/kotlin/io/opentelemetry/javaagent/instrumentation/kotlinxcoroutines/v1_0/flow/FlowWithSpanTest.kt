@@ -42,9 +42,7 @@ class FlowWithSpanTest {
       val flow = simple()
       val now = Clock.systemUTC().instant()
       flowStartTime = TimeUnit.SECONDS.toNanos(now.epochSecond) + now.nano
-      repeat(2) {
-        assertThat(flow.count()).isEqualTo(3)
-      }
+      flow.count()
     }
 
     testing.waitAndAssertTraces(

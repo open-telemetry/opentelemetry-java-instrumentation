@@ -5,7 +5,8 @@
 
 package io.opentelemetry.instrumentation.annotations.support.async;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -42,16 +43,16 @@ class Jdk8AsyncOperationEndStrategyTest {
   @Test
   void shouldNotEndOperationAgainWhenEndThrows() {
     Context context = Context.root();
+    CompletableFuture<String> future = CompletableFuture.completedFuture("done!");
     RuntimeException exception = new IllegalStateException("end failed");
     doThrow(exception).when(instrumenter).end(context, "request", "done!", null);
 
-    assertThatThrownBy(() ->
-        underTest.end(
-            instrumenter, context, "request", CompletableFuture.completedFuture("done!"), String.class))
-        .isSameAs(exception);
+    Throwable thrown =
+        catchThrowable(() -> underTest.end(instrumenter, context, "request", future, String.class));
 
     verify(instrumenter).end(context, "request", "done!", null);
     verifyNoMoreInteractions(instrumenter);
+    assertThat(thrown).isSameAs(exception);
   }
 
   @Test

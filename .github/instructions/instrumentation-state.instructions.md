@@ -240,11 +240,11 @@ javaagent instrumentation, not library-only code.
   state can be replaced while readers access it, safely publish immutable snapshots and have each
   reader use a single snapshot, or protect reads and writes with the same short private lock.
 
-- Give terminal work a single owner. Rely on the library's completion guarantee when it covers all
-  supported paths. If completion can still race across threads, claim ownership atomically, such as
-  with CAS or under an existing lock. For same-thread reentrancy, consuming state before invoking
-  reentrant code may suffice. Do not add locks, generations, reservations, or CAS loops for
-  hypothetical races.
+- Give terminal work a single owner and attempt it at most once per operation. Rely on the
+  library's completion guarantee when it covers all supported paths. If completion can still race
+  across threads, claim ownership atomically, such as with CAS or under an existing lock. For
+  same-thread reentrancy, consuming state before invoking reentrant code may suffice. Do not add
+  locks, generations, reservations, or CAS loops for hypothetical races.
 
 - A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
   during client or pool reconfiguration. Refresh at a stable lifecycle boundary, publish safely,

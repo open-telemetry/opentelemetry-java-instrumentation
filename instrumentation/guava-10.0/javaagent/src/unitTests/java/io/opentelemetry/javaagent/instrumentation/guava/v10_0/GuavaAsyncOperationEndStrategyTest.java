@@ -6,7 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.guava.v10_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -119,16 +119,16 @@ class GuavaAsyncOperationEndStrategyTest {
   @Test
   void doesNotEndAgainWhenEndThrows() {
     Context context = Context.root();
+    ListenableFuture<String> future = Futures.immediateFuture("response");
     RuntimeException exception = new IllegalStateException("end failed");
     doThrow(exception).when(instrumenter).end(context, "request", "response", null);
 
-    assertThatThrownBy(() ->
-        strategy.end(
-            instrumenter, context, "request", Futures.immediateFuture("response"), String.class))
-        .isSameAs(exception);
+    Throwable thrown =
+        catchThrowable(() -> strategy.end(instrumenter, context, "request", future, String.class));
 
     verify(instrumenter).end(context, "request", "response", null);
     verifyNoMoreInteractions(instrumenter);
+    assertThat(thrown).isSameAs(exception);
   }
 
   @Test
