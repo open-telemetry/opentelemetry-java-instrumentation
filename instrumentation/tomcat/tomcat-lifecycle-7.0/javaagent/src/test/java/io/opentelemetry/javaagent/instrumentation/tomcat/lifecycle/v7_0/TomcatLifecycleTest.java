@@ -18,6 +18,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -509,17 +510,18 @@ class TomcatLifecycleTest {
     return context;
   }
 
-  private static void stopQuietly(Tomcat tomcat) throws Exception {
+  private static void stopQuietly(Tomcat tomcat) {
     try {
       tomcat.stop();
+    } catch (LifecycleException ignored) {
+    }
+    try {
       tomcat.destroy();
     } catch (LifecycleException ignored) {
-      // old Tomcat versions fail to stop the web application class loader with recent JDKs, and
-      // destroying a server that failed to stop would stop it again
     }
   }
 
-  private String newDocBase() throws Exception {
+  private String newDocBase() throws IOException {
     return Files.createTempDirectory(baseDir, "docbase").toString();
   }
 }
