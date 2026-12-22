@@ -36,7 +36,7 @@ public final class JedisClusterCommandContext implements JedisServerErrorContext
   }
 
   @Nullable
-  static JedisClusterCommandContext install(JedisClusterCommandContext commandContext) {
+  static JedisClusterCommandContext set(JedisClusterCommandContext commandContext) {
     return currentCommandContext.set(commandContext);
   }
 

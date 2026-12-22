@@ -62,7 +62,7 @@ class JedisClusterCommandInstrumentation implements TypeInstrumentation {
       }
       JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
       AdviceState adviceState = new AdviceState(commandContext);
-      adviceState.previousCommandContext = JedisClusterCommandContext.install(commandContext);
+      adviceState.previousCommandContext = JedisClusterCommandContext.set(commandContext);
       return adviceState;
     }
 

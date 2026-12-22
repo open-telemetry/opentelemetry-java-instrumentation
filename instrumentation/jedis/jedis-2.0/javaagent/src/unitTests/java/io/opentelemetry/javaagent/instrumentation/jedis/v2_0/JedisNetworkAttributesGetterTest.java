@@ -219,7 +219,7 @@ class JedisNetworkAttributesGetterTest {
   void clusterContextIgnoresCommandsOutsideExecute() {
 
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.install(commandContext);
+    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
     try {
       JedisRequest pingRequest =
           requestWithPeer(new InetSocketAddress(InetAddress.getLoopbackAddress(), 6379));
@@ -252,7 +252,7 @@ class JedisNetworkAttributesGetterTest {
   void clusterContextTracksNestedConnectionAcquisition() {
 
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.install(commandContext);
+    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
     try {
       assertThat(commandContext.isAcquiringConnection()).isFalse();
 
@@ -295,7 +295,7 @@ class JedisNetworkAttributesGetterTest {
   void clusterContextTracksNestedExecuteCalls() {
 
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.install(commandContext);
+    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
     try {
       commandContext.enterExecute();
       commandContext.enterExecute();
@@ -323,7 +323,7 @@ class JedisNetworkAttributesGetterTest {
 
     Connection connection = new Connection();
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.install(commandContext);
+    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
     try {
       JedisClusterCommandContext.enterConnectionAcquisition();
 
@@ -354,7 +354,7 @@ class JedisNetworkAttributesGetterTest {
 
     Connection connection = new Connection();
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.install(commandContext);
+    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
     commandContext.enterExecute();
     try {
       commandContext.capture(
