@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
-import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getLongOrPrevious;
-import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getSpace;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -17,6 +15,7 @@ import io.opentelemetry.instrumentation.runtimetelemetry.internal.RecordedEventH
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import jdk.jfr.consumer.RecordedEvent;
@@ -39,9 +38,16 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
+  private final boolean usageSelected;
+  private final boolean committedSelected;
+  private final boolean limitSelected;
 
-  // Only the recording stream updates the snapshot.
-  private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0);
+  private volatile long classUsage = 0;
+  private volatile long classCommitted = 0;
+  private volatile long totalUsage = 0;
+  private volatile long totalCommitted = 0;
+  private volatile long classLimit = 0;
+  private volatile long totalLimit = 0;
 
   @Nullable
   public static MetaspaceSummaryHandler create(Meter meter, Predicate<String> metricNamePredicate) {
@@ -56,40 +62,40 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   private MetaspaceSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
+    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
+    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
+    limitSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT);
+    if (usageSelected) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                Snapshot current = snapshot;
-                measurement.record(current.classUsage, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(current.totalUsage, ATTR_MEMORY_METASPACE);
+                measurement.record(classUsage, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(totalUsage, ATTR_MEMORY_METASPACE);
               }));
     }
-    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
+    if (committedSelected) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
               .setDescription(Constants.METRIC_DESCRIPTION_COMMITTED)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                Snapshot current = snapshot;
-                measurement.record(current.classCommitted, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(current.totalCommitted, ATTR_MEMORY_METASPACE);
+                measurement.record(classCommitted, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(totalCommitted, ATTR_MEMORY_METASPACE);
               }));
     }
-    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT)) {
+    if (limitSelected) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_LIMIT)
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY_LIMIT)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                Snapshot current = snapshot;
-                measurement.record(current.classLimit, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(current.totalLimit, ATTR_MEMORY_METASPACE);
+                measurement.record(classLimit, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(totalLimit, ATTR_MEMORY_METASPACE);
               }));
     }
   }
@@ -106,29 +112,50 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   @Override
   public void accept(RecordedEvent event) {
-    Snapshot previous = snapshot;
-    RecordedObject classSpace = getSpace(event, "classSpace");
-    RecordedObject metaspace = getSpace(event, "metaspace");
-    snapshot =
-        new Snapshot(
-            getLongOrPrevious(classSpace, Constants.USED, previous.classUsage),
-            getLongOrPrevious(classSpace, Constants.COMMITTED, previous.classCommitted),
-            getLongOrPrevious(metaspace, Constants.USED, previous.totalUsage),
-            getLongOrPrevious(metaspace, Constants.COMMITTED, previous.totalCommitted),
-            getLongOrPrevious(classSpace, Constants.RESERVED, previous.classLimit),
-            getLongOrPrevious(metaspace, Constants.RESERVED, previous.totalLimit));
+    doIfAvailable(
+        event,
+        "classSpace",
+        classSpace -> {
+          if (committedSelected && classSpace.hasField(Constants.COMMITTED)) {
+            classCommitted = classSpace.getLong(Constants.COMMITTED);
+          }
+          if (usageSelected && classSpace.hasField(Constants.USED)) {
+            classUsage = classSpace.getLong(Constants.USED);
+          }
+          if (limitSelected && classSpace.hasField(Constants.RESERVED)) {
+            classLimit = classSpace.getLong(Constants.RESERVED);
+          }
+        });
+
+    doIfAvailable(
+        event,
+        "metaspace",
+        metaspace -> {
+          if (committedSelected && metaspace.hasField(Constants.COMMITTED)) {
+            totalCommitted = metaspace.getLong(Constants.COMMITTED);
+          }
+          if (usageSelected && metaspace.hasField(Constants.USED)) {
+            totalUsage = metaspace.getLong(Constants.USED);
+          }
+          if (limitSelected && metaspace.hasField(Constants.RESERVED)) {
+            totalLimit = metaspace.getLong(Constants.RESERVED);
+          }
+        });
+  }
+
+  private static void doIfAvailable(
+      RecordedEvent event, String field, Consumer<RecordedObject> closure) {
+    if (!event.hasField(field)) {
+      return;
+    }
+    Object value = event.getValue(field);
+    if (value instanceof RecordedObject recordedObject) {
+      closure.accept(recordedObject);
+    }
   }
 
   @Override
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
-
-  private record Snapshot(
-      long classUsage,
-      long classCommitted,
-      long totalUsage,
-      long totalCommitted,
-      long classLimit,
-      long totalLimit) {}
 }
