@@ -145,11 +145,20 @@ testing.suites {
 }
 
 testing.executions {
-  suite("test") {
+  suites("test", "slf4j2ApiTest", "logstashMarkerTest", "logstashStructuredArgsTest") {
     allExecutions {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
     }
+  }
+
+  suites("logstashMarkerTest", "logstashStructuredArgsTest") {
+    defaultExecution {
+      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
+    }
+  }
+
+  suite("test") {
     defaultExecution {
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.mdc-attributes.included=key?")
       jvmArgs("-Dotel.instrumentation.logback-appender.experimental.logger-context-attributes.included=key?")
@@ -175,10 +184,6 @@ testing.executions {
   }
 
   suite("slf4j2ApiTest") {
-    allExecutions {
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
-    }
     defaultExecution {
       jvmArgs(
         "-Dotel.instrumentation.common.logging.structured-attributes.included=key*",
@@ -194,14 +199,6 @@ testing.executions {
   }
 
   suite("logstashMarkerTest") {
-    allExecutions {
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
-    }
-    defaultExecution {
-      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
-    }
-
     execution("AttributeExclusionsOnly") {
       filter.includeTestsMatching("*LogbackLogstashMarkerSelectorTest")
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=other")
@@ -216,14 +213,6 @@ testing.executions {
   }
 
   suite("logstashStructuredArgsTest") {
-    allExecutions {
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental-log-attributes=true")
-      jvmArgs("-Dotel.instrumentation.logback-appender.experimental.capture-code-attributes=true")
-    }
-    defaultExecution {
-      jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.included=key?")
-    }
-
     execution("AttributeExclusionsOnly") {
       filter.includeTestsMatching("*LogbackLogstashStructuredArgsSelectorTest")
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=other")
@@ -236,6 +225,7 @@ testing.executions {
       systemProperty("testLogstashStructuredArgsConfiguration", "none")
     }
   }
+
   suite("mdcExportTest") {
     allExecutions {
       jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")

@@ -50,17 +50,20 @@ testing.suites {
 }
 
 testing.executions {
-  // The integration tests expect 127.0.0.1 rather than an IPv6 loopback address.
-  val ipv4StackArg = "-Djava.net.preferIPv4Stack=true"
+  suites("test", "jedis51Test") {
+    allExecutions {
+      // The integration tests expect 127.0.0.1 rather than an IPv6 loopback address.
+      jvmArgs("-Djava.net.preferIPv4Stack=true")
+    }
+  }
+
   suite("test") {
     allExecutions {
-      jvmArgs(ipv4StackArg)
       systemProperty("testJedis51OrLater", otelProps.testLatestDeps)
     }
   }
   suite("jedis51Test") {
     allExecutions {
-      jvmArgs(ipv4StackArg)
       // This suite tests the pinned 5.1.0 dependency even in latest-dependency builds.
       systemProperty("testLatestDeps", false)
       systemProperty("testJedis51OrLater", true)

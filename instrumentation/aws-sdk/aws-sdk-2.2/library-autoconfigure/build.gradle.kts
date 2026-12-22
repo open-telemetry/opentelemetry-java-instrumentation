@@ -44,18 +44,18 @@ testing.executions {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
       systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
     }
+  }
+
+  allSuites {
     execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
-    }
-    execution("IndividualHttpErrors") {
-      telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
-      filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
     }
   }
 
-  suite("testRdsData") {
-    execution("ExperimentalAttributes") {
-      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+  suite("test") {
+    execution("IndividualHttpErrors") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
+      filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
     }
   }
 }

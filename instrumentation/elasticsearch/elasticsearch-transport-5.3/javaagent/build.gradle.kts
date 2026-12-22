@@ -55,18 +55,14 @@ testing.suites {
 }
 
 testing.executions {
-  suite("test") {
-    execution("Experimental") {
-      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
-    }
-  }
-
-  suite("springDataTest") {
-    if (otelProps.testLatestDeps) {
+  if (otelProps.testLatestDeps) {
+    suite("springDataTest") {
       // Elasticsearch53SpringRepositoryTest can time out on Java 21.
       maxJavaVersion = JavaVersion.VERSION_17
     }
+  }
 
+  allSuites {
     execution("Experimental") {
       telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
     }

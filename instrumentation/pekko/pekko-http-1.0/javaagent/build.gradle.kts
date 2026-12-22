@@ -211,13 +211,15 @@ testing.suites {
 
 testing.executions {
   val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-  suite("pekko2Test") {
+  suites("pekko2Test", "pekko2Scala3Test") {
     allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
+  }
 
+  suite("pekko2Test") {
     execution("NoSpanSuppression") {
       jvmArgs("-Dotel.instrumentation.common.span-suppression-strategy=none")
 
@@ -225,14 +227,6 @@ testing.executions {
       // a single span when nested server spans are not suppressed
       filter {
         includeTestsMatching("*PekkoHttpServerParsingErrorHandlerTest")
-      }
-    }
-  }
-
-  suite("pekko2Scala3Test") {
-    allExecutions {
-      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
-        enabled = false
       }
     }
   }

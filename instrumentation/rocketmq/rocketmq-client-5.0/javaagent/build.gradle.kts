@@ -55,15 +55,15 @@ testing.suites {
 }
 
 testing.executions {
-  val disableWhenUnsafeDenied = Action<Test> {
-    if (otelProps.denyUnsafe) {
-      enabled = false
+  suites("test", "rocketmq52Test") {
+    allExecutions {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
     }
   }
 
   suite("test") {
-    allExecutions(disableWhenUnsafeDenied)
-
     defaultExecution {
       filter {
         excludeTestsMatching("RocketMqClientSuppressReceiveSpanTest")
@@ -111,8 +111,6 @@ testing.executions {
   }
 
   suite("rocketmq52Test") {
-    allExecutions(disableWhenUnsafeDenied)
-
     execution("Experimental") {
       telemetryConfig(
         "otel.instrumentation.rocketmq-client.experimental-span-attributes",
