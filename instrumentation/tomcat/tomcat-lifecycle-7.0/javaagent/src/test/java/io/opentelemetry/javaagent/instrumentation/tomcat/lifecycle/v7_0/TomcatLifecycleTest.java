@@ -52,7 +52,10 @@ class TomcatLifecycleTest {
 
   @BeforeEach
   void before() throws Exception {
-    tomcat = newTomcat();
+    tomcat = new Tomcat();
+    tomcat.setBaseDir(Files.createDirectories(baseDir.resolve("tomcat")).toString());
+    tomcat.setPort(0);
+    tomcat.getConnector();
   }
 
   @AfterEach
@@ -100,7 +103,6 @@ class TomcatLifecycleTest {
 
   @Test
   void server_shutdown_afterFailedStart() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat
         .getServer()
         .addLifecycleListener(event -> {
@@ -180,7 +182,6 @@ class TomcatLifecycleTest {
 
   @Test
   void server_shutdown_neverStarted_noSpan() throws Exception {
-    Tomcat tomcat = newTomcat();
     tomcat.getServer().stop();
     tomcat.destroy();
     assertThat(testing.spans()).isEmpty();
@@ -520,13 +521,5 @@ class TomcatLifecycleTest {
 
   private String newDocBase() throws Exception {
     return Files.createTempDirectory(baseDir, "docbase").toString();
-  }
-
-  private Tomcat newTomcat() throws Exception {
-    Tomcat tomcat = new Tomcat();
-    tomcat.setBaseDir(Files.createDirectories(baseDir.resolve("tomcat")).toString());
-    tomcat.setPort(0);
-    tomcat.getConnector();
-    return tomcat;
   }
 }

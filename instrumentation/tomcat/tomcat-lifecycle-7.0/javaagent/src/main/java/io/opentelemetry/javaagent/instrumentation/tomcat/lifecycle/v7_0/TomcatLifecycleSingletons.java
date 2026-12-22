@@ -50,8 +50,8 @@ public final class TomcatLifecycleSingletons {
     return Instrumenter.<Server, Void>builder(
             GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, request -> spanName)
         .setSpanStatusExtractor((spanStatusBuilder, server, unused, error) -> {
-          // A failing lifecycle listener does not always make start() or stop() throw: Tomcat can
-          // be configured to log the failure and to return with the server in the failed state.
+          // A failing lifecycle listener does not always make start() or stop() throw: Tomcat
+          // can be configured to log the failure and to return with the server in the failed state.
           if (error != null || server.getState() == LifecycleState.FAILED) {
             spanStatusBuilder.setStatus(StatusCode.ERROR);
           }
