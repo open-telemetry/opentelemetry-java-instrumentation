@@ -21,16 +21,18 @@ dependencies {
   latestDepTestLibrary("org.apache.tomcat.embed:tomcat-embed-jasper:9.+") // see servlet-5.0 module
 }
 
-tasks {
-  test {
-    // required on jdk17
-    jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-  }
-
-  if (otelProps.testLatestDeps) {
-    compileTestJava {
-      options.release.set(11)
+testing.suites {
+  named<JvmTestSuite>("test") {
+    if (otelProps.testLatestDeps) {
+      project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
+        options.release.set(11)
+      }
     }
   }
+}
+
+tasks.test {
+  // required on jdk17
+  jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
+  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 }

@@ -17,18 +17,6 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_11)
 }
 
-sourceSets {
-  test {
-    java.srcDir(
-      if (otelProps.testLatestDeps) {
-        "src/testVersion5_1/java"
-      } else {
-        "src/testVersion5_0/java"
-      },
-    )
-  }
-}
-
 dependencies {
   val version = "5.0.0"
   library("io.vertx:vertx-sql-client:$version")
@@ -50,6 +38,18 @@ dependencies {
 }
 
 testing.suites {
+  named<JvmTestSuite>("test") {
+    sources {
+      java.srcDir(
+        if (otelProps.testLatestDeps) {
+          "src/testVersion5_1/java"
+        } else {
+          "src/testVersion5_0/java"
+        },
+      )
+    }
+  }
+
   unitTests {
     dependencies {
       implementation(project(":instrumentation:vertx:vertx-sql-client:vertx-sql-client-common-4.0:javaagent"))

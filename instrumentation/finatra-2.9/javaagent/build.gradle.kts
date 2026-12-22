@@ -52,6 +52,14 @@ dependencies {
 }
 
 testing.suites {
+  named<JvmTestSuite>("test") {
+    if (otelProps.testLatestDeps) {
+      project.tasks.named(sources.getCompileTaskName("scala")) {
+        enabled = false
+      }
+    }
+  }
+
   register<JvmTestSuite>("latestDepTest") {
     dependencies {
       // finatra is included via finatraLatest configuration
@@ -70,10 +78,6 @@ tasks {
     named("test") {
       enabled = false
     }
-    named("compileTestScala") {
-      enabled = false
-    }
-
     check {
       dependsOn(testing.suites)
     }
