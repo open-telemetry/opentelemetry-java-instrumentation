@@ -15,10 +15,9 @@ no runtime problems arise.
 
 ## Instrumentation tests
 
-Executing `./gradlew instrumentation:test` will run tests for all supported
-auto-instrumentations using that java version which runs the Gradle build
-itself. These tests usually use the minimal supported version of the
-instrumented library.
+Run `./gradlew instrumentation:test` to run the default instrumentation test suites.
+These suites usually use the minimum supported library version. To include dedicated runtime
+suites and execution variants for a module, run `./gradlew :instrumentation:<INSTRUMENTATION_NAME>:check`.
 
 ### Executing tests with specific java version
 
@@ -28,6 +27,10 @@ the desired major version, e.g., `./gradlew test -PtestJavaVersion=8` or
 `./gradlew test -PtestJavaVersion=27`.
 If you don't have a JDK of these versions installed, Gradle will automatically download
 it for you.
+
+Instrumentation projects can cap a JVM test suite independently with `maxJavaVersion` in its
+`executions` block. The lower of the suite cap and the project-wide `otelJava.maxJavaVersionForTests`
+cap applies; an explicit `testJavaVersion` above that cap skips the suite.
 
 ### Executing tests against the latest versions of libraries under instrumentation
 

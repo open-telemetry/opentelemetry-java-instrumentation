@@ -212,7 +212,11 @@ final class TracingServerInterceptor implements ServerInterceptor {
         if (status == null) {
           status = Status.UNKNOWN;
         }
-        end(context, request, status, status.getCause());
+        end(
+            context,
+            request,
+            status,
+            GrpcSpanStatusExtractor.isServerError(status) ? status.getCause() : null);
       }
 
       @Override

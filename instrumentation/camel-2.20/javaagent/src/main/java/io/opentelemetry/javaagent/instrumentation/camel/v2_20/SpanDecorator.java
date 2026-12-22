@@ -70,8 +70,13 @@ public interface SpanDecorator {
    * @param attributes The span attributes
    * @param exchange The exchange
    * @param endpoint The endpoint
+   * @param camelDirection Whether the operation is inbound or outbound
    */
-  void post(AttributesBuilder attributes, Exchange exchange, Endpoint endpoint);
+  void post(
+      AttributesBuilder attributes,
+      Exchange exchange,
+      Endpoint endpoint,
+      CamelDirection camelDirection);
 
   /** Returns the 'span.kind' value for use when the component is initiating a communication. */
   SpanKind getInitiatorSpanKind();

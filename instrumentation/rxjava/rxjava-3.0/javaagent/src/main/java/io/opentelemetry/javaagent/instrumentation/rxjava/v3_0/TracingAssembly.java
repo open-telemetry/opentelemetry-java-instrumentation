@@ -24,7 +24,7 @@ package io.opentelemetry.javaagent.instrumentation.rxjava.v3_0;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategies;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategies;
 import io.opentelemetry.instrumentation.rxjava.common.v3_0.RxJava3AsyncOperationEndStrategy;
 import io.opentelemetry.instrumentation.rxjava.common.v3_0.TracingCompletableObserver;
 import io.opentelemetry.instrumentation.rxjava.common.v3_0.TracingMaybeObserver;
