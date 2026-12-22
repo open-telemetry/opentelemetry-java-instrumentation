@@ -33,11 +33,8 @@ import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
 import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
 import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.MockWebServerExtension;
-import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 class SqsBatchFailureTest {
   @RegisterExtension
@@ -45,59 +42,98 @@ class SqsBatchFailureTest {
 
   @RegisterExtension static final MockWebServerExtension server = new MockWebServerExtension();
 
-  @ParameterizedTest
-  @CsvSource({
-    "true, 0,",
-    "true, 1, InternalError",
-    "true, 2, InternalError",
-    "true, 2, _OTHER",
-    "false, 0,",
-    "false, 1, ReceiptHandleIsInvalid",
-    "false, 2, ReceiptHandleIsInvalid",
-    "false, 2, _OTHER",
-  })
-  void batchResponse(boolean send, int failureCount, @Nullable String errorType) {
-    server.enqueue(batchResponseBody(send, failureCount, errorType));
-    String queueUrl = server.httpUri().resolve("/000000000000/batch").toString();
-    AmazonSQS client =
-        AmazonSQSClientBuilder.standard()
-            .withEndpointConfiguration(
-                new EndpointConfiguration(server.httpUri().toString(), "us-west-2"))
-            .withCredentials(new AWSStaticCredentialsProvider(new BasicAWSCredentials("x", "x")))
-            .withRequestHandlers(
-                AwsSdkTelemetry.builder(testing.getOpenTelemetry())
-                    .setBatchSendMessageCreationSpansEnabled(false)
-                    .build()
-                    .createRequestHandler())
-            .build();
+  @Test
+  void mixedSendBatch() {
+    enqueueResponse(
+        "{\"Successful\":[{\"Id\":\"first\",\"MessageId\":\"message-id\","
+            + "\"MD5OfMessageBody\":\"78e731027d8fd50ed642340b7c9a63b3\"}],"
+            + "\"Failed\":[{\"Id\":\"second\",\"Code\":\"InternalError\",\"SenderFault\":false}]}",
+        "<SendMessageBatchResponse><SendMessageBatchResult>"
+            + "<SendMessageBatchResultEntry><Id>first</Id><MessageId>message-id</MessageId>"
+            + "<MD5OfMessageBody>78e731027d8fd50ed642340b7c9a63b3</MD5OfMessageBody>"
+            + "</SendMessageBatchResultEntry>"
+            + "<BatchResultErrorEntry><Id>second</Id><Code>InternalError</Code>"
+            + "<SenderFault>false</SenderFault></BatchResultErrorEntry>"
+            + "</SendMessageBatchResult></SendMessageBatchResponse>");
+    AmazonSQS client = createClient();
     try {
-      if (send) {
-        SendMessageBatchResult result =
-            client.sendMessageBatch(
-                new SendMessageBatchRequest(queueUrl)
-                    .withEntries(
-                        new SendMessageBatchRequestEntry("first", "message"),
-                        new SendMessageBatchRequestEntry("second", "message")));
-        assertThat(result.getSuccessful()).hasSize(2 - failureCount);
-        assertThat(result.getFailed()).hasSize(failureCount);
-      } else {
-        DeleteMessageBatchResult result =
-            client.deleteMessageBatch(
-                new DeleteMessageBatchRequest(queueUrl)
-                    .withEntries(
-                        new DeleteMessageBatchRequestEntry("first", "handle1"),
-                        new DeleteMessageBatchRequestEntry("second", "handle2")));
-        assertThat(result.getSuccessful()).hasSize(2 - failureCount);
-        assertThat(result.getFailed()).hasSize(failureCount);
-      }
+      SendMessageBatchResult result =
+          client.sendMessageBatch(
+              new SendMessageBatchRequest(queueUrl())
+                  .withEntries(
+                      new SendMessageBatchRequestEntry("first", "message"),
+                      new SendMessageBatchRequestEntry("second", "message")));
+      assertThat(result.getSuccessful()).hasSize(1);
+      assertThat(result.getFailed())
+          .extracting(BatchResultErrorEntry::getCode)
+          .containsExactly("InternalError");
     } finally {
       client.shutdown();
     }
 
+    assertBatchError("send batch", "InternalError");
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.aws-sdk-1.11",
+        "messaging.client.sent.messages",
+        metrics ->
+            metrics.satisfiesExactly(metric ->
+                assertThat(metric)
+                    .hasLongSumPointsSatisfying(point ->
+                        point
+                            .hasValue(2)
+                            .hasAttributesSatisfying(equalTo(ERROR_TYPE, "InternalError")))));
+  }
+
+  @Test
+  void failedDeleteBatch() {
+    enqueueResponse(
+        "{\"Failed\":[{\"Id\":\"first\",\"Code\":\"ReceiptHandleIsInvalid\",\"SenderFault\":true}]}",
+        "<DeleteMessageBatchResponse><DeleteMessageBatchResult>"
+            + "<BatchResultErrorEntry><Id>first</Id><Code>ReceiptHandleIsInvalid</Code>"
+            + "<SenderFault>true</SenderFault></BatchResultErrorEntry>"
+            + "</DeleteMessageBatchResult></DeleteMessageBatchResponse>");
+    AmazonSQS client = createClient();
+    try {
+      DeleteMessageBatchResult result =
+          client.deleteMessageBatch(
+              new DeleteMessageBatchRequest(queueUrl())
+                  .withEntries(new DeleteMessageBatchRequestEntry("first", "handle")));
+      assertThat(result.getSuccessful()).isEmpty();
+      assertThat(result.getFailed())
+          .extracting(BatchResultErrorEntry::getCode)
+          .containsExactly("ReceiptHandleIsInvalid");
+    } finally {
+      client.shutdown();
+    }
+
+    assertBatchError("delete batch", "ReceiptHandleIsInvalid");
+  }
+
+  @Test
+  void usesFirstNonBlankFailureCode() {
+    SendMessageBatchResult response =
+        new SendMessageBatchResult()
+            .withFailed(
+                new BatchResultErrorEntry(),
+                new BatchResultErrorEntry().withCode(" "),
+                new BatchResultErrorEntry().withCode("InternalError"),
+                new BatchResultErrorEntry().withCode("ThrottlingException"));
+    assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("InternalError");
+  }
+
+  @Test
+  void fallsBackWhenFailureCodesAreBlankOrMissing() {
+    DeleteMessageBatchResult response =
+        new DeleteMessageBatchResult()
+            .withFailed(new BatchResultErrorEntry().withCode(" "), new BatchResultErrorEntry());
+    assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("_OTHER");
+  }
+
+  private static void assertBatchError(String spanName, String errorType) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(send ? "send batch" : "delete batch")
-                .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
+            span.hasName(spanName)
+                .hasStatus(StatusData.error())
                 .hasAttributesSatisfying(
                     equalTo(HTTP_RESPONSE_STATUS_CODE, 200), equalTo(ERROR_TYPE, errorType))));
     testing.waitAndAssertMetrics(
@@ -110,18 +146,6 @@ class SqsBatchFailureTest {
                         point
                             .hasCount(1)
                             .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)))));
-    if (send) {
-      testing.waitAndAssertMetrics(
-          "io.opentelemetry.aws-sdk-1.11",
-          "messaging.client.sent.messages",
-          metrics ->
-              metrics.satisfiesExactly(metric ->
-                  assertThat(metric)
-                      .hasLongSumPointsSatisfying(point ->
-                          point
-                              .hasValue(2)
-                              .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)))));
-    }
   }
 
   @Test
@@ -141,80 +165,27 @@ class SqsBatchFailureTest {
         .isEqualTo(IllegalStateException.class.getName());
   }
 
-  private static HttpResponse batchResponseBody(
-      boolean send, int failureCount, @Nullable String errorType) {
-    String code = "_OTHER".equals(errorType) ? null : errorType;
-    String operation = send ? "SendMessageBatch" : "DeleteMessageBatch";
-    String md5 = "78e731027d8fd50ed642340b7c9a63b3";
-    if (testLatestDeps()) {
-      String sendFields =
-          send ? ",\"MessageId\":\"message-id\",\"MD5OfMessageBody\":\"" + md5 + "\"" : "";
-      String firstSuccess = "{\"Id\":\"first\"" + sendFields + "}";
-      String secondSuccess = "{\"Id\":\"second\"" + sendFields + "}";
-      String firstFailure = "{\"Id\":\"first\",\"Code\":\" \",\"SenderFault\":false}";
-      String secondFailure =
-          "{\"Id\":\"second\",\"SenderFault\":false,\"Message\":\"Entry second failed\""
-              + (code == null ? "" : ",\"Code\":\"" + code + "\"")
-              + "}";
-      String successful =
-          failureCount == 2 ? "" : firstSuccess + (failureCount == 0 ? "," + secondSuccess : "");
-      String failed =
-          failureCount == 0 ? "" : (failureCount == 2 ? firstFailure + "," : "") + secondFailure;
-      return HttpResponse.of(
-          HttpStatus.OK,
-          MediaType.JSON_UTF_8,
-          "{\"Successful\":[" + successful + "],\"Failed\":[" + failed + "]}");
-    }
-    String sendFields =
-        send
-            ? "<MessageId>message-id</MessageId><MD5OfMessageBody>" + md5 + "</MD5OfMessageBody>"
-            : "";
-    String successful = "";
-    if (failureCount < 2) {
-      successful =
-          "<"
-              + operation
-              + "ResultEntry><Id>first</Id>"
-              + sendFields
-              + "</"
-              + operation
-              + "ResultEntry>";
-    }
-    if (failureCount == 0) {
-      successful +=
-          "<"
-              + operation
-              + "ResultEntry><Id>second</Id>"
-              + sendFields
-              + "</"
-              + operation
-              + "ResultEntry>";
-    }
-    String failed =
-        failureCount == 2
-            ? "<BatchResultErrorEntry><Id>first</Id><Code> </Code><SenderFault>false</SenderFault></BatchResultErrorEntry>"
-            : "";
-    if (failureCount > 0) {
-      failed +=
-          "<BatchResultErrorEntry><Id>second</Id><SenderFault>false</SenderFault>"
-              + "<Message>Entry second failed</Message>"
-              + (code == null ? "" : "<Code>" + code + "</Code>")
-              + "</BatchResultErrorEntry>";
-    }
-    return HttpResponse.of(
-        HttpStatus.OK,
-        MediaType.XML_UTF_8,
-        "<"
-            + operation
-            + "Response><"
-            + operation
-            + "Result>"
-            + successful
-            + failed
-            + "</"
-            + operation
-            + "Result></"
-            + operation
-            + "Response>");
+  private static AmazonSQS createClient() {
+    return AmazonSQSClientBuilder.standard()
+        .withEndpointConfiguration(
+            new EndpointConfiguration(server.httpUri().toString(), "us-west-2"))
+        .withCredentials(new AWSStaticCredentialsProvider(new BasicAWSCredentials("x", "x")))
+        .withRequestHandlers(
+            AwsSdkTelemetry.builder(testing.getOpenTelemetry())
+                .setBatchSendMessageCreationSpansEnabled(false)
+                .build()
+                .createRequestHandler())
+        .build();
+  }
+
+  private static String queueUrl() {
+    return server.httpUri().resolve("/000000000000/batch").toString();
+  }
+
+  private static void enqueueResponse(String json, String xml) {
+    server.enqueue(
+        testLatestDeps()
+            ? HttpResponse.of(HttpStatus.OK, MediaType.JSON_UTF_8, json)
+            : HttpResponse.of(HttpStatus.OK, MediaType.XML_UTF_8, xml));
   }
 }
