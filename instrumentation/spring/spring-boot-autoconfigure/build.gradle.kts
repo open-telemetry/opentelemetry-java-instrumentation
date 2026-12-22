@@ -325,7 +325,7 @@ testing.suites {
 
   executions("testSpring2", "testSpring3", "testSpring4") {
     configureEach {
-      enabled = testSpring3
+      enabled = enabled && testSpring3
     }
   }
 }

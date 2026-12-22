@@ -87,7 +87,7 @@ testing.suites {
   }
   executions("latestDepTest") {
     configureEach {
-      enabled = otelProps.testLatestDeps
+      enabled = enabled && otelProps.testLatestDeps
     }
   }
   executions("play3Test") {
