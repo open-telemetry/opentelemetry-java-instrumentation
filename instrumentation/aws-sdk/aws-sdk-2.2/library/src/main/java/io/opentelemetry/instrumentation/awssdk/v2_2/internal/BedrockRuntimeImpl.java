@@ -583,10 +583,17 @@ public final class BedrockRuntimeImpl {
     }
 
     TokenUsage usage = getConverseTokenUsage(response);
-    if (usage != null) {
-      return integerToLong(usage.inputTokens());
+    if (usage == null || usage.inputTokens() == null) {
+      return null;
     }
-    return null;
+    long inputTokens = usage.inputTokens().longValue();
+    if (sdkResponse instanceof ConverseResponse || sdkResponse instanceof ConverseStreamResponse) {
+      // Converse reports only uncached input tokens in inputTokens.
+      Long cacheRead = getTokenUsageCount(usage, "cacheReadInputTokens");
+      Long cacheWrite = getTokenUsageCount(usage, "cacheWriteInputTokens");
+      inputTokens += (cacheRead == null ? 0 : cacheRead) + (cacheWrite == null ? 0 : cacheWrite);
+    }
+    return inputTokens;
   }
 
   @Nullable
@@ -631,17 +638,16 @@ public final class BedrockRuntimeImpl {
 
   @Nullable
   static Long getUsageCacheReadInputTokens(Response response) {
-    return getTokenUsageCount(response, "cacheReadInputTokens");
+    return getTokenUsageCount(getConverseTokenUsage(response), "cacheReadInputTokens");
   }
 
   @Nullable
-  static Long getUsageCacheCreationInputTokens(Response response) {
-    return getTokenUsageCount(response, "cacheWriteInputTokens");
+  static Long getUsageCacheWriteInputTokens(Response response) {
+    return getTokenUsageCount(getConverseTokenUsage(response), "cacheWriteInputTokens");
   }
 
   @Nullable
-  private static Long getTokenUsageCount(Response response, String fieldName) {
-    TokenUsage usage = getConverseTokenUsage(response);
+  private static Long getTokenUsageCount(@Nullable TokenUsage usage, String fieldName) {
     if (usage == null) {
       return null;
     }

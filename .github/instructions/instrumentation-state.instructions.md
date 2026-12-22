@@ -125,10 +125,10 @@ javaagent instrumentation, not library-only code.
 
 - **Registration ownership.** The SDK bundled with the javaagent holds the registered callback
   strongly. Identify who owns the registration and when it ends. Verify that every supported
-  shutdown or replacement path reaches the instrumentation's cleanup. Close the returned handle
-  and remove any long-lived registry entries for that registration. Dropping the handle does not
-  unregister the callback. If a shutdown path misses that cleanup, fix the hook rather than
-  weakening the reference.
+  shutdown or replacement path reaches the instrumentation's cleanup. Close the returned handle,
+  even if it arrives after cleanup starts, and remove any long-lived registry entries for that
+  registration. Dropping the handle does not unregister the callback. If a shutdown path misses
+  that cleanup, fix the hook rather than weakening the reference.
 
 - **Retention after unregistration.** A closed SDK handle still holds the callback. Retaining it
   is not a defect when an equivalent native implementation retains the same state after removal,

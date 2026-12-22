@@ -15,14 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @ResourceLock("test.expectedInstrumentationScopeName")
 class LibraryInstrumentationExtensionTest {
 
   private static final String SCOPE_PROPERTY = "test.expectedInstrumentationScopeName";
-  private static final String MODULE_SCOPE = "io.opentelemetry.module";
+  private static final String MODULE_SCOPE = "io.opentelemetry.testing-common";
   private static final String ADDITIONAL_SCOPE = "io.opentelemetry.additional";
 
   static {
@@ -51,24 +50,15 @@ class LibraryInstrumentationExtensionTest {
   }
 
   @Test
-  void doesNotCheckScopeByDefault() {
-    String previousValue = System.setProperty(SCOPE_PROPERTY, MODULE_SCOPE);
-    try {
-      InstrumentationExtension unopted = LibraryInstrumentationExtension.create();
-      unopted
-          .getOpenTelemetry()
-          .tracerBuilder("io.opentelemetry.other")
-          .setInstrumentationVersion("1")
-          .build()
-          .spanBuilder("other span")
-          .startSpan()
-          .end();
+  void rejectsUnexpectedScopeByDefault() {
+    emitSpan(testing, MODULE_SCOPE);
 
-      unopted.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("other span")));
-    } finally {
-      restoreScopeProperty(previousValue);
-    }
+    assertThatThrownBy(() ->
+            testing.waitAndAssertTraces(
+                trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("scoped span"))))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("Instrumentation scope of span 'scoped span'")
+        .hasMessageContaining(MODULE_SCOPE);
   }
 
   @ParameterizedTest(name = "verify scope version: {0}")
@@ -78,8 +68,7 @@ class LibraryInstrumentationExtensionTest {
     String actualScope = "io.opentelemetry.other";
     String previousValue = System.setProperty(SCOPE_PROPERTY, expectedScope);
     try {
-      LibraryInstrumentationExtension optedIn =
-          LibraryInstrumentationExtension.builder().useModuleScope().build();
+      LibraryInstrumentationExtension optedIn = LibraryInstrumentationExtension.builder().build();
       TracerBuilder tracer = optedIn.getOpenTelemetry().tracerBuilder(actualScope);
       if (verifyScopeVersion) {
         tracer.setInstrumentationVersion("1");
@@ -110,56 +99,40 @@ class LibraryInstrumentationExtensionTest {
   @ValueSource(strings = {MODULE_SCOPE, ADDITIONAL_SCOPE})
   void allowsEitherModuleOrAdditionalScope(String scope) {
     String previousValue = System.setProperty(SCOPE_PROPERTY, MODULE_SCOPE);
+    InstrumentationExtension extension;
     try {
-      InstrumentationExtension optedIn =
+      extension =
           LibraryInstrumentationExtension.builder()
-              .useModuleScope()
               .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
               .build();
-      optedIn
-          .getOpenTelemetry()
-          .tracerBuilder(scope)
-          .setInstrumentationVersion("1")
-          .build()
-          .spanBuilder("allowed span")
-          .startSpan()
-          .end();
-
-      optedIn.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("allowed span")));
     } finally {
       restoreScopeProperty(previousValue);
     }
+    emitSpan(extension, scope);
+    extension.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("scoped span")));
   }
 
   @Test
-  void additionalScopesRequireModuleScope() {
-    assertThatThrownBy(() ->
-            LibraryInstrumentationExtension.builder()
-                .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
-                .build())
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("useModuleScope");
+  void allowsJavaScopeWithoutModuleScope() {
+    InstrumentationExtension extension =
+        LibraryInstrumentationExtension.builder()
+            .allowAdditionalSpanScopes(ADDITIONAL_SCOPE)
+            .build();
+    emitSpan(extension, ADDITIONAL_SCOPE);
+    extension.waitAndAssertTraces(
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("scoped span")));
   }
 
-  @ParameterizedTest
-  @NullSource
-  @ValueSource(strings = {" \t"})
-  void moduleScopeRequiresGradleProperty(String value) {
-    String previousValue =
-        value == null
-            ? System.clearProperty(SCOPE_PROPERTY)
-            : System.setProperty(SCOPE_PROPERTY, value);
-    try {
-      assertThatThrownBy(() -> AgentInstrumentationExtension.builder().useModuleScope().build())
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining(SCOPE_PROPERTY);
-      assertThatThrownBy(() -> LibraryInstrumentationExtension.builder().useModuleScope().build())
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining(SCOPE_PROPERTY);
-    } finally {
-      restoreScopeProperty(previousValue);
-    }
+  private static void emitSpan(InstrumentationExtension extension, String scope) {
+    extension
+        .getOpenTelemetry()
+        .tracerBuilder(scope)
+        .setInstrumentationVersion("1")
+        .build()
+        .spanBuilder("scoped span")
+        .startSpan()
+        .end();
   }
 
   private static void restoreScopeProperty(String previousValue) {

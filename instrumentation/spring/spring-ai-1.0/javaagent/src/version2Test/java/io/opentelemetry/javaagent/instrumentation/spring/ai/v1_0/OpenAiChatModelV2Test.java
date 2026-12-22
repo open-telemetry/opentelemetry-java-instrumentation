@@ -7,14 +7,23 @@ package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
 import com.openai.client.OpenAIClientImpl;
 import com.openai.core.ClientOptions;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 
 class OpenAiChatModelV2Test extends AbstractOpenAiChatModelTest {
+
+  @RegisterExtension
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.okhttp-3.0")
+          .build();
 
   private static SpringAiOpenAiHttpClient httpClient;
 
@@ -26,6 +35,11 @@ class OpenAiChatModelV2Test extends AbstractOpenAiChatModelTest {
   @AfterAll
   static void tearDown() {
     httpClient.close();
+  }
+
+  @Override
+  protected InstrumentationExtension testing() {
+    return testing;
   }
 
   @Override

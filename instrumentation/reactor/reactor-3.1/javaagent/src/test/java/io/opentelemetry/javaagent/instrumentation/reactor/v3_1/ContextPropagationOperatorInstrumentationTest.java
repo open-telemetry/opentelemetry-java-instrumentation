@@ -29,7 +29,10 @@ import reactor.test.StepVerifier;
 class ContextPropagationOperatorInstrumentationTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.opentelemetry-extension-annotations-1.0")
+          .build();
 
   private static final MethodHandle MONO_CONTEXT_WRITE_METHOD = getContextWriteMethod(Mono.class);
 
