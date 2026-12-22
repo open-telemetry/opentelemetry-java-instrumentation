@@ -87,7 +87,7 @@ readonly INSTRUMENTATIONS=(
   "elasticsearch:elasticsearch-transport-6.0:javaagent:elasticsearch7TestExperimental"
   "failsafe-3.0:library:test"
   "finagle-http-23.11:javaagent:test"
-  "finatra-2.9:javaagent:test"
+  "finatra-18.9:javaagent:test"
   "geode-1.4:javaagent:test"
   "google-http-client-1.19:javaagent:test"
   "grails-3.0:javaagent:test"
