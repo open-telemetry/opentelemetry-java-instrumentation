@@ -51,6 +51,7 @@ class DeclarativeConfigBridgeTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation") // tests deprecated api
   void testCreateComponentProperties() {
     Map<String, String> properties = new HashMap<>();
     properties.put("otel.inferred.spans.enabled", "true");

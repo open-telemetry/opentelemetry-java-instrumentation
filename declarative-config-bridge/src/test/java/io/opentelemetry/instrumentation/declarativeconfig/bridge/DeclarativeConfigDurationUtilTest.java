@@ -18,6 +18,7 @@ import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("deprecation") // tests deprecated api
 class DeclarativeConfigDurationUtilTest {
 
   @Test

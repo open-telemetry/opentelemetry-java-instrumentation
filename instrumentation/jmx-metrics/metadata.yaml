@@ -86,9 +86,9 @@ configurations:
   - name: otel.jmx.discovery.delay
     declarative_name: java.jmx.discovery.delay
     description: >
-      Time in milliseconds between JMX MBean detection attempts. If unset, flat configuration uses
-      otel.metric.export.interval when that is set; otherwise the delay is 60000 ms.
+      Time in milliseconds between JMX MBean detection attempts.
     type: int
+    default: 60000
   - name: otel.jmx.metrics.included
     declarative_name: java.jmx.metrics.included
     description: >
