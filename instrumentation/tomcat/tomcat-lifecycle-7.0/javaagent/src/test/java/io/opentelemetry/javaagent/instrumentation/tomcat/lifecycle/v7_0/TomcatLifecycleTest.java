@@ -556,10 +556,12 @@ class TomcatLifecycleTest {
     try {
       tomcat.stop();
     } catch (LifecycleException ignored) {
+      // silently ignore errors on stop
     }
     try {
       tomcat.destroy();
     } catch (LifecycleException ignored) {
+      // silently ignore errors on destroy
     }
   }
 
