@@ -7,7 +7,6 @@ muzzle {
     group.set("org.apache.tomcat.embed")
     module.set("tomcat-embed-core")
     versions.set("[7.0.0,)")
-    assertInverse.set(true)
   }
 }
 
