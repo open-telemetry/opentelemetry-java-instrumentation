@@ -15,7 +15,6 @@ dependencies {
 
   // tomcat-embed-core < 8.0 doesn't bundle the logging classes (JULI) required to start Tomcat
   testLibrary("org.apache.tomcat.embed:tomcat-embed-core:8.0.41")
-  latestDepTestLibrary("org.apache.tomcat.embed:tomcat-embed-core:latest.release")
 }
 
 tasks.test {
