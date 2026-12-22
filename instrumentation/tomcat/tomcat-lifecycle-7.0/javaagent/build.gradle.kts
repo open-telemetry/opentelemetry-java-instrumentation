@@ -20,13 +20,13 @@ dependencies {
   testLibrary("org.apache.tomcat.embed:tomcat-embed-core:8.0.41")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // the instrumentation is disabled by default
       jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.enabled=true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.tomcat-lifecycle.experimental-span-attributes", "true")
     }
   }
