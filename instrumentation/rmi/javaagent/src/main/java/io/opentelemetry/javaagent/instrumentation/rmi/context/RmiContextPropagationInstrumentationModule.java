@@ -15,6 +15,7 @@ import io.opentelemetry.javaagent.extension.instrumentation.internal.Experimenta
 import io.opentelemetry.javaagent.instrumentation.rmi.context.client.RmiClientContextInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.server.RmiServerContextInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.server.RmiTransportInstrumentation;
+import io.opentelemetry.javaagent.instrumentation.rmi.context.server.StreamRemoteCallInstrumentation;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.server.UnicastServerRefInstrumentation;
 import java.rmi.Remote;
 import java.util.List;
@@ -34,6 +35,7 @@ public class RmiContextPropagationInstrumentationModule extends InstrumentationM
         new RmiClientContextInstrumentation(),
         new RmiServerContextInstrumentation(),
         new RmiTransportInstrumentation(),
+        new StreamRemoteCallInstrumentation(),
         new UnicastServerRefInstrumentation());
   }
 
