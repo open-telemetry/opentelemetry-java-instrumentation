@@ -208,8 +208,10 @@ requirements apply to javaagent instrumentation, not library-only code.
   call path that discards enclosing state, leaves temporary state installed, or uses state that
   belongs to another operation.
 
-- Keep a holder private in the class that owns the state or its lifecycle. If no class is a natural
-  owner, use the narrowest helper the callers can share.
+- Keep the holder field private in the class that owns the state or its lifecycle. If no class is a
+  natural owner, use the narrowest helper the callers can share. When other classes need access,
+  prefer returning the `ScopedThreadValue` itself so that `get()`, `set()`, and `restore()` remain
+  explicit at the call site.
 
 - Use a focused bootstrap owner when a handoff crosses class-loader boundaries that prevent the
   callers from sharing an ordinary helper.
