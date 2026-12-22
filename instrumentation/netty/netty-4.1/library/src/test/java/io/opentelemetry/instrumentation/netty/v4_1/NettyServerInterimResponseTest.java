@@ -8,8 +8,8 @@ package io.opentelemetry.instrumentation.netty.v4_1;
 import static io.netty.handler.codec.http.HttpResponseStatus.CONTINUE;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
 import static io.netty.handler.codec.http.HttpVersion.HTTP_1_1;
-import static io.opentelemetry.api.common.AttributeKey.longKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.netty.buffer.Unpooled;
@@ -67,8 +67,7 @@ class NettyServerInterimResponseTest {
 
     List<SpanData> spans = testing.waitForTraces(1).get(0);
     assertThat(spans).hasSize(1);
-    assertThat(spans.get(0).getAttributes().get(longKey("http.response.status_code")))
-        .isEqualTo(200L);
+    assertThat(spans.get(0).getAttributes().get(HTTP_RESPONSE_STATUS_CODE)).isEqualTo(200L);
   }
 
   @Test
@@ -104,7 +103,6 @@ class NettyServerInterimResponseTest {
 
     List<SpanData> spans = testing.waitForTraces(1).get(0);
     assertThat(spans).hasSize(1);
-    assertThat(spans.get(0).getAttributes().get(stringKey("error.type")))
-        .isEqualTo(IOException.class.getName());
+    assertThat(spans.get(0).getAttributes().get(ERROR_TYPE)).isEqualTo(IOException.class.getName());
   }
 }
