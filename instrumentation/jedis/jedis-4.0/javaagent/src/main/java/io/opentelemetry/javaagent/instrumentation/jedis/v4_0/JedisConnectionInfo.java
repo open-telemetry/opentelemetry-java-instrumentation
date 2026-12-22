@@ -6,18 +6,17 @@
 package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
-import io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisConfiguredTargets.SocketFactoryTarget;
 import javax.annotation.Nullable;
 import redis.clients.jedis.JedisClientConfig;
 import redis.clients.jedis.JedisSocketFactory;
 
 class JedisConnectionInfo {
-  @Nullable private final SocketFactoryTarget socketFactoryTarget;
+  @Nullable private final RedisServerTarget serverTarget;
   @Nullable private final Long databaseIndex;
 
   private JedisConnectionInfo(
-      @Nullable SocketFactoryTarget socketFactoryTarget, @Nullable Long databaseIndex) {
-    this.socketFactoryTarget = socketFactoryTarget;
+      @Nullable RedisServerTarget serverTarget, @Nullable Long databaseIndex) {
+    this.serverTarget = serverTarget;
     this.databaseIndex = databaseIndex;
   }
 
@@ -39,6 +38,6 @@ class JedisConnectionInfo {
 
   @Nullable
   RedisServerTarget getServerTarget() {
-    return socketFactoryTarget == null ? null : socketFactoryTarget.getTarget();
+    return serverTarget;
   }
 }

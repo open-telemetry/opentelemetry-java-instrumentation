@@ -247,8 +247,9 @@ javaagent instrumentation, not library-only code.
   hypothetical races.
 
 - A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
-  during client or pool reconfiguration. Refresh at a stable lifecycle boundary, publish safely,
-  and converge on the latest snapshot once updates stop. Do not mix fields from different snapshots
+  during client or pool reconfiguration. Refresh at a stable lifecycle boundary, such as a new
+  borrow or (re)connect, publish safely, and converge on the latest snapshot once updates stop. An
+  open connection keeps the snapshot it connected with. Do not mix fields from different snapshots
   or substitute a connected peer for a configured target. This allowance does not cover context,
   span lifecycle, suppression, completion ownership, request/response pairing, status, errors, or
   cleanup.

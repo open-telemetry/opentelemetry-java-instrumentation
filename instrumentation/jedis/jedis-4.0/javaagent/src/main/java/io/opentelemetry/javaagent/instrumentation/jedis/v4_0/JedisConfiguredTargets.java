@@ -18,9 +18,9 @@ import redis.clients.jedis.providers.ConnectionProvider;
 import redis.clients.jedis.util.Pool;
 
 public class JedisConfiguredTargets {
-  private static final VirtualField<JedisSocketFactory, SocketFactoryTarget>
+  private static final VirtualField<JedisSocketFactory, ConfiguredTarget>
       SOCKET_FACTORY_CONFIGURED_TARGET =
-          VirtualField.find(JedisSocketFactory.class, SocketFactoryTarget.class);
+          VirtualField.find(JedisSocketFactory.class, ConfiguredTarget.class);
 
   private static final VirtualField<Pool<?>, ConfiguredTarget> SENTINEL_POOL_CONFIGURED_TARGET =
       VirtualField.find(Pool.class, ConfiguredTarget.class);
@@ -38,18 +38,15 @@ public class JedisConfiguredTargets {
 
   public static void setSocketFactoryTarget(
       JedisSocketFactory socketFactory, HostAndPort hostAndPort) {
-    RedisServerTarget target = currentOrDirectTarget(hostAndPort);
-    SocketFactoryTarget socketFactoryTarget = SOCKET_FACTORY_CONFIGURED_TARGET.get(socketFactory);
-    if (socketFactoryTarget == null) {
-      SOCKET_FACTORY_CONFIGURED_TARGET.set(socketFactory, new SocketFactoryTarget(target));
-    } else {
-      socketFactoryTarget.target = target;
-    }
+    SOCKET_FACTORY_CONFIGURED_TARGET.set(
+        socketFactory, ConfiguredTarget.create(currentOrDirectTarget(hostAndPort)));
   }
 
   @Nullable
-  static SocketFactoryTarget socketFactoryTarget(@Nullable JedisSocketFactory socketFactory) {
-    return socketFactory == null ? null : SOCKET_FACTORY_CONFIGURED_TARGET.get(socketFactory);
+  static RedisServerTarget socketFactoryTarget(@Nullable JedisSocketFactory socketFactory) {
+    ConfiguredTarget configuredTarget =
+        socketFactory == null ? null : SOCKET_FACTORY_CONFIGURED_TARGET.get(socketFactory);
+    return configuredTarget == null ? null : configuredTarget.target;
   }
 
   public static void setSentinelPoolTarget(Pool<?> pool, @Nullable RedisServerTarget target) {
@@ -115,20 +112,6 @@ public class JedisConfiguredTargets {
   }
 
   private JedisConfiguredTargets() {}
-
-  // Connections share this holder; each request captures its current immutable target.
-  static final class SocketFactoryTarget {
-    @Nullable private volatile RedisServerTarget target;
-
-    private SocketFactoryTarget(@Nullable RedisServerTarget target) {
-      this.target = target;
-    }
-
-    @Nullable
-    RedisServerTarget getTarget() {
-      return target;
-    }
-  }
 
   static final class ConfiguredTarget {
     private static final ConfiguredTarget UNREPRESENTABLE = new ConfiguredTarget(null);
