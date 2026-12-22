@@ -33,8 +33,7 @@ public final class ThreadCountHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
 
-  private volatile long activeCount = 0;
-  private volatile long daemonCount = 0;
+  private volatile Snapshot snapshot = new Snapshot(0, 0);
 
   @Nullable
   public static ThreadCountHandler create(Meter meter, Predicate<String> metricNamePredicate) {
@@ -48,16 +47,15 @@ public final class ThreadCountHandler implements RecordedEventHandler {
             .setDescription(METRIC_DESCRIPTION)
             .setUnit(Constants.UNIT_THREADS)
             .buildWithCallback(measurement -> {
-              long d = daemonCount;
-              measurement.record(d, ATTR_DAEMON_TRUE);
-              measurement.record(activeCount - d, ATTR_DAEMON_FALSE);
+              Snapshot current = snapshot;
+              measurement.record(current.daemonCount, ATTR_DAEMON_TRUE);
+              measurement.record(current.activeCount - current.daemonCount, ATTR_DAEMON_FALSE);
             }));
   }
 
   @Override
   public void accept(RecordedEvent ev) {
-    activeCount = ev.getLong("activeCount");
-    daemonCount = ev.getLong("daemonCount");
+    snapshot = new Snapshot(ev.getLong("activeCount"), ev.getLong("daemonCount"));
   }
 
   @Override
@@ -79,4 +77,6 @@ public final class ThreadCountHandler implements RecordedEventHandler {
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
+
+  private record Snapshot(long activeCount, long daemonCount) {}
 }
