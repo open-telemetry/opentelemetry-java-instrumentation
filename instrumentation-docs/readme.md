@@ -82,39 +82,25 @@ names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.
 Keep `metadataConfig` labels on the tasks that document non-default telemetry.
 
-For **plain-library tests**, collect default and supported non-default telemetry under profiles that
-match the builder settings. The
-[Mongo library test executions](../instrumentation/mongo/mongo-3.1/library/build.gradle.kts), for example,
-collect default telemetry with `test` and query-text capture with `testQueryText`. The latter sets
-the test-only `test.captureQueryText=true` switch, which the fixture uses to call
-`MongoTelemetryBuilder.setCaptureQueryText(true)`, and uses that builder call as its `metadataConfig`
-label. Keep both representative executions registered for collection and wired into `check`.
-Changing a builder inside one collected task does not change its JVM-wide label; collecting default
-and opt-in output that way can merge opt-in attributes such as `db.query.text` into `when: default`.
+When a module has both javaagent and plain-library tests, collect from the javaagent tests. Register
+a plain-library suite only when the module has no javaagent tests that produce the telemetry, or when
+the library suite documents telemetry the javaagent suites do not. Do not register one only to repeat
+a javaagent profile under a builder-call label.
 
-A focused plain-library regression that does not contribute to the catalog can share a task with
-catalog-producing tests without sharing their telemetry exporter. Put it in its own test class. If
-the library accepts an `OpenTelemetry` instance, register the SDK's
-`io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension` instead of
-`LibraryInstrumentationExtension`, pass its `getOpenTelemetry()` to the library, and assert on
-`getSpans()` after the operation and span export complete. Registering both extensions in one class
-can route spans from fixtures that use `GlobalOpenTelemetry` to the regression exporter instead of
-the catalog collector. The SDK extension's
-spans do not enter the `LibraryTestRunner` metadata collector, so this approach needs no
-collection-only test filter. See
-[MongoConfiguredTargetTest](../instrumentation/mongo/mongo-3.1/library/src/test/java/io/opentelemetry/instrumentation/mongo/v3_1/internal/MongoConfiguredTargetTest.java)
-and
-[OpenTelemetryDriverQuerySanitizationTest](../instrumentation/jdbc/library/src/test/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriverQuerySanitizationTest.java).
-The SDK extension also sets and resets `GlobalOpenTelemetry` for its test class, but resetting it
-does not update tracers or instrumenters cached by shared fixtures. Pass the extension's
-`OpenTelemetry` to fixtures that emit spans as well as to the library. Use a separate JVM if a
-shared fixture must cache the global SDK or objects derived from it. Keep representative catalog
-coverage for every supported profile.
+In a collected plain-library task, every test using `LibraryInstrumentationExtension` contributes to
+that task's profile. Move tests that enable other builder options to a separate labeled task, or, for
+regression-only tests, use the SDK's `OpenTelemetryExtension` in a separate test class so their spans
+are not collected. Pass that extension's `OpenTelemetry` to any fixtures that emit spans as well as to
+the library, because resetting `GlobalOpenTelemetry` does not update tracers or instrumenters that
+shared fixtures have already cached. See
+[MongoConfiguredTargetTest](../instrumentation/mongo/mongo-3.1/library/src/test/java/io/opentelemetry/instrumentation/mongo/v3_1/internal/MongoConfiguredTargetTest.java).
 
 Use a separate test task/JVM when the test needs different JVM startup settings, such as JVM
 arguments or system properties read before the instrumentation initializes, or cannot isolate its
 telemetry. A test that sets system properties and restores them after each invocation can share the
-task; the JDBC regression above uses JUnit Pioneer's `@ClearSystemProperty` for this.
+task; for example,
+[OpenTelemetryDriverQuerySanitizationTest](../instrumentation/jdbc/library/src/test/java/io/opentelemetry/instrumentation/jdbc/OpenTelemetryDriverQuerySanitizationTest.java)
+uses JUnit Pioneer's `@ClearSystemProperty` for this.
 
 Use separate test JVMs for the default profile and each collected non-default profile. The
 following schematic example adds a PREVIEW profile without changing the default test JVM.
