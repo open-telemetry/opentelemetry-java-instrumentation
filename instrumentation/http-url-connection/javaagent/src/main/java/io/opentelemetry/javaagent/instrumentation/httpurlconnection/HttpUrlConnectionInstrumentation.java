@@ -127,16 +127,12 @@ class HttpUrlConnectionInstrumentation implements TypeInstrumentation {
             // Don't call getResponseCode() when the field is unpopulated: it can send the request.
             int statusCode = responseCode > 0 ? responseCode : httpUrlState.statusCode;
             boolean httpError = responseCode >= 400;
-            // A streaming redirect clears responseCode but caches the exception and headers.
-            boolean cachedRedirect =
-                inputStream
-                    && throwable instanceof HttpRetryException
-                    && statusCode >= 300
-                    && statusCode < 400;
+            // A streaming retry clears responseCode but caches the exception and headers.
+            boolean cachedRetry = inputStream && throwable instanceof HttpRetryException;
             // getHeaderField() calls getInputStream() again. A rejected Expect: 100-continue
             // can throw ProtocolException with a status code but no cached input stream or error.
             boolean headersAvailable =
-                cachedRedirect
+                cachedRetry
                     || (statusFromInputStream
                         && (throwable == null
                             || (httpError

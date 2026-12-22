@@ -66,6 +66,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -366,10 +367,16 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                         expectContinue ? null : singletonList("test")))));
   }
 
-  @Test
-  void captureResponseHeadersFromStreamingRedirect() throws Exception {
+  @ParameterizedTest
+  @CsvSource({
+    "302, Found, Location: /redirect",
+    "401, Unauthorized, WWW-Authenticate: Basic realm=\"test\"",
+    "407, Proxy Authentication Required, Proxy-Authenticate: Basic realm=\"test\""
+  })
+  void captureResponseHeadersFromStreamingRetry(
+      int statusCode, String reason, String responseHeader) throws Exception {
     sendRequestAndCheckNoReplay(
-        "HTTP/1.1 302 Found\r\nLocation: /redirect\r\n",
+        "HTTP/1.1 " + statusCode + " " + reason + "\r\n" + responseHeader + "\r\n",
         connection -> {
           connection.setRequestMethod("POST");
           connection.setDoOutput(true);
@@ -387,7 +394,7 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
                 .hasStatus(StatusData.error())
                 .hasAttributesSatisfying(
                     asList(
-                        equalTo(HTTP_RESPONSE_STATUS_CODE, 302),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode),
                         equalTo(
                             stringArrayKey("http.response.header.x-test-response"),
                             singletonList("test"))))
