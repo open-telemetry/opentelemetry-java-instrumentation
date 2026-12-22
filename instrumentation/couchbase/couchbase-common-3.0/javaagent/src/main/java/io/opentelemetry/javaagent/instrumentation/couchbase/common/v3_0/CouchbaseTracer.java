@@ -58,7 +58,7 @@ public final class CouchbaseTracer {
 
   // The Couchbase tracing API does not identify SDK detail spans separately. Add new SDK detail
   // span names here; unknown names are emitted to avoid dropping new database operation spans.
-  public static boolean isKnownSdkDetailSpan(String name) {
+  private static boolean isKnownSdkDetailSpan(String name) {
     return "request_encoding".equals(name)
         || "cb.request_encoding".equals(name)
         || "dispatch_to_server".equals(name)

@@ -95,7 +95,6 @@ public final class CouchbaseRequestTracer implements RequestTracer {
 
     private final CouchbaseSpan delegate;
     private final CouchbaseSpanName spanName;
-    private final boolean sdkDetailSpan;
     private final boolean hasCapturedPeer;
     private RequestSpan.StatusCode statusCode = RequestSpan.StatusCode.UNSET;
     @Nullable private String errorType;
@@ -103,7 +102,6 @@ public final class CouchbaseRequestTracer implements RequestTracer {
     private AgentRequestSpan(String name, CouchbaseSpan delegate, @Nullable Peer peer) {
       this.delegate = delegate;
       this.spanName = new CouchbaseSpanName(name);
-      this.sdkDetailSpan = CouchbaseTracer.isKnownSdkDetailSpan(name);
       this.hasCapturedPeer = peer != null;
       if (peer != null) {
         delegate.setRawAttribute(NETWORK_PEER_ADDRESS.getKey(), peer.getAddress());
@@ -170,14 +168,10 @@ public final class CouchbaseRequestTracer implements RequestTracer {
       if (spanName.isDatabaseRequest()) {
         delegate.updateName(spanName.spanName());
       }
-      // A recorded exception does not necessarily mean the operation failed.
-      // Only set error.type if the SDK reports a failed operation.
+      // The SDK can recover after recording an exception or fail without recording one.
+      // Use the final status to determine whether the operation failed.
       if (statusCode == RequestSpan.StatusCode.ERROR) {
-        if (errorType != null) {
-          delegate.setRawAttribute(ERROR_TYPE.getKey(), errorType);
-        } else if (!sdkDetailSpan) {
-          delegate.setRawAttribute(ERROR_TYPE.getKey(), "_OTHER");
-        }
+        delegate.setRawAttribute(ERROR_TYPE.getKey(), errorType != null ? errorType : "_OTHER");
       }
       delegate.end();
     }

@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.couchbase.v3_2;
 
+import static com.couchbase.client.core.cnc.TracingIdentifiers.SPAN_DISPATCH;
 import static com.couchbase.client.java.ClusterOptions.clusterOptions;
 import static com.couchbase.client.java.kv.GetOptions.getOptions;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
@@ -27,8 +28,11 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.couchbase.client.core.cnc.RequestSpan;
+import com.couchbase.client.core.cnc.RequestTracer;
 import com.couchbase.client.core.error.UnambiguousTimeoutException;
 import com.couchbase.client.java.Cluster;
 import com.couchbase.client.java.Collection;
@@ -54,6 +58,37 @@ class CouchbaseExceptionSignalTest {
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
+  @Test
+  void classifiesStatusOnlyDispatchFailureWhenDetailSpansAreEnabled() {
+    ClusterEnvironment environment = ClusterEnvironment.builder().build();
+    cleanup.deferCleanup(environment::shutdown);
+    // The test also runs on SDK versions that expose the tracer only on the environment.
+    @SuppressWarnings("OtelDeprecatedApiUsage")
+    RequestTracer tracer = environment.requestTracer();
+
+    RequestSpan operation = tracer.requestSpan("get", null);
+    RequestSpan dispatch = tracer.requestSpan(SPAN_DISPATCH, operation);
+    dispatch.status(RequestSpan.StatusCode.ERROR);
+    dispatch.end();
+    operation.end();
+
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
+      if (EXPERIMENTAL_TELEMETRY) {
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("get").hasKind(CLIENT).hasNoParent(),
+            span ->
+                span.hasName(SPAN_DISPATCH)
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(equalTo(ERROR_TYPE, "_OTHER"))
+                    .hasEvents(emptyList()));
+      } else {
+        trace.hasSpansSatisfyingExactly(span -> span.hasName("get").hasKind(CLIENT).hasNoParent());
+      }
+    });
+  }
 
   @Test
   void recordsFailedOperationWithConfiguredExceptionSignal() {
