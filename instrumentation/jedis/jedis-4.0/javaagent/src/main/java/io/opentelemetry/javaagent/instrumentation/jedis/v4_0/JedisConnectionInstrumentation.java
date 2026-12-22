@@ -8,14 +8,14 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisSingletons.instrumenter;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisSingletons.setConnectionInfo;
+import static java.util.Arrays.asList;
+import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
-import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisRequestContext;
@@ -26,8 +26,8 @@ import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import redis.clients.jedis.CommandArguments;
 import redis.clients.jedis.Connection;
-import redis.clients.jedis.DefaultJedisSocketFactory;
 import redis.clients.jedis.JedisSocketFactory;
+import redis.clients.jedis.commands.ProtocolCommand;
 
 class JedisConnectionInstrumentation implements TypeInstrumentation {
   @Override
@@ -40,10 +40,14 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(isConstructor(), getClass().getName() + "$ConstructorAdvice");
 
     transformer.applyAdviceToMethod(
-        named("connect").and(takesArguments(0)), getClass().getName() + "$ConnectAdvice");
+        named("sendCommand").and(takesArguments(named("redis.clients.jedis.CommandArguments"))),
+        getClass().getName() + "$SendCommand2Advice");
 
     transformer.applyAdviceToMethod(
-        named("sendCommand").and(takesArguments(named("redis.clients.jedis.CommandArguments"))),
+        named("sendCommand")
+            .and(
+                takesArguments(
+                    named("redis.clients.jedis.commands.ProtocolCommand"), is(byte[][].class))),
         getClass().getName() + "$SendCommandAdvice");
 
     transformer.applyAdviceToMethod(
@@ -62,49 +66,6 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("readProtocolWithCheckingBroken").and(takesArguments(0)),
         getClass().getName() + "$ConnectionReplyAdvice");
-  }
-
-  static final class PendingSend extends AdviceScope {
-    private static final ScopedThreadValue<PendingSend> currentPendingSend =
-        new ScopedThreadValue<>();
-
-    private final Connection connection;
-    private final JedisRequest request;
-    @Nullable private final PendingSend previous;
-    @Nullable private AdviceScope started;
-    private boolean targetSelected;
-
-    PendingSend(Connection connection, JedisRequest request) {
-      super(null, null, request);
-      this.connection = connection;
-      this.request = request;
-      previous = currentPendingSend.set(this);
-    }
-
-    static void start(Connection connection, @Nullable RedisServerTarget target) {
-      PendingSend pending = currentPendingSend.get();
-      if (pending != null && pending.connection == connection) {
-        pending.start(target);
-      }
-    }
-
-    private void start(@Nullable RedisServerTarget target) {
-      if (!targetSelected) {
-        targetSelected = true;
-        started = AdviceScope.start(request.withServerTarget(target));
-      }
-    }
-
-    @Override
-    public void end(@Nullable Socket socket, @Nullable Throwable throwable) {
-      currentPendingSend.restore(previous);
-      if (!targetSelected) {
-        started = AdviceScope.start(request);
-      }
-      if (started != null) {
-        started.end(socket, throwable);
-      }
-    }
   }
 
   public static class AdviceScope {
@@ -162,28 +123,6 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
         @Advice.FieldValue("socketFactory") JedisSocketFactory socketFactory,
         @Advice.Argument(value = 1, optional = true) @Nullable Object clientConfig) {
       setConnectionInfo(connection, socketFactory, clientConfig);
-    }
-  }
-
-  @SuppressWarnings("unused")
-  public static class ConnectAdvice {
-    @Nullable
-    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static JedisConnectAttempt onEnter(
-        @Advice.This Connection connection,
-        @Advice.FieldValue("socketFactory") JedisSocketFactory socketFactory) {
-      return socketFactory instanceof DefaultJedisSocketFactory && !connection.isConnected()
-          ? new JedisConnectAttempt(connection, socketFactory)
-          : null;
-    }
-
-    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(
-        @Advice.Enter @Nullable JedisConnectAttempt attempt,
-        @Advice.Thrown @Nullable Throwable throwable) {
-      if (attempt != null) {
-        attempt.close(throwable);
-      }
     }
   }
 
@@ -249,12 +188,30 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.This Connection connection,
-        @Advice.FieldValue("socketFactory") JedisSocketFactory socketFactory,
-        @Advice.Argument(0) CommandArguments command) {
-      JedisRequest request = JedisRequest.create(connection, command);
-      return socketFactory instanceof DefaultJedisSocketFactory && !connection.isConnected()
-          ? new PendingSend(connection, request)
-          : AdviceScope.start(request);
+        @Advice.Argument(0) ProtocolCommand command,
+        @Advice.Argument(1) byte[][] args) {
+      return AdviceScope.start(JedisRequest.create(connection, command, asList(args)));
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void stopSpan(
+        @Advice.FieldValue("socket") Socket socket,
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(socket, throwable);
+      }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class SendCommand2Advice {
+
+    @Nullable
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static AdviceScope onEnter(
+        @Advice.This Connection connection, @Advice.Argument(0) CommandArguments command) {
+      return AdviceScope.start(JedisRequest.create(connection, command));
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

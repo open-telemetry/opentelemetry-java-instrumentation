@@ -13,15 +13,10 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import io.opentelemetry.javaagent.extension.instrumentation.internal.AsmApi;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
-import net.bytebuddy.asm.AsmVisitorWrapper;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisSocketFactory;
 
@@ -46,36 +41,6 @@ class DefaultJedisSocketFactoryInstrumentation implements TypeInstrumentation {
     transformer.applyAdviceToMethod(
         named("updateHostAndPort").and(takesArguments(named("redis.clients.jedis.HostAndPort"))),
         getClass().getName() + "$HostAndPortAdvice");
-
-    transformer.applyTransformer((builder, type, loader, module, domain) ->
-        builder.visit(
-            new AsmVisitorWrapper.ForDeclaredMethods()
-                .writerFlags(ClassWriter.COMPUTE_MAXS)
-                .method(
-                    named("getSocketHostAndPort").and(takesArguments(0)),
-                    (instrumentedType, method, visitor, context, pool, writer, reader) ->
-                        new MethodVisitor(AsmApi.VERSION, visitor) {
-                          @Override
-                          public void visitFieldInsn(
-                              int opcode, String owner, String name, String descriptor) {
-                            super.visitFieldInsn(opcode, owner, name, descriptor);
-                            // Observe the value Jedis read, not a second read of the volatile
-                            // field or the endpoint returned by the host mapper.
-                            if (opcode == Opcodes.GETFIELD
-                                && owner.equals("redis/clients/jedis/DefaultJedisSocketFactory")
-                                && name.equals("hostAndPort")
-                                && descriptor.equals("Lredis/clients/jedis/HostAndPort;")) {
-                              super.visitInsn(Opcodes.DUP);
-                              super.visitVarInsn(Opcodes.ALOAD, 0);
-                              super.visitMethodInsn(
-                                  Opcodes.INVOKESTATIC,
-                                  JedisInstrumentationModule.CONNECT_ATTEMPT.replace('.', '/'),
-                                  "capture",
-                                  "(Lredis/clients/jedis/HostAndPort;Lredis/clients/jedis/JedisSocketFactory;)V",
-                                  false);
-                            }
-                          }
-                        })));
   }
 
   @SuppressWarnings("unused")

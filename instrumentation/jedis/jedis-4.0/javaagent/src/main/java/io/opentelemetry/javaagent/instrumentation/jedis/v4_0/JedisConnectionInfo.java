@@ -14,7 +14,8 @@ class JedisConnectionInfo {
   @Nullable private final RedisServerTarget serverTarget;
   @Nullable private final Long databaseIndex;
 
-  JedisConnectionInfo(@Nullable RedisServerTarget serverTarget, @Nullable Long databaseIndex) {
+  private JedisConnectionInfo(
+      @Nullable RedisServerTarget serverTarget, @Nullable Long databaseIndex) {
     this.serverTarget = serverTarget;
     this.databaseIndex = databaseIndex;
   }
@@ -28,10 +29,6 @@ class JedisConnectionInfo {
             : 0L;
     return new JedisConnectionInfo(
         JedisConfiguredTargets.socketFactoryTarget(socketFactory), databaseIndex);
-  }
-
-  JedisConnectionInfo withServerTarget(@Nullable RedisServerTarget target) {
-    return new JedisConnectionInfo(target, databaseIndex);
   }
 
   @Nullable

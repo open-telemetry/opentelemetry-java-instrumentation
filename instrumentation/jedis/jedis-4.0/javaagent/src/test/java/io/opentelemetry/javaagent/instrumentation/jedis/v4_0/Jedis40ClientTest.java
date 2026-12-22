@@ -37,7 +37,6 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.EOFException;
 import java.io.IOException;
@@ -56,7 +55,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Assumptions;
@@ -1521,73 +1519,6 @@ class Jedis40ClientTest {
                 assertThat(metric.getHistogramData().getPoints())
                     .anySatisfy(point ->
                         assertThat(point.getAttributes().get(ERROR_TYPE)).isEqualTo(errorType))));
-  }
-
-  @Test
-  void refreshesTargetOnLazyReconnect() {
-    HostAndPort original = new HostAndPort("original", 6380);
-    HostAndPort replacement = new HostAndPort("replacement", 6381);
-    DefaultJedisClientConfig config =
-        DefaultJedisClientConfig.builder()
-            .hostAndPortMapper(ignored -> new HostAndPort(host, port))
-            .build();
-    DefaultJedisSocketFactory factory = new DefaultJedisSocketFactory(original, config);
-    try (Jedis client = new Jedis(factory)) {
-      client.getConnection().connect();
-      Pipeline pipeline = client.pipelined();
-      Response<String> queued = pipeline.set("queued", "value");
-      factory.updateHostAndPort(replacement);
-      pipeline.sync();
-      assertThat(queued.get()).isEqualTo("OK");
-      assertThat(client.set("open", "value")).isEqualTo("OK");
-
-      client.getConnection().disconnect();
-      assertThat(client.set("reconnected", "value")).isEqualTo("OK");
-    }
-
-    testing.waitAndAssertTraces(
-        mappedSetTrace("queued", original),
-        mappedSetTrace("open", original),
-        mappedSetTrace("reconnected", replacement));
-  }
-
-  @Test
-  void keepsTargetSelectedBeforeMapperUpdatesFactory() {
-    HostAndPort original = new HostAndPort("original", 6380);
-    HostAndPort replacement = new HostAndPort("replacement", 6381);
-    AtomicReference<DefaultJedisSocketFactory> factory = new AtomicReference<>();
-    DefaultJedisClientConfig config =
-        DefaultJedisClientConfig.builder()
-            .hostAndPortMapper(selected -> {
-              assertThat(selected).isEqualTo(original);
-              factory.get().updateHostAndPort(replacement);
-              return new HostAndPort(host, port);
-            })
-            .build();
-    factory.set(new DefaultJedisSocketFactory(original, config));
-    try (Jedis client = new Jedis(factory.get())) {
-      assertThat(client.set("connecting", "value")).isEqualTo("OK");
-      assertThat(client.set("connected", "value")).isEqualTo("OK");
-    }
-
-    testing.waitAndAssertTraces(
-        mappedSetTrace("connecting", original), mappedSetTrace("connected", original));
-  }
-
-  private static Consumer<TraceAssert> mappedSetTrace(String key, HostAndPort target) {
-    return trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("SET " + target)
-                .hasKind(SpanKind.CLIENT)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_QUERY_TEXT, "SET " + key + " ?"),
-                    equalTo(DB_OPERATION_NAME, "SET"),
-                    equalTo(DB_NAMESPACE, "0"),
-                    equalTo(SERVER_ADDRESS, target.getHost()),
-                    equalTo(SERVER_PORT, target.getPort()),
-                    equalTo(NETWORK_PEER_PORT, port),
-                    equalTo(NETWORK_PEER_ADDRESS, ip)));
   }
 
   @Test

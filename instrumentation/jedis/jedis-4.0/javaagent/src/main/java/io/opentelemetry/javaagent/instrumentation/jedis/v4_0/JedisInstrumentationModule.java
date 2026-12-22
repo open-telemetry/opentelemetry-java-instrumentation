@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static java.util.Arrays.asList;
-import static java.util.Collections.singletonList;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
@@ -17,8 +16,6 @@ import net.bytebuddy.matcher.ElementMatcher;
 
 @AutoService(InstrumentationModule.class)
 public class JedisInstrumentationModule extends InstrumentationModule {
-  static final String CONNECT_ATTEMPT =
-      "io.opentelemetry.javaagent.instrumentation.jedis.v4_0.JedisConnectAttempt";
 
   public JedisInstrumentationModule() {
     super("jedis-4.0", "jedis");
@@ -42,10 +39,5 @@ public class JedisInstrumentationModule extends InstrumentationModule {
         new JedisInstrumentation(),
         new JedisPipelineInstrumentation(),
         new JedisTransactionInstrumentation());
-  }
-
-  @Override
-  public List<String> exposedClassNames() {
-    return singletonList(CONNECT_ATTEMPT);
   }
 }

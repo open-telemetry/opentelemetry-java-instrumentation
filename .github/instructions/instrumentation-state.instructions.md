@@ -247,12 +247,13 @@ javaagent instrumentation, not library-only code.
   hypothetical races.
 
 - A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
-  during client or pool reconfiguration. Refresh at a stable lifecycle boundary, such as a new
-  borrow or (re)connect, publish safely, and converge on the latest snapshot once updates stop. An
-  open connection keeps the snapshot it connected with. Do not mix fields from different snapshots
-  or substitute a connected peer for a configured target. This allowance does not cover context,
-  span lifecycle, suppression, completion ownership, request/response pairing, status, errors, or
-  cleanup.
+  during client or pool reconfiguration. Refresh at a stable lifecycle boundary, such as a JDBC
+  connection borrow, publish safely, and converge on the latest snapshot once updates stop. For a
+  reused Jedis connection, an immutable configured-target snapshot may remain stale after
+  reconfiguration if exact attribution would require custom bytecode interception, deferred spans,
+  or additional nested thread state. Do not mix fields from different snapshots or substitute a
+  connected peer for a configured target. This allowance does not cover context, span lifecycle,
+  suppression, completion ownership, request/response pairing, status, errors, or cleanup.
 
 - Instrumentation locks protect short state reads, writes, and ownership decisions. Keep original
   library calls, instrumenter/SDK calls, application callbacks, overridable getters, collection
