@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.rmi;
 
+import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -15,6 +16,7 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
 
@@ -23,6 +25,7 @@ import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
+import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
@@ -93,11 +96,34 @@ class RmiTest {
                 span.hasName("rmi.app.Greeter/hello")
                     .hasKind(SpanKind.SERVER)
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(1))
                     .hasAttributesSatisfyingExactly(
                         equalTo(RPC_SYSTEM_NAME, "java_rmi"),
                         equalTo(RPC_METHOD, "rmi.app.Greeter/hello"))));
 
     assertDurationMetrics("rmi.app.Greeter/hello", "rmi.app.Greeter/hello", null);
+  }
+
+  @Test
+  void failedDispatchDoesNotParentNextCall() throws Exception {
+    Echo service = new EchoService();
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+
+    assertThat(
+            catchThrowableOfType(
+                IllegalStateException.class, () -> client.echo(new RejectedArgument())))
+        .hasMessage("argument rejected before dispatch");
+
+    // The server returns the unmarshalling failure without closing the connection.
+    // Suppress the next client span so no new parent is sent on that connection.
+    suppressInstrumentation(() ->
+        assertThatCode(() -> assertThat(client.echo("next")).isEqualTo("next"))
+            .doesNotThrowAnyException());
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(Echo.class.getName() + "/echo").hasKind(SpanKind.CLIENT).hasNoParent()));
   }
 
   @Test
@@ -273,5 +299,24 @@ class RmiTest {
             Arguments.of(NumericGreeter.class.getMethod("number", int.class), 42, 42, null),
             Arguments.of(
                 Greeter.class.getMethod("shared", String.class), "you", "Hello you", null)));
+  }
+
+  public interface Echo extends Remote {
+    Object echo(Object argument) throws RemoteException;
+  }
+
+  static final class EchoService implements Echo {
+    @Override
+    public Object echo(Object argument) {
+      return argument;
+    }
+  }
+
+  private static final class RejectedArgument implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Object readResolve() {
+      throw new IllegalStateException("argument rejected before dispatch");
+    }
   }
 }
