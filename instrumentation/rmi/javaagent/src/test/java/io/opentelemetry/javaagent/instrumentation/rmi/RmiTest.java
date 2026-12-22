@@ -27,6 +27,7 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.semconv.SchemaUrls;
 import java.io.Serializable;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import rmi.app.ChildValue;
 import rmi.app.Greeter;
 import rmi.app.NumericGreeter;
@@ -105,15 +107,44 @@ class RmiTest {
   }
 
   @Test
-  void failedDispatchDoesNotParentNextCall() throws Exception {
-    Echo service = new EchoService();
+  void skeletonCallCreatesSpansAndDurationMetrics() throws RemoteException {
+    LegacyEchoService service = new LegacyEchoService();
     Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
     autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+
+    assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+    assertThat(client.echo("hello")).isEqualTo("hello");
+    assertThat(service.dispatchedBySkeleton).isTrue();
+
+    String rpcMethod = Echo.class.getName() + "/echo";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0))));
+    assertDurationMetrics(rpcMethod, rpcMethod, null);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void failedDispatchDoesNotParentNextCall(boolean legacy) throws RemoteException {
+    LegacyEchoService legacyService = legacy ? new LegacyEchoService() : null;
+    EchoService service = legacyService == null ? new EchoService() : legacyService;
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+
+    if (legacyService == null) {
+      assertThat(Proxy.isProxyClass(client.getClass())).isTrue();
+    } else {
+      assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+    }
 
     assertThat(
             catchThrowableOfType(
                 IllegalStateException.class, () -> client.echo(new RejectedArgument())))
         .hasMessage("argument rejected before dispatch");
+    if (legacyService != null) {
+      assertThat(legacyService.dispatchedBySkeleton).isTrue();
+    }
 
     // The server returns the unmarshalling failure without closing the connection.
     // Suppress the next client span so no new parent is sent on that connection.
@@ -305,7 +336,7 @@ class RmiTest {
     Object echo(Object argument) throws RemoteException;
   }
 
-  static final class EchoService implements Echo {
+  static class EchoService implements Echo {
     @Override
     public Object echo(Object argument) {
       return argument;
