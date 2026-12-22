@@ -5,36 +5,35 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
-import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletionChunk;
-import io.opentelemetry.api.common.KeyValue;
-import io.opentelemetry.api.common.Value;
-import java.util.HashMap;
-import java.util.Map;
+import io.opentelemetry.instrumentation.openai.v1_1.StreamedMessageBuffer.ToolCallBuffer;
 import org.junit.jupiter.api.Test;
 
 class StreamedMessageBufferTest {
 
   @Test
-  void retainsToolCallType() throws JsonProcessingException {
+  void retainsToolCallMetadataWithoutCapturingContent() throws JsonProcessingException {
     StreamedMessageBuffer buffer = new StreamedMessageBuffer(0, false);
     buffer.append(
         parse(
-            "{\"tool_calls\":[{\"index\":0,\"id\":\"call_0\",\"type\":\"function\","
+            "{\"content\":\"hidden\","
+                + "\"tool_calls\":[{\"index\":0,\"id\":\"call_0\",\"type\":\"function\","
                 + "\"function\":{\"name\":\"weather\"}}]}"));
     buffer.append(parse("{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]}"));
 
-    Map<String, Value<?>> fields = new HashMap<>();
-    fields.put("id", Value.of("call_0"));
-    fields.put("type", Value.of("function"));
-    fields.put("function", Value.of(KeyValue.of("name", Value.of("weather"))));
-    Value<?> call = Value.of(fields);
-    assertThat(buffer.toEventBody())
-        .isEqualTo(Value.of(KeyValue.of("tool_calls", Value.of(singletonList(call)))));
+    assertThat(buffer.content()).isNull();
+    assertThat(buffer.toolCalls())
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("call_0");
+          assertThat(call.type()).isEqualTo("function");
+          assertThat(call.functionName()).isEqualTo("weather");
+          assertThat(call.functionArguments()).isNull();
+        });
   }
 
   @Test
@@ -43,12 +42,10 @@ class StreamedMessageBufferTest {
     buffer.append(parse("{\"tool_calls\":[{\"index\":0,\"type\":\"function\"}]}"));
     buffer.append(parse("{\"tool_calls\":[{\"index\":0,\"type\":42}]}"));
 
-    Map<String, Value<?>> fields = new HashMap<>();
-    fields.put("type", Value.of("function"));
-    fields.put("function", Value.of(new HashMap<>()));
-    Value<?> call = Value.of(fields);
-    assertThat(buffer.toEventBody())
-        .isEqualTo(Value.of(KeyValue.of("tool_calls", Value.of(singletonList(call)))));
+    assertThat(buffer.toolCalls())
+        .singleElement()
+        .extracting(ToolCallBuffer::type)
+        .isEqualTo("function");
   }
 
   @Test
@@ -58,18 +55,17 @@ class StreamedMessageBufferTest {
     buffer.append(
         parse(
             "{\"tool_calls\":[{\"index\":0,\"id\":\"call_0\","
-                + "\"function\":{\"name\":\"weather\"}},"
-                + "{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]}"));
+                + "\"function\":{\"name\":\"weather\",\"arguments\":\"{\"}},"
+                + "{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}"));
 
-    Value<?> function =
-        Value.of(
-            KeyValue.of("name", Value.of("weather")), KeyValue.of("arguments", Value.of("{}")));
-    Map<String, Value<?>> fields = new HashMap<>();
-    fields.put("id", Value.of("call_0"));
-    fields.put("function", function);
-    Value<?> call = Value.of(fields);
-    assertThat(buffer.toEventBody())
-        .isEqualTo(Value.of(KeyValue.of("tool_calls", Value.of(singletonList(call)))));
+    assertThat(buffer.toolCalls())
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("call_0");
+          assertThat(call.type()).isNull();
+          assertThat(call.functionName()).isEqualTo("weather");
+          assertThat(call.functionArguments()).isEqualTo("{}");
+        });
   }
 
   private static ChatCompletionChunk.Choice.Delta parse(String json)

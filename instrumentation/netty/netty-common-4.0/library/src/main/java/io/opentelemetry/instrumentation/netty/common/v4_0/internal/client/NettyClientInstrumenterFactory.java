@@ -16,6 +16,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesExtractor;
+import io.opentelemetry.instrumentation.api.semconv.http.internal.HttpSchemaUrls;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyConnectionRequest;
@@ -67,7 +68,9 @@ public final class NettyClientInstrumenterFactory {
     } else {
       // in case the connection telemetry is emitted only on errors, the CONNECT span is a stand-in
       // for the HTTP client span
-      builder.addAttributesExtractor(HttpClientAttributesExtractor.create(getter));
+      builder
+          .setSchemaUrl(HttpSchemaUrls.SCHEMA_URL)
+          .addAttributesExtractor(HttpClientAttributesExtractor.create(getter));
     }
 
     builder.addAttributesExtractor(

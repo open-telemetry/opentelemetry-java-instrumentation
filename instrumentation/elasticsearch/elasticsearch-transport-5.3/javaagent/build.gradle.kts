@@ -24,24 +24,13 @@ muzzle {
   }
 }
 
-if (otelProps.testLatestDeps) {
-  // when running on jdk 21 Elasticsearch53SpringRepositoryTest occasionally fails with timeout
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_17)
-  }
-}
-
 dependencies {
-  compileOnly("org.elasticsearch.client:transport:5.3.0") {
-    isTransitive = false
-  }
-  compileOnly("org.elasticsearch:elasticsearch:5.3.0") {
-    // We don't need all its transitive dependencies when compiling and run tests against 5.5.0
-    isTransitive = false
-  }
+  library("org.elasticsearch.client:transport:5.3.0")
 
   implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:javaagent"))
 
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.0:javaagent"))
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpasyncclient-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:spring:spring-data:spring-data-1.8:javaagent"))
@@ -50,29 +39,47 @@ dependencies {
   testImplementation("org.apache.logging.log4j:log4j-core:2.11.0")
   testImplementation("org.apache.logging.log4j:log4j-api:2.11.0")
 
-  // Unfortunately spring-data-elasticsearch requires 5.5.0
-  testLibrary("org.elasticsearch.client:transport:5.5.0")
-  testLibrary("org.elasticsearch.plugin:transport-netty3-client:5.3.0")
-
-  testLibrary("org.springframework.data:spring-data-elasticsearch:3.0.0.RELEASE")
-
   latestDepTestLibrary("org.elasticsearch.client:transport:5.+") // see elasticsearch-transport-6.0 module
-  latestDepTestLibrary("org.springframework.data:spring-data-elasticsearch:3.0.+") // see elasticsearch-transport-6.0 module
 }
 
 testing.suites {
-  executions("test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
-      // required on jdk17
-      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  register<JvmTestSuite>("springDataTest") {
+    dependencies {
+      // Spring Data Elasticsearch 3.0.0 uses Elasticsearch 5.5.0.
+      implementation("org.springframework.data:spring-data-elasticsearch:${baseVersion("3.0.0.RELEASE").orLatest("3.0.+")}")
+      implementation("org.elasticsearch.client:transport:${baseVersion("5.5.0").orLatest("5.+")}")
+      implementation("org.apache.logging.log4j:log4j-core:2.11.0")
+      implementation("org.apache.logging.log4j:log4j-api:2.11.0")
     }
+  }
+
+  executions("test") {
     register("Experimental") {
       telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
     }
   }
+
+  executions("springDataTest") {
+    if (otelProps.testLatestDeps) {
+      // Elasticsearch53SpringRepositoryTest can time out on Java 21.
+      maxJavaVersion = JavaVersion.VERSION_17
+    }
+
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
+    }
+  }
+}
+
+tasks.withType<Test>().configureEach {
+  if (otelProps.denyUnsafe) {
+    enabled = false
+  }
+  // required on jdk17
+  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

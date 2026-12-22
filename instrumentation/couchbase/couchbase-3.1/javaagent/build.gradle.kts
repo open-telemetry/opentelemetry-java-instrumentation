@@ -35,7 +35,6 @@ dependencies {
 testing.suites {
   executions("test") {
     configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
       if (otelProps.denyUnsafe) {
         enabled = false
       }

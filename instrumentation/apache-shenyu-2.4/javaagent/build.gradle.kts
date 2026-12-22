@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -39,14 +42,18 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.apache-shenyu.experimental-span-attributes=true")
+testing.suites {
+  executions("test") {
+    configureEach {
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    }
 
-  systemProperty("metadataConfig", "otel.instrumentation.apache-shenyu.experimental-span-attributes=true")
-
-  // required on jdk17
-  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.apache-shenyu.experimental-span-attributes", "true")
+    }
+  }
 }
 
 // spring 6 (spring boot 3) uses slf4j 2.0

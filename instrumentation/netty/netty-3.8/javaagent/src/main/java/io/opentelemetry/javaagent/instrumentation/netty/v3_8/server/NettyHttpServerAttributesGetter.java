@@ -7,8 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.netty.v3_8.server;
 
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
-import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.ChannelUtil;
-import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.HttpSchemeUtil;
 import java.net.SocketAddress;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -42,7 +40,7 @@ final class NettyHttpServerAttributesGetter
 
   @Override
   public String getUrlScheme(NettyRequest requestAndChannel) {
-    return HttpSchemeUtil.getScheme(requestAndChannel);
+    return requestAndChannel.scheme();
   }
 
   @Override
@@ -58,11 +56,6 @@ final class NettyHttpServerAttributesGetter
     String fullPath = requestAndChannel.request().getUri();
     int separatorPos = fullPath.indexOf('?');
     return separatorPos == -1 ? null : fullPath.substring(separatorPos + 1);
-  }
-
-  @Override
-  public String getNetworkTransport(NettyRequest requestAndChannel, HttpResponse response) {
-    return ChannelUtil.getNetworkTransport(requestAndChannel.channel());
   }
 
   @Override
@@ -85,13 +78,6 @@ final class NettyHttpServerAttributesGetter
   @Nullable
   public SocketAddress getNetworkPeerSocketAddress(
       NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    return requestAndChannel.channel().getRemoteAddress();
-  }
-
-  @Nullable
-  @Override
-  public SocketAddress getNetworkLocalSocketAddress(
-      NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    return requestAndChannel.channel().getLocalAddress();
+    return requestAndChannel.remoteAddress();
   }
 }

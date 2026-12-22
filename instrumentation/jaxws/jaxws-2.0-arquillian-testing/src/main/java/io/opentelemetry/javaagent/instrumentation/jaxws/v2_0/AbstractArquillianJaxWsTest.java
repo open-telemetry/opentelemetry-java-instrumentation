@@ -39,7 +39,13 @@ import test.HelloServiceImpl;
 abstract class AbstractArquillianJaxWsTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.servlet-3.0",
+              "io.opentelemetry.jaxws-2.0-cxf-3.0",
+              "io.opentelemetry.jaxws-jws-api-1.1")
+          .build();
 
   private final WebClient client = WebClient.of();
 

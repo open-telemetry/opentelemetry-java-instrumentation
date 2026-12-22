@@ -15,6 +15,7 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.IBM_DB2;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ORACLE_DB;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SAP_HANA;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SQLITE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -29,6 +30,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 class JdbcAttributesGetterTest {
 
@@ -123,15 +126,159 @@ class JdbcAttributesGetterTest {
         .isEqualTo(Integer.toString(errorCode));
   }
 
-  @Test
-  void prefersSqlTimeoutExceptionOverDatabaseCodes() {
+  @ParameterizedTest
+  @MethodSource("sqliteFallbackCodes")
+  void extractsSqliteFallbackCodes(
+      SQLException error, String expectedErrorType, String expectedStatusCode) {
     DbRequest request =
-        DbRequest.create(DbInfo.builder().dbSystemName(MYSQL).build(), "SELECT 1", false);
-    SQLTimeoutException error = new TestSqlTimeoutException("test", "HYT00", 1064);
+        DbRequest.create(DbInfo.builder().dbSystemName(SQLITE).build(), "SELECT 1", false);
 
-    assertThat(attributesGetter.getErrorType(request, null, error))
-        .isEqualTo(TestSqlTimeoutException.class.getName());
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("1064");
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> sqliteFallbackCodes() {
+    return Stream.of(
+        argumentSet("primary code", new SQLException("test", "23000", 19), "19", "19"),
+        argumentSet("SQLSTATE only", new SQLException("test", "23000", 0), "23000", "23000"),
+        argumentSet(
+            "masked unknown error", new SQLException("test", "23000", 255), "23000", "23000"),
+        argumentSet(
+            "Xerial unknown error",
+            new SQLiteException("test", SQLiteErrorCode.UNKNOWN_ERROR),
+            SQLiteException.class.getName(),
+            null));
+  }
+
+  @ParameterizedTest
+  @MethodSource("db2PlaceholderCodes")
+  void extractsDb2PlaceholderCodes(
+      String dbSystemName,
+      String sqlState,
+      int errorCode,
+      String expectedStatusCode,
+      String expectedErrorType) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+  }
+
+  private static Stream<Arguments> db2PlaceholderCodes() {
+    return Stream.of(
+        argumentSet("Db2 placeholder with SQLSTATE", IBM_DB2, "08001", -99999, "08001", "08001"),
+        argumentSet(
+            "Db2 placeholder without SQLSTATE",
+            IBM_DB2,
+            null,
+            -99999,
+            null,
+            SQLException.class.getName()),
+        argumentSet("Db2 signed vendor code", IBM_DB2, "23505", -803, "-803", "-803"),
+        argumentSet("Non-Db2 vendor code", MYSQL, "HY000", -99999, "-99999", "-99999"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("driverCodes")
+  void extractsDriverSpecificCodes(String url, String sqlState, int errorCode, String expected) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo(expected);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expected);
+  }
+
+  private static Stream<Arguments> driverCodes() {
+    return Stream.of(
+        argumentSet(
+            "Derby falls back to the network client code",
+            "jdbc:derby://localhost/db",
+            "",
+            -4499,
+            "-4499"),
+        argumentSet(
+            "ClickHouse prefers the native code",
+            "jdbc:clickhouse://localhost/db",
+            "22000",
+            60,
+            "60"),
+        argumentSet(
+            "ClickHouse falls back to SQLSTATE when the driver omits the native code",
+            "jdbc:clickhouse://localhost/db",
+            "22000",
+            0,
+            "22000"),
+        argumentSet(
+            "HyperSQL preserves SQLSTATE for the SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            -1,
+            "45001/-1"),
+        argumentSet(
+            "HyperSQL preserves SQLSTATE for the newer SIGNAL placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45001",
+            5800,
+            "45001/5800"),
+        argumentSet(
+            "HyperSQL preserves the negative native code corresponding to the placeholder",
+            "jdbc:hsqldb:mem:test",
+            "45000",
+            -5800,
+            "-5800"),
+        argumentSet(
+            "HyperSQL preserves other positive native codes",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            5501,
+            "5501"),
+        argumentSet(
+            "HyperSQL preserves a signed native code",
+            "jdbc:hsqldb:mem:test",
+            "42501",
+            -5501,
+            "-5501"),
+        argumentSet(
+            "HyperSQL retains the code when SQLSTATE is missing",
+            "jdbc:hsqldb:mem:test",
+            null,
+            -1,
+            "-1"),
+        argumentSet(
+            "OceanBase in MySQL mode prefers the native code",
+            "jdbc:oceanbase://localhost/db",
+            "HY000",
+            4012,
+            "4012"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("timeoutCodes")
+  void extractsSqlTimeoutCodes(
+      String dbSystemName,
+      int errorCode,
+      String sqlState,
+      String expectedErrorType,
+      String expectedStatusCode) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLTimeoutException error = new SQLTimeoutException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+  }
+
+  private static Stream<Arguments> timeoutCodes() {
+    return Stream.of(
+        argumentSet("Oracle vendor code", ORACLE_DB, 1013, "72000", "1013", "1013"),
+        argumentSet("PostgreSQL SQLSTATE", POSTGRESQL, 0, "57014", "57014", "57014"),
+        argumentSet("no code", MYSQL, 0, null, SQLTimeoutException.class.getName(), null));
   }
 
   @Test
@@ -160,15 +307,6 @@ class JdbcAttributesGetterTest {
             "00000",
             SQLException.class.getName(),
             "00000"));
-  }
-
-  private static final class TestSqlTimeoutException extends SQLTimeoutException {
-
-    private static final long serialVersionUID = 1L;
-
-    TestSqlTimeoutException(String reason, String sqlState, int vendorCode) {
-      super(reason, sqlState, vendorCode);
-    }
   }
 
   @Test

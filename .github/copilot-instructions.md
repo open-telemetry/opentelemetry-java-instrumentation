@@ -74,8 +74,6 @@ audits of existing code, and pull request reviews.
 - Deprecations and breaking changes, including deprecations of settings and instrumentation
   enablement aliases, need an entry in the `Unreleased` section of `CHANGELOG.md`. Use the
   [changelog instructions](instructions/changelog.instructions.md) to check those entries.
-- When a change is breaking, add the `breaking change` label to its pull request, as described in
-  CONTRIBUTING.md.
 - README and usage documentation should meet a concrete reader need: setup,
   configuration, API usage, or a non-obvious user-visible limitation or privacy constraint.
   A code change alone does not require a README addition. Do not add prose merely to inventory
@@ -88,10 +86,10 @@ audits of existing code, and pull request reviews.
   metadata and generated catalogs for telemetry inventories when they already cover the detail.
   Targeted source comments and contributor documentation remain appropriate for non-obvious
   implementation rationale or development workflows.
-- Keep migration notes in CHANGELOG.md, not READMEs or other documentation.
-  READMEs and usage documentation should describe current supported behavior without migration
-  sections or historical comparisons. PR descriptions may include migration guidance, old/new
-  examples, and removed properties or APIs.
+- Put migration notes in `CHANGELOG.md` only for changes that qualify for an entry, not in
+  READMEs or other documentation. In READMEs and usage documentation, mention older behavior
+  only when readers need it to use current features or interpret current output. PR descriptions
+  may include migration guidance, old/new examples, and removed properties or APIs.
 
 ## When auditing existing code
 

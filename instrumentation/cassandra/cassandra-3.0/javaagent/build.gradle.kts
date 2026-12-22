@@ -55,7 +55,6 @@ testing.suites {
 
 tasks {
   test {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
     if (otelProps.denyUnsafe) {
       enabled = false
     }

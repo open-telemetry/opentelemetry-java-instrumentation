@@ -53,14 +53,6 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  named<JvmTestSuite>("test") {
-    if (!otelProps.testLatestDeps && !testJavaVersion.isJava8) {
-      tasks.named(sources.compileJavaTaskName) {
-        enabled = false
-      }
-    }
-  }
-
   register<JvmTestSuite>("play28Test") {
     dependencies {
       val version = baseVersion("2.8.0").orLatest("2.+")
@@ -85,14 +77,13 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
-      // Play doesn't work with Java 9+ until 2.6.12
-      if (!otelProps.testLatestDeps && !testJavaVersion.isJava8) {
-        enabled = false
-      }
+  if (!otelProps.testLatestDeps) {
+    executions("test") {
+      // Play doesn't work with Java 9+ until 2.6.12.
+      maxJavaVersion = JavaVersion.VERSION_1_8
     }
   }
+
   executions("play3Test") {
     configureEach {
       if (testJavaVersion.isJava8) {
@@ -107,7 +98,6 @@ tasks {
     telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
   }
 
-  // Play doesn't work with Java 9+ until 2.6.12
   check {
     dependsOn(testing.suites)
   }

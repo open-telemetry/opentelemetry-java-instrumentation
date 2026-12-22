@@ -9,7 +9,6 @@ import com.openai.client.OpenAIClient;
 import com.openai.client.OpenAIClientAsync;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.embeddings.CreateEmbeddingResponse;
-import com.openai.models.embeddings.EmbeddingCreateParams;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
@@ -18,7 +17,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 @SuppressWarnings("IdentifierName") // Want to match library's convention
 public final class OpenAITelemetry {
   private final Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter;
-  private final Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter;
+  private final Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> embeddingsInstrumenter;
   private final Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter;
   private final Logger eventLogger;
   private final boolean captureMessageContent;
@@ -37,7 +36,7 @@ public final class OpenAITelemetry {
 
   OpenAITelemetry(
       Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter,
-      Instrumenter<EmbeddingCreateParams, CreateEmbeddingResponse> embeddingsInstrumenter,
+      Instrumenter<EmbeddingRequest, CreateEmbeddingResponse> embeddingsInstrumenter,
       Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter,
       Logger eventLogger,
       boolean captureMessageContent) {

@@ -7,8 +7,10 @@ applyTo: "**/build.gradle.kts,settings.gradle.kts,**/settings.gradle.kts,.github
 Apply module-specific rules only to instrumentation projects. Test-task wiring rules also apply
 to shared infrastructure and other projects using the same conventions.
 
-- Each instrumentation subproject has an entry in `settings.gradle.kts`. Keep entries alphabetical.
-- Each instrumentation subproject has module metadata.
+- Each instrumentation subproject has an `include(...)` entry in `settings.gradle.kts`. Keep these
+  entries alphabetical by path segment, comparing runs of digits as numbers.
+- Each module discovered by the [instrumentation docs generator](../../instrumentation-docs/readme.md)
+  has a `metadata.yaml` alongside its `javaagent` or `library` directory.
 - Each instrumentation subproject uses the appropriate plugin (`otel.javaagent-instrumentation`,
   `otel.library-instrumentation`, or `otel.java-conventions` for testing).
 - When an instrumentation subproject defines test variants, wire them into the intended test
@@ -38,11 +40,10 @@ to shared infrastructure and other projects using the same conventions.
   shared fixtures; a transitive dependency alone is not enough. The plugin limits all `Test` tasks
   in the project, including container-free suites and variants. Use narrower scheduling only for a
   demonstrated problem, and keep unrelated test settings scoped to the tasks that need them.
-- Metadata collection covers default telemetry and supported non-default telemetry modes.
-  Representative tasks in `.github/scripts/instrumentations.sh` collect each profile's
-  instrumentation scope and telemetry shape; equivalent suites need not all collect. Shared test
-  conventions forward `-PcollectMetadata=true` to test JVMs. When wiring or collected telemetry
-  changes, verify that the registered tasks collect the expected telemetry for each profile.
+- Collect default telemetry the catalog can attribute to the instrumentation and supported
+  non-default modes that change its recorded scope or shape. Register representative tasks in
+  `.github/scripts/instrumentations.sh`; equivalent suites need not all collect. Shared test
+  conventions forward `-PcollectMetadata=true` to test JVMs.
 - `metadataConfig` labels output; verify settings are applied separately. Leave it unset for
   instrumentation defaults, regardless of task name or settings on `test`.
   Otherwise include only non-default user-facing settings
@@ -87,34 +88,35 @@ to shared infrastructure and other projects using the same conventions.
   are siblings; `akka-actor-2.3` and `akka-http-10.0` are not. Omit siblings already bundled into
   `javaagent-for-testing` through `baseJavaagentLibs` in `javaagent/build.gradle.kts`.
 
-- Keep the baseline dependency in `library(...)`, which supplies the compile-only dependency and
-  default test runtime. Adding `testLibrary(...)` for a newer version of the same coordinate
-  resolves one dependency graph, normally selecting the higher version, rather than testing both.
-  `testLibrary(...)` is valid for a deliberately different single runtime or test-only artifact.
-  To test two runtimes, leave baseline-compatible tests in `src/test`, put only newer-runtime tests
-  in a dedicated `JvmTestSuite`, declare its runtime dependency in that suite, and wire the suites
-  into `check`. Do not count direct helper unit tests as real installed-agent coverage.
+- Use `library(...)` for the baseline compile-only dependency and default test runtime. Use
+  `testLibrary(...)` for test-only dependencies or a deliberately different test runtime.
+  Declaring both for the same coordinate selects one version, not two.
+
+- When testing multiple runtimes, put tests that require a newer runtime or a separate latest-deps
+  range in dedicated `JvmTestSuite`s with suite-local runtime dependencies. Keep the remaining
+  baseline-compatible tests in `src/test` and wire the suites into `check`.
+
+- Let `test` upgrade in latest-deps mode unless its tests require the baseline runtime. When
+  pinning with `latestDepTestLibrary(...)`, preserve latest-version coverage of version-specific
+  instrumentation paths and version-gated tests. Do not duplicate configuration variants across
+  runtimes unless they exercise dependency-sensitive behavior.
 
 ## Shared project properties
 
 - Use `otelProps` for repository properties it already models, including `testLatestDeps`,
   `denyUnsafe`, `collectMetadata`, `testJavaVersion`, `testJavaVM`, `maxTestRetries`, and
   `enableStrictContext`. Module-local properties not modeled there can use `findProperty(...)`.
-  `settings.gradle.kts` cannot use project extensions and reads
-  `gradle.startParameter.projectProperties[...]` directly.
-
-- Forward `systemProperty("testLatestDeps", otelProps.testLatestDeps)` only to suites whose tests or
-  used shared fixtures read it. `latestDepTestLibrary(...)` controls Gradle dependency resolution
-  and does not itself require runtime forwarding.
+  `settings.gradle.kts` cannot use project extensions and reads Gradle properties directly.
 
 ## Test suites and executions
 
 ### Layout and configuration
 
-- Use `JvmTestSuite` for distinct sources or dependency graphs, and execution variants for different
-  flags or filters over a suite's existing compiled tests and runtime dependencies. Prefer variants
-  over manually copying a suite into another `Test` task. Variants add no default task, compilation,
-  or source set. Keep `tasks.test` appropriate for standalone single-test-task projects.
+- Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
+  suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
+  manually copying a suite into another `Test` task, unless the task must remain outside `check`.
+  Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
+  standalone single-test-task projects.
 
 - Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
   `executions(...)` declarations. Keep dependencies, sources, and compilation setup in registrations;
@@ -122,14 +124,15 @@ to shared infrastructure and other projects using the same conventions.
   or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
 
 - Declare one executions block per suite, counting shared selectors. Use `executions("suiteA", "suiteB")`
-  to share identical configuration; unqualified `executions { ... }` applies to every JVM suite,
-  including later registrations. Use that scope only intentionally. Do not duplicate shared blocks,
-  apply filtered or behavior-specific variants to unrelated suites, or rebuild common settings with
-  suite-name checks.
+  to share identical configuration when the suites run under the same conditions. Otherwise, keep
+  separate blocks, even if the configuration is identical.
+  Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
+  that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
+  suites or rebuild common settings with suite-name checks.
 
 - `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
   baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
-  Common configuration precedes default-only or variant-specific configuration.
+  Declare `configureEach` blocks before any `configureDefault` or variant blocks.
 
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions
@@ -176,8 +179,8 @@ to shared infrastructure and other projects using the same conventions.
 
 - Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
   executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
-  requiring them, using the configured test JVM rather than the build JVM. Keep opt-in smoke-test
-  matrices and benchmarks out of `check`.
+  requiring them. Verify that each gate makes the correct run/skip decision for the configured test
+  JVM, accounting for explicit version overrides and project or suite version caps.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
@@ -185,16 +188,19 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Dependencies, classpaths, and naming
 
-- For direct javaagent helper tests in projects applying `otel.javaagent-testing` (including through
-  `otel.javaagent-instrumentation`), use `unitTests()` inside `testing.suites` and put tests under
-  `src/unitTests/java`. The helper requires the Javaagent testing plugin; ordinary Java and library
-  projects use `src/test`. The helper adds `implementation(project())` and wires the suite into `check`.
-  The suite's test task and execution variants run without the agent. Keep test-only dependencies
-  local and reuse convention-provided dependencies and compiler options, such as testing-common and
-  `-parameters`.
+- Prefer direct helper tests in the project that defines the helper. Keep version-specific tests
+  in a consumer project when it already provides the required test classpath and moving them
+  would require a separate suite. Ordinary Java and library projects normally use `src/test`.
 
-- When helper tests need a separate dependency classpath, use `unitTests("nameUnitTests")` in the
-  existing `javaagent` module.
+- In projects applying `otel.javaagent-testing` directly or through `otel.javaagent-instrumentation`,
+  run direct helper tests without the agent. Use `unitTests()` inside `testing.suites` and put
+  the tests under `src/unitTests/java` when using the default unit test suite.
+
+- Reuse convention-provided dependencies and compiler options, such as `testing-common` and
+  `-parameters`, instead of declaring them again.
+
+- When a `javaagent` project needs a separate suite for direct helper tests with a distinct
+  dependency classpath, use `unitTests("nameUnitTests")` in that project.
 
 - Use fixed versions for third-party dependencies in `unitTests()`. Use the module's baseline unless
   the test requires a different version. Use `baseVersion(...).orLatest(...)` only when the

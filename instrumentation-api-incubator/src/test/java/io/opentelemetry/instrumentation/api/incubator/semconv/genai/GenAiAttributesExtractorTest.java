@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.genai;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
@@ -13,7 +14,6 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STOP_SEQUENCES;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
-import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_REASONING_OUTPUT_TOKENS;
 import static java.util.Collections.emptyList;
@@ -156,7 +156,7 @@ class GenAiAttributesExtractorTest {
         .isEqualTo(
             Attributes.builder()
                 .put(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 12L)
-                .put(GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS, 3L)
+                .put(longKey("gen_ai.usage.cache_write.input_tokens"), 3L)
                 .put(GEN_AI_USAGE_REASONING_OUTPUT_TOKENS, 4L)
                 .build());
   }
@@ -173,7 +173,7 @@ class GenAiAttributesExtractorTest {
         .isEqualTo(
             Attributes.builder()
                 .put(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L)
-                .put(GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS, 0L)
+                .put(longKey("gen_ai.usage.cache_write.input_tokens"), 0L)
                 .put(GEN_AI_USAGE_REASONING_OUTPUT_TOKENS, 0L)
                 .build());
   }
@@ -199,13 +199,13 @@ class GenAiAttributesExtractorTest {
 
   private static final class Response {
     private final Long cacheReadInputTokens;
-    private final Long cacheCreationInputTokens;
+    private final Long cacheWriteInputTokens;
     private final Long reasoningOutputTokens;
 
     private Response(
-        Long cacheReadInputTokens, Long cacheCreationInputTokens, Long reasoningOutputTokens) {
+        Long cacheReadInputTokens, Long cacheWriteInputTokens, Long reasoningOutputTokens) {
       this.cacheReadInputTokens = cacheReadInputTokens;
-      this.cacheCreationInputTokens = cacheCreationInputTokens;
+      this.cacheWriteInputTokens = cacheWriteInputTokens;
       this.reasoningOutputTokens = reasoningOutputTokens;
     }
   }
@@ -303,8 +303,8 @@ class GenAiAttributesExtractorTest {
     }
 
     @Override
-    public Long getUsageCacheCreationInputTokens(Request request, @Nullable Response response) {
-      return response == null ? null : response.cacheCreationInputTokens;
+    public Long getUsageCacheWriteInputTokens(Request request, @Nullable Response response) {
+      return response == null ? null : response.cacheWriteInputTokens;
     }
 
     @Nullable
