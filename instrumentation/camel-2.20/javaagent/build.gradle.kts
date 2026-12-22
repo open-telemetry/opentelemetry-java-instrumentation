@@ -36,6 +36,8 @@ dependencies {
   }
   compileOnly("javax.jms:jms-api:1.1-rev-1")
   compileOnly("org.apache.kafka:kafka-clients:0.11.0.0")
+  compileOnly("javax.servlet:javax.servlet-api:3.0.1")
+  compileOnly(project(":muzzle"))
   implementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
   implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:library"))
   implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:javaagent"))
@@ -67,6 +69,7 @@ dependencies {
   testImplementation("org.apache.camel:camel-spring-boot-starter:$camelversion")
   testImplementation("org.apache.camel:camel-jetty-starter:$camelversion")
   testImplementation("org.apache.camel:camel-http-starter:$camelversion")
+  testImplementation("org.apache.camel:camel-servlet:$camelversion")
   testImplementation("org.apache.camel:camel-jaxb-starter:$camelversion")
   testImplementation("org.apache.camel:camel-undertow:$camelversion")
   testImplementation("org.apache.camel:camel-aws:$camelversion")
@@ -96,6 +99,7 @@ dependencies {
   latestDepTestLibrary("org.apache.camel:camel-spring-boot-starter:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-jetty-starter:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-http-starter:2.+") // documented limitation
+  latestDepTestLibrary("org.apache.camel:camel-servlet:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-jaxb-starter:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-undertow:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-aws:2.+") // documented limitation

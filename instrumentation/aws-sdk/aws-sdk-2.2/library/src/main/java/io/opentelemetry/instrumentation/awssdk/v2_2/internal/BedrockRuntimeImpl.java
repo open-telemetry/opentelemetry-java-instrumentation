@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
@@ -88,6 +89,7 @@ public final class BedrockRuntimeImpl {
   // copied from GenAiIncubatingAttributes
   private static final class GenAiOperationNameIncubatingValues {
     static final String CHAT = "chat";
+    static final String EMBEDDINGS = "embeddings";
     static final String TEXT_COMPLETION = "text_completion";
 
     private GenAiOperationNameIncubatingValues() {}
@@ -99,6 +101,13 @@ public final class BedrockRuntimeImpl {
   // copied from GenAiIncubatingAttributes
   private static final AttributeKey<String> GEN_AI_PROVIDER_NAME =
       stringKey("gen_ai.provider.name");
+
+  private static final Pattern GATEWAY_TARGET_PREFIX = Pattern.compile("^[a-zA-Z0-9._-]+/");
+
+  private static final Pattern EMBEDDING_MODEL_ID =
+      Pattern.compile(
+          "(?:[a-z][a-z-]*\\.)?(?:amazon\\.(?:titan-embed-|nova-2-multimodal-embeddings-)"
+              + "|cohere\\.embed-|twelvelabs\\.marengo-embed-).+");
 
   private static final ExecutionAttribute<Document> INVOKE_MODEL_REQUEST_BODY =
       new ExecutionAttribute<>(BedrockRuntimeImpl.class.getName() + ".InvokeModelRequestBody");
@@ -236,11 +245,48 @@ public final class BedrockRuntimeImpl {
     if (modelId == null) {
       return null;
     }
+    String foundationModelId = getFoundationModelId(modelId);
+    if (foundationModelId != null && EMBEDDING_MODEL_ID.matcher(foundationModelId).matches()) {
+      return GenAiOperationNameIncubatingValues.EMBEDDINGS;
+    }
     if (modelId.contains("amazon.titan")) {
       // titan using invoke model is a text completion request
       return GenAiOperationNameIncubatingValues.TEXT_COMPLETION;
     }
     return GenAiOperationNameIncubatingValues.CHAT;
+  }
+
+  static boolean isInference(ExecutionAttributes executionAttributes) {
+    SdkRequest request = executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE);
+    if (request instanceof ConverseRequest || request instanceof ConverseStreamRequest) {
+      return true;
+    }
+    // An opaque InvokeModel target can serve embeddings despite the chat fallback.
+    String modelId = getFoundationModelId(getModelId(executionAttributes));
+    return modelId != null
+        && !EMBEDDING_MODEL_ID.matcher(modelId).matches()
+        && !modelId.equals("cohere.rerank-v3-5:0");
+  }
+
+  @Nullable
+  private static String getFoundationModelId(@Nullable String modelId) {
+    if (modelId == null) {
+      return null;
+    }
+    if (!modelId.startsWith("arn:") && modelId.indexOf('/') >= 0) {
+      modelId = GATEWAY_TARGET_PREFIX.matcher(modelId).replaceFirst("");
+    }
+    if (modelId.startsWith("arn:")) {
+      int separator = modelId.indexOf('/');
+      if (separator < 0
+          || !(modelId.substring(0, separator).endsWith(":foundation-model")
+              || modelId.substring(0, separator).endsWith(":inference-profile"))) {
+        return null;
+      }
+      modelId = modelId.substring(separator + 1);
+    }
+    // A bare profile ID lacks the provider prefix of a foundation model ID.
+    return modelId.contains(".") ? modelId : null;
   }
 
   @Nullable
@@ -583,10 +629,17 @@ public final class BedrockRuntimeImpl {
     }
 
     TokenUsage usage = getConverseTokenUsage(response);
-    if (usage != null) {
-      return integerToLong(usage.inputTokens());
+    if (usage == null || usage.inputTokens() == null) {
+      return null;
     }
-    return null;
+    long inputTokens = usage.inputTokens().longValue();
+    if (sdkResponse instanceof ConverseResponse || sdkResponse instanceof ConverseStreamResponse) {
+      // Converse reports only uncached input tokens in inputTokens.
+      Long cacheRead = getTokenUsageCount(usage, "cacheReadInputTokens");
+      Long cacheWrite = getTokenUsageCount(usage, "cacheWriteInputTokens");
+      inputTokens += (cacheRead == null ? 0 : cacheRead) + (cacheWrite == null ? 0 : cacheWrite);
+    }
+    return inputTokens;
   }
 
   @Nullable
@@ -631,17 +684,16 @@ public final class BedrockRuntimeImpl {
 
   @Nullable
   static Long getUsageCacheReadInputTokens(Response response) {
-    return getTokenUsageCount(response, "cacheReadInputTokens");
+    return getTokenUsageCount(getConverseTokenUsage(response), "cacheReadInputTokens");
   }
 
   @Nullable
-  static Long getUsageCacheCreationInputTokens(Response response) {
-    return getTokenUsageCount(response, "cacheWriteInputTokens");
+  static Long getUsageCacheWriteInputTokens(Response response) {
+    return getTokenUsageCount(getConverseTokenUsage(response), "cacheWriteInputTokens");
   }
 
   @Nullable
-  private static Long getTokenUsageCount(Response response, String fieldName) {
-    TokenUsage usage = getConverseTokenUsage(response);
+  private static Long getTokenUsageCount(@Nullable TokenUsage usage, String fieldName) {
     if (usage == null) {
       return null;
     }

@@ -143,12 +143,12 @@ class BedrockRuntimeAttributesGetter
 
   @Nullable
   @Override
-  public Long getUsageCacheCreationInputTokens(
+  public Long getUsageCacheWriteInputTokens(
       ExecutionAttributes executionAttributes, @Nullable Response response) {
     if (response == null) {
       return null;
     }
-    return BedrockRuntimeAccess.getUsageCacheCreationInputTokens(response);
+    return BedrockRuntimeAccess.getUsageCacheWriteInputTokens(response);
   }
 
   @Nullable

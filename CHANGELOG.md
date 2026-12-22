@@ -440,6 +440,10 @@
   Pool attributes use `db.client.connection.pool.name` and `db.client.connection.state`; unnamed
   pools use stable database-derived names, and DBCP retains the first registered pool name.
 
+- JDBC `db.namespace` and `server.address` preserve the case of database names, schema names, and
+  server endpoints from connection URLs. Update filters that assumed lowercase values, including
+  filters on `db.client.connection.pool.name` when the name is derived from a namespace or endpoint.
+
 - Servlet request parameter attribute keys now preserve the original parameter-name casing, and
   trace/span request attributes are disabled by default. Re-enable the latter with
   `otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true`.
@@ -501,6 +505,20 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
+  `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
+  log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock
+  embedding models, Cohere Rerank 3.5 on Bedrock, and Bedrock `InvokeModel` and
+  `InvokeModelWithResponseStream` requests that hide the model ID, such as provisioned model ARNs,
+  still use `gen_ai.client.operation.exception`.
+- For recognized AWS Bedrock embedding models, span names now start with `embeddings` and metrics use
+  `gen_ai.operation.name=embeddings`, even when exception logging is off. Update trace and metric
+  filters that matched `text_completion` for Titan Embed or `chat` for other embedding models.
+- Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
+  `io.opentelemetry.instrumentation.config.bridge` to
+  `io.opentelemetry.instrumentation.declarativeconfig.bridge`.
+- Update imports from `io.opentelemetry.instrumentation.api.annotation.support` to
+  `io.opentelemetry.instrumentation.annotations.support`, including the `async` subpackage.
 - AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
   for Cohere Command and Mistral models. Token usage is absent when Bedrock does not report it.
   Update queries and alerts to treat missing token usage as unknown, not zero.
@@ -573,6 +591,8 @@
   the `spring-cloud-gateway.route.` attribute prefix with `spring.cloud.gateway.route.`.
 - GenAI error type getters now return the final value. Returning `null` omits `error.type`; overrides
   should return `error == null ? null : error.getClass().getName()` for the exception-class fallback.
+- AWS Bedrock `Converse` and `ConverseStream` span and metric input token totals now include cache
+  reads and writes. If a query adds cache counts to the reported input total, remove that addition.
 - RPC attribute getters return the final `error.type`; returning `null` omits it even when an
   exception exists.
 - Messaging `MessagingAttributesGetter.getErrorType()` overrides now provide the final

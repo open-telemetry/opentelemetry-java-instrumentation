@@ -11,7 +11,6 @@ import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
@@ -20,12 +19,10 @@ import io.opentelemetry.testing.internal.armeria.common.AggregatedHttpResponse;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Value;
 
 public abstract class AbstractRouteMappingTest {
-  @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected abstract InstrumentationExtension testing();
 
   protected final ExperimentalAttributeAssertions experimental =
       ExperimentalAttributeAssertions.fromSystemProperty(
@@ -62,13 +59,14 @@ public abstract class AbstractRouteMappingTest {
     AggregatedHttpResponse response = client.post("/gateway/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(requestBody);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName(getSpanName())
-                    .hasKind(SpanKind.SERVER)
-                    .hasAttributesSatisfying(getExpectedAttributes()),
-            span -> span.hasName(getInternalSpanName()).hasKind(SpanKind.INTERNAL)));
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName(getSpanName())
+                        .hasKind(SpanKind.SERVER)
+                        .hasAttributesSatisfying(getExpectedAttributes()),
+                span -> span.hasName(getInternalSpanName()).hasKind(SpanKind.INTERNAL)));
   }
 
   @Test
@@ -77,13 +75,14 @@ public abstract class AbstractRouteMappingTest {
     AggregatedHttpResponse response = client.post("/uuid/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(requestBody);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName(getRandomUuidSpanName())
-                    .hasKind(SpanKind.SERVER)
-                    .hasAttributesSatisfying(getRandomUuidExpectedAttributes()),
-            span -> span.hasName(getInternalSpanName()).hasKind(SpanKind.INTERNAL)));
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName(getRandomUuidSpanName())
+                        .hasKind(SpanKind.SERVER)
+                        .hasAttributesSatisfying(getRandomUuidExpectedAttributes()),
+                span -> span.hasName(getInternalSpanName()).hasKind(SpanKind.INTERNAL)));
   }
 
   @Test
@@ -93,13 +92,14 @@ public abstract class AbstractRouteMappingTest {
     AggregatedHttpResponse response = client.post("/fake/echo", requestBody).aggregate().join();
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo(requestBody);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span ->
-                span.hasName(getFakeUuidSpanName(routeId))
-                    .hasKind(SpanKind.SERVER)
-                    .hasAttributesSatisfying(getFakeUuidExpectedAttributes(routeId)),
-            span -> span.hasName(getInternalSpanName()).hasKind(SpanKind.INTERNAL)));
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName(getFakeUuidSpanName(routeId))
+                        .hasKind(SpanKind.SERVER)
+                        .hasAttributesSatisfying(getFakeUuidExpectedAttributes(routeId)),
+                span -> span.hasName(getInternalSpanName()).hasKind(SpanKind.INTERNAL)));
   }
 
   protected String getRandomUuidSpanName() {

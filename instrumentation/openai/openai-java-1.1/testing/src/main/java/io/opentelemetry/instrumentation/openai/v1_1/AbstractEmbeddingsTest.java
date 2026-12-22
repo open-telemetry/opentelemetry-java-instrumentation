@@ -324,7 +324,9 @@ public abstract class AbstractEmbeddingsTest extends AbstractOpenAiTest {
                                 GEN_AI_REQUEST_ENCODING_FORMATS,
                                 val -> val.isIn(singletonList("base64"), null))))));
 
-    getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
+    getTesting()
+        .waitAndAssertLogRecords(
+            genAiClientExceptionLogs(thrown, "gen_ai.client.operation.exception"));
 
     getTesting()
         .waitAndAssertMetrics(
