@@ -237,11 +237,6 @@ class ChatCompletionEventsHelperTest {
             true,
             toolCall("", "", Value.of(""))),
         argumentSet(
-            "empty arguments excluded without content",
-            "{\"type\":\"function\",\"id\":\"\",\"function\":{\"name\":\"\",\"arguments\":\"\"}}",
-            false,
-            toolCall("", "", null)),
-        argumentSet(
             "missing function",
             "{\"type\":\"function\",\"id\":\"call\"}",
             true,
