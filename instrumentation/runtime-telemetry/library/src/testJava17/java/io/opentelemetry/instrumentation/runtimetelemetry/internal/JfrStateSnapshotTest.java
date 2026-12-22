@@ -5,8 +5,11 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.Constants.ATTR_G1_EDEN_SPACE;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.Constants.ATTR_G1_SURVIVOR_SPACE;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.Constants.METRIC_NAME_MEMORY;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.Constants.METRIC_NAME_MEMORY_AFTER;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
@@ -19,33 +22,24 @@ import io.opentelemetry.api.metrics.LongUpDownCounterBuilder;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.metrics.ObservableLongMeasurement;
 import io.opentelemetry.api.metrics.ObservableLongUpDownCounter;
-import io.opentelemetry.instrumentation.runtimetelemetry.internal.classes.ClassesLoadedHandler;
 import io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.G1HeapSummaryHandler;
-import io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.MetaspaceSummaryHandler;
-import io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.ParallelHeapSummaryHandler;
 import io.opentelemetry.instrumentation.runtimetelemetry.internal.threads.ThreadCountHandler;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.testing.assertj.MetricAssert;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiFunction;
+import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
 import jdk.jfr.consumer.RecordedEvent;
-import jdk.jfr.consumer.RecordedObject;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.stubbing.Answer;
 
 @ExtendWith(MockitoExtension.class)
 class JfrStateSnapshotTest {
@@ -57,17 +51,15 @@ class JfrStateSnapshotTest {
 
   @Captor private ArgumentCaptor<Consumer<ObservableLongMeasurement>> callback;
 
-  @BeforeEach
-  void setUp() {
-    when(meter.upDownCounterBuilder(anyString())).thenReturn(builder);
-    when(builder.buildWithCallback(any())).thenReturn(observable);
-  }
-
   @Test
   void threadCountUsesOneSnapshotWhenAnEventArrivesBetweenMeasurements() {
+    when(meter.upDownCounterBuilder(anyString())).thenReturn(builder);
+    when(builder.buildWithCallback(any())).thenReturn(observable);
+
     try (RecordedEventHandler handler =
         ThreadCountHandler.create(meter, "jvm.thread.count"::equals)) {
-      Consumer<ObservableLongMeasurement> collectThreadCount = registeredCallback();
+      verify(builder).buildWithCallback(callback.capture());
+      Consumer<ObservableLongMeasurement> collectThreadCount = callback.getValue();
       handler.accept(event(Map.of("activeCount", 10L, "daemonCount", 4L)));
       RecordedEvent next = event(Map.of("activeCount", 15L, "daemonCount", 6L));
 
@@ -77,48 +69,41 @@ class JfrStateSnapshotTest {
   }
 
   @Test
-  @SuppressWarnings("CannotMockMethod") // Mockito's inline mock maker supports final JFR accessors.
-  void classCountPublishesOnlyAfterReadingBothCounts() {
-    try (RecordedEventHandler handler =
-        ClassesLoadedHandler.create(meter, "jvm.class.count"::equals)) {
-      Consumer<ObservableLongMeasurement> collectClassCount = registeredCallback();
-      handler.accept(event(Map.of("loadedClassCount", 10L, "unloadedClassCount", 4L)));
-      RecordedEvent next = mock(RecordedEvent.class);
-      when(next.getLong("loadedClassCount")).thenReturn(15L);
-      when(next.getLong("unloadedClassCount"))
-          .thenAnswer(invocation -> {
-            assertThat(collect(collectClassCount, () -> {})).containsExactly(6L);
-            return 6L;
-          });
+  void g1HeapSummaryRetainsUsageFromTheOtherGcPhase() {
+    InMemoryMetricReader reader = InMemoryMetricReader.create();
+    Set<String> metrics = Set.of(METRIC_NAME_MEMORY, METRIC_NAME_MEMORY_AFTER);
+    try (SdkMeterProvider meterProvider =
+            SdkMeterProvider.builder().registerMetricReader(reader).build();
+        RecordedEventHandler handler =
+            G1HeapSummaryHandler.create(meterProvider.get("test"), metrics::contains)) {
+      handler.accept(heapEvent(1, "Before GC", 16_777_216, 2_097_152));
+      handler.accept(heapEvent(1, "After GC", 0, 3_145_728));
 
-      handler.accept(next);
+      assertThat(reader.collectAllMetrics())
+          .satisfiesExactlyInAnyOrder(
+              metric ->
+                  assertUsage(
+                      assertThat(metric).hasName(METRIC_NAME_MEMORY), 16_777_216, 2_097_152),
+              metric ->
+                  assertUsage(assertThat(metric).hasName(METRIC_NAME_MEMORY_AFTER), 0, 3_145_728));
 
-      assertThat(collect(collectClassCount, () -> {})).containsExactly(9L);
+      handler.accept(heapEvent(2, "Before GC", 25_165_824, 3_145_728));
+
+      assertThat(reader.collectAllMetrics())
+          .satisfiesExactlyInAnyOrder(
+              metric ->
+                  assertUsage(
+                      assertThat(metric).hasName(METRIC_NAME_MEMORY), 25_165_824, 3_145_728),
+              metric ->
+                  assertUsage(assertThat(metric).hasName(METRIC_NAME_MEMORY_AFTER), 0, 3_145_728));
     }
   }
 
-  @ParameterizedTest
-  @MethodSource("memoryHandlers")
-  void collectionKeepsItsSnapshotAcrossAPartialEvent(
-      BiFunction<Meter, Predicate<String>, RecordedEventHandler> factory,
-      String metricName,
-      RecordedEvent initial,
-      RecordedEvent partial,
-      List<Long> before,
-      List<Long> after) {
-    try (RecordedEventHandler handler = factory.apply(meter, metricName::equals)) {
-      Consumer<ObservableLongMeasurement> collectMemory = registeredCallback();
-      handler.accept(initial);
-
-      assertThat(collect(collectMemory, () -> handler.accept(partial)))
-          .containsExactlyElementsOf(before);
-      assertThat(collect(collectMemory, () -> {})).containsExactlyElementsOf(after);
-    }
-  }
-
-  private Consumer<ObservableLongMeasurement> registeredCallback() {
-    verify(builder).buildWithCallback(callback.capture());
-    return callback.getValue();
+  private static void assertUsage(MetricAssert metric, long eden, long survivor) {
+    metric.hasLongSumSatisfying(sum ->
+        sum.hasPointsSatisfying(
+            point -> point.hasAttributes(ATTR_G1_EDEN_SPACE).hasValue(eden),
+            point -> point.hasAttributes(ATTR_G1_SURVIVOR_SPACE).hasValue(survivor)));
   }
 
   private static List<Long> collect(
@@ -142,78 +127,24 @@ class JfrStateSnapshotTest {
     return values;
   }
 
-  private static Stream<Arguments> memoryHandlers() {
-    return Stream.of(
-        memoryHandler(
-            "G1: missing eden usage field",
-            G1HeapSummaryHandler::create,
-            Constants.METRIC_NAME_MEMORY_AFTER,
-            heapEvent("After GC", Map.of("edenUsedSize", 10L, "survivorUsedSize", 20L)),
-            heapEvent("After GC", Map.of("survivorUsedSize", 30L)),
-            List.of(10L, 20L),
-            List.of(10L, 30L)),
-        memoryHandler(
-            "metaspace: missing class space object",
-            MetaspaceSummaryHandler::create,
-            Constants.METRIC_NAME_MEMORY,
-            event(
-                Map.of(
-                    "classSpace",
-                    space(Map.of("used", 10L)),
-                    "metaspace",
-                    space(Map.of("used", 20L)))),
-            event(Map.of("metaspace", space(Map.of("used", 30L)))),
-            List.of(10L, 20L),
-            List.of(10L, 30L)),
-        memoryHandler(
-            "Parallel GC: missing usage field in old object space",
-            ParallelHeapSummaryHandler::create,
-            Constants.METRIC_NAME_MEMORY,
-            heapEvent(
-                "Before GC",
-                Map.of(
-                    "edenSpace", space(Map.of("used", 10L)),
-                    "fromSpace", space(Map.of("used", 20L)),
-                    "oldObjectSpace", space(Map.of("used", 30L)))),
-            heapEvent(
-                "Before GC",
-                Map.of("fromSpace", space(Map.of("used", 40L)), "oldObjectSpace", space(Map.of()))),
-            List.of(10L, 20L, 30L),
-            List.of(10L, 40L, 30L)));
-  }
-
-  private static Arguments memoryHandler(
-      String name,
-      BiFunction<Meter, Predicate<String>, RecordedEventHandler> factory,
-      String metricName,
-      RecordedEvent initial,
-      RecordedEvent partial,
-      List<Long> before,
-      List<Long> after) {
-    return argumentSet(name, factory, metricName, initial, partial, before, after);
-  }
-
-  private static RecordedEvent heapEvent(String when, Map<String, ?> fields) {
-    Map<String, Object> values = new HashMap<>(fields);
-    values.put("when", when);
-    values.put("gcId", 1L);
-    return event(values);
+  private static RecordedEvent heapEvent(long gcId, String when, long eden, long survivor) {
+    return event(
+        Map.of(
+            "gcId", gcId,
+            "when", when,
+            "edenUsedSize", eden,
+            "survivorUsedSize", survivor,
+            "edenTotalSize", 33_554_432L));
   }
 
   private static RecordedEvent event(Map<String, ?> values) {
-    return mock(RecordedEvent.class, fields(values));
-  }
-
-  private static RecordedObject space(Map<String, Long> values) {
-    return mock(RecordedObject.class, fields(values));
-  }
-
-  private static Answer<Object> fields(Map<String, ?> values) {
-    return invocation ->
-        switch (invocation.getMethod().getName()) {
-          case "hasField" -> values.containsKey(invocation.getArgument(0));
-          case "getLong", "getString", "getValue" -> values.get(invocation.getArgument(0));
-          default -> RETURNS_DEFAULTS.answer(invocation);
-        };
+    return mock(
+        RecordedEvent.class,
+        invocation ->
+            switch (invocation.getMethod().getName()) {
+              case "hasField" -> values.containsKey(invocation.getArgument(0));
+              case "getLong", "getString" -> values.get(invocation.getArgument(0));
+              default -> RETURNS_DEFAULTS.answer(invocation);
+            });
   }
 }

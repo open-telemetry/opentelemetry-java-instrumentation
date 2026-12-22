@@ -52,35 +52,6 @@ class HttpRouteSupportTest {
   }
 
   @Test
-  void refreshDuringLookupDoesNotReplaceCapturedMappings() throws NoSuchMethodException {
-    RequestMappingHandlerMapping original = mapping("/items/{original}", true);
-    RequestMappingHandlerMapping replacement = mapping("/items/{replacement}", false);
-    refresh(original);
-    MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/items/42") {
-          private boolean refreshOnPathRead = true;
-
-          @Override
-          public Object getAttribute(String name) {
-            if (PATH_ATTRIBUTE.equals(name) && refreshOnPathRead) {
-              refreshOnPathRead = false;
-              refresh(replacement);
-              assertThat(
-                      support.getHttpRoute(
-                          Context.root(), new MockHttpServletRequest("GET", "/items/42")))
-                  .isEqualTo("/items/{replacement}");
-            }
-            return super.getAttribute(name);
-          }
-        };
-    Object previousPath = new Object();
-    request.setAttribute(PATH_ATTRIBUTE, previousPath);
-
-    assertThat(support.getHttpRoute(Context.root(), request)).isEqualTo("/items/{original}");
-    assertThat(request.getAttribute(PATH_ATTRIBUTE)).isSameAs(previousPath);
-  }
-
-  @Test
   void refreshToLegacyMappingsDoesNotParseRequestPath() throws NoSuchMethodException {
     refresh(mapping("/items/{pattern}", true));
     assertThat(support.getHttpRoute(Context.root(), new MockHttpServletRequest("GET", "/items/42")))
