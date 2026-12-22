@@ -30,14 +30,14 @@ dependencies {
   latestDepTestLibrary("com.couchbase.client:java-client:3.0.10") // no longer applicable
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
   }

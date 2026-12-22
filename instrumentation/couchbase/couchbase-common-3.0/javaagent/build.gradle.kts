@@ -11,12 +11,14 @@ plugins {
 
 testing.suites {
   unitTests()
+}
 
-  executions("unitTests") {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  suite("unitTests") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
-    register("ExceptionSignalLogsDup") {
+    execution("ExceptionSignalLogsDup") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs/dup")
     }
   }

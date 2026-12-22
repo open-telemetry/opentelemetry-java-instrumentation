@@ -54,15 +54,17 @@ testing.suites {
       implementation("org.opensearch.client:opensearch-java:3.0.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
         excludeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")
       }
     }
-    register("QuerySanitizationDisabled") {
+    execution("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("OpenSearchQuerySanitizationDisabledTest")
         includeTestsMatching("OpenSearchQuerySanitizationDisabledJsonbTest")

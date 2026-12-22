@@ -36,8 +36,11 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-api-incubator:1.50.0-alpha")
     }
   }
-  executions("test") {
-    configureDefault {
+}
+
+testing.executions {
+  suite("test") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.opentelemetry-api-incubator.enabled=false")
     }
   }

@@ -31,9 +31,9 @@ dependencies {
   testImplementation("javax.ws.rs:javax.ws.rs-api:2.0")
 }
 
-testing.suites {
-  executions("test") {
-    register("ControllerTelemetry") {
+testing.executions {
+  suite("test") {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }
