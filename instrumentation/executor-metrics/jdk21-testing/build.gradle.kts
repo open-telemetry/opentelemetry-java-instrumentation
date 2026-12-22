@@ -23,23 +23,23 @@ otelJava {
   )
 }
 
-testing.suites {
-  executions("test") {
+testing.executions {
+  suite("test") {
     val ownerTest =
       "ThreadPerTaskExecutorMetricsTest.reregistersOwnerAndNormalizationBeforeFirstWorker"
 
-    configureEach {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
       jvmArgs("-Dotel.instrumentation.executors.enabled=false")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching(ownerTest)
       }
     }
 
-    register("WithOwner") {
+    execution("WithOwner") {
       filter {
         includeTestsMatching(ownerTest)
       }

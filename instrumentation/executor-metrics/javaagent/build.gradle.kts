@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -15,45 +18,37 @@ dependencies {
   testCompileOnly(project(":instrumentation:executor-metrics:bootstrap"))
 }
 
-tasks {
-  test {
-    jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
-    jvmArgs("-Dotel.instrumentation.executors.enabled=false")
-  }
+testing.executions {
+  suite("test") {
+    val normalizationTest = "ThreadPoolExecutorMetricsTest.normalizesExecutorThreadName"
 
-  val testAllThreadNameNormalization = register<Test>("testAllThreadNameNormalization") {
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    filter {
-      includeTestsMatching("ThreadPoolExecutorMetricsTest.normalizesExecutorThreadName")
+    defaultExecution {
+      jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
+      jvmArgs("-Dotel.instrumentation.executors.enabled=false")
     }
-    jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
-    jvmArgs("-Dotel.instrumentation.executors.enabled=false")
-    jvmArgs("-Dotel.instrumentation.executor-metrics.experimental.name-normalization=all")
-    systemProperty("test.name-normalization.expected", "all")
-    systemProperty(
-      "metadataConfig",
-      "otel.instrumentation.executor-metrics.experimental.name-normalization=all",
-    )
-  }
 
-  val testDeclarativeThreadNameNormalization =
-    register<Test>("testDeclarativeThreadNameNormalization") {
-      testClassesDirs = sourceSets.test.get().output.classesDirs
-      classpath = sourceSets.test.get().runtimeClasspath
+    execution("AllThreadNameNormalization") {
       filter {
-        includeTestsMatching("ThreadPoolExecutorMetricsTest.normalizesExecutorThreadName")
+        includeTestsMatching(normalizationTest)
+      }
+      jvmArgs("-Dotel.instrumentation.executor-metrics.enabled=true")
+      jvmArgs("-Dotel.instrumentation.executors.enabled=false")
+      telemetryConfig("otel.instrumentation.executor-metrics.experimental.name-normalization", "all")
+      systemProperty("test.name-normalization.expected", "all")
+    }
+
+    execution("DeclarativeThreadNameNormalization") {
+      filter {
+        includeTestsMatching(normalizationTest)
       }
       jvmArgs(
         "-Dotel.config.file=$projectDir/src/test/resources/declarative-thread-name-normalization.yaml"
       )
       systemProperty("test.name-normalization.expected", "all")
     }
-
-  check {
-    dependsOn(
-      testAllThreadNameNormalization,
-      testDeclarativeThreadNameNormalization,
-    )
   }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
