@@ -29,12 +29,12 @@ dependencies {
   testImplementation("net.bytebuddy:byte-buddy")
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.opentelemetry-annotations.exclude-methods=io.opentelemetry.test.annotation.TracedWithSpan[ignored]")
     }
-    register("DeclarativeConfig") {
+    execution("DeclarativeConfig") {
       filter {
         includeTestsMatching("WithSpanInstrumentationTest.excludedMethod")
         includeTestsMatching("WithSpanInstrumentationTest.deriveAutomaticName")

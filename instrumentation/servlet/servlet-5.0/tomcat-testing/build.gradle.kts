@@ -23,19 +23,19 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // exercises an exclude-only selector, which captures every parameter that it does not exclude
       jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.excluded=ignored-*")
     }
 
-    configureDefault {
+    defaultExecution {
       // ensures tomcat instrumentation remains disabled for servlet-only instrumentation
       jvmArgs("-Dotel.instrumentation.tomcat-10.0.enabled=false")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       // ensures tomcat instrumentation remains disabled for servlet-only instrumentation
       jvmArgs("-Dotel.instrumentation.tomcat-10.0.enabled=false")
 
@@ -45,7 +45,7 @@ testing.suites {
 
     // test body capture with tomcat + servlet instrumentation enabled
     // as body capture behavior differs when tomcat creates the request span
-    register("TomcatInstrumentation") {
+    execution("TomcatInstrumentation") {
       filter {
         includeTestsMatching("*requestBodyCapture*")
       }

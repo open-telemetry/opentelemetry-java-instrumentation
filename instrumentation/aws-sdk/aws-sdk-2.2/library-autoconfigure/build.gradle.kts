@@ -36,24 +36,26 @@ testing.suites {
       implementation("software.amazon.awssdk:rdsdata:$version")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
       systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
     }
-    register("ExperimentalAttributes") {
+  }
+
+  allSuites {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
-    }
-    register("IndividualHttpErrors") {
-      telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
-      filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
     }
   }
 
-  executions("testRdsData") {
-    register("ExperimentalAttributes") {
-      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+  suite("test") {
+    execution("IndividualHttpErrors") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
+      filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
     }
   }
 }

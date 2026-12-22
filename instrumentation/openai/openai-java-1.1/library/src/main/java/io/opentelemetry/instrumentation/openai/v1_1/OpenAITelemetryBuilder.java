@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.openai.v1_1;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientExceptionEventExtractor;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientInferenceExceptionEventExtractor;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.openai.models.chat.completions.ChatCompletion;
@@ -72,7 +73,7 @@ public final class OpenAITelemetryBuilder {
                 AttributesExtractor.constant(OPENAI_API_TYPE, "chat_completions"))
             .addAttributesExtractor(serverAttributesExtractor)
             .addOperationMetrics(GenAiClientMetrics.get());
-    setGenAiClientExceptionEventExtractor(chatBuilder);
+    setGenAiClientInferenceExceptionEventExtractor(chatBuilder);
     Instrumenter<ChatCompletionRequest, ChatCompletion> chatInstrumenter =
         chatBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient());
 
@@ -98,10 +99,11 @@ public final class OpenAITelemetryBuilder {
                 GenAiSpanNameExtractor.create(responsesAttributesGetter))
             .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(GenAiAttributesExtractor.create(responsesAttributesGetter))
+            .addAttributesExtractor(AttributesExtractor.constant(OPENAI_API_TYPE, "responses"))
             .addAttributesExtractor(serverAttributesExtractor)
             .setSpanStatusExtractor(new ResponsesSpanStatusExtractor())
             .addOperationMetrics(GenAiClientMetrics.get());
-    setGenAiClientExceptionEventExtractor(responsesBuilder);
+    setGenAiClientInferenceExceptionEventExtractor(responsesBuilder);
     Instrumenter<ResponseCreateRequest, OpenAiResponse> responsesInstrumenter =
         responsesBuilder.buildInstrumenter(SpanKindExtractor.alwaysClient());
 

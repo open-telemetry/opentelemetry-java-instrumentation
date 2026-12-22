@@ -20,16 +20,16 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
 }
 
-testing.suites {
-  executions("test") {
-    register("RequestParameterCapture") {
+testing.executions {
+  suite("test") {
+    execution("RequestParameterCapture") {
       filter {
         includeTestsMatching("*captureRequestParameters")
       }
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-parameter")
     }
 
-    register("RequestBodyCapture") {
+    execution("RequestBodyCapture") {
       filter {
         includeTestsMatching("*requestBodyCapture*")
       }

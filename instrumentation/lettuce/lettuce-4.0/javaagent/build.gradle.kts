@@ -32,12 +32,14 @@ testing.suites {
       implementation("io.netty:netty-transport-native-epoll:4.0.56.Final")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.lettuce.experimental-span-attributes", "true")
     }
-    register("ConnectionTelemetryEnabled") {
+    execution("ConnectionTelemetryEnabled") {
       telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
     }
   }

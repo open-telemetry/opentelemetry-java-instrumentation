@@ -27,9 +27,9 @@ dependencies {
   testInstrumentation(project(":instrumentation:apache-commons-pool-2.0:javaagent"))
 }
 
-testing.suites {
-  executions("test") {
-    register("WithCommonsPoolInstrumentation") {
+testing.executions {
+  suite("test") {
+    execution("WithCommonsPoolInstrumentation") {
       filter {
         includeTestsMatching(
           "ApacheDbcpInstrumentationTest.shouldNotReportCommonsPoolMetrics",

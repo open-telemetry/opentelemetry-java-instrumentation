@@ -13,9 +13,11 @@ testing.suites {
       implementation("com.github.etaty:rediscala_2.11:1.8.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       if (otelProps.denyUnsafe) {
         enabled = false
       }

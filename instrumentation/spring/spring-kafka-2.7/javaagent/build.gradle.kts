@@ -63,25 +63,27 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("testNoReceiveTelemetry") {
-    configureDefault {
+testing.executions {
+  suite("testNoReceiveTelemetry") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.kafka.experimental-span-attributes=false")
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=false")
     }
   }
 
-  executions("test") {
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
     }
 
-    register("SpringDisabled") {
+    execution("SpringDisabled") {
       filter {
         includeTestsMatching("SpringKafkaMockConsumerTest")
       }

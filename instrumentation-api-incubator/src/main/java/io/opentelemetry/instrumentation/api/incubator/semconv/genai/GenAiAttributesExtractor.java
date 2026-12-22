@@ -64,12 +64,17 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
   static final AttributeKey<Long> GEN_AI_USAGE_INPUT_TOKENS = longKey("gen_ai.usage.input_tokens");
   static final AttributeKey<Long> GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS =
       longKey("gen_ai.usage.cache_read.input_tokens");
-  static final AttributeKey<Long> GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS =
-      longKey("gen_ai.usage.cache_creation.input_tokens");
+  static final AttributeKey<Long> GEN_AI_USAGE_CACHE_WRITE_INPUT_TOKENS =
+      longKey("gen_ai.usage.cache_write.input_tokens");
   static final AttributeKey<Long> GEN_AI_USAGE_OUTPUT_TOKENS =
       longKey("gen_ai.usage.output_tokens");
   static final AttributeKey<Long> GEN_AI_USAGE_REASONING_OUTPUT_TOKENS =
       longKey("gen_ai.usage.reasoning.output_tokens");
+
+  private static final AttributeKey<String> GEN_AI_REQUEST_PREVIOUS_RESPONSE_ID =
+      stringKey("gen_ai.request.previous_response.id");
+  private static final AttributeKey<String> GEN_AI_REQUEST_REASONING_LEVEL =
+      stringKey("gen_ai.request.reasoning.level");
 
   /** Creates the GenAI attributes extractor. */
   public static <REQUEST, RESPONSE> AttributesExtractor<REQUEST, RESPONSE> create(
@@ -105,6 +110,9 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
     attributes.put(GEN_AI_REQUEST_TOP_K, getter.getRequestTopK(request));
     attributes.put(GEN_AI_REQUEST_TOP_P, getter.getRequestTopP(request));
     attributes.put(GEN_AI_OUTPUT_TYPE, getter.getOutputType(request));
+    attributes.put(
+        GEN_AI_REQUEST_PREVIOUS_RESPONSE_ID, getter.getRequestPreviousResponseId(request));
+    attributes.put(GEN_AI_REQUEST_REASONING_LEVEL, getter.getRequestReasoningLevel(request));
   }
 
   @Override
@@ -125,8 +133,8 @@ public final class GenAiAttributesExtractor<REQUEST, RESPONSE>
         GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS,
         getter.getUsageCacheReadInputTokens(request, response));
     attributes.put(
-        GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS,
-        getter.getUsageCacheCreationInputTokens(request, response));
+        GEN_AI_USAGE_CACHE_WRITE_INPUT_TOKENS,
+        getter.getUsageCacheWriteInputTokens(request, response));
     attributes.put(GEN_AI_USAGE_OUTPUT_TOKENS, getter.getUsageOutputTokens(request, response));
     attributes.put(
         GEN_AI_USAGE_REASONING_OUTPUT_TOKENS,

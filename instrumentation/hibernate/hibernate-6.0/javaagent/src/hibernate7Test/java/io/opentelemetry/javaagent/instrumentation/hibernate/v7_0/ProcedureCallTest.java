@@ -47,7 +47,11 @@ class ProcedureCallTest {
   private static List<Value> prepopulated;
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.hibernate-procedure-call-4.3", "io.opentelemetry.jdbc")
+          .build();
 
   @BeforeAll
   static void setup() throws SQLException {

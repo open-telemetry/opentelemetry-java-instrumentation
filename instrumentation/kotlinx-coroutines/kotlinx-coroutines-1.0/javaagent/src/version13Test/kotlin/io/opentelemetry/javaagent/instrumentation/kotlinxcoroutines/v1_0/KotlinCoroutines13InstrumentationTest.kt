@@ -55,7 +55,9 @@ class KotlinCoroutines13InstrumentationTest {
   companion object {
     @JvmField
     @RegisterExtension
-    val testing = AgentInstrumentationExtension.create()
+    val testing = AgentInstrumentationExtension.builder()
+      .allowAdditionalSpanScopes("io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+      .build()
 
     val threadPool = Executors.newFixedThreadPool(2)
     val singleThread = Executors.newSingleThreadExecutor()

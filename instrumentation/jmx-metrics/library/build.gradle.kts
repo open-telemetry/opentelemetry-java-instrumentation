@@ -71,9 +71,9 @@ require(containerTestClasses.isNotEmpty()) {
   "No JMX container test classes found"
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // the base agent only contains the agent machinery and the internal instrumentations that it
       // requires, the JMX instrumentation is added on top of it. Using the full agent would capture
       // telemetry from the target systems that is unrelated to JMX metrics.
@@ -118,14 +118,14 @@ testing.suites {
       }
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         containerTestClasses.forEach { excludeTestsMatching(it) }
       }
     }
 
     containerTestClasses.forEach { testClass ->
-      register(testClass.substringAfterLast('.').removeSuffix("Test")) {
+      execution(testClass.substringAfterLast('.').removeSuffix("Test")) {
         filter.includeTestsMatching(testClass)
       }
     }
