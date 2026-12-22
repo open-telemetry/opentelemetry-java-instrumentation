@@ -22,24 +22,10 @@ public final class UnstashScope {
 
   @Nullable private Scope scope;
 
-  private UnstashScope() {}
+  UnstashScope() {}
 
-  @Nullable
-  static UnstashScope start() {
-    return currentUnstashScope.set(new UnstashScope());
-  }
-
-  static void end(@Nullable UnstashScope previous) {
-    UnstashScope unstashScope = currentUnstashScope();
-    if (unstashScope != null) {
-      unstashScope.close();
-    }
-    currentUnstashScope.restore(previous);
-  }
-
-  @Nullable
-  static UnstashScope currentUnstashScope() {
-    return currentUnstashScope.get();
+  static ScopedThreadValue<UnstashScope> currentUnstashScope() {
+    return currentUnstashScope;
   }
 
   void switchTo(@Nullable Context context) {
@@ -49,7 +35,7 @@ public final class UnstashScope {
     scope = (context != null ? context : Context.root()).makeCurrent();
   }
 
-  private void close() {
+  void close() {
     if (scope != null) {
       scope.close();
       scope = null;

@@ -57,12 +57,12 @@ class JedisClusterCommandInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceState onEnter() {
-      if (currentCommandContext() != null) {
+      if (currentCommandContext().get() != null) {
         return null;
       }
       JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
       AdviceState adviceState = new AdviceState(commandContext);
-      adviceState.previousCommandContext = JedisClusterCommandContext.set(commandContext);
+      adviceState.previousCommandContext = currentCommandContext().set(commandContext);
       return adviceState;
     }
 
@@ -73,7 +73,7 @@ class JedisClusterCommandInstrumentation implements TypeInstrumentation {
       if (adviceState == null) {
         return;
       }
-      JedisClusterCommandContext.restore(adviceState.previousCommandContext);
+      currentCommandContext().restore(adviceState.previousCommandContext);
       adviceState.commandContext.end(throwable);
     }
   }
@@ -84,7 +84,7 @@ class JedisClusterCommandInstrumentation implements TypeInstrumentation {
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static JedisClusterCommandContext onEnter() {
-      JedisClusterCommandContext commandContext = currentCommandContext();
+      JedisClusterCommandContext commandContext = currentCommandContext().get();
       if (commandContext != null) {
         commandContext.enterExecute();
       }

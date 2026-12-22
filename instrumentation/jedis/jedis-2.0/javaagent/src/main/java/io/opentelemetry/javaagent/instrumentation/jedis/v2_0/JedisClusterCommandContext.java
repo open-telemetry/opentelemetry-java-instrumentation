@@ -30,18 +30,8 @@ public final class JedisClusterCommandContext implements JedisServerErrorContext
 
   private JedisClusterCommandContext() {}
 
-  @Nullable
-  static JedisClusterCommandContext currentCommandContext() {
-    return currentCommandContext.get();
-  }
-
-  @Nullable
-  static JedisClusterCommandContext set(JedisClusterCommandContext commandContext) {
-    return currentCommandContext.set(commandContext);
-  }
-
-  static void restore(@Nullable JedisClusterCommandContext previous) {
-    currentCommandContext.restore(previous);
+  static ScopedThreadValue<JedisClusterCommandContext> currentCommandContext() {
+    return currentCommandContext;
   }
 
   /**
@@ -50,7 +40,7 @@ public final class JedisClusterCommandContext implements JedisServerErrorContext
    * rather than operations of their own.
    */
   public static void enterConnectionAcquisition() {
-    JedisClusterCommandContext commandContext = currentCommandContext();
+    JedisClusterCommandContext commandContext = currentCommandContext().get();
     if (commandContext != null) {
       commandContext.connectionAcquisitionDepth++;
     }
@@ -58,14 +48,14 @@ public final class JedisClusterCommandContext implements JedisServerErrorContext
 
   /** Marks the end of borrowing a cluster connection. */
   public static void exitConnectionAcquisition() {
-    JedisClusterCommandContext commandContext = currentCommandContext();
+    JedisClusterCommandContext commandContext = currentCommandContext().get();
     if (commandContext != null && commandContext.connectionAcquisitionDepth > 0) {
       commandContext.connectionAcquisitionDepth--;
     }
   }
 
   public static void captureCurrentServerError(Throwable throwable) {
-    JedisClusterCommandContext commandContext = currentCommandContext();
+    JedisClusterCommandContext commandContext = currentCommandContext().get();
     if (commandContext != null && commandContext.isExecuting()) {
       commandContext.addServerError(throwable);
     }

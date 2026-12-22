@@ -219,7 +219,7 @@ class JedisNetworkAttributesGetterTest {
   void clusterContextIgnoresCommandsOutsideExecute() {
 
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
+    JedisClusterCommandContext previous = currentCommandContext().set(commandContext);
     try {
       JedisRequest pingRequest =
           requestWithPeer(new InetSocketAddress(InetAddress.getLoopbackAddress(), 6379));
@@ -243,7 +243,7 @@ class JedisNetworkAttributesGetterTest {
       try {
         commandContext.end(null);
       } finally {
-        JedisClusterCommandContext.restore(previous);
+        currentCommandContext().restore(previous);
       }
     }
   }
@@ -252,7 +252,7 @@ class JedisNetworkAttributesGetterTest {
   void clusterContextTracksNestedConnectionAcquisition() {
 
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
+    JedisClusterCommandContext previous = currentCommandContext().set(commandContext);
     try {
       assertThat(commandContext.isAcquiringConnection()).isFalse();
 
@@ -270,7 +270,7 @@ class JedisNetworkAttributesGetterTest {
       try {
         commandContext.end(null);
       } finally {
-        JedisClusterCommandContext.restore(previous);
+        currentCommandContext().restore(previous);
       }
     }
   }
@@ -280,22 +280,22 @@ class JedisNetworkAttributesGetterTest {
 
     AdviceState outerState = JedisClusterCommandInstrumentation.CommandAdvice.onEnter();
     assertThat(outerState).isNotNull();
-    JedisClusterCommandContext outer = currentCommandContext();
+    JedisClusterCommandContext outer = currentCommandContext().get();
     try {
       assertThat(JedisClusterCommandInstrumentation.CommandAdvice.onEnter()).isNull();
-      assertThat(currentCommandContext()).isSameAs(outer);
+      assertThat(currentCommandContext().get()).isSameAs(outer);
     } finally {
       JedisClusterCommandInstrumentation.CommandAdvice.onExit(null, outerState);
     }
 
-    assertThat(currentCommandContext()).isNull();
+    assertThat(currentCommandContext().get()).isNull();
   }
 
   @Test
   void clusterContextTracksNestedExecuteCalls() {
 
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
+    JedisClusterCommandContext previous = currentCommandContext().set(commandContext);
     try {
       commandContext.enterExecute();
       commandContext.enterExecute();
@@ -313,7 +313,7 @@ class JedisNetworkAttributesGetterTest {
       try {
         commandContext.end(null);
       } finally {
-        JedisClusterCommandContext.restore(previous);
+        currentCommandContext().restore(previous);
       }
     }
   }
@@ -323,7 +323,7 @@ class JedisNetworkAttributesGetterTest {
 
     Connection connection = new Connection();
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
+    JedisClusterCommandContext previous = currentCommandContext().set(commandContext);
     try {
       JedisClusterCommandContext.enterConnectionAcquisition();
 
@@ -344,7 +344,7 @@ class JedisNetworkAttributesGetterTest {
       try {
         commandContext.end(null);
       } finally {
-        JedisClusterCommandContext.restore(previous);
+        currentCommandContext().restore(previous);
       }
     }
   }
@@ -354,7 +354,7 @@ class JedisNetworkAttributesGetterTest {
 
     Connection connection = new Connection();
     JedisClusterCommandContext commandContext = JedisClusterCommandContext.create();
-    JedisClusterCommandContext previous = JedisClusterCommandContext.set(commandContext);
+    JedisClusterCommandContext previous = currentCommandContext().set(commandContext);
     commandContext.enterExecute();
     try {
       commandContext.capture(
@@ -381,7 +381,7 @@ class JedisNetworkAttributesGetterTest {
       try {
         commandContext.end(null);
       } finally {
-        JedisClusterCommandContext.restore(previous);
+        currentCommandContext().restore(previous);
       }
     }
   }
