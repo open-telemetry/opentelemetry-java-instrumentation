@@ -250,6 +250,36 @@ class JdbcAttributesGetterTest {
             -1,
             "-1"),
         argumentSet(
+            "Informix SQLI prefers the native code for IX000",
+            "jdbc:informix-sqli://localhost:9088/db",
+            "IX000",
+            -217,
+            "-217"),
+        argumentSet(
+            "Informix Direct prefers the native code for IX000",
+            "jdbc:informix-direct://db",
+            "IX000",
+            -79704,
+            "-79704"),
+        argumentSet(
+            "Informix falls back to IX000 without a native code",
+            "jdbc:informix-sqli://localhost:9088/db",
+            "IX000",
+            0,
+            "IX000"),
+        argumentSet(
+            "Informix retains both codes for other SQLSTATEs",
+            "jdbc:informix-sqli://localhost:9088/db",
+            "42000",
+            -201,
+            "42000/-201"),
+        argumentSet(
+            "Generic JDBC retains both codes for IX000",
+            "jdbc:unknown://localhost/db",
+            "IX000",
+            -217,
+            "IX000/-217"),
+        argumentSet(
             "OceanBase in MySQL mode prefers the native code",
             "jdbc:oceanbase://localhost/db",
             "HY000",
