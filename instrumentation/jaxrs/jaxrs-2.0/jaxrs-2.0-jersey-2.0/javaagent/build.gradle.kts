@@ -62,20 +62,18 @@ if (!otelProps.testLatestDeps) {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.jaxrs.experimental-span-attributes", "true")
     }
-    register("ControllerTelemetry") {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }

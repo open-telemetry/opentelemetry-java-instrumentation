@@ -13,18 +13,17 @@ import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.logs.LogRecordBuilder;
 import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.api.internal.cache.Cache;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
-import javax.annotation.Nullable;
 import org.jboss.logmanager.ExtLogRecord;
 import org.jboss.logmanager.Level;
 import org.jboss.logmanager.Logger;
@@ -44,7 +43,7 @@ public class LoggingEventMapper {
   private final boolean captureExperimentalAttributes;
   private final boolean captureTemplate;
   private final boolean captureArguments;
-  @Nullable private final Predicate<String> mdcAttributes;
+  private final IncludeExclude mdcAttributes;
 
   private LoggingEventMapper() {
     DeclarativeConfigProperties config =
@@ -54,8 +53,7 @@ public class LoggingEventMapper {
         config.getBoolean("experimental_log_attributes/development", false);
     captureTemplate = config.getBoolean("capture_template/development", false);
     captureArguments = config.getBoolean("capture_arguments/development", false);
-    mdcAttributes =
-        SelectorConfig.resolveLegacyLiteral(config, "jboss-logmanager", "mdc-attributes");
+    mdcAttributes = SelectorConfig.resolveSelector(config, "jboss-logmanager", "mdc-attributes");
   }
 
   public void capture(Logger logger, ExtLogRecord record) {
@@ -123,13 +121,13 @@ public class LoggingEventMapper {
       builder.setEventName(otelEventName);
     }
 
-    if (mdcAttributes == null) {
+    if (mdcAttributes.isEmpty()) {
       return;
     }
 
     for (Map.Entry<String, String> entry : context.entrySet()) {
       String key = entry.getKey();
-      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.test(key)) {
+      if (!OTEL_EVENT_NAME.getKey().equals(key) && mdcAttributes.matches(key)) {
         builder.setAttribute(getMdcAttributeKey(key), entry.getValue());
       }
     }

@@ -28,6 +28,7 @@ import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.Queue;
@@ -572,6 +573,12 @@ class PulsarClientSuppressReceiveSpansTest extends AbstractPulsarClientTest {
     listenerReference.set(wrappedListener);
     setField(dispatcher, "conf", conf);
     setField(dispatcher, "listener", wrappedListener);
+    Field log = ConsumerBase.class.getDeclaredField("log");
+    // Pulsar 5's drainListener uses an instance logger, which Mockito does not initialize.
+    if (!Modifier.isStatic(log.getModifiers())) {
+      log.setAccessible(true);
+      log.set(dispatcher, mock(log.getType()));
+    }
     try {
       setField(dispatcher, "pinnedExecutor", directExecutor);
     } catch (NoSuchFieldException ignored) {

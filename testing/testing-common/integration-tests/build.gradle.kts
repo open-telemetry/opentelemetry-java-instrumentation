@@ -29,9 +29,9 @@ dependencies {
   testImplementation("net.sf.jt400:jt400:6.1")
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("context.FieldInjectionDisabledTest")
         excludeTestsMatching("context.FieldBackedImplementationTest")
@@ -39,14 +39,14 @@ testing.suites {
       // this is needed for AgentInstrumentationTest
       jvmArgs("-Dotel.javaagent.exclude-classes=config.exclude.packagename.*,config.exclude.SomeClass,config.exclude.SomeClass\$NestedClass")
     }
-    register("FieldInjectionDisabled") {
+    execution("FieldInjectionDisabled") {
       filter {
         includeTestsMatching("context.FieldInjectionDisabledTest")
       }
       include("**/FieldInjectionDisabledTest.*")
       jvmArgs("-Dotel.javaagent.experimental.field-injection.enabled=false")
     }
-    register("FieldBackedImplementation") {
+    execution("FieldBackedImplementation") {
       filter {
         includeTestsMatching("context.FieldBackedImplementationTest")
       }

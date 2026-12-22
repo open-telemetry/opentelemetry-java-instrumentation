@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.splitQuery;
+import static java.util.Collections.emptyMap;
 
 import java.util.Map;
 import java.util.Properties;
@@ -48,10 +49,13 @@ public final class PostgresqlUrlParser implements JdbcUrlParser {
 
     ctx.applyUserProperty();
 
-    // Delegate to generic parser for standard URL parsing
-    GenericUrlParser.INSTANCE.parse(jdbcUrl, ctx, DEFAULT_PORT);
+    boolean validUri = GenericUrlParser.INSTANCE.parseUri(jdbcUrl, ctx, DEFAULT_PORT);
+    Map<String, String> params = extractQueryParams(jdbcUrl);
+    if (validUri && params.containsKey("user")) {
+      ctx.user(params.get("user"));
+    }
 
-    String schema = extractCurrentSchema(jdbcUrl);
+    String schema = params.get("currentSchema");
     if (schema == null) {
       schema = extractCurrentSchema(ctx.props());
     }
@@ -67,13 +71,12 @@ public final class PostgresqlUrlParser implements JdbcUrlParser {
     }
   }
 
-  private static String extractCurrentSchema(String jdbcUrl) {
+  private static Map<String, String> extractQueryParams(String jdbcUrl) {
     int queryIndex = jdbcUrl.indexOf('?');
     if (queryIndex < 0) {
-      return null;
+      return emptyMap();
     }
-    Map<String, String> params = splitQuery(jdbcUrl.substring(queryIndex + 1), "&");
-    return params.get("currentschema");
+    return splitQuery(jdbcUrl.substring(queryIndex + 1), "&", /* exactKeys= */ true);
   }
 
   private static String extractCurrentSchema(Properties props) {

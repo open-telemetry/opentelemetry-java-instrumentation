@@ -470,38 +470,26 @@ public class DeclarativeConfigYamlGenerator {
           }
         });
 
-    lines.add("Example:");
-    lines.add("  " + key + ":");
     boolean firstProperty = true;
     for (Map.Entry<String, DeclarativeSchema.Property> entry : schema.properties().entrySet()) {
-      // The first property carries the "- " sequence indicator; the rest align beneath it.
-      lines.add(
-          (firstProperty ? "    - " : "      ")
-              + entry.getKey()
-              + ": "
-              + formatValue(exampleValue(entry.getKey(), entry.getValue())));
+      String name = entry.getKey();
+      DeclarativeSchema.Property property = entry.getValue();
+      Object value = property.example() != null ? property.example() : property.defaultValue();
+      if (value == null) {
+        if (!required.contains(name)) {
+          continue;
+        }
+        value = "<" + name + ">";
+      }
+      if (firstProperty) {
+        lines.add("Example:");
+        lines.add("  " + key + ":");
+      }
+      lines.add((firstProperty ? "    - " : "      ") + name + ": " + formatValue(value));
       firstProperty = false;
     }
 
     return lines;
-  }
-
-  /**
-   * Returns the sample value to show for a schema property: its {@code example} when the metadata
-   * provides one, otherwise its {@code default}, otherwise a placeholder built from its name.
-   *
-   * @param name the property name
-   * @param property the property
-   * @return the sample value
-   */
-  private static Object exampleValue(String name, DeclarativeSchema.Property property) {
-    if (property.example() != null) {
-      return property.example();
-    }
-    if (property.defaultValue() != null) {
-      return property.defaultValue();
-    }
-    return "<" + name + ">";
   }
 
   /**

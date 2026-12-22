@@ -13,6 +13,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -193,8 +194,8 @@ public abstract class AbstractRedissonAsyncClientTest {
       instrumentationName.set(trace.getSpan(0).getInstrumentationScopeInfo().getName());
       trace.hasSpansSatisfyingExactly(span ->
           span.hasKind(CLIENT)
-              .hasAttributesSatisfying(attributes ->
-                  assertThat(attributes.asMap()).containsEntry(ERROR_TYPE, "CUSTOM")));
+              .hasAttributesSatisfying(
+                  equalTo(ERROR_TYPE, "CUSTOM"), equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM")));
     });
 
     testing.waitAndAssertMetrics(
@@ -203,8 +204,9 @@ public abstract class AbstractRedissonAsyncClientTest {
             metrics
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
-                    point.hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap()).containsEntry(ERROR_TYPE, "CUSTOM"))));
+                    point.hasAttributesSatisfying(
+                        equalTo(ERROR_TYPE, "CUSTOM"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "CUSTOM"))));
   }
 
   @Test
