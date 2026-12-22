@@ -554,14 +554,15 @@ class TomcatLifecycleTest {
 
   private static void stopQuietly(Tomcat tomcat) {
     try {
+      // old Tomcat versions fail to stop the web application class loader with recent JDKs: the
+      // server is left in the FAILED state, and destroying it would stop it again and report a
+      // second shutdown
       tomcat.stop();
-    } catch (LifecycleException ignored) {
-      // silently ignore errors on stop
-    }
-    try {
+      // destroy may not be called if stop throws, this is intentional to prevent a second stop()
+      // call
       tomcat.destroy();
     } catch (LifecycleException ignored) {
-      // silently ignore errors on destroy
+      // silently ignore errors on stop or destroy
     }
   }
 
