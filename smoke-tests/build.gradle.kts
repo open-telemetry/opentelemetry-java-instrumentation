@@ -59,9 +59,7 @@ tasks {
 
     // We enable/disable smoke tests based on the java version requests
     // In addition to that we disable them on normal test task to only run when explicitly requested.
-    if (gradle.startParameter.taskNames.none { it.startsWith(":smoke-tests:") }) {
-      enabled = false
-    }
+    enabled = enabled && gradle.startParameter.taskNames.any { it.startsWith(":smoke-tests:") }
 
     inputs.property(
       "useWindowsContainers",
