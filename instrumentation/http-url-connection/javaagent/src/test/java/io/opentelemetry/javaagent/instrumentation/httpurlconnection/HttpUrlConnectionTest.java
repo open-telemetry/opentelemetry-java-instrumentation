@@ -375,29 +375,42 @@ class HttpUrlConnectionTest extends AbstractHttpClientTest<HttpURLConnection> {
   })
   void captureResponseHeadersFromStreamingRetry(
       int statusCode, String reason, String responseHeader) throws Exception {
-    sendRequestAndCheckNoReplay(
-        "HTTP/1.1 " + statusCode + " " + reason + "\r\n" + responseHeader + "\r\n",
-        connection -> {
-          connection.setRequestMethod("POST");
-          connection.setDoOutput(true);
-          connection.setFixedLengthStreamingMode(0);
-          connection.setInstanceFollowRedirects(true);
-          connection.getOutputStream().close();
+    URL url =
+        sendRequestAndCheckNoReplay(
+            "HTTP/1.1 " + statusCode + " " + reason + "\r\n" + responseHeader + "\r\n",
+            connection -> {
+              connection.setRequestMethod("POST");
+              connection.setDoOutput(true);
+              connection.setFixedLengthStreamingMode(0);
+              connection.setInstanceFollowRedirects(true);
+              connection.getOutputStream().close();
 
-          assertThatThrownBy(connection::getInputStream).isInstanceOf(HttpRetryException.class);
-        });
+              assertThatThrownBy(connection::getInputStream).isInstanceOf(HttpRetryException.class);
+            });
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("POST")
                 .hasKind(CLIENT)
                 .hasStatus(StatusData.error())
-                .hasAttributesSatisfying(
-                    asList(
-                        equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode),
-                        equalTo(
-                            stringArrayKey("http.response.header.x-test-response"),
-                            singletonList("test"))))
+                .hasAttributesSatisfyingExactly(
+                    equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode),
+                    equalTo(
+                        ERROR_TYPE,
+                        statusCode == 302
+                            ? HttpRetryException.class.getName()
+                            : Integer.toString(statusCode)),
+                    equalTo(HTTP_REQUEST_METHOD, "POST"),
+                    equalTo(URL_FULL, url.toString()),
+                    equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                    equalTo(SERVER_ADDRESS, url.getHost()),
+                    equalTo(SERVER_PORT, url.getPort()),
+                    equalTo(
+                        SERVER_SERVICE_NAME,
+                        url.getHost().equals("127.0.0.1") ? expectedMappedServiceName() : null),
+                    equalTo(
+                        stringArrayKey("http.response.header.x-test-response"),
+                        singletonList("test")))
                 .hasEventsSatisfyingExactly(event ->
                     event
                         .hasName("exception")
