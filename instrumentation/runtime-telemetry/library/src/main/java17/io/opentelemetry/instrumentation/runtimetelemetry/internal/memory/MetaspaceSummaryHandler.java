@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
-import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getLongOrPrevious;
-import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getSpace;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getLongOrPrevious;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getRecordedObject;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -107,8 +107,8 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
   @Override
   public void accept(RecordedEvent event) {
     Snapshot previous = snapshot;
-    RecordedObject classSpace = getSpace(event, "classSpace");
-    RecordedObject metaspace = getSpace(event, "metaspace");
+    RecordedObject classSpace = getRecordedObject(event, "classSpace");
+    RecordedObject metaspace = getRecordedObject(event, "metaspace");
     snapshot =
         new Snapshot(
             getLongOrPrevious(classSpace, Constants.USED, previous.classUsage),

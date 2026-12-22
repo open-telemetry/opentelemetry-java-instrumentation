@@ -5,8 +5,8 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
-import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getLongOrPrevious;
-import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrMemoryFields.getSpace;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getLongOrPrevious;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getRecordedObject;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -155,11 +155,11 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
 
   private void recordValues(RecordedEvent event, boolean before) {
     Snapshot previous = snapshot;
-    RecordedObject edenSpace = getSpace(event, "edenSpace");
-    RecordedObject fromSpace = getSpace(event, "fromSpace");
-    RecordedObject oldObjectSpace = getSpace(event, "oldObjectSpace");
-    RecordedObject oldSpace = getSpace(event, "oldSpace");
-    RecordedObject youngSpace = getSpace(event, "youngSpace");
+    RecordedObject edenSpace = getRecordedObject(event, "edenSpace");
+    RecordedObject fromSpace = getRecordedObject(event, "fromSpace");
+    RecordedObject oldObjectSpace = getRecordedObject(event, "oldObjectSpace");
+    RecordedObject oldSpace = getRecordedObject(event, "oldSpace");
+    RecordedObject youngSpace = getRecordedObject(event, "youngSpace");
     long eden =
         getLongOrPrevious(
             edenSpace, Constants.USED, before ? previous.usageEden : previous.usageEdenAfter);
