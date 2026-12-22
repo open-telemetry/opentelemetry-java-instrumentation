@@ -43,11 +43,13 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.time.Duration;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -60,7 +62,7 @@ class CouchbaseExceptionSignalTest {
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   @Test
-  void classifiesStatusOnlyDispatchFailureWhenDetailSpansAreEnabled() {
+  void classifiesStatusOnlyOperationAndDispatchFailures() {
     ClusterEnvironment environment = ClusterEnvironment.builder().build();
     cleanup.deferCleanup(environment::shutdown);
     // The test also runs on SDK versions that expose the tracer only on the environment.
@@ -71,12 +73,21 @@ class CouchbaseExceptionSignalTest {
     RequestSpan dispatch = tracer.requestSpan(SPAN_DISPATCH, operation);
     dispatch.status(RequestSpan.StatusCode.ERROR);
     dispatch.end();
+    operation.status(RequestSpan.StatusCode.ERROR);
     operation.end();
 
+    Consumer<SpanDataAssert> operationSpan =
+        span ->
+            span.hasName("get")
+                .hasKind(CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(equalTo(ERROR_TYPE, "_OTHER"))
+                .hasEvents(emptyList());
     testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
       if (EXPERIMENTAL_TELEMETRY) {
         trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("get").hasKind(CLIENT).hasNoParent(),
+            operationSpan,
             span ->
                 span.hasName(SPAN_DISPATCH)
                     .hasKind(INTERNAL)
@@ -85,7 +96,7 @@ class CouchbaseExceptionSignalTest {
                     .hasAttributesSatisfyingExactly(equalTo(ERROR_TYPE, "_OTHER"))
                     .hasEvents(emptyList()));
       } else {
-        trace.hasSpansSatisfyingExactly(span -> span.hasName("get").hasKind(CLIENT).hasNoParent());
+        trace.hasSpansSatisfyingExactly(operationSpan);
       }
     });
   }
