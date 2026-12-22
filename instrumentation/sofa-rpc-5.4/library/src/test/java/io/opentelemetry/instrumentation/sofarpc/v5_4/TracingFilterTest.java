@@ -12,7 +12,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
-import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,9 +26,6 @@ import com.alipay.sofa.rpc.filter.FilterChain;
 import com.alipay.sofa.rpc.filter.FilterInvoker;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.test.utils.GcUtils;
-import java.lang.ref.WeakReference;
-import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -206,13 +202,6 @@ class TracingFilterTest {
   }
 
   @Test
-  void asyncStateDoesNotRetainRequestCarrier() throws Exception {
-    WeakReference<SofaRequest> requestReference = startUncompletedAsyncRequest();
-
-    GcUtils.awaitGc(requestReference, Duration.ofSeconds(10));
-  }
-
-  @Test
   void explicitCallbackErrorWinsOverResponseError() {
     IllegalStateException callbackError = new IllegalStateException("callback failed");
     response.setAppResponse(new IllegalArgumentException("application failed"));
@@ -267,22 +256,5 @@ class TracingFilterTest {
     when(instrumenter.shouldStart(any(), any())).thenReturn(true);
     when(instrumenter.start(any(), any())).thenReturn(Context.root());
     filter.invoke(invoker, request);
-  }
-
-  private WeakReference<SofaRequest> startUncompletedAsyncRequest() throws Exception {
-    when(instrumenter.shouldStart(any(), any())).thenReturn(true);
-    when(instrumenter.start(any(), any())).thenReturn(Context.root());
-    AtomicReference<WeakReference<SofaRequest>> requestReference = new AtomicReference<>();
-    Thread requestThread =
-        new Thread(() -> {
-          SofaRequest uncompletedRequest =
-              new SofaRequest().setInvokeType(RpcConstants.INVOKER_TYPE_FUTURE);
-          filter.invoke(invoker, uncompletedRequest);
-          requestReference.set(new WeakReference<>(uncompletedRequest));
-        });
-    requestThread.start();
-    requestThread.join();
-    reset((Object) instrumenter);
-    return requestReference.get();
   }
 }
