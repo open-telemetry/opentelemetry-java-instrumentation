@@ -14,11 +14,11 @@ import static net.bytebuddy.matcher.ElementMatchers.nameStartsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
-import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.Contexts;
+import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.EndRequestAdviceScope;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.ExceptionHandlerWrapper;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpClientRequest;
@@ -82,51 +82,17 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class EndRequestAdvice {
 
-    public static class AdviceScope {
-      private final Contexts contexts;
-      private final Scope scope;
-
-      private AdviceScope(Contexts contexts) {
-        this.contexts = contexts;
-        this.scope = contexts.context.makeCurrent();
-      }
-
-      @Nullable
-      public static AdviceScope start(HttpClientRequest request) {
-        // Skip if this request has already been instrumented.
-        Contexts contexts = CONTEXTS.get(request);
-        if (contexts != null) {
-          return null;
-        }
-        Context parentContext = Context.current();
-        if (!instrumenter().shouldStart(parentContext, request)) {
-          return null;
-        }
-        Context context = instrumenter().start(parentContext, request);
-        contexts = new Contexts(parentContext, context);
-        CONTEXTS.set(request, contexts);
-        return new AdviceScope(contexts);
-      }
-
-      public void end(HttpClientRequest request, @Nullable Throwable throwable) {
-        scope.close();
-        if (throwable != null) {
-          contexts.end(instrumenter(), request, null, throwable);
-        }
-      }
-    }
-
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static AdviceScope attachContext(@Advice.This HttpClientRequest request) {
-      return AdviceScope.start(request);
+    public static EndRequestAdviceScope attachContext(@Advice.This HttpClientRequest request) {
+      return EndRequestAdviceScope.start(instrumenter(), request, CONTEXTS);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void endScope(
         @Advice.This HttpClientRequest request,
         @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable AdviceScope adviceScope) {
+        @Advice.Enter @Nullable EndRequestAdviceScope adviceScope) {
       if (adviceScope != null) {
         adviceScope.end(request, throwable);
       }
