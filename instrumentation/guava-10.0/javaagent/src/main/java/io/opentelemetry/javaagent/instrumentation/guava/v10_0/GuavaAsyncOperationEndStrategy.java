@@ -57,12 +57,14 @@ final class GuavaAsyncOperationEndStrategy implements AsyncOperationEndStrategy 
         }
         instrumenter.end(context, request, null, null);
       } else {
+        Object response = null;
+        Throwable error = null;
         try {
-          Object response = Uninterruptibles.getUninterruptibly(future);
-          instrumenter.end(context, request, tryToGetResponse(responseType, response), null);
+          response = Uninterruptibles.getUninterruptibly(future);
         } catch (Throwable t) {
-          instrumenter.end(context, request, null, t);
+          error = t;
         }
+        instrumenter.end(context, request, tryToGetResponse(responseType, response), error);
       }
     } else {
       future.addListener(

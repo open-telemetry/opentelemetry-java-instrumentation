@@ -505,6 +505,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
+  `io.opentelemetry.instrumentation.config.bridge` to
+  `io.opentelemetry.instrumentation.declarativeconfig.bridge`.
 - Update imports from `io.opentelemetry.instrumentation.api.annotation.support` to
   `io.opentelemetry.instrumentation.annotations.support`, including the `async` subpackage.
 - AWS Bedrock `InvokeModel` and `InvokeModelWithResponseStream` use Bedrock-reported token counts
