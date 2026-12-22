@@ -31,15 +31,13 @@ val finatraLatest = configurations.create("finatraLatest") {
 }
 
 dependencies {
-  // TODO: Something about library configuration doesn't work well with scala compilation here.
-  compileOnly("com.twitter:finatra-http_2.11:18.9.1")
+  library("com.twitter:finatra-http_2.11:18.9.1") {
+    exclude("io.netty", "netty-transport-native-epoll")
+  }
 
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
 
   testImplementation(enforcedPlatform("com.fasterxml.jackson:jackson-bom:2.9.10"))
-  testImplementation("com.twitter:finatra-http_2.11:18.9.1") {
-    exclude("io.netty", "netty-transport-native-epoll")
-  }
   testImplementation("io.netty:netty-transport-native-epoll:4.1.51.Final:linux-x86_64")
   // Required for older versions of finatra on JDKs >= 11
   testImplementation("com.sun.activation:javax.activation:1.2.0")
