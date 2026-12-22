@@ -4,3 +4,9 @@ description: >
   server, and the deployment and undeployment of web applications.
 library_link: https://tomcat.apache.org/
 disabled_by_default: true
+configurations:
+  - name: otel.instrumentation.tomcat-lifecycle.experimental-span-attributes
+    declarative_name: java.tomcat_lifecycle.experimental_span_attributes/development
+    description: Enables the experimental `tomcat.context` span attribute on deploy and undeploy spans.
+    type: boolean
+    default: false

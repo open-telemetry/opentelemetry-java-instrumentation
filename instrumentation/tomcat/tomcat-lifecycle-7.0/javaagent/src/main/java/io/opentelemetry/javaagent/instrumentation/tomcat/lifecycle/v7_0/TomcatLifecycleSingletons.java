@@ -7,7 +7,9 @@ package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import java.time.Duration;
 import java.util.function.Predicate;
 import org.apache.catalina.Context;
@@ -22,6 +24,10 @@ public final class TomcatLifecycleSingletons {
 
   /** Maximum time to wait for the telemetry flush when the server has been stopped. */
   public static final Duration FLUSH_TIMEOUT = Duration.ofSeconds(5);
+
+  private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES =
+      DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "tomcat_lifecycle")
+          .getBoolean("experimental_span_attributes/development", false);
 
   private static final TomcatContextAttributesExtractor ATTRIBUTES_EXTRACTOR =
       new TomcatContextAttributesExtractor();
@@ -68,9 +74,13 @@ public final class TomcatLifecycleSingletons {
    */
   private static Instrumenter<Context, Void> createContextInstrumenter(
       String spanName, Predicate<Context> failed) {
-    return Instrumenter.<Context, Void>builder(
-            GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, request -> spanName)
-        .addAttributesExtractor(ATTRIBUTES_EXTRACTOR)
+    InstrumenterBuilder<Context, Void> builder =
+        Instrumenter.<Context, Void>builder(
+            GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, request -> spanName);
+    if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
+      builder.addAttributesExtractor(ATTRIBUTES_EXTRACTOR);
+    }
+    return builder
         .setSpanStatusExtractor((spanStatusBuilder, context, unused, error) -> {
           if (error != null || failed.test(context)) {
             spanStatusBuilder.setStatus(StatusCode.ERROR);

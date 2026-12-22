@@ -20,6 +20,7 @@ dependencies {
 tasks.test {
   // the instrumentation is disabled by default
   jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.enabled=true")
+  jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.experimental-span-attributes=true")
 }
 
 // Tomcat 10.1+ requires Java 11
