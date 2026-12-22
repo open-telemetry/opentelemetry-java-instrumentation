@@ -49,7 +49,7 @@ public class ExceptionHandlerWrapper implements Handler<Throwable> {
       return;
     }
 
-    instrumenter.end(contexts.context, request, null, throwable);
+    contexts.end(instrumenter, request, null, throwable);
 
     try (Scope ignored = contexts.parentContext.makeCurrent()) {
       callHandler(throwable);

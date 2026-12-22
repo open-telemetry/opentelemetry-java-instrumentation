@@ -83,12 +83,12 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
   public static class EndRequestAdvice {
 
     public static class AdviceScope {
-      private final Context context;
+      private final Contexts contexts;
       private final Scope scope;
 
-      private AdviceScope(Context context) {
-        this.context = context;
-        this.scope = context.makeCurrent();
+      private AdviceScope(Contexts contexts) {
+        this.contexts = contexts;
+        this.scope = contexts.context.makeCurrent();
       }
 
       @Nullable
@@ -105,15 +105,16 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         }
 
         Context context = instrumenter().start(parentContext, request);
-        CONTEXTS.set(request, new Contexts(parentContext, context));
+        contexts = new Contexts(parentContext, context);
+        CONTEXTS.set(request, contexts);
 
-        return new AdviceScope(context);
+        return new AdviceScope(contexts);
       }
 
       public void end(HttpClientRequest request, @Nullable Throwable throwable) {
         scope.close();
         if (throwable != null) {
-          instrumenter().end(context, request, null, throwable);
+          contexts.end(instrumenter(), request, null, throwable);
         }
       }
     }
@@ -148,7 +149,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         return null;
       }
 
-      instrumenter().end(contexts.context, request, null, t);
+      contexts.end(instrumenter(), request, null, t);
 
       // Scoping all potential callbacks etc to the parent context
       return contexts.parentContext.makeCurrent();
@@ -175,7 +176,7 @@ class HttpRequestInstrumentation implements TypeInstrumentation {
         return null;
       }
 
-      instrumenter().end(contexts.context, request, response, null);
+      contexts.end(instrumenter(), request, response, null);
 
       // Scoping all potential callbacks etc to the parent context
       return contexts.parentContext.makeCurrent();
