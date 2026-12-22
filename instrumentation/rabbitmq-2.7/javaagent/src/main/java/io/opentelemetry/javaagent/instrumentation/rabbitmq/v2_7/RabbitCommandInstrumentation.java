@@ -7,13 +7,12 @@ package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitCommandContext.currentRabbitContext;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitCommandContext.currentRabbitSpan;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
 import com.rabbitmq.client.Command;
 import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import net.bytebuddy.asm.Advice;
@@ -44,9 +43,9 @@ class RabbitCommandInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void setSpanNameAddHeaders(@Advice.This Command command) {
 
-      Context context = currentRabbitContext();
-      if (context != null && command.getMethod() != null) {
-        RabbitInstrumenterHelper.onCommand(Span.fromContext(context), command);
+      Span span = currentRabbitSpan().get();
+      if (span != null && command.getMethod() != null) {
+        RabbitInstrumenterHelper.onCommand(span, command);
       }
     }
   }

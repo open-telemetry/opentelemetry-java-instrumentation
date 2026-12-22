@@ -5,24 +5,17 @@
 
 package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
-import io.opentelemetry.context.Context;
-import javax.annotation.Nullable;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 
 final class RabbitCommandContext {
 
-  private static final ThreadLocal<Context> currentRabbitContext = new ThreadLocal<>();
+  // Command constructor advice updates this channel span's name and attributes on the same thread,
+  // even when a different span is current. This reference does not propagate with OTel context.
+  private static final ScopedThreadValue<Span> currentRabbitSpan = new ScopedThreadValue<>();
 
-  @Nullable
-  static Context currentRabbitContext() {
-    return currentRabbitContext.get();
-  }
-
-  static void set(Context context) {
-    currentRabbitContext.set(context);
-  }
-
-  static void clear() {
-    currentRabbitContext.remove();
+  static ScopedThreadValue<Span> currentRabbitSpan() {
+    return currentRabbitSpan;
   }
 
   private RabbitCommandContext() {}
