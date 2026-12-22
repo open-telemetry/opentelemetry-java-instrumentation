@@ -51,17 +51,19 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
   private final boolean committedSelected;
   private final boolean limitSelected;
 
-  private volatile long usageEden = 0;
-  private volatile long usageEdenAfter = 0;
-  private volatile long usageSurvivor = 0;
-  private volatile long usageSurvivorAfter = 0;
-  private volatile long usageOld = 0;
-  private volatile long usageOldAfter = 0;
-  private volatile long committedOld = 0;
-  private volatile long committedSurvivor = 0;
-  private volatile long committedEden = 0;
-  private volatile long limitOld = 0;
-  private volatile long limitYoung = 0;
+  // Only the recording-stream thread updates these fields; callbacks read the published snapshot.
+  private long usageEden = 0;
+  private long usageEdenAfter = 0;
+  private long usageSurvivor = 0;
+  private long usageSurvivorAfter = 0;
+  private long usageOld = 0;
+  private long usageOldAfter = 0;
+  private long committedOld = 0;
+  private long committedSurvivor = 0;
+  private long committedEden = 0;
+  private long limitOld = 0;
+  private long limitYoung = 0;
+  private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
   @Nullable
   public static ParallelHeapSummaryHandler create(
@@ -89,9 +91,10 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(usageEden, ATTR_MEMORY_EDEN);
-                measurement.record(usageSurvivor, ATTR_MEMORY_SURVIVOR);
-                measurement.record(usageOld, ATTR_MEMORY_OLD);
+                Snapshot current = snapshot;
+                measurement.record(current.usageEden, ATTR_MEMORY_EDEN);
+                measurement.record(current.usageSurvivor, ATTR_MEMORY_SURVIVOR);
+                measurement.record(current.usageOld, ATTR_MEMORY_OLD);
               }));
     }
     if (usageAfterSelected) {
@@ -101,9 +104,10 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY_AFTER)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(usageEdenAfter, ATTR_MEMORY_EDEN);
-                measurement.record(usageSurvivorAfter, ATTR_MEMORY_SURVIVOR);
-                measurement.record(usageOldAfter, ATTR_MEMORY_OLD);
+                Snapshot current = snapshot;
+                measurement.record(current.usageEdenAfter, ATTR_MEMORY_EDEN);
+                measurement.record(current.usageSurvivorAfter, ATTR_MEMORY_SURVIVOR);
+                measurement.record(current.usageOldAfter, ATTR_MEMORY_OLD);
               }));
     }
     if (committedSelected) {
@@ -113,9 +117,10 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_COMMITTED)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(committedOld, ATTR_MEMORY_OLD);
-                measurement.record(committedEden, ATTR_MEMORY_EDEN);
-                measurement.record(committedSurvivor, ATTR_MEMORY_SURVIVOR);
+                Snapshot current = snapshot;
+                measurement.record(current.committedOld, ATTR_MEMORY_OLD);
+                measurement.record(current.committedEden, ATTR_MEMORY_EDEN);
+                measurement.record(current.committedSurvivor, ATTR_MEMORY_SURVIVOR);
               }));
     }
     if (limitSelected) {
@@ -125,9 +130,10 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY_LIMIT)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(limitOld, ATTR_MEMORY_OLD);
-                measurement.record(limitYoung, ATTR_MEMORY_EDEN);
-                measurement.record(limitYoung, ATTR_MEMORY_SURVIVOR);
+                Snapshot current = snapshot;
+                measurement.record(current.limitOld, ATTR_MEMORY_OLD);
+                measurement.record(current.limitYoung, ATTR_MEMORY_EDEN);
+                measurement.record(current.limitYoung, ATTR_MEMORY_SURVIVOR);
               }));
     }
   }
@@ -252,10 +258,36 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
             }
           });
     }
+    snapshot =
+        new Snapshot(
+            usageEden,
+            usageEdenAfter,
+            usageSurvivor,
+            usageSurvivorAfter,
+            usageOld,
+            usageOldAfter,
+            committedOld,
+            committedSurvivor,
+            committedEden,
+            limitOld,
+            limitYoung);
   }
 
   @Override
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
+
+  private record Snapshot(
+      long usageEden,
+      long usageEdenAfter,
+      long usageSurvivor,
+      long usageSurvivorAfter,
+      long usageOld,
+      long usageOldAfter,
+      long committedOld,
+      long committedSurvivor,
+      long committedEden,
+      long limitOld,
+      long limitYoung) {}
 }

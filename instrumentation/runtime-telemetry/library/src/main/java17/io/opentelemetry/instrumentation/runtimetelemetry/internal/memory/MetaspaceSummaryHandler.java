@@ -42,12 +42,14 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
   private final boolean committedSelected;
   private final boolean limitSelected;
 
-  private volatile long classUsage = 0;
-  private volatile long classCommitted = 0;
-  private volatile long totalUsage = 0;
-  private volatile long totalCommitted = 0;
-  private volatile long classLimit = 0;
-  private volatile long totalLimit = 0;
+  // Only the recording-stream thread updates these fields; callbacks read the published snapshot.
+  private long classUsage = 0;
+  private long classCommitted = 0;
+  private long totalUsage = 0;
+  private long totalCommitted = 0;
+  private long classLimit = 0;
+  private long totalLimit = 0;
+  private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0);
 
   @Nullable
   public static MetaspaceSummaryHandler create(Meter meter, Predicate<String> metricNamePredicate) {
@@ -72,8 +74,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(classUsage, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(totalUsage, ATTR_MEMORY_METASPACE);
+                Snapshot current = snapshot;
+                measurement.record(current.classUsage, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(current.totalUsage, ATTR_MEMORY_METASPACE);
               }));
     }
     if (committedSelected) {
@@ -83,8 +86,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_COMMITTED)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(classCommitted, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(totalCommitted, ATTR_MEMORY_METASPACE);
+                Snapshot current = snapshot;
+                measurement.record(current.classCommitted, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(current.totalCommitted, ATTR_MEMORY_METASPACE);
               }));
     }
     if (limitSelected) {
@@ -94,8 +98,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY_LIMIT)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(classLimit, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(totalLimit, ATTR_MEMORY_METASPACE);
+                Snapshot current = snapshot;
+                measurement.record(current.classLimit, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(current.totalLimit, ATTR_MEMORY_METASPACE);
               }));
     }
   }
@@ -141,6 +146,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
             totalLimit = metaspace.getLong(Constants.RESERVED);
           }
         });
+    snapshot =
+        new Snapshot(
+            classUsage, classCommitted, totalUsage, totalCommitted, classLimit, totalLimit);
   }
 
   private static void doIfAvailable(
@@ -158,4 +166,12 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
+
+  private record Snapshot(
+      long classUsage,
+      long classCommitted,
+      long totalUsage,
+      long totalCommitted,
+      long classLimit,
+      long totalLimit) {}
 }

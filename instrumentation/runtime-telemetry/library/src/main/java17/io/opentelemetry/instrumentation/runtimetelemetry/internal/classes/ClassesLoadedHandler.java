@@ -48,8 +48,7 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
   private final boolean loadedSelected;
   private final boolean unloadedSelected;
 
-  private volatile long loaded = 0;
-  private volatile long unloaded = 0;
+  private volatile Snapshot snapshot = new Snapshot(0, 0);
 
   @Nullable
   public static ClassesLoadedHandler create(Meter meter, Predicate<String> metricNamePredicate) {
@@ -70,7 +69,10 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
               .upDownCounterBuilder(METRIC_NAME_CURRENT)
               .setDescription(METRIC_DESCRIPTION_CURRENT)
               .setUnit(Constants.UNIT_CLASSES)
-              .buildWithCallback(measurement -> measurement.record(loaded - unloaded)));
+              .buildWithCallback(measurement -> {
+                Snapshot current = snapshot;
+                measurement.record(current.loaded - current.unloaded);
+              }));
     }
     if (metricNames.contains(METRIC_NAME_LOADED)) {
       observables.add(
@@ -78,7 +80,7 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
               .counterBuilder(METRIC_NAME_LOADED)
               .setDescription(METRIC_DESCRIPTION_LOADED)
               .setUnit(Constants.UNIT_CLASSES)
-              .buildWithCallback(measurement -> measurement.record(loaded)));
+              .buildWithCallback(measurement -> measurement.record(snapshot.loaded)));
     }
     if (metricNames.contains(METRIC_NAME_UNLOADED)) {
       observables.add(
@@ -86,18 +88,15 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
               .counterBuilder(METRIC_NAME_UNLOADED)
               .setDescription(METRIC_DESCRIPTION_UNLOADED)
               .setUnit(Constants.UNIT_CLASSES)
-              .buildWithCallback(measurement -> measurement.record(unloaded)));
+              .buildWithCallback(measurement -> measurement.record(snapshot.unloaded)));
     }
   }
 
   @Override
   public void accept(RecordedEvent ev) {
-    if (loadedSelected) {
-      loaded = ev.getLong("loadedClassCount");
-    }
-    if (unloadedSelected) {
-      unloaded = ev.getLong("unloadedClassCount");
-    }
+    long loaded = loadedSelected ? ev.getLong("loadedClassCount") : 0;
+    long unloaded = unloadedSelected ? ev.getLong("unloadedClassCount") : 0;
+    snapshot = new Snapshot(loaded, unloaded);
   }
 
   @Override
@@ -119,4 +118,6 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
+
+  private record Snapshot(long loaded, long unloaded) {}
 }
