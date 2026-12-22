@@ -204,10 +204,10 @@ targets:
       target: ':instrumentation:jfinal-3.2:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jmx-metrics:javaagent'
+      target: ':instrumentation:jmx:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jmx-metrics:library'
+      target: ':instrumentation:jmx:library'
     - type: gradle
       path: ./
       target: ':instrumentation:jodd-http-4.2:javaagent'

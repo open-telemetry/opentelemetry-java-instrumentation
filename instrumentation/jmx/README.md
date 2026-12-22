@@ -46,7 +46,7 @@ The supported target systems are listed below.
 - [hadoop](library/hadoop.md)
 - [cassandra](library/cassandra.md)
 
-The [jvm](library/jvm.md) metrics definitions are also included in the [jmx-metrics library](./library)
+The [jvm](library/jvm.md) metrics definitions are also included in the [JMX library](./library)
 to allow reusing them without instrumentation. When using instrumentation, the [runtime-telemetry](../runtime-telemetry)
 instrumentation is used and recommended as it provides more metrics attributes that can't be captured
 through the YAML-based metric definitions.

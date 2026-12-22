@@ -35,10 +35,10 @@ dependencies {
   implementation("org.snakeyaml:snakeyaml-engine")
 
   baseAgent(project(":javaagent", configuration = "baseJar"))
-  jmxAgent(project(":instrumentation:jmx-metrics:javaagent", configuration = "shadow"))
-  testWebApp(project(":instrumentation:jmx-metrics:test-apps:test-webapp", configuration = "testWebApp"))
-  camelTestApp(project(":instrumentation:jmx-metrics:test-apps:test-camel-app", configuration = "camelTestApp"))
-  weblogicTestApp(project(":instrumentation:jmx-metrics:test-apps:test-weblogic-app", configuration = "weblogicTestApp"))
+  jmxAgent(project(":instrumentation:jmx:javaagent", configuration = "shadow"))
+  testWebApp(project(":instrumentation:jmx:test-apps:test-webapp", configuration = "testWebApp"))
+  camelTestApp(project(":instrumentation:jmx:test-apps:test-camel-app", configuration = "camelTestApp"))
+  weblogicTestApp(project(":instrumentation:jmx:test-apps:test-weblogic-app", configuration = "weblogicTestApp"))
 
   testImplementation("org.testcontainers:testcontainers")
 

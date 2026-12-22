@@ -17,7 +17,7 @@ docker login container-registry.oracle.com
 docker pull container-registry.oracle.com/middleware/weblogic:14.1.1.0-8-ol8
 docker pull container-registry.oracle.com/middleware/weblogic:14.1.2.0-generic-jdk17-ol8
 docker pull container-registry.oracle.com/middleware/weblogic:15.1.1.0-generic-jdk21-ol8
-./gradlew :instrumentation:jmx-metrics:library:testWeblogic -Dio.opentelemetry.jmx.weblogic.enabled=true
+./gradlew :instrumentation:jmx:library:testWeblogic -Dio.opentelemetry.jmx.weblogic.enabled=true
 ```
 
 ## Metrics

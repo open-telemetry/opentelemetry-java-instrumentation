@@ -125,7 +125,9 @@ class JmxTelemetryTest {
             metric
                 .hasName("custom.map.thread.count")
                 .hasUnit("{thread}")
-                .hasDescription("Current number of threads."));
+                .hasDescription("Current number of threads.")
+                .satisfies(data ->
+                    assertThat(data.getInstrumentationScopeInfo().getVersion()).isNotEmpty()));
   }
 
   private static Collection<String> getFilteredMetrics(
