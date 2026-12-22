@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -17,10 +20,16 @@ dependencies {
   testLibrary("org.apache.tomcat.embed:tomcat-embed-core:8.0.41")
 }
 
-tasks.test {
-  // the instrumentation is disabled by default
-  jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.enabled=true")
-  jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.experimental-span-attributes=true")
+testing.suites {
+  executions("test") {
+    configureEach {
+      // the instrumentation is disabled by default
+      jvmArgs("-Dotel.instrumentation.tomcat-lifecycle.enabled=true")
+    }
+    register("Experimental") {
+      telemetryConfig("otel.instrumentation.tomcat-lifecycle.experimental-span-attributes", "true")
+    }
+  }
 }
 
 // Tomcat 10.1+ requires Java 11

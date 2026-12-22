@@ -6,6 +6,8 @@
 package io.opentelemetry.javaagent.instrumentation.tomcat.lifecycle.v7_0;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,6 +18,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.IOException;
@@ -46,6 +49,18 @@ class TomcatLifecycleTest {
 
   private static final AttributeKey<String> TOMCAT_CONTEXT =
       AttributeKey.stringKey("tomcat.context");
+
+  private static final boolean EXPERIMENTAL_ATTRIBUTES =
+      Boolean.getBoolean("otel.instrumentation.tomcat-lifecycle.experimental-span-attributes");
+
+  /** The experimental {@code tomcat.context} attribute is only captured when it is enabled. */
+  private static String expectedContext(String context) {
+    return EXPERIMENTAL_ATTRIBUTES ? context : null;
+  }
+
+  private static List<AttributeAssertion> contextAttributes(String context) {
+    return EXPERIMENTAL_ATTRIBUTES ? singletonList(equalTo(TOMCAT_CONTEXT, context)) : emptyList();
+  }
 
   @TempDir private Path baseDir;
 
@@ -245,13 +260,14 @@ class TomcatLifecycleTest {
     SpanData deploy = singleSpanNamed("Tomcat deploy");
     assertThat(deploy.getKind()).isEqualTo(SpanKind.INTERNAL);
     assertThat(deploy.getParentSpanContext().isValid()).isFalse();
-    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
+    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo(expectedContext("/app"));
     assertThat(spansNamed("Tomcat undeploy"))
         .isNotEmpty()
         .allSatisfy(undeploy -> {
           assertThat(undeploy.getKind()).isEqualTo(SpanKind.INTERNAL);
           assertThat(undeploy.getParentSpanContext().isValid()).isFalse();
-          assertThat(undeploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/app");
+          assertThat(undeploy.getAttributes().get(TOMCAT_CONTEXT))
+              .isEqualTo(expectedContext("/app"));
           // a clean stop is not an error, even though the context is not available any more
           if (undeploy.getEvents().isEmpty()) {
             assertThat(undeploy.getStatus()).isEqualTo(StatusData.unset());
@@ -289,6 +305,31 @@ class TomcatLifecycleTest {
   }
 
   @Test
+  void context_attribute_onlyWithExperimentalSpanAttributes() throws Exception {
+    tomcat.start();
+    testing.waitForTraces(1);
+
+    Context context = tomcat.addContext("/app", newDocBase());
+    testing.waitForTraces(2);
+    tomcat.getHost().removeChild(context);
+    testing.waitForTraces(3);
+
+    assertThat(spansNamed("Tomcat deploy"))
+        .isNotEmpty()
+        .allSatisfy(span ->
+            assertThat(span.getAttributes().asMap().containsKey(TOMCAT_CONTEXT))
+                .isEqualTo(EXPERIMENTAL_ATTRIBUTES));
+    assertThat(spansNamed("Tomcat undeploy"))
+        .isNotEmpty()
+        .allSatisfy(span ->
+            assertThat(span.getAttributes().asMap().containsKey(TOMCAT_CONTEXT))
+                .isEqualTo(EXPERIMENTAL_ATTRIBUTES));
+    // the server spans never carry it
+    assertThat(singleSpanNamed("Tomcat startup").getAttributes().asMap())
+        .doesNotContainKey(TOMCAT_CONTEXT);
+  }
+
+  @Test
   void context_deploy_rootContext() throws Exception {
     tomcat.start();
     testing.waitForTraces(1);
@@ -296,7 +337,8 @@ class TomcatLifecycleTest {
     tomcat.addContext("", newDocBase());
     testing.waitForTraces(2);
 
-    assertThat(singleSpanNamed("Tomcat deploy").getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/");
+    assertThat(singleSpanNamed("Tomcat deploy").getAttributes().get(TOMCAT_CONTEXT))
+        .isEqualTo(expectedContext("/"));
   }
 
   @Test
@@ -313,7 +355,7 @@ class TomcatLifecycleTest {
     testing.waitForTraces(2);
 
     assertThat(singleSpanNamed("Tomcat deploy").getAttributes().get(TOMCAT_CONTEXT))
-        .isEqualTo("/app##v1");
+        .isEqualTo(expectedContext("/app##v1"));
   }
 
   @Test
@@ -330,7 +372,7 @@ class TomcatLifecycleTest {
                 span.hasName("Tomcat deploy")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+                    .hasAttributesSatisfyingExactly(contextAttributes("/app"))));
   }
 
   @Test
@@ -355,7 +397,7 @@ class TomcatLifecycleTest {
                 span.hasName("Tomcat deploy")
                     .hasKind(SpanKind.INTERNAL)
                     .hasNoParent()
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+                    .hasAttributesSatisfyingExactly(contextAttributes("/app"))));
   }
 
   @Test
@@ -396,7 +438,7 @@ class TomcatLifecycleTest {
                 span ->
                     span.hasName("Tomcat undeploy")
                         .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/app"))));
+                        .hasAttributesSatisfyingExactly(contextAttributes("/app"))));
   }
 
   @Test
@@ -423,7 +465,7 @@ class TomcatLifecycleTest {
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasName("Tomcat deploy")
                     .hasStatus(StatusData.error())
-                    .hasAttributesSatisfyingExactly(equalTo(TOMCAT_CONTEXT, "/failing"))));
+                    .hasAttributesSatisfyingExactly(contextAttributes("/failing"))));
   }
 
   @Test
@@ -445,7 +487,7 @@ class TomcatLifecycleTest {
     testing.waitForTraces(2);
     SpanData deploy = singleSpanNamed("Tomcat deploy");
     assertThat(deploy.getStatus()).isEqualTo(StatusData.error());
-    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/failing");
+    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo(expectedContext("/failing"));
     // Tomcat stops the failed context to clean up, this is part of the deploy and not an undeploy
     assertThat(spansNamed("Tomcat undeploy")).isEmpty();
   }
@@ -468,7 +510,7 @@ class TomcatLifecycleTest {
     assertThat(deploy.getParentSpanContext().getSpanId())
         .isEqualTo(startup.getSpanContext().getSpanId());
     assertThat(deploy.getStatus()).isEqualTo(StatusData.error());
-    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo("/failing");
+    assertThat(deploy.getAttributes().get(TOMCAT_CONTEXT)).isEqualTo(expectedContext("/failing"));
     assertThat(spansNamed("Tomcat undeploy")).isEmpty();
   }
 
