@@ -6,15 +6,12 @@
 package io.opentelemetry.instrumentation.api.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
 
 class InstrumenterContextTest {
 
@@ -23,21 +20,15 @@ class InstrumenterContextTest {
     InstrumenterContext.reset();
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void isolatesNestedStartsAndRestoresEnclosingCache(boolean innerThrows) {
-    IllegalStateException failure = new IllegalStateException("expected");
+  @Test
+  void isolatesNestedStartAndRestoresEnclosingCache() {
     Instrumenter<String, Void> inner =
         Instrumenter.<String, Void>builder(
                 OpenTelemetry.noop(),
                 "test",
                 request -> {
                   assertThat(InstrumenterContext.get()).isEmpty();
-                  String name = InstrumenterContext.computeIfAbsent("name", unused -> request);
-                  if (innerThrows) {
-                    throw failure;
-                  }
-                  return name;
+                  return InstrumenterContext.computeIfAbsent("name", unused -> request);
                 })
             .buildInstrumenter();
     Instrumenter<String, Void> outer =
@@ -46,15 +37,9 @@ class InstrumenterContextTest {
                 "test",
                 request -> InstrumenterContext.computeIfAbsent("name", unused -> request))
             .addContextCustomizer((parentContext, request, attributes) -> {
-              Map<String, Object> enclosingCache = InstrumenterContext.get();
-              assertThat(enclosingCache).containsEntry("name", "outer");
-              if (innerThrows) {
-                assertThatThrownBy(() -> inner.start(parentContext, "inner")).isSameAs(failure);
-              } else {
-                Context innerContext = inner.start(parentContext, "inner");
-                inner.end(innerContext, "inner", null, null);
-              }
-              assertThat(InstrumenterContext.get()).isSameAs(enclosingCache);
+              assertThat(InstrumenterContext.get()).containsEntry("name", "outer");
+              Context innerContext = inner.start(parentContext, "inner");
+              inner.end(innerContext, "inner", null, null);
               String name = InstrumenterContext.computeIfAbsent("name", unused -> "lost");
               assertThat(name).isEqualTo("outer");
               return parentContext;

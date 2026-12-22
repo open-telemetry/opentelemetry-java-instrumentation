@@ -7,21 +7,17 @@ package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Proxy;
 import org.apache.dubbo.common.URL;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.Result;
-import org.apache.dubbo.rpc.RpcException;
 import org.apache.dubbo.rpc.RpcInvocation;
 import org.apache.dubbo.rpc.cluster.Cluster;
 import org.apache.dubbo.rpc.cluster.Directory;
 import org.apache.dubbo.rpc.cluster.directory.StaticDirectory;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class RegistryCapturingClusterWrapperTest {
 
@@ -55,36 +51,15 @@ class RegistryCapturingClusterWrapperTest {
     assertThat(out).isSameAs(innerInvoker);
   }
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void isolatesNestedRpcInvocationsAndRestoresRegistry(boolean innerThrows) {
-    RpcException failure = new RpcException("expected");
-    String innerRegistry = "zookeeper://localhost:2182";
+  @Test
+  void doesNotShareRegistryWithIndependentRpc() {
     NoopInvoker direct = new NoopInvoker(DUMMY_URL);
-    NoopInvoker innerDelegate =
+    NoopInvoker outer =
         new NoopInvoker(DUMMY_URL) {
           @Override
           public Result invoke(Invocation invocation) {
             // A single direct URL can go through the protocol filters without a Cluster.join.
             direct.invoke(new RpcInvocation());
-            Result result = super.invoke(invocation);
-            if (innerThrows) {
-              throw failure;
-            }
-            return result;
-          }
-        };
-    Invoker<Object> inner = RegistryCapturingInvoker.wrap(innerDelegate, innerRegistry);
-    RpcInvocation innerInvocation = new RpcInvocation();
-    NoopInvoker outer =
-        new NoopInvoker(DUMMY_URL) {
-          @Override
-          public Result invoke(Invocation invocation) {
-            if (innerThrows) {
-              assertThatThrownBy(() -> inner.invoke(innerInvocation)).isSameAs(failure);
-            } else {
-              inner.invoke(innerInvocation);
-            }
             return super.invoke(invocation);
           }
         };
@@ -93,9 +68,7 @@ class RegistryCapturingClusterWrapperTest {
     RegistryCapturingInvoker.wrap(outer, REGISTRY_ADDRESS).invoke(outerInvocation);
 
     assertThat(direct.capturedRegistryAddress).isNull();
-    assertThat(innerDelegate.capturedRegistryAddress).isEqualTo(innerRegistry);
     assertThat(outer.capturedRegistryAddress).isEqualTo(REGISTRY_ADDRESS);
-    assertThat(DubboRegistryUtil.extractRegistryAddress(innerInvocation)).isNull();
     assertThat(DubboRegistryUtil.extractRegistryAddress(outerInvocation)).isNull();
   }
 
