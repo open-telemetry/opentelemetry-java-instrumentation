@@ -147,7 +147,8 @@ public class TomcatLifecycleInstrumentation implements TypeInstrumentation {
           // Tomcat is typically stopped from a JVM shutdown hook that runs concurrently with the
           // shutdown hook of the SDK, which drops spans ended after its shutdown has started. Flush
           // here so that the shutdown and undeploy spans are exported while the SDK is still
-          // running.
+          // running. This is a 'best effort' flush: if the SDK shutdown hook has already started,
+          // this flush will not succeed in exporting the spans.
           OpenTelemetrySdkAccess.forceFlush(FLUSH_TIMEOUT.toNanos(), NANOSECONDS);
         }
       }

@@ -11,7 +11,7 @@ Tomcat support is divided into the following sub-modules:
   `Tomcat startup` and `Tomcat shutdown` spans around `Server.start()` and `Server.stop()`, and
   `Tomcat deploy` and `Tomcat undeploy` spans when a web application is added to or removed from a
   running host, or started or stopped along with it, for versions `[7,)`. A reload of a web
-  application is reported as an undeploy followed by a deploy.
+  application is reported as an undeploy followed by a deploy. Limitation: Tomcat shutdown may prevent the undeploy/shutdown spans from being reported before the SDK shutdown.
 
 Instrumentations in `tomcat-7.0` and `tomcat-10.0` are mutually exclusive, this is guaranteed by
 `tomcat-10.0` instrumentation checking that its `Request` class uses `jakarta.servlet` classes, and
