@@ -45,3 +45,7 @@ configurations:
     type: boolean
     default: false
   - ref: common.capture-user-name
+  - ref: servlet.capture-request-body.enabled
+  - ref: servlet.capture-request-body.max-size
+  - ref: servlet.capture-request-body.media-types.included
+  - ref: servlet.capture-request-body.media-types.excluded

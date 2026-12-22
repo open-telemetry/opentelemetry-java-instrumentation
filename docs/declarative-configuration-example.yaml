@@ -693,6 +693,24 @@ instrumentation/development:
       # Enables the experimental span attribute `rxjava.canceled`.
       experimental_span_attributes/development: false
     servlet:
+      capture_request_body/development:
+        # Enables capturing the request body, as read by the application from the request input
+        # stream, in the `http.request.body.content` span attribute. This setting is experimental
+        # and only supported for Servlet 5.x. Only the bytes read by the application through
+        # `getInputStream()` are captured, see the servlet instrumentation README for the known
+        # limitations. The request body may contain sensitive information.
+        enabled: false
+
+        # The maximum number of request body bytes to capture when request body capture is enabled.
+        # A larger request body is truncated. A value less than or equal to 0 is invalid: a warning
+        # is logged and the default is used.
+        max_size: 1024
+        media_types:
+          # A comma-separated list of patterns for the media types of the request bodies to never
+          # capture, even if they match an included pattern. Matching rules are the same as for
+          # `otel.instrumentation.servlet.experimental.capture-request-body.media-types.included`.
+          excluded: []
+
       # Enables capturing the experimental `servlet.timeout` span attribute.
       experimental_span_attributes/development: false
 
