@@ -220,10 +220,4 @@ public abstract class AbstractTomcatServlet3Test extends AbstractServlet3Test<To
           }
         });
   }
-
-  private boolean traceIdRequestAttributeEnabled() {
-    return !isAgentTest()
-        || Boolean.getBoolean(
-            "otel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled");
-  }
 }

@@ -25,5 +25,12 @@ testing.executions {
     execution("RequestParameterCapture") {
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-parameter")
     }
+
+    execution("TraceIdRequestAttribute") {
+      filter {
+        includeTestsMatching("*traceIdRequestAttributes")
+      }
+      jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
+    }
   }
 }
