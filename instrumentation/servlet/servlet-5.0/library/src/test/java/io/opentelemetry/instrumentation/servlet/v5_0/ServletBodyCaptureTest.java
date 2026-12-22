@@ -6,8 +6,8 @@
 package io.opentelemetry.instrumentation.servlet.v5_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureConfig.createDefault;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -16,6 +16,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.servlet.v5_0.internal.Experimental;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
@@ -63,14 +64,14 @@ class ServletBodyCaptureTest {
   @Test
   void capturesRequestBody_enabled() throws Exception {
     ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
-    Experimental.setCaptureRequestBody(builder, createDefault().setEnabled(true));
+    Experimental.setCaptureRequestBodyEnabled(builder, true);
     testCaptureRequestBody(builder, "request-body");
   }
 
   @Test
   void capturesRequestBody_disabledExplicitly() throws Exception {
     ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
-    Experimental.setCaptureRequestBody(builder, createDefault().setEnabled(false));
+    Experimental.setCaptureRequestBodyEnabled(builder, false);
     testCaptureRequestBody(builder, null);
   }
 
@@ -78,16 +79,35 @@ class ServletBodyCaptureTest {
   @ValueSource(ints = {-1, 0})
   void capturesRequestBody_invalidMaxSizeUsesDefault(int maxSize) throws Exception {
     ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
-    Experimental.setCaptureRequestBody(
-        builder, createDefault().setEnabled(true).setMaxSize(maxSize));
+    Experimental.setCaptureRequestBodyEnabled(builder, true);
+    Experimental.setCaptureRequestBodyMaxSize(builder, maxSize);
     testCaptureRequestBody(builder, "request-body");
   }
 
   @Test
   void capturesRequestBody_truncated() throws Exception {
     ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
-    Experimental.setCaptureRequestBody(builder, createDefault().setEnabled(true).setMaxSize(7));
+    Experimental.setCaptureRequestBodyEnabled(builder, true);
+    Experimental.setCaptureRequestBodyMaxSize(builder, 7);
     testCaptureRequestBody(builder, "request");
+  }
+
+  @Test
+  void capturesRequestBody_mediaTypesNotMatching() throws Exception {
+    ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
+    Experimental.setCaptureRequestBodyEnabled(builder, true);
+    Experimental.setCaptureRequestBodyMediaTypes(
+        builder, IncludeExclude.builder().setIncluded(singletonList("application/json")).build());
+    testCaptureRequestBody(builder, null);
+  }
+
+  @Test
+  void capturesRequestBody_mediaTypesMatching() throws Exception {
+    ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
+    Experimental.setCaptureRequestBodyEnabled(builder, true);
+    Experimental.setCaptureRequestBodyMediaTypes(
+        builder, IncludeExclude.builder().setIncluded(singletonList("TEXT/PLAIN")).build());
+    testCaptureRequestBody(builder, "request-body");
   }
 
   @Test
@@ -172,7 +192,7 @@ class ServletBodyCaptureTest {
   @Nullable
   private static String captureAsync(AsyncApplication application) throws Exception {
     ServletTelemetryBuilder builder = ServletTelemetry.builder(testing.getOpenTelemetry());
-    Experimental.setCaptureRequestBody(builder, createDefault().setEnabled(true));
+    Experimental.setCaptureRequestBodyEnabled(builder, true);
     Filter filter = builder.build().createFilter();
 
     HttpServletRequest request = requestWithBody(BODY, "text/plain");

@@ -26,10 +26,8 @@ public class BodyCaptureConfig {
 
   private static final Logger logger = Logger.getLogger(BodyCaptureConfig.class.getName());
 
-  /** Default maximum size of the request body to capture. */
   private static final int DEFAULT_CAPTURE_REQUEST_BODY_MAX_SIZE = 1024;
 
-  /** Default media types to capture */
   private static final IncludeExclude DEFAULT_MEDIA_TYPES =
       IncludeExclude.builder()
           .setIncluded("text/*", "*/json", "*+json", "*/xml", "*+xml", "*/yaml", "*+yaml")
@@ -46,9 +44,9 @@ public class BodyCaptureConfig {
   }
 
   /**
-   * Creates a default body capture configuration
+   * Creates a configuration with body capture disabled and default max size and media types.
    *
-   * @return default body capture configuration
+   * @return the default configuration
    */
   public static BodyCaptureConfig createDefault() {
     return new BodyCaptureConfig();
@@ -84,18 +82,18 @@ public class BodyCaptureConfig {
   }
 
   /**
-   * Returns true if the request body capture is enabled, false otherwise
+   * Returns whether request body capture is enabled.
    *
-   * @return true when enabled, false otherwise
+   * @return {@code true} if enabled
    */
   public boolean isEnabled() {
     return enabled;
   }
 
   /**
-   * Toggles the request body feature on or off.
+   * Enables or disables request body capture.
    *
-   * @param enabled true to enable, false to disable
+   * @param enabled {@code true} to enable
    * @return this
    */
   @CanIgnoreReturnValue
@@ -105,19 +103,18 @@ public class BodyCaptureConfig {
   }
 
   /**
-   * Returns the maximum size of the request body to capture.
+   * Returns the maximum body size to capture.
    *
-   * @return the maximum size of the request body to capture, returned value is {@code >= 1}
+   * @return the maximum size in bytes, always {@code >= 1}
    */
   public int getMaxSize() {
     return maxSize;
   }
 
   /**
-   * Sets the maximum size of the request body to capture
+   * Sets the maximum body size.
    *
-   * @param maxSize the maximum size of the request body to capture, if {@code <= 0}, the default
-   *     value of {@link #DEFAULT_CAPTURE_REQUEST_BODY_MAX_SIZE} will be used
+   * @param maxSize the maximum size in bytes, the default is used if {@code <= 0}
    * @return this
    */
   @CanIgnoreReturnValue
@@ -127,10 +124,9 @@ public class BodyCaptureConfig {
   }
 
   /**
-   * Sets the media types to capture.
+   * Sets the media type patterns, normalized to lower case.
    *
-   * @param mediaTypes the media types to capture, values will be normalized to lower case for
-   *     case-insensitive comparison. If empty, the {@link #DEFAULT_MEDIA_TYPES} will be used.
+   * @param mediaTypes the patterns, the defaults are used if empty
    * @return this
    */
   @CanIgnoreReturnValue
@@ -152,9 +148,9 @@ public class BodyCaptureConfig {
   }
 
   /**
-   * Returns the media types to capture.
+   * Returns the media type patterns to capture.
    *
-   * @return the media types to capture
+   * @return the media type patterns
    */
   public IncludeExclude getMediaTypes() {
     return mediaTypes;

@@ -23,11 +23,8 @@ import java.util.Locale;
 import javax.annotation.Nullable;
 
 /**
- * Exports the captured request body in the {@code http.request.body.content} span attribute.
- *
- * <p>Request body capture is experimental and has known limitations, which are documented in the
- * servlet instrumentation README. In particular, the body is truncated without any indication to
- * the configured maximum size, and decoding stops at the first invalid byte sequence.
+ * Exports the captured request body in the {@code http.request.body.content} span attribute. Known
+ * limitations are documented in the servlet instrumentation README.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
@@ -56,9 +53,8 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
       Context parentContext,
       ServletRequestContext<REQUEST> requestServletRequestContext) {
 
-    // Marks requests of spans started by this instrumenter. The marker must be set before the
-    // request is wrapped, which happens after the span has started. Spans owned by the
-    // application server don't go through here, the javaagent marks them when the servlet starts.
+    // the marker must be set before the request is wrapped, spans owned by the application server
+    // are marked by the javaagent when the servlet starts
     REQUEST request = requestServletRequestContext.request();
     String contentType = accessor.getRequestHeader(request, "Content-Type");
     String contentEncoding = accessor.getRequestHeader(request, "Content-Encoding");
@@ -85,50 +81,47 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
   }
 
   /**
-   * Determines whether the request should be marked for body capture.
+   * Returns whether a request with the given headers should be marked for body capture.
    *
-   * @param config configuration
-   * @param contentType value of the content-type header, if available
-   * @param contentEncoding value of the content-encoding header, if available
-   * @return true if the request should be marked for body capture, false otherwise
+   * @param config capture configuration
+   * @param contentType the Content-Type header, if any
+   * @param contentEncoding the Content-Encoding header, if any
+   * @return {@code true} if the request should be marked
    */
   public static boolean shouldMarkRequestForBodyCapture(
       BodyCaptureConfig config, @Nullable String contentType, @Nullable String contentEncoding) {
     if (!config.isEnabled()) {
       return false;
     }
-    // prevent capturing the body when content-encoding indicates a binary body
+    // encoded bodies are binary
     if (contentEncoding != null && !"identity".equalsIgnoreCase(contentEncoding)) {
       return false;
     }
 
     if (contentType == null) {
-      // no body capture without content type
+      // no capture without content type
       return false;
     }
 
     String mediaType = getAndNormalizeMediaTypeFromContentTypeHeader(contentType);
     if (null == mediaType) {
-      // don't attempt to decode body without media type
       return false;
     }
     if (mediaType.startsWith("multipart/")) {
-      // multipart bodies can contain binary data: never captured, whatever the configuration
+      // multipart bodies can contain binary data
       return false;
     }
     return config.getMediaTypes().matches(mediaType);
   }
 
   /**
-   * Extract and removes the request body and marker stored in request attributes. When no body has
-   * been captured yet, the request attributes are left untouched so the body can be extracted
-   * later.
+   * Extracts the request body and removes it with the marker from the request attributes. Returns
+   * {@code null} and leaves the attributes untouched when nothing has been captured yet, as the
+   * body might be read later.
    *
-   * @param <REQUEST> request type
-   * @param <RESPONSE> response type
    * @param accessor servlet accessor
    * @param request servlet request
-   * @return extracted request body value, or {@code null} if no or empty request body was captured
+   * @return the request body, or {@code null} if none was captured
    */
   @Nullable
   public static <REQUEST, RESPONSE> String extractRequestBody(
@@ -141,43 +134,37 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
 
     Object bodyAttribute = accessor.getRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE);
     if (!(bodyAttribute instanceof ByteBuffer) || isEmpty((ByteBuffer) bodyAttribute)) {
-      // Nothing captured yet: the body might be read later, for example after the servlet
-      // service() method has returned, so the marker and buffer must be kept for a later call.
+      // nothing captured yet, keep the marker and buffer for a later call
       return null;
     }
 
     String contentType = accessor.getRequestHeader(request, "Content-Type");
-    // the character encoding provided by the container is what the application is using to
-    // decode the request body, it takes precedence over the Content-Type header
+    // the container charset is the one used by the application, it wins over the header
     String charset = accessor.getRequestCharacterEncoding(request);
     String bodyValue = getRequestBodyValue((ByteBuffer) bodyAttribute, contentType, charset);
 
-    // remove the attributes so the buffer is no longer accessible for writing and the body is
-    // only extracted once after successful capture.
+    // the body is only extracted once, and the buffer must no longer be written to
     accessor.setRequestAttribute(request, REQUEST_BODY_MARKER_ATTRIBUTE, null);
     accessor.setRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE, null);
-    // also drop the reference to the container stream
     accessor.setRequestAttribute(request, REQUEST_BODY_STREAM_ATTRIBUTE, null);
 
     return bodyValue;
   }
 
   private static boolean isEmpty(ByteBuffer buffer) {
-    // same monitor as the writes of the capture stream, so that capture progress is visible
+    // same monitor as the writes of the capture stream
     synchronized (buffer) {
       return buffer.position() == 0;
     }
   }
 
   /**
-   * Extracts request body value, body capture pre-requisites must have been checked with {@link
-   * #shouldMarkRequestForBodyCapture(BodyCaptureConfig, String, String)} before calling this
-   * method.
+   * Decodes the request body using the charset of the Content-Type header. Returns {@code null} if
+   * the body is empty or the content type is missing.
    *
-   * @param buffer request body buffer
-   * @param contentType value of the Content-Type header, which may contain a charset parameter
-   * @return extracted body value as string, or {@code null} if the body is empty, or the content
-   *     type is not supported, unknown, missing or excluded by configuration.
+   * @param buffer captured request body
+   * @param contentType the Content-Type header, if any
+   * @return the decoded body, or {@code null}
    */
   @Nullable
   public static String getRequestBodyValue(ByteBuffer buffer, @Nullable String contentType) {
@@ -185,16 +172,14 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
   }
 
   /**
-   * Extracts request body value, body capture pre-requisites must have been checked with {@link
-   * #shouldMarkRequestForBodyCapture(BodyCaptureConfig, String, String)} before calling this
-   * method.
+   * Decodes the request body using the container charset, or the charset of the Content-Type header
+   * when it is missing or unsupported. Returns {@code null} if the body is empty or the content
+   * type is missing.
    *
-   * @param buffer request body buffer
-   * @param contentType value of the Content-Type header, which may contain a charset parameter
-   * @param charsetName charset name provided by the container for the request body, when {@code
-   *     null}, empty or unsupported, the charset of the Content-Type header is used
-   * @return extracted body value as string, or {@code null} if the body is empty, or the content
-   *     type is not supported, unknown, missing or excluded by configuration.
+   * @param buffer captured request body
+   * @param contentType the Content-Type header, if any
+   * @param charsetName charset name provided by the container, if any
+   * @return the decoded body, or {@code null}
    */
   @Nullable
   public static String getRequestBodyValue(
@@ -204,8 +189,6 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
       return null;
     }
 
-    // using provided charset in priority, this is the same charset used by the application
-    // fallback to parse it from content-type header.
     Charset charset = getCharsetFromName(charsetName);
     if (charset == null) {
       charset = getCharsetFromContentTypeHeader(contentType);
@@ -224,16 +207,14 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
       captured = buffer.duplicate();
       captured.flip();
     }
-    // captured bytes are never rewritten: no lock needed to decode them
-    // a byte never decodes to more than one char, the extra room is for chars emitted by flush()
+    // captured bytes are never rewritten, no lock needed. Extra room is for chars emitted by
+    // flush()
     CharBuffer text = CharBuffer.allocate(captured.remaining() + 2);
     // decoding stops at the first invalid byte sequence, keeping the text decoded so far
-    // stateful decoders can retain a final character until flush
     if (decoder.decode(captured, text, true).isUnderflow()) {
       decoder.flush(text);
     }
     text.flip();
-    // nothing could be decoded, for example when the first byte is invalid
     return text.hasRemaining() ? text.toString() : null;
   }
 
@@ -254,8 +235,7 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
   }
 
   /**
-   * Returns the charset with the given name, or {@code null} when the name is missing, illegal or
-   * unsupported.
+   * Returns the charset with the given name, or {@code null} if missing, illegal or unsupported.
    */
   @Nullable
   private static Charset getCharsetFromName(@Nullable String name) {
@@ -265,18 +245,14 @@ public final class ServletRequestBodyExtractor<REQUEST, RESPONSE>
     try {
       return Charset.forName(name);
     } catch (IllegalArgumentException e) {
-      // illegal or unsupported charset name
       return null;
     }
   }
 
   /**
-   * Returns the charset from the content type, or UTF-8 when it is missing or unknown.
-   *
-   * <p>Parameters are separated by {@code ;}, their names are case-insensitive and their values can
-   * be quoted, in which case a {@code ;} is part of the value (RFC 9110, section 5.6.6). A
-   * parameter can't be specified more than once (RFC 6838, section 4.3), so the first {@code
-   * charset} parameter is used.
+   * Returns the charset of the first {@code charset} parameter of the content type, or UTF-8 when
+   * it is missing or unknown. A {@code ;} in a quoted value is not a separator (RFC 9110, section
+   * 5.6.6).
    */
   // package-protected for testing
   static Charset getCharsetFromContentTypeHeader(String contentType) {

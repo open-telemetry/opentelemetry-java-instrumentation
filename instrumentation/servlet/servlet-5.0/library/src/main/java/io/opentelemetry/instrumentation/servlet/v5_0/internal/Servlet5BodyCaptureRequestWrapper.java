@@ -18,12 +18,7 @@ import java.nio.ByteBuffer;
 
 /**
  * Captures the bytes of the request body that the application reads through {@link
- * #getInputStream()}.
- *
- * <p>Request body capture is experimental and has known limitations, which are documented in the
- * servlet instrumentation README and are out of scope of this class: {@code getReader()} is not
- * captured, requests obtained from the container with the no-argument {@code startAsync()} are not
- * wrapped, and only the first input stream is captured.
+ * #getInputStream()}. Known limitations are documented in the servlet instrumentation README.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
@@ -49,7 +44,7 @@ public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper
 
         @Override
         protected boolean isRequestWrapped(HttpServletRequest request) {
-          // our wrapper can be hidden behind wrappers added by filters or frameworks
+          // our wrapper can be hidden behind other wrappers
           return request instanceof Servlet5BodyCaptureRequestWrapper
               || (request instanceof ServletRequestWrapper
                   && ((ServletRequestWrapper) request)
@@ -111,9 +106,10 @@ public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper
   private final int maxBufferSize;
 
   /**
-   * Constructs a request object wrapping the given request.
+   * Wraps the given request.
    *
-   * @param request the {@link HttpServletRequest} to be wrapped.
+   * @param request the request to wrap
+   * @param maxBufferSize the maximum number of bytes to capture
    * @throws IllegalArgumentException if the request is null
    */
   private Servlet5BodyCaptureRequestWrapper(HttpServletRequest request, int maxBufferSize) {
@@ -125,8 +121,7 @@ public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper
   public ServletInputStream getInputStream() throws IOException {
     ServletInputStream inputStream = super.getInputStream();
     if (inputStream != null && inputStream.markSupported()) {
-      // a replayable stream provided by the application is not captured, wrapping it would
-      // prevent the application from using mark and reset
+      // wrapping a replayable stream would break mark and reset
       return inputStream;
     }
     return helper.getInputStream(this, inputStream, maxBufferSize);
@@ -137,8 +132,11 @@ public class Servlet5BodyCaptureRequestWrapper extends HttpServletRequestWrapper
   }
 
   /**
-   * Wraps the request only if it has been marked as eligible for body capture, so that requests
-   * that can't be captured are never buffered.
+   * Wraps the request only if it has been marked for body capture.
+   *
+   * @param request the request to wrap
+   * @param maxBufferSize the maximum number of bytes to capture
+   * @return the wrapped request, or the original one if it is not marked
    */
   public static HttpServletRequest wrapIfMarked(HttpServletRequest request, int maxBufferSize) {
     if (request.getAttribute(BodyCaptureHelper.REQUEST_BODY_MARKER_ATTRIBUTE) == null) {

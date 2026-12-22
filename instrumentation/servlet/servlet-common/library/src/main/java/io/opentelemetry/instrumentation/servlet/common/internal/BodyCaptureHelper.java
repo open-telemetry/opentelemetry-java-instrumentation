@@ -34,30 +34,25 @@ public abstract class BodyCaptureHelper<REQUEST, INPUT> {
 
   protected abstract INPUT wrapInput(INPUT inputStream, ByteBuffer buffer);
 
-  /**
-   * Checks whether the request is, or wraps, a request that captures its body. Requests can be
-   * wrapped by other filters or frameworks, which hide our wrapper.
-   */
+  /** Checks whether the request is, or wraps, a request that captures its body. */
   protected abstract boolean isRequestWrapped(REQUEST request);
 
   protected abstract REQUEST wrapRequest(REQUEST request, int maxBufferSize);
 
   public INPUT getInputStream(REQUEST request, INPUT inputStream, int maxBufferSize) {
     if (inputStream == null || isInputWrapped(inputStream) || isInputFinished(inputStream)) {
-      // nothing to capture or already captured
       return inputStream;
     }
 
-    // Only requests marked as eligible are buffered
+    // only marked requests are buffered
     if (accessor.getRequestAttribute(request, REQUEST_BODY_MARKER_ATTRIBUTE) == null) {
       return inputStream;
     }
 
     Object buffer = accessor.getRequestAttribute(request, REQUEST_BODY_BUFFER_ATTRIBUTE);
     if (buffer instanceof ByteBuffer) {
-      // The container returns the same stream when it is obtained again: keep capturing into the
-      // same buffer. Any other stream is not captured, so a body read more than once is never
-      // recorded twice or overwritten.
+      // the container returns the same stream when obtained again, any other stream is not
+      // captured so the body is never recorded twice
       boolean sameStream =
           accessor.getRequestAttribute(request, REQUEST_BODY_STREAM_ATTRIBUTE) == inputStream;
       return sameStream ? wrapInput(inputStream, (ByteBuffer) buffer) : inputStream;
@@ -70,7 +65,6 @@ public abstract class BodyCaptureHelper<REQUEST, INPUT> {
   }
 
   public REQUEST wrapIfNeeded(REQUEST request, int maxBufferSize) {
-    // The request body only needs to be captured once, so we must wrap only once
     if (isRequestWrapped(request)) {
       return request;
     }

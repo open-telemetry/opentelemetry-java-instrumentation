@@ -44,7 +44,7 @@ public final class ServletTelemetryBuilder {
       builder;
   private final ServletInstrumenterBuilder<HttpServletRequest, HttpServletResponse> servletBuilder;
   private boolean addTraceIdRequestAttribute = false;
-  private BodyCaptureConfig requestBodyCaptureConfig = createDefault();
+  private final BodyCaptureConfig requestBodyCaptureConfig = createDefault();
 
   static {
     Experimental.internalSetEmitExperimentalTelemetry(
@@ -56,10 +56,12 @@ public final class ServletTelemetryBuilder {
     Experimental.internalSetCaptureUserName(
         (builder, value) -> builder.servletBuilder.setCaptureUserName(value));
 
-    Experimental.internalSetCaptureRequestBody((builder, value) -> {
-      builder.servletBuilder.setCaptureRequestBody(value);
-      builder.requestBodyCaptureConfig = value;
-    });
+    Experimental.internalSetCaptureRequestBodyEnabled(
+        (builder, value) -> builder.requestBodyCaptureConfig.setEnabled(value));
+    Experimental.internalSetCaptureRequestBodyMaxSize(
+        (builder, value) -> builder.requestBodyCaptureConfig.setMaxSize(value));
+    Experimental.internalSetCaptureRequestBodyMediaTypes(
+        (builder, value) -> builder.requestBodyCaptureConfig.setMediaTypes(value));
   }
 
   ServletTelemetryBuilder(OpenTelemetry openTelemetry) {
@@ -67,6 +69,8 @@ public final class ServletTelemetryBuilder {
         ServletInstrumenterBuilder.create(
             INSTRUMENTATION_NAME, openTelemetry, httpAttributesGetter, Servlet5Accessor.INSTANCE);
     builder = servletBuilder.getBuilder();
+    // the config is mutated by the experimental setters, it is read when building
+    servletBuilder.setCaptureRequestBody(requestBodyCaptureConfig);
   }
 
   /** Customizes the {@link SpanStatusExtractor} by transforming the default instance. */

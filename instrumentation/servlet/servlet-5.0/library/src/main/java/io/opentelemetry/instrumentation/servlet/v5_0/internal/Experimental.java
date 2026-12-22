@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.servlet.v5_0.internal;
 
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
-import io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureConfig;
 import io.opentelemetry.instrumentation.servlet.v5_0.ServletTelemetryBuilder;
 import java.util.function.BiConsumer;
 import javax.annotation.Nullable;
@@ -31,8 +30,14 @@ public final class Experimental {
   private static volatile BiConsumer<ServletTelemetryBuilder, IncludeExclude> setRequestParameters;
 
   @Nullable
-  private static volatile BiConsumer<ServletTelemetryBuilder, BodyCaptureConfig>
-      setCaptureRequestBody;
+  private static volatile BiConsumer<ServletTelemetryBuilder, Boolean> setCaptureRequestBodyEnabled;
+
+  @Nullable
+  private static volatile BiConsumer<ServletTelemetryBuilder, Integer> setCaptureRequestBodyMaxSize;
+
+  @Nullable
+  private static volatile BiConsumer<ServletTelemetryBuilder, IncludeExclude>
+      setCaptureRequestBodyMediaTypes;
 
   /**
    * Sets whether experimental HTTP telemetry should be emitted.
@@ -99,16 +104,42 @@ public final class Experimental {
   }
 
   /**
-   * Sets capture request body configuration. This is experimental, only the bytes that the
-   * application reads through {@code getInputStream()} are captured.
+   * Sets whether to capture the request body, as read through {@code getInputStream()}, in the
+   * {@code http.request.body.content} span attribute.
    *
    * @param builder the telemetry builder
-   * @param captureConfig the request body capture configuration
+   * @param enabled {@code true} to capture the request body
    */
-  public static void setCaptureRequestBody(
-      ServletTelemetryBuilder builder, BodyCaptureConfig captureConfig) {
-    if (setCaptureRequestBody != null) {
-      setCaptureRequestBody.accept(builder, captureConfig);
+  public static void setCaptureRequestBodyEnabled(
+      ServletTelemetryBuilder builder, boolean enabled) {
+    if (setCaptureRequestBodyEnabled != null) {
+      setCaptureRequestBodyEnabled.accept(builder, enabled);
+    }
+  }
+
+  /**
+   * Sets the maximum number of request body bytes to capture.
+   *
+   * @param builder the telemetry builder
+   * @param maxSize the maximum size, the default is used if {@code <= 0}
+   */
+  public static void setCaptureRequestBodyMaxSize(ServletTelemetryBuilder builder, int maxSize) {
+    if (setCaptureRequestBodyMaxSize != null) {
+      setCaptureRequestBodyMaxSize.accept(builder, maxSize);
+    }
+  }
+
+  /**
+   * Sets the case-insensitive media type patterns of the request bodies to capture. An empty
+   * selector restores the defaults.
+   *
+   * @param builder the telemetry builder
+   * @param mediaTypes the media type selector
+   */
+  public static void setCaptureRequestBodyMediaTypes(
+      ServletTelemetryBuilder builder, IncludeExclude mediaTypes) {
+    if (setCaptureRequestBodyMediaTypes != null) {
+      setCaptureRequestBodyMediaTypes.accept(builder, mediaTypes);
     }
   }
 
@@ -132,9 +163,19 @@ public final class Experimental {
     Experimental.setRequestParameters = setRequestParameters;
   }
 
-  public static void internalSetCaptureRequestBody(
-      BiConsumer<ServletTelemetryBuilder, BodyCaptureConfig> setCaptureRequestBody) {
-    Experimental.setCaptureRequestBody = setCaptureRequestBody;
+  public static void internalSetCaptureRequestBodyEnabled(
+      BiConsumer<ServletTelemetryBuilder, Boolean> setCaptureRequestBodyEnabled) {
+    Experimental.setCaptureRequestBodyEnabled = setCaptureRequestBodyEnabled;
+  }
+
+  public static void internalSetCaptureRequestBodyMaxSize(
+      BiConsumer<ServletTelemetryBuilder, Integer> setCaptureRequestBodyMaxSize) {
+    Experimental.setCaptureRequestBodyMaxSize = setCaptureRequestBodyMaxSize;
+  }
+
+  public static void internalSetCaptureRequestBodyMediaTypes(
+      BiConsumer<ServletTelemetryBuilder, IncludeExclude> setCaptureRequestBodyMediaTypes) {
+    Experimental.setCaptureRequestBodyMediaTypes = setCaptureRequestBodyMediaTypes;
   }
 
   private Experimental() {}
