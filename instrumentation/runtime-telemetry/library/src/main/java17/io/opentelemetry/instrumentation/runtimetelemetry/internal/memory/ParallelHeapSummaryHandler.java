@@ -47,10 +47,6 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean usageAfterSelected;
-  private final boolean committedSelected;
-  private final boolean limitSelected;
 
   // Only the recording stream updates the snapshot.
   private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -70,11 +66,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
 
   private ParallelHeapSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
-    usageAfterSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER);
-    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
-    limitSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT);
-    if (usageSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
@@ -87,7 +79,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.usageOld, ATTR_MEMORY_OLD);
               }));
     }
-    if (usageAfterSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_AFTER)
@@ -100,7 +92,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.usageOldAfter, ATTR_MEMORY_OLD);
               }));
     }
-    if (committedSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
@@ -113,7 +105,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.committedSurvivor, ATTR_MEMORY_SURVIVOR);
               }));
     }
-    if (limitSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_LIMIT)
@@ -162,37 +154,36 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
   }
 
   private void recordValues(RecordedEvent event, boolean before) {
-    boolean recordBefore = before && usageSelected;
-    boolean recordAfter = !before && usageAfterSelected;
-    boolean recordUsage = recordBefore || recordAfter;
-    if (!recordUsage && !committedSelected && !limitSelected) {
-      return;
-    }
-
     Snapshot previous = snapshot;
-    RecordedObject edenSpace =
-        recordUsage || committedSelected ? getSpace(event, "edenSpace") : null;
-    RecordedObject fromSpace =
-        recordUsage || committedSelected ? getSpace(event, "fromSpace") : null;
-    RecordedObject oldObjectSpace = recordUsage ? getSpace(event, "oldObjectSpace") : null;
-    RecordedObject oldSpace =
-        committedSelected || limitSelected ? getSpace(event, "oldSpace") : null;
-    RecordedObject youngSpace = limitSelected ? getSpace(event, "youngSpace") : null;
+    RecordedObject edenSpace = getSpace(event, "edenSpace");
+    RecordedObject fromSpace = getSpace(event, "fromSpace");
+    RecordedObject oldObjectSpace = getSpace(event, "oldObjectSpace");
+    RecordedObject oldSpace = getSpace(event, "oldSpace");
+    RecordedObject youngSpace = getSpace(event, "youngSpace");
+    long eden =
+        getLongOrPrevious(
+            edenSpace, Constants.USED, before ? previous.usageEden : previous.usageEdenAfter);
+    long survivor =
+        getLongOrPrevious(
+            fromSpace,
+            Constants.USED,
+            before ? previous.usageSurvivor : previous.usageSurvivorAfter);
+    long old =
+        getLongOrPrevious(
+            oldObjectSpace, Constants.USED, before ? previous.usageOld : previous.usageOldAfter);
     snapshot =
         new Snapshot(
-            getLongOrPrevious(edenSpace, Constants.USED, recordBefore, previous.usageEden),
-            getLongOrPrevious(edenSpace, Constants.USED, recordAfter, previous.usageEdenAfter),
-            getLongOrPrevious(fromSpace, Constants.USED, recordBefore, previous.usageSurvivor),
-            getLongOrPrevious(fromSpace, Constants.USED, recordAfter, previous.usageSurvivorAfter),
-            getLongOrPrevious(oldObjectSpace, Constants.USED, recordBefore, previous.usageOld),
-            getLongOrPrevious(oldObjectSpace, Constants.USED, recordAfter, previous.usageOldAfter),
-            getLongOrPrevious(
-                oldSpace, Constants.COMMITTED_SIZE, committedSelected, previous.committedOld),
-            getLongOrPrevious(fromSpace, SIZE, committedSelected, previous.committedSurvivor),
-            getLongOrPrevious(edenSpace, SIZE, committedSelected, previous.committedEden),
-            getLongOrPrevious(oldSpace, Constants.RESERVED_SIZE, limitSelected, previous.limitOld),
-            getLongOrPrevious(
-                youngSpace, Constants.RESERVED_SIZE, limitSelected, previous.limitYoung));
+            before ? eden : previous.usageEden,
+            before ? previous.usageEdenAfter : eden,
+            before ? survivor : previous.usageSurvivor,
+            before ? previous.usageSurvivorAfter : survivor,
+            before ? old : previous.usageOld,
+            before ? previous.usageOldAfter : old,
+            getLongOrPrevious(oldSpace, Constants.COMMITTED_SIZE, previous.committedOld),
+            getLongOrPrevious(fromSpace, SIZE, previous.committedSurvivor),
+            getLongOrPrevious(edenSpace, SIZE, previous.committedEden),
+            getLongOrPrevious(oldSpace, Constants.RESERVED_SIZE, previous.limitOld),
+            getLongOrPrevious(youngSpace, Constants.RESERVED_SIZE, previous.limitYoung));
   }
 
   @Override

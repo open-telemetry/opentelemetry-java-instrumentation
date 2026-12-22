@@ -39,9 +39,6 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean committedSelected;
-  private final boolean limitSelected;
 
   // Only the recording stream updates the snapshot.
   private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0);
@@ -59,10 +56,7 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   private MetaspaceSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
-    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
-    limitSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT);
-    if (usageSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
@@ -74,7 +68,7 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.totalUsage, ATTR_MEMORY_METASPACE);
               }));
     }
-    if (committedSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
@@ -86,7 +80,7 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.totalCommitted, ATTR_MEMORY_METASPACE);
               }));
     }
-    if (limitSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_LIMIT)
@@ -117,14 +111,12 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
     RecordedObject metaspace = getSpace(event, "metaspace");
     snapshot =
         new Snapshot(
-            getLongOrPrevious(classSpace, Constants.USED, usageSelected, previous.classUsage),
-            getLongOrPrevious(
-                classSpace, Constants.COMMITTED, committedSelected, previous.classCommitted),
-            getLongOrPrevious(metaspace, Constants.USED, usageSelected, previous.totalUsage),
-            getLongOrPrevious(
-                metaspace, Constants.COMMITTED, committedSelected, previous.totalCommitted),
-            getLongOrPrevious(classSpace, Constants.RESERVED, limitSelected, previous.classLimit),
-            getLongOrPrevious(metaspace, Constants.RESERVED, limitSelected, previous.totalLimit));
+            getLongOrPrevious(classSpace, Constants.USED, previous.classUsage),
+            getLongOrPrevious(classSpace, Constants.COMMITTED, previous.classCommitted),
+            getLongOrPrevious(metaspace, Constants.USED, previous.totalUsage),
+            getLongOrPrevious(metaspace, Constants.COMMITTED, previous.totalCommitted),
+            getLongOrPrevious(classSpace, Constants.RESERVED, previous.classLimit),
+            getLongOrPrevious(metaspace, Constants.RESERVED, previous.totalLimit));
   }
 
   @Override

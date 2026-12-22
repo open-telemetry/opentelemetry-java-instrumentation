@@ -46,9 +46,6 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean usageAfterSelected;
-  private final boolean committedSelected;
 
   // Only the recording stream updates the snapshot.
   private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0);
@@ -66,10 +63,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
 
   private G1HeapSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
-    usageAfterSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER);
-    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
-    if (usageSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
@@ -81,7 +75,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.usageSurvivor, ATTR_MEMORY_SURVIVOR);
               }));
     }
-    if (usageAfterSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_AFTER)
@@ -93,7 +87,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(current.usageSurvivorAfter, ATTR_MEMORY_SURVIVOR);
               }));
     }
-    if (committedSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
@@ -136,20 +130,22 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
   }
 
   private void recordValues(RecordedEvent event, boolean before) {
-    boolean recordBefore = before && usageSelected;
-    boolean recordAfter = !before && usageAfterSelected;
-    if (!recordBefore && !recordAfter && !committedSelected) {
-      return;
-    }
-
     Snapshot previous = snapshot;
+    long eden =
+        getLongOrPrevious(
+            event, EDEN_USED_SIZE, before ? previous.usageEden : previous.usageEdenAfter);
+    long survivor =
+        getLongOrPrevious(
+            event,
+            SURVIVOR_USED_SIZE,
+            before ? previous.usageSurvivor : previous.usageSurvivorAfter);
     snapshot =
         new Snapshot(
-            getLongOrPrevious(event, EDEN_USED_SIZE, recordBefore, previous.usageEden),
-            getLongOrPrevious(event, EDEN_USED_SIZE, recordAfter, previous.usageEdenAfter),
-            getLongOrPrevious(event, SURVIVOR_USED_SIZE, recordBefore, previous.usageSurvivor),
-            getLongOrPrevious(event, SURVIVOR_USED_SIZE, recordAfter, previous.usageSurvivorAfter),
-            getLongOrPrevious(event, EDEN_TOTAL_SIZE, committedSelected, previous.committedEden));
+            before ? eden : previous.usageEden,
+            before ? previous.usageEdenAfter : eden,
+            before ? survivor : previous.usageSurvivor,
+            before ? previous.usageSurvivorAfter : survivor,
+            getLongOrPrevious(event, EDEN_TOTAL_SIZE, previous.committedEden));
   }
 
   @Override

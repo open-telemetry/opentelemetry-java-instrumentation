@@ -19,9 +19,8 @@ final class JfrMemoryFields {
     return null;
   }
 
-  static long getLongOrPrevious(
-      @Nullable RecordedObject source, String field, boolean selected, long previous) {
-    return selected && source != null && source.hasField(field) ? source.getLong(field) : previous;
+  static long getLongOrPrevious(@Nullable RecordedObject source, String field, long previous) {
+    return source != null && source.hasField(field) ? source.getLong(field) : previous;
   }
 
   private JfrMemoryFields() {}

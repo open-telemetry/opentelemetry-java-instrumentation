@@ -45,8 +45,6 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean loadedSelected;
-  private final boolean unloadedSelected;
 
   private volatile Snapshot snapshot = new Snapshot(0, 0);
 
@@ -60,10 +58,7 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
 
   private ClassesLoadedHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    boolean currentSelected = metricNames.contains(METRIC_NAME_CURRENT);
-    loadedSelected = currentSelected || metricNames.contains(METRIC_NAME_LOADED);
-    unloadedSelected = currentSelected || metricNames.contains(METRIC_NAME_UNLOADED);
-    if (currentSelected) {
+    if (metricNames.contains(METRIC_NAME_CURRENT)) {
       observables.add(
           meter
               .upDownCounterBuilder(METRIC_NAME_CURRENT)
@@ -94,9 +89,7 @@ public final class ClassesLoadedHandler implements RecordedEventHandler {
 
   @Override
   public void accept(RecordedEvent ev) {
-    long loaded = loadedSelected ? ev.getLong("loadedClassCount") : 0;
-    long unloaded = unloadedSelected ? ev.getLong("unloadedClassCount") : 0;
-    snapshot = new Snapshot(loaded, unloaded);
+    snapshot = new Snapshot(ev.getLong("loadedClassCount"), ev.getLong("unloadedClassCount"));
   }
 
   @Override

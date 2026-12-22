@@ -69,7 +69,7 @@ class JfrStateSnapshotTest {
   }
 
   @Test
-  void g1HeapSummaryRetainsUsageFromTheOtherGcPhase() {
+  void g1HeapSummaryRetainsMissingUsageAndUsageFromTheOtherGcPhase() {
     InMemoryMetricReader reader = InMemoryMetricReader.create();
     Set<String> metrics = Set.of(METRIC_NAME_MEMORY, METRIC_NAME_MEMORY_AFTER);
     try (SdkMeterProvider meterProvider =
@@ -87,13 +87,13 @@ class JfrStateSnapshotTest {
               metric ->
                   assertUsage(assertThat(metric).hasName(METRIC_NAME_MEMORY_AFTER), 0, 3_145_728));
 
-      handler.accept(heapEvent(2, "Before GC", 25_165_824, 3_145_728));
+      handler.accept(event(Map.of("gcId", 2L, "when", "Before GC", "edenUsedSize", 25_165_824L)));
 
       assertThat(reader.collectAllMetrics())
           .satisfiesExactlyInAnyOrder(
               metric ->
                   assertUsage(
-                      assertThat(metric).hasName(METRIC_NAME_MEMORY), 25_165_824, 3_145_728),
+                      assertThat(metric).hasName(METRIC_NAME_MEMORY), 25_165_824, 2_097_152),
               metric ->
                   assertUsage(assertThat(metric).hasName(METRIC_NAME_MEMORY_AFTER), 0, 3_145_728));
     }
