@@ -27,7 +27,7 @@ public class HttpServerResponseTracingHandler extends SimpleChannelDownstreamHan
 
     if (requestAndContext == null
         || !(msg.getMessage() instanceof HttpResponse)
-        || !requestAndContext.remove()) {
+        || !requestAndContext.remove(ctx.getChannel())) {
       super.writeRequested(ctx, msg);
       return;
     }

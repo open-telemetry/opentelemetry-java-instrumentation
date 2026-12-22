@@ -50,7 +50,7 @@ public class HttpServerRequestTracingHandler extends SimpleChannelUpstreamHandle
     try (Scope ignored = context.makeCurrent()) {
       super.messageReceived(ctx, event);
     } catch (Throwable t) {
-      if (requestAndContext.remove()) {
+      if (requestAndContext.remove(ctx.getChannel())) {
         instrumenter().end(context, request, null, t);
       }
       throw t;
@@ -62,7 +62,7 @@ public class HttpServerRequestTracingHandler extends SimpleChannelUpstreamHandle
   public void channelClosed(ChannelHandlerContext ctx, ChannelStateEvent event) throws Exception {
     NettyServerRequestAndContext requestAndContext =
         NettyServerRequestAndContext.get(ctx.getChannel());
-    if (requestAndContext != null && requestAndContext.remove()) {
+    if (requestAndContext != null && requestAndContext.remove(ctx.getChannel())) {
       instrumenter()
           .end(
               requestAndContext.context(),

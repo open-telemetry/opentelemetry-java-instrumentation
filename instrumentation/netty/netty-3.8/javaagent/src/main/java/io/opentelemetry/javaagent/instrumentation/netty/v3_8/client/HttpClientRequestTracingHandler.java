@@ -51,7 +51,7 @@ public class HttpClientRequestTracingHandler extends SimpleChannelDownstreamHand
       event.getFuture().addListener(requestAndContexts::writeComplete);
       super.writeRequested(ctx, event);
     } catch (Throwable t) {
-      requestAndContexts.end(null, t);
+      requestAndContexts.end(ctx.getChannel(), null, t);
       throw t;
     }
     // span is ended normally in HttpClientResponseTracingHandler

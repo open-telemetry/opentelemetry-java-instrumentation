@@ -38,8 +38,7 @@ abstract class NettyServerRequestAndContext {
 
   abstract Context context();
 
-  boolean remove() {
-    Channel channel = request().channel();
+  boolean remove(Channel channel) {
     synchronized (VirtualFieldHelper.requestLock(channel)) {
       if (REQUEST_STATE.get(channel) != this) {
         return false;

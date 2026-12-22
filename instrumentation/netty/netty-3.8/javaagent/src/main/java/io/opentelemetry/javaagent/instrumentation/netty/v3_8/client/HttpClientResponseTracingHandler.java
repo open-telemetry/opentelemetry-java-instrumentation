@@ -26,7 +26,7 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
     }
 
     if (msg.getMessage() instanceof HttpResponse) {
-      requestAndContexts.end((HttpResponse) msg.getMessage(), null);
+      requestAndContexts.end(ctx.getChannel(), (HttpResponse) msg.getMessage(), null);
     }
 
     // We want the callback in the scope of the parent, not the client span
@@ -43,7 +43,7 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
       super.channelClosed(ctx, event);
       return;
     }
-    requestAndContexts.end(null, new ClosedChannelException());
+    requestAndContexts.end(ctx.getChannel(), null, new ClosedChannelException());
     try (Scope ignored = requestAndContexts.parentContext().makeCurrent()) {
       super.channelClosed(ctx, event);
     }

@@ -50,19 +50,18 @@ abstract class NettyClientRequestAndContexts {
   void writeComplete(ChannelFuture future) {
     if (!future.isSuccess()) {
       Throwable error = future.isCancelled() ? new CancellationException() : future.getCause();
-      end(null, error);
+      end(future.getChannel(), null, error);
     }
   }
 
-  void end(@Nullable HttpResponse response, @Nullable Throwable error) {
-    if (remove()) {
+  void end(Channel channel, @Nullable HttpResponse response, @Nullable Throwable error) {
+    if (remove(channel)) {
       instrumenter()
           .end(context(), request(), response, NettyErrorHolder.getOrDefault(context(), error));
     }
   }
 
-  private boolean remove() {
-    Channel channel = request().channel();
+  private boolean remove(Channel channel) {
     synchronized (VirtualFieldHelper.requestLock(channel)) {
       if (REQUEST_STATE.get(channel) != this) {
         return false;
