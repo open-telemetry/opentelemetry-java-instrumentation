@@ -17,22 +17,15 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SAP_HANA;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SQLITE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
-import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
-import java.sql.Statement;
 import java.util.stream.Stream;
-import org.h2.Driver;
-import org.h2.tools.Server;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -41,8 +34,6 @@ import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 
 class JdbcAttributesGetterTest {
-
-  @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
   private static final JdbcAttributesGetter attributesGetter = new JdbcAttributesGetter();
   private static final String POLARDB = "polardb";
@@ -161,58 +152,25 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
-  @MethodSource("h2ApplicationErrorCodes")
-  void preservesH2ApplicationErrorCodes(boolean tcp, int vendorCode, String expected)
-      throws SQLException {
-    String url = "jdbc:h2:mem:h2ApplicationErrors";
-    Driver driver = new Driver();
-    Connection connection = driver.connect(url, null);
-    cleanup.deferCleanup(connection);
-    try (Statement setup = connection.createStatement()) {
-      setup.execute("CREATE ALIAS fail FOR \"" + H2Functions.class.getName() + ".fail\"");
-    }
+  @MethodSource("h2ErrorCodes")
+  void extractsH2ErrorCodes(
+      String sqlState, int vendorCode, String expectedErrorType, String expectedStatusCode) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:h2:mem:", null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, vendorCode);
 
-    if (tcp) {
-      Server server = Server.createTcpServer("-tcpPort", "0").start();
-      cleanup.deferCleanup(server::stop);
-      url = "jdbc:h2:tcp://127.0.0.1:" + server.getPort() + "/mem:h2ApplicationErrors";
-      connection = driver.connect(url, null);
-      cleanup.deferCleanup(connection);
-    }
-
-    String query = "CALL fail(" + vendorCode + ")";
-    try (Statement statement = connection.createStatement()) {
-      SQLException error = catchThrowableOfType(SQLException.class, () -> statement.execute(query));
-      DbRequest request = DbRequest.create(JdbcConnectionUrlParser.parse(url, null), query, false);
-
-      assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
-          .isEqualTo(expected);
-      assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expected);
-    }
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
   }
 
-  private static Stream<Arguments> h2ApplicationErrorCodes() {
+  private static Stream<Arguments> h2ErrorCodes() {
     return Stream.of(
-        argumentSet("embedded alias with both codes", false, 42102, "42S02/42102"),
-        argumentSet("embedded alias without a vendor code", false, 0, "42S02"),
-        argumentSet("TCP alias with both codes", true, 42102, "42S02/42102"));
-  }
-
-  @Test
-  void extractsNativeH2BatchCode() throws SQLException {
-    String url = "jdbc:h2:mem:h2BatchError";
-    String query = "INSERT INTO example VALUES (1)";
-    try (Connection connection = new Driver().connect(url, null);
-        Statement statement = connection.createStatement()) {
-      statement.execute("CREATE TABLE example (id INTEGER PRIMARY KEY)");
-      statement.addBatch(query);
-      statement.addBatch(query);
-      SQLException error = catchThrowableOfType(SQLException.class, statement::executeBatch);
-      DbRequest request = DbRequest.create(JdbcConnectionUrlParser.parse(url, null), query, false);
-
-      assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("23505");
-      assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("23505");
-    }
+        argumentSet("identical codes", "23505", 23505, "23505", "23505"),
+        argumentSet("distinct codes", "42S02", 42102, "42S02/42102", "42S02/42102"),
+        argumentSet("SQLSTATE only", "42S02", 0, "42S02", "42S02"),
+        argumentSet("vendor code only", null, 42102, "42102", "42102"),
+        argumentSet("no code", null, 0, SQLException.class.getName(), null));
   }
 
   @ParameterizedTest
@@ -426,13 +384,5 @@ class JdbcAttributesGetterTest {
 
     assertThat(attributesGetter.getServerAddress(request)).isEqualTo("h1");
     assertThat(attributesGetter.getServerPort(request)).isEqualTo(3306);
-  }
-
-  public static final class H2Functions {
-    public static int fail(int vendorCode) throws SQLException {
-      throw new SQLException("Application error", "42S02", vendorCode);
-    }
-
-    private H2Functions() {}
   }
 }

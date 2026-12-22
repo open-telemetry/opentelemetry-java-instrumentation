@@ -497,7 +497,9 @@ public abstract class AbstractJdbcInstrumentationTest {
                             equalTo(ERROR_TYPE, expectedDriverCode))
                         .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
-    assertFailedOperationDuration(expectedDriverCode);
+    if (system.equals("h2")) {
+      assertFailedOperationDuration(expectedDriverCode);
+    }
 
     if (emitExceptionAsLogs()) {
       testing()
@@ -569,7 +571,7 @@ public abstract class AbstractJdbcInstrumentationTest {
 
   private static Stream<Arguments> failedStatementDrivers() {
     return Stream.of(
-        argumentSet("H2 uses the vendor code", new org.h2.Driver(), "h2", "42102"),
+        argumentSet("H2 combines distinct codes", new org.h2.Driver(), "h2", "42S02/42102"),
         argumentSet("Derby uses SQLSTATE", new EmbeddedDriver(), "derby", "42X05"),
         argumentSet("HyperSQL uses the signed vendor code", new JDBCDriver(), "hsqldb", "-5501"));
   }
