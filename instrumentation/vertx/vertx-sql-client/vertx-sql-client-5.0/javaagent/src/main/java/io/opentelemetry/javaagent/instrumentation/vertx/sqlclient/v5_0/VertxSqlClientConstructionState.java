@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientInfo;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientUtil;
 import io.vertx.sqlclient.Pool;
@@ -16,6 +17,9 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 public final class VertxSqlClientConstructionState {
+  private static final ScopedThreadValue<VertxSqlClientConstructionState> currentConstructionState =
+      new ScopedThreadValue<>();
+
   @Nullable private final List<SqlConnectOptions> databases;
   private final List<SqlClientBase> clients = new ArrayList<>();
   @Nullable private VertxSqlClientState state;
@@ -24,6 +28,10 @@ public final class VertxSqlClientConstructionState {
       @Nullable List<SqlConnectOptions> databases, String dbSystemName) {
     this.databases = databases;
     updateInfo(dbSystemName);
+  }
+
+  public static ScopedThreadValue<VertxSqlClientConstructionState> currentConstructionState() {
+    return currentConstructionState;
   }
 
   @Nullable
