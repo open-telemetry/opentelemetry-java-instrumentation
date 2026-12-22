@@ -260,21 +260,22 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void commit() throws SQLException {
-    wrapCall(delegate::commit, "COMMIT");
+    try {
+      wrapCall(delegate::commit, "COMMIT");
+    } finally {
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
+    }
   }
 
   @Override
   public void close() throws SQLException {
     try {
       delegate.close();
-    } finally {
-      if (resultSetSpans != null) {
-        // closing a connection closes its result sets
-        for (Map.Entry<ResultSetSpan, Boolean> entry : resultSetSpans) {
-          entry.getKey().end();
-        }
-      }
+    } catch (Throwable t) {
+      ResultSetSpan.endOnConnectionClose(resultSetSpans, t);
+      throw t;
     }
+    ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
   }
 
   @Override
@@ -289,7 +290,12 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void setAutoCommit(boolean autoCommit) throws SQLException {
-    delegate.setAutoCommit(autoCommit);
+    try {
+      delegate.setAutoCommit(autoCommit);
+    } finally {
+      // changing the auto-commit mode commits the current transaction
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
+    }
   }
 
   @Override
@@ -375,13 +381,21 @@ public class OpenTelemetryConnection implements Connection {
   @SuppressWarnings("UngroupedOverloads")
   @Override
   public void rollback() throws SQLException {
-    wrapCall(delegate::rollback, "ROLLBACK");
+    try {
+      wrapCall(delegate::rollback, "ROLLBACK");
+    } finally {
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
+    }
   }
 
   @SuppressWarnings("UngroupedOverloads")
   @Override
   public void rollback(Savepoint savepoint) throws SQLException {
-    wrapCall(() -> delegate.rollback(savepoint), "ROLLBACK");
+    try {
+      wrapCall(() -> delegate.rollback(savepoint), "ROLLBACK");
+    } finally {
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
+    }
   }
 
   @Override
@@ -458,7 +472,13 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void abort(Executor executor) throws SQLException {
-    delegate.abort(executor);
+    try {
+      delegate.abort(executor);
+    } catch (Throwable t) {
+      ResultSetSpan.endOnConnectionClose(resultSetSpans, t);
+      throw t;
+    }
+    ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
   }
 
   @Override

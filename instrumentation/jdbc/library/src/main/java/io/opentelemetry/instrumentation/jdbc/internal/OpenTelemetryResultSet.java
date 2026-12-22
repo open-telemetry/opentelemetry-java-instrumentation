@@ -70,13 +70,17 @@ class OpenTelemetryResultSet implements ResultSet {
 
   @Override
   public void close() throws SQLException {
+    if (span == null) {
+      delegate.close();
+      return;
+    }
     try {
       delegate.close();
-    } finally {
-      if (span != null) {
-        span.end();
-      }
+    } catch (Throwable t) {
+      span.end(t);
+      throw t;
     }
+    span.end(null);
   }
 
   @Override

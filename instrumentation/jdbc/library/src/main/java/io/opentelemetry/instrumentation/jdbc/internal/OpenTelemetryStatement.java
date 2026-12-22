@@ -143,9 +143,11 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
     JdbcData.close(this);
     try {
       delegate.close();
-    } finally {
-      endQuerySpan();
+    } catch (Throwable t) {
+      endQuerySpan(t);
+      throw t;
     }
+    endQuerySpan(null);
   }
 
   @Override
@@ -215,7 +217,7 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   @Override
   public boolean getMoreResults() throws SQLException {
-    endQuerySpan();
+    endQuerySpan(null);
     return delegate.getMoreResults();
   }
 
@@ -223,7 +225,7 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
   @Override
   public boolean getMoreResults(int current) throws SQLException {
     // also with KEEP_CURRENT_RESULT, so that the rows of the next result are not added to the span
-    endQuerySpan();
+    endQuerySpan(null);
     return delegate.getMoreResults(current);
   }
 
@@ -409,7 +411,7 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   protected <T, E extends Exception> T wrapCall(DbRequest request, ThrowingSupplier<T, E> callable)
       throws E {
-    endQuerySpan();
+    endQuerySpan(null);
     Context parentContext = Context.current();
 
     if (!this.instrumenter.shouldStart(parentContext, request)) {
@@ -426,7 +428,9 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
     }
     if (connection.resultSetSpans != null && result instanceof ResultSet) {
       // the span ends when the result set is closed, so that it can record the returned rows
-      querySpan = new ResultSetSpan(this.instrumenter, context, request, connection.resultSetSpans);
+      querySpan =
+          new ResultSetSpan(
+              this.instrumenter, context, request, (ResultSet) result, connection.resultSetSpans);
       return result;
     }
     this.instrumenter.end(context, request, null, null);
@@ -441,11 +445,11 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   // JDBC closes the current result set when the statement is closed, executed again or moves to its
   // next result
-  private void endQuerySpan() {
+  private void endQuerySpan(@Nullable Throwable closeError) {
     ResultSetSpan span = querySpan;
     if (span != null) {
       querySpan = null;
-      span.end();
+      span.end(closeError);
     }
   }
 

@@ -75,7 +75,8 @@ public final class Experimental {
    * the span and the {@code db.client.operation.duration} metric end when the result set is closed,
    * so they include the time spent reading the result set. JDBC also closes the result set when its
    * statement or connection is closed, or when the statement is executed again or moves to its next
-   * result.
+   * result. A call to {@code commit()} or {@code rollback()} can also close it, but a commit in
+   * auto-commit mode or through a {@code COMMIT} statement does not end the span.
    *
    * <p>WARNING: a query whose result set is never closed in one of these ways is not recorded.
    */
