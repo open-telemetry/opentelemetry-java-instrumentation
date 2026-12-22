@@ -337,11 +337,11 @@ fun configureImage(
       throw GradleException("Unexpected vm: $vm")
     } else {
       when (jdk) {
-        "8" -> "ibm-semeru-runtimes:open-8.0.514.0-jdk@sha256:ee9a57da05d52b1ac0a7c0ba8217fed3f5f80cca09631863f6b4617df49a519f"
+        "8" -> "ibm-semeru-runtimes:open-8.0.514.0-jdk@sha256:ba0ddb03ad53235b393a49efc3d846f29e2286b8e4fddf57b0f1179c82231cfd"
         "11" -> "ibm-semeru-runtimes:open-11.0.29_7-jdk@sha256:00bbefbb2cf3690546338c0e4ba4cf85ec658f40de5b292e77774b55e8267d66"
-        "17" -> "ibm-semeru-runtimes:open-17-jdk@sha256:01807d55f9fc2c3ef3d7606ad525ba4b25d508da294cbf9f2c0c485dc20939af"
+        "17" -> "ibm-semeru-runtimes:open-17-jdk@sha256:9f0e5acf111c29843c68a099e59f9a98f231f0e5cf5c708326ea3d74e8180134"
         "21" -> "ibm-semeru-runtimes:open-21.0.9_10-jdk@sha256:2edabc89c49cfa2b9f0c051aced57ca6dee81c2e6b8820a1257182e779b58a48"
-        "25" -> "ibm-semeru-runtimes:open-25-jdk@sha256:a1287319aed29ab88098632a805a83d3fa0269a331df647d831163ee2b83c934"
+        "25" -> "ibm-semeru-runtimes:open-25-jdk@sha256:e1b3dce8e6fe42ca9ddfd666eeeae28551d977e3ca75b4c69de4076e0b10fd5b"
         "27" -> "ibm-semeru-runtimes:open-27.0.0.0-jdk@sha256:e1d0e1846ebe213d1477a5a1c2bf07213e2dfa7dacfd2d99167400210587c176"
         else -> throw GradleException("Unexpected jdk version for openj9: $jdk")
       }
