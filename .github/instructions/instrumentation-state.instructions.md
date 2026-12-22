@@ -5,8 +5,8 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 # Instrumentation state and synchronization
 
 Apply these rules when instrumentation stores per-object or temporary thread state, synchronizes
-shared state, or registers observable metric callbacks. Virtual-field requirements apply to
-javaagent instrumentation, not library-only code.
+shared state, manages operation completion, or registers observable metric callbacks. Virtual-field
+requirements apply to javaagent instrumentation, not library-only code.
 
 ## Choose storage by ownership
 
