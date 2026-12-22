@@ -64,7 +64,10 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
       Boolean.getBoolean("otel.instrumentation.kafka.experimental-span-attributes");
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.kafka-clients-0.11")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

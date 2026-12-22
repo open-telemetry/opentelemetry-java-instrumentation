@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-testing")
 }
@@ -16,9 +19,15 @@ dependencies {
   testLibrary("org.springframework.boot:spring-boot-starter-test:3.5.0")
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true")
-  jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+testing.executions {
+  suite("test") {
+    allExecutions {
+      jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+    }
+    execution("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.spring-cloud-gateway.experimental-span-attributes", "true")
+    }
+  }
 }
 
 // Spring Boot 3.5 and later require Java 17

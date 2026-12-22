@@ -14,12 +14,12 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-testing.suites {
-  executions("test") {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  suite("test") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
-    register("ExceptionSignalLogsDup") {
+    execution("ExceptionSignalLogsDup") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs/dup")
     }
   }

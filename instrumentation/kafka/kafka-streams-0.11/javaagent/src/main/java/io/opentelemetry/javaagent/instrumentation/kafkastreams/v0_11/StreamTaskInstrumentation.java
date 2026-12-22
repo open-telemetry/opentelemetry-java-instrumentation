@@ -10,7 +10,6 @@ import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.Stat
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
-import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -51,11 +50,10 @@ class StreamTaskInstrumentation implements TypeInstrumentation {
       if (stateHolder == null) {
         return;
       }
-
-      Context context = stateHolder.getContext();
-      if (context != null) {
-        stateHolder.closeScope();
-        instrumenter().end(context, stateHolder.getRequest(), null, throwable);
+      StateHolder.State state = stateHolder.getState();
+      if (state != null) {
+        state.getScope().close();
+        instrumenter().end(state.getContext(), state.getRequest(), null, throwable);
       }
     }
   }

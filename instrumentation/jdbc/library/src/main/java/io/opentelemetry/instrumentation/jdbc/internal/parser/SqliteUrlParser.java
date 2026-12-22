@@ -47,7 +47,7 @@ public final class SqliteUrlParser implements JdbcUrlParser {
       sqliteUrl = sqliteUrl.substring(0, queryIndex);
     }
 
-    if ("memory:".equals(sqliteUrl) || "".equals(sqliteUrl)) {
+    if ("memory:".equals(sqliteUrl) || sqliteUrl.isEmpty()) {
       // typical in-memory URL is "sqlite:memory:", but "sqlite:" is also supported
       return;
     }

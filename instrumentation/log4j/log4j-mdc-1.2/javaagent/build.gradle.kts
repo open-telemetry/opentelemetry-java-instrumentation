@@ -32,13 +32,13 @@ configurations {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language,missing.resource")
       jvmArgs("-Dotel.resource.attributes=unselected.resource=resource value")
     }
-    register("CustomKeys") {
+    execution("CustomKeys") {
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom.trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom.span_id")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom.trace_flags")

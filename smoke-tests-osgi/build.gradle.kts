@@ -41,7 +41,7 @@ dependencies {
   osgiInfraImplementation("org.junit.jupiter:junit-jupiter")
   osgiInfraImplementation("org.osgi:org.osgi.test.junit5:1.4.0")
   osgiInfraRuntimeOnly("org.junit.platform:junit-platform-launcher")
-  osgiInfraRuntimeOnly("org.apache.felix:org.apache.felix.framework:8.0.0")
+  osgiInfraRuntimeOnly("org.apache.felix:org.apache.felix.framework:8.1.0")
   osgiInfraRuntimeOnly("org.apache.aries.spifly:org.apache.aries.spifly.dynamic.bundle:1.3.8")
 }
 

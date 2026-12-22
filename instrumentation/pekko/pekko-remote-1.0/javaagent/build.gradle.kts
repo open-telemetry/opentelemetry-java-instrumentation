@@ -93,10 +93,12 @@ testing.suites {
       implementation("io.netty:netty-handler:4.2.20.Final")
     }
   }
+}
 
+testing.executions {
   val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-  executions("pekko2Test", "pekko2Scala3Test") {
-    configureEach {
+  suites("pekko2Test", "pekko2Scala3Test") {
+    allExecutions {
       // agrona, used by artery in pekko 2.x, accesses jdk internals
       jvmArgs("--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {

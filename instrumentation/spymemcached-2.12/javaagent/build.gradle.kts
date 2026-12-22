@@ -31,13 +31,12 @@ testing.suites {
       implementation("net.spy:spymemcached:2.12.0")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
+testing.executions {
+  suite("test") {
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.spymemcached.experimental-span-attributes", "true")
     }
   }

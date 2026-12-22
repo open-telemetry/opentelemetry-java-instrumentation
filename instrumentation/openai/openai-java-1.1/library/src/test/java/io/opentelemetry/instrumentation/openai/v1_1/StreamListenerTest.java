@@ -11,6 +11,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -111,6 +113,38 @@ class StreamListenerTest {
     listener.endSpan(null);
 
     verify(instrumenter).end(context, request, null, null);
+  }
+
+  @Test
+  void emitsOnlyFinishedChoicesBeforeStreamEnds() throws JsonProcessingException {
+    Context context = Context.root();
+    ChatCompletionRequest request = request();
+    Instrumenter<ChatCompletionRequest, ChatCompletion> instrumenter = mock(Instrumenter.class);
+    Logger eventLogger = mock(Logger.class);
+    LogRecordBuilder logRecord = mock(LogRecordBuilder.class, RETURNS_SELF);
+    when(eventLogger.logRecordBuilder()).thenReturn(logRecord);
+    StreamListener listener =
+        new StreamListener(context, request, instrumenter, eventLogger, true, true);
+
+    listener.onChunk(
+        parse(
+            "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"unfinished\"}},"
+                + "{\"index\":1,\"delta\":{\"tool_calls\":[]}}]}"));
+    verifyNoInteractions(eventLogger);
+
+    listener.onChunk(parse("{\"choices\":[{\"index\":1,\"finish_reason\":\"stop\"}]}"));
+    verify(eventLogger).logRecordBuilder();
+    verify(logRecord)
+        .setBody(
+            Value.of(
+                KeyValue.of("finish_reason", Value.of("stop")),
+                KeyValue.of("index", Value.of(1L)),
+                KeyValue.of(
+                    "message", Value.of(KeyValue.of("tool_calls", Value.of(emptyList()))))));
+    verify(logRecord).emit();
+
+    listener.endSpan(null);
+    verifyNoMoreInteractions(eventLogger);
   }
 
   private static ChatCompletion collect(String firstChunk) throws JsonProcessingException {

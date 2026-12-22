@@ -133,8 +133,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     assumeTrue(Boolean.getBoolean("testBatchSendSuppression"));
     String topic = BaseConf.initTopic();
     Instrumenter<String, Void> parentInstrumenter =
-        Instrumenter.<String, Void>builder(
-                testing().getOpenTelemetry(), "test-parent", request -> request)
+        Instrumenter.<String, Void>builder(testing().getOpenTelemetry(), "test", request -> request)
             .buildInstrumenter(request -> CLIENT);
     Context parentContext = parentInstrumenter.start(Context.root(), "parent");
     try (Scope ignored = parentContext.makeCurrent()) {

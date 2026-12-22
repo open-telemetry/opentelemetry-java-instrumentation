@@ -54,25 +54,25 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  allSuites {
+    allExecutions {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }
 
-  executions("springBootTest") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  suite("springBootTest") {
+    allExecutions {
 
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
-      telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.common.view-telemetry.enabled", "true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.spring-webmvc.experimental-span-attributes", "true")
     }
   }

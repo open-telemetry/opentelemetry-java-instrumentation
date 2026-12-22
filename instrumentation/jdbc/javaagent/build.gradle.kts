@@ -47,15 +47,9 @@ dependencies {
   testImplementation("com.typesafe.slick:slick_2.11:3.2.0")
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-}
-
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("SlickTest")
         excludeTestsMatching("SqlCommenterTest")
@@ -67,14 +61,14 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.jdbc-datasource.enabled=true")
     }
 
-    register("Slick") {
+    execution("Slick") {
       filter {
         includeTestsMatching("SlickTest")
       }
       include("**/SlickTest.*")
     }
 
-    register("SqlCommenter") {
+    execution("SqlCommenter") {
       filter {
         includeTestsMatching("SqlCommenterTest")
       }
@@ -85,14 +79,14 @@ testing.suites {
       jvmArgs("-Dotel.testing.sqlcommenter.enabled=true")
     }
 
-    register("CaptureParameters") {
+    execution("CaptureParameters") {
       filter {
         includeTestsMatching("PreparedStatementParametersTest")
       }
       telemetryConfig("otel.instrumentation.jdbc.experimental.capture-query-parameters", "true")
     }
 
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       filter {
         excludeTestsMatching("SlickTest")
         excludeTestsMatching("SqlCommenterTest")
@@ -105,7 +99,7 @@ testing.suites {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
 
-    register("Transactions") {
+    execution("Transactions") {
       filter {
         includeTestsMatching("*JdbcInstrumentationTest.testCommitTransaction")
         includeTestsMatching("*JdbcInstrumentationTest.testRollbackTransaction")
