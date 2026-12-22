@@ -66,8 +66,8 @@ class ResourceDeclarativeConfigTest {
                   .map(AttributeKey::getKey)
                   .collect(toSet());
           // ContainerResourceComponentProvider - no container attributes reliably provided
-          // HostResourceComponentProvider - host.id attribute not reliably provided
-          assertThat(attributeKeys).contains("host.arch", "host.name");
+          // HostResourceComponentProvider - host.id and host.name are not reliably provided
+          assertThat(attributeKeys).contains("host.arch");
           // OsResourceComponentProvider
           assertThat(attributeKeys).contains("os.description", "os.type");
           // ProcessResourceComponentProvider

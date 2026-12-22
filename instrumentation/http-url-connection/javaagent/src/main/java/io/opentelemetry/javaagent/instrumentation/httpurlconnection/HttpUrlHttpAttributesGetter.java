@@ -42,7 +42,11 @@ class HttpUrlHttpAttributesGetter
 
   @Override
   public List<String> getHttpResponseHeader(
-      HttpURLConnection connection, Integer statusCode, String name) {
+      HttpURLConnection connection, @Nullable Integer statusCode, String name) {
+    // getHeaderField() can initiate a request when no response has been received yet.
+    if (statusCode == null || statusCode <= 0) {
+      return emptyList();
+    }
     String value = connection.getHeaderField(name);
     return value == null ? emptyList() : singletonList(value);
   }

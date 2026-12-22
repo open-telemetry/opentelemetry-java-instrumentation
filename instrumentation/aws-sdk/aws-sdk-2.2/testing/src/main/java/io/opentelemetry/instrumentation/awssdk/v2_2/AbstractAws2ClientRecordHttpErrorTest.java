@@ -198,18 +198,12 @@ public abstract class AbstractAws2ClientRecordHttpErrorTest extends AbstractAwsS
                         event
                             .hasName("HTTP request failure")
                             .hasAttributesSatisfyingExactly(
-                                equalTo(HTTP_RESPONSE_STATUS_CODE, 500),
-                                equalTo(
-                                    stringKey("aws.http.error_message"),
-                                    "DynamoDB could not process your request")),
+                                equalTo(HTTP_RESPONSE_STATUS_CODE, 500)),
                     event ->
                         event
                             .hasName("HTTP request failure")
                             .hasAttributesSatisfyingExactly(
-                                equalTo(HTTP_RESPONSE_STATUS_CODE, 503),
-                                equalTo(
-                                    stringKey("aws.http.error_message"),
-                                    "DynamoDB is currently unavailable")));
+                                equalTo(HTTP_RESPONSE_STATUS_CODE, 503)));
               } else {
                 span.hasEventsSatisfyingExactly();
               }
@@ -251,8 +245,7 @@ public abstract class AbstractAws2ClientRecordHttpErrorTest extends AbstractAwsS
 
   @Test
   void testLargeHttpErrorBody() {
-    int limit = 32 * 1024;
-    char[] chars = new char[limit + 8 * 1024];
+    char[] chars = new char[40 * 1024];
     Arrays.fill(chars, 'a');
     String errorBody = new String(chars);
     server.enqueue(HttpResponse.of(HttpStatus.BAD_REQUEST, MediaType.PLAIN_TEXT_UTF_8, errorBody));
@@ -278,16 +271,15 @@ public abstract class AbstractAws2ClientRecordHttpErrorTest extends AbstractAwsS
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasEventsSatisfying(events -> {
-                  List<String> errorMessages =
+                  List<Long> errorCodes =
                       events.stream()
                           .filter(event -> event.getName().equals("HTTP request failure"))
-                          .map(event ->
-                              event.getAttributes().get(stringKey("aws.http.error_message")))
+                          .map(event -> event.getAttributes().get(HTTP_RESPONSE_STATUS_CODE))
                           .collect(toList());
                   if (isRecordIndividualHttpErrorEnabled()) {
-                    assertThat(errorMessages).containsExactly(errorBody.substring(0, limit));
+                    assertThat(errorCodes).containsExactly(400L);
                   } else {
-                    assertThat(errorMessages).isEmpty();
+                    assertThat(errorCodes).isEmpty();
                   }
                 })));
   }

@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.resources;
 
-import static io.opentelemetry.semconv.incubating.HostIncubatingAttributes.HOST_NAME;
 import static io.opentelemetry.semconv.incubating.ProcessIncubatingAttributes.PROCESS_PID;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,8 +25,8 @@ class SecurityManagerResourceTest {
 
   @Test
   void hostResourceTestEmpty() {
-    Attributes attributes = HostResource.buildResource().getAttributes();
-    assertThat(attributes.asMap()).containsOnlyKeys(HOST_NAME);
+    Attributes attributes = HostResource.buildResource(name -> null).getAttributes();
+    assertThat(attributes.asMap()).isEmpty();
   }
 
   @Test

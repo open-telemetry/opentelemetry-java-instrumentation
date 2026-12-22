@@ -71,6 +71,10 @@ Implemented attributes:
 - `host.arch`
 - `host.id`
 
+Host name detection uses `HOSTNAME`, falling back to `COMPUTERNAME`, without DNS resolution.
+If neither environment variable has a nonblank value or access is denied, `host.name` is omitted.
+Set `otel.resource.attributes=host.name=my-host` to supply a host name explicitly.
+
 Host ID detection is enabled by default. With property-based configuration, local ID detection
 is skipped when `otel.resource.attributes` supplies `host.id`. A host ID supplied by a cloud
 provider bundled with the Java agent takes precedence over the locally detected ID.
