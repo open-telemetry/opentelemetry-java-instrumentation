@@ -178,7 +178,7 @@ public final class TracingRequestHandler extends RequestHandler2 {
 
   private Instrumenter<Request<?>, Response<?>> getInstrumenter(Request<?> request) {
     String className = request.getOriginalRequest().getClass().getName();
-    if (className.startsWith(DYNAMODBV2_CLASS_PREFIX)) {
+    if (isDynamoDbRequest(className)) {
       return dynamoDbInstrumenter;
     }
     if (className.equals(SEND_MESSAGE_REQUEST_CLASS)
@@ -190,5 +190,9 @@ public final class TracingRequestHandler extends RequestHandler2 {
       return settleInstrumenter;
     }
     return requestInstrumenter;
+  }
+
+  static boolean isDynamoDbRequest(String requestClassName) {
+    return requestClassName.startsWith(DYNAMODBV2_CLASS_PREFIX);
   }
 }

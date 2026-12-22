@@ -46,7 +46,7 @@ class Elasticsearch53NodeClientTest extends AbstractElasticsearchNodeClientTest 
             .put("transport.type", "netty3")
             .put("http.type", "netty3")
             .put(CLUSTER_NAME_SETTING.getKey(), CLUSTER_NAME)
-            .put("discovery.type", "single-node")
+            .put("transport.tcp.port", "0")
             .build();
     testNode =
         new Node(

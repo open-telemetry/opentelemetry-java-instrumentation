@@ -25,6 +25,7 @@ import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.ImmutableMap;
 import io.opentelemetry.api.trace.SpanKind;
@@ -44,6 +45,8 @@ import org.apache.camel.impl.DefaultCamelContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -197,5 +200,47 @@ class TwoServicesWithDirectClientCamelTest
                       experimental("jetty:http://0.0.0.0:" + portTwo + "/serviceTwo?arg=value"))));
       trace.hasSpansSatisfyingExactly(assertions);
     });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/ITEMS", "/items/"})
+  void jettyPathVariantsUseConfiguredRoute(String path) {
+    String server = "localhost:" + portTwo;
+    assertThat(client.get("h1c://" + server + path).aggregate().join().contentUtf8())
+        .isEqualTo("item");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /items")
+                    .hasKind(SpanKind.SERVER)
+                    .hasAttribute(HTTP_ROUTE, "/items")
+                    .hasAttribute(URL_PATH, path),
+            span ->
+                span.hasName("GET /items")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttribute(URL_FULL, "http://" + server + path)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/items/123", "/items/456"})
+  void prefixMatchedRequestPathIsNotARoute(String path) {
+    String server = "localhost:" + portTwo;
+    assertThat(client.get("h1c://" + server + path).aggregate().join().contentUtf8())
+        .isEqualTo("item");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /*")
+                    .hasKind(SpanKind.SERVER)
+                    .hasAttribute(HTTP_ROUTE, "/*")
+                    .hasAttribute(URL_PATH, path),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttribute(URL_FULL, "http://" + server + path)));
   }
 }

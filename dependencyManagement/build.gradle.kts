@@ -5,7 +5,7 @@ plugins {
 data class DependencySet(val group: String, val version: String, val modules: List<String>)
 
 // this line is managed by .github/scripts/update-sdk-version.sh
-val otelSdkVersion = "1.68.0"
+val otelSdkVersion = "1.69.1"
 val otelContribVersion = "1.63.0-alpha"
 val otelSdkAlphaVersion = otelSdkVersion.replaceFirst("(-SNAPSHOT)?$".toRegex(), "-alpha$1")
 
@@ -36,7 +36,7 @@ val DEPENDENCY_BOMS = listOf(
 
 val autoServiceVersion = "1.1.1"
 val autoValueVersion = "1.11.1"
-val errorProneVersion = "2.53.0"
+val errorProneVersion = "2.54.0"
 val byteBuddyVersion = "1.18.17"
 val asmVersion = "9.11.1"
 val jmhVersion = "1.37"
@@ -73,7 +73,8 @@ val CORE_DEPENDENCIES = listOf(
   "org.slf4j:slf4j-simple:${slf4jVersion}",
   "org.slf4j:log4j-over-slf4j:${slf4jVersion}",
   "org.slf4j:jcl-over-slf4j:${slf4jVersion}",
-  "org.slf4j:jul-to-slf4j:${slf4jVersion}"
+  "org.slf4j:jul-to-slf4j:${slf4jVersion}",
+  "org.jetbrains.kotlin:kotlin-stdlib:2.5.0"
 )
 
 // See the comment above about why we keep this rather large list.

@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.gradle
 
 import org.gradle.api.Action
+import org.gradle.api.JavaVersion
 import org.gradle.api.NamedDomainObjectCollection
 import org.gradle.api.Plugin
 import org.gradle.api.PolymorphicDomainObjectContainer
@@ -29,6 +30,11 @@ class TestSuiteExecutionsPlugin : Plugin<Project> {
   fun suiteFor(task: Test): JvmTestSuite? =
     task.project.extensions.getByType(TestingExtension::class.java).suites
       .findByName(task.name) as? JvmTestSuite ?: variantSuites[task.name]
+
+  internal fun maxJavaVersionFor(task: Test, projectMaxJavaVersion: JavaVersion?): JavaVersion? {
+    val suiteMaxJavaVersion = suiteFor(task)?.executionConventions?.maxJavaVersion
+    return listOfNotNull(suiteMaxJavaVersion, projectMaxJavaVersion).minOrNull()
+  }
 
   internal fun registerVariant(suite: JvmTestSuite, taskName: String) {
     variantSuites[taskName] = suite
@@ -68,7 +74,7 @@ fun JvmTestSuite.executions(action: Action<TestSuiteExecutions>) {
   executionConventions.configure(action)
 }
 
-private val JvmTestSuite.executionConventions: TestSuiteExecutions
+internal val JvmTestSuite.executionConventions: TestSuiteExecutions
   get() = (this as ExtensionAware).extensions.getByType(TestSuiteExecutions::class.java)
 
 fun NamedDomainObjectCollection<TestSuite>.executions(
@@ -92,6 +98,9 @@ class TestSuiteExecutions internal constructor(
   private val project: Project,
   private val suite: JvmTestSuite,
 ) {
+  /** Maximum Java version for the suite's default execution and variants. */
+  var maxJavaVersion: JavaVersion? = null
+
   internal val javaagentTestingApplied: Boolean
     get() = project.pluginManager.hasPlugin("io.opentelemetry.instrumentation.javaagent-testing")
 
@@ -150,6 +159,18 @@ class TestSuiteExecutions internal constructor(
     }
   }
 }
+
+internal fun isTestJavaVersionAllowed(
+  testJavaVersion: JavaVersion,
+  minJavaVersion: JavaVersion,
+  maxJavaVersion: JavaVersion?,
+): Boolean =
+  testJavaVersion >= minJavaVersion && (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
+
+internal fun defaultTestJavaVersion(
+  maxJavaVersion: JavaVersion?,
+  repositoryDefaultJavaToolchainVersion: JavaVersion,
+): JavaVersion? = maxJavaVersion?.takeIf { it < repositoryDefaultJavaToolchainVersion }
 
 /** Apply a telemetry setting to the test JVM and to the collected metadata profile. */
 fun Test.telemetryConfig(key: String, value: String) {

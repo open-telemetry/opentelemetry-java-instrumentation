@@ -9,9 +9,7 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingConfig;
-import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.rocketmqclient.v4_8.RocketMqBatchSendHelper;
-import io.opentelemetry.instrumentation.rocketmqclient.v4_8.RocketMqBatchSendHelper.BatchSendState;
 import io.opentelemetry.instrumentation.rocketmqclient.v4_8.RocketMqTelemetry;
 import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import org.apache.rocketmq.client.ClientConfig;
@@ -32,9 +30,6 @@ public class RocketMqSingletons {
           .setCaptureExperimentalSpanAttributes(CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES)
           .build();
 
-  private static final ScopedThreadValue<BatchSendState> currentBatchSendState =
-      new ScopedThreadValue<>();
-
   private static final RocketMqBatchSendHelper batchSendHelper =
       new RocketMqBatchSendHelper(
           GlobalOpenTelemetry.get(),
@@ -49,10 +44,6 @@ public class RocketMqSingletons {
 
   public static ConsumeMessageHook createConsumeMessageHook(ClientConfig clientConfig) {
     return telemetry.createConsumeMessageHook(clientConfig);
-  }
-
-  public static ScopedThreadValue<BatchSendState> currentBatchSendState() {
-    return currentBatchSendState;
   }
 
   public static SendMessageHook createSendMessageHook(DefaultMQProducer producer) {

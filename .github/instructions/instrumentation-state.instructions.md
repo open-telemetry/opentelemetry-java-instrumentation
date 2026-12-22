@@ -5,8 +5,8 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 # Instrumentation state and synchronization
 
 Apply these rules when instrumentation stores per-object or temporary thread state, synchronizes
-shared state, or registers observable metric callbacks. Virtual-field requirements apply to
-javaagent instrumentation, not library-only code.
+shared state, manages operation completion, or registers observable metric callbacks. Virtual-field
+requirements apply to javaagent instrumentation, not library-only code.
 
 ## Choose storage by ownership
 
@@ -125,10 +125,10 @@ javaagent instrumentation, not library-only code.
 
 - **Registration ownership.** The SDK bundled with the javaagent holds the registered callback
   strongly. Identify who owns the registration and when it ends. Verify that every supported
-  shutdown or replacement path reaches the instrumentation's cleanup. Close the returned handle
-  and remove any long-lived registry entries for that registration. Dropping the handle does not
-  unregister the callback. If a shutdown path misses that cleanup, fix the hook rather than
-  weakening the reference.
+  shutdown or replacement path reaches the instrumentation's cleanup. Close the returned handle,
+  even if it arrives after cleanup starts, and remove any long-lived registry entries for that
+  registration. Dropping the handle does not unregister the callback. If a shutdown path misses
+  that cleanup, fix the hook rather than weakening the reference.
 
 - **Retention after unregistration.** A closed SDK handle still holds the callback. Retaining it
   is not a defect when an equivalent native implementation retains the same state after removal,
@@ -208,8 +208,10 @@ javaagent instrumentation, not library-only code.
   call path that discards enclosing state, leaves temporary state installed, or uses state that
   belongs to another operation.
 
-- Keep a holder private in the class that owns the state or its lifecycle. If no class is a natural
-  owner, use the narrowest helper the callers can share.
+- Keep the holder field private in the class that owns the state or its lifecycle. If no class is a
+  natural owner, use the narrowest helper the callers can share. When other classes need access,
+  prefer returning the `ScopedThreadValue` itself so that `get()`, `set()`, and `restore()` remain
+  explicit at the call site.
 
 - Use a focused bootstrap owner when a handoff crosses class-loader boundaries that prevent the
   callers from sharing an ordinary helper.
@@ -240,11 +242,11 @@ javaagent instrumentation, not library-only code.
   state can be replaced while readers access it, safely publish immutable snapshots and have each
   reader use a single snapshot, or protect reads and writes with the same short private lock.
 
-- Give terminal work a single owner. Rely on the library's completion guarantee when it covers all
-  supported paths. If completion can still race across threads, claim ownership atomically, such as
-  with CAS or under an existing lock. For same-thread reentrancy, consuming state before invoking
-  reentrant code may suffice. Do not add locks, generations, reservations, or CAS loops for
-  hypothetical races.
+- Give terminal work a single owner and attempt it at most once per operation. Rely on the
+  library's completion guarantee when it covers all supported paths. If completion can still race
+  across threads, claim ownership atomically, such as with CAS or under an existing lock. For
+  same-thread reentrancy, consuming state before invoking reentrant code may suffice. Do not add
+  locks, generations, reservations, or CAS loops for hypothetical races.
 
 - A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
   during client or pool reconfiguration. Refresh at a stable lifecycle boundary, publish safely,
