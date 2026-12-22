@@ -25,13 +25,16 @@ class Jetty12Singletons {
             new Jetty12HttpAttributesGetter(),
             new Jetty12TextMapGetter(),
             builder -> {
-              builder.addContextCustomizer((context, request, attributes) ->
-                  new AppServerBridge.Builder()
-                      .captureServletAttributes()
-                      .recordException()
-                      .init(context));
               BodyCaptureConfig requestBodyCaptureConfig =
                   ServletConfig.get().getRequestBodyCaptureConfig();
+              builder.addContextCustomizer((context, request, attributes) -> {
+                AppServerBridge.Builder bridge =
+                    new AppServerBridge.Builder().captureServletAttributes().recordException();
+                if (requestBodyCaptureConfig.isEnabled()) {
+                  bridge.requestBodyExtractedOnEnd();
+                }
+                return bridge.init(context);
+              });
               if (requestBodyCaptureConfig.isEnabled()) {
                 // with jetty 12, the request body can be read after the servlet service has
                 // returned.

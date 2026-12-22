@@ -158,9 +158,20 @@ public abstract class BaseServletHelper<REQUEST, RESPONSE> {
     // When the request is handled asynchronously, the body can still be read after the servlet has
     // returned: it is added when the span ends, and not here. For other requests it is added now,
     // as the request might be recycled before the span ends.
-    if (!ServletAsyncContext.isAsyncListenerAttached(context)) {
+    if (!isRequestBodyExtractedOnEnd(context)) {
       captureRequestBody(serverSpan, request);
     }
+  }
+
+  /**
+   * Whether the request body is extracted when the server span ends: either by the async listener
+   * of the servlet instrumentation, which is only registered when the response is known, or by the
+   * app server instrumentation.
+   */
+  private static boolean isRequestBodyExtractedOnEnd(Context context) {
+    return ServletAsyncContext.isAsyncListenerAttached(context)
+        && (ServletAsyncContext.getAsyncListenerResponse(context) != null
+            || AppServerBridge.isRequestBodyExtractedOnEnd(context));
   }
 
   private void captureRequestBody(Span serverSpan, REQUEST request) {
