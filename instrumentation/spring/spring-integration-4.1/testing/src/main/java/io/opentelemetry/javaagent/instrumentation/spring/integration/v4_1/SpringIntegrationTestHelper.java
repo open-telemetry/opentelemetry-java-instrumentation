@@ -18,12 +18,11 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import org.assertj.core.api.AbstractStringAssert;
 
-public final class SpringIntegrationTestHelper {
+final class SpringIntegrationTestHelper {
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-integration-4.1";
 
-  public static AttributeAssertion[] messagingAttributes(
-      String operationName, String destinationName) {
+  static AttributeAssertion[] messagingAttributes(String operationName, String destinationName) {
     return messagingAttributes(operationName, destinationName, new AttributeAssertion[0]);
   }
 
@@ -43,7 +42,7 @@ public final class SpringIntegrationTestHelper {
     return result;
   }
 
-  public static void assertProcessMetrics(
+  static void assertProcessMetrics(
       InstrumentationExtension testing, String destinationName, boolean failed) {
     assertProcessMetrics(testing, destinationName, failed, 1);
   }
@@ -92,7 +91,7 @@ public final class SpringIntegrationTestHelper {
                                 errorType))));
   }
 
-  public static void assertSendMetrics(InstrumentationExtension testing, String destinationName) {
+  static void assertSendMetrics(InstrumentationExtension testing, String destinationName) {
     testing.waitAndAssertMetrics(
         INSTRUMENTATION_NAME,
         "messaging.client.operation.duration",
@@ -127,7 +126,7 @@ public final class SpringIntegrationTestHelper {
                                 equalTo(MESSAGING_DESTINATION_NAME, destinationName)))));
   }
 
-  public static void assertNoMetrics(InstrumentationExtension testing) {
+  static void assertNoMetrics(InstrumentationExtension testing) {
     assertThat(testing.metrics())
         .noneMatch(
             metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME));

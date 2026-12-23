@@ -12,13 +12,13 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-public abstract class AbstractSpringCloudStreamRabbitTest {
+abstract class AbstractSpringCloudStreamRabbitTest {
 
   @RegisterExtension private final RabbitExtension rabbit;
 
   private final InstrumentationExtension testing;
 
-  protected AbstractSpringCloudStreamRabbitTest(
+  AbstractSpringCloudStreamRabbitTest(
       InstrumentationExtension testing, Class<?> additionalContextClass) {
     this.testing = testing;
     rabbit = new RabbitExtension(additionalContextClass);
