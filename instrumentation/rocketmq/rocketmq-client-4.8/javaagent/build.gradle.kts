@@ -54,7 +54,7 @@ testing.executions {
     execution("BatchSendSuppression") {
       filter {
         includeTestsMatching(
-          "io.opentelemetry.instrumentation.rocketmqclient.v4_8.RocketMqClientTest.testBatchSendSuppression",
+          "io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8.RocketMqClientTest.testBatchSendSuppression",
         )
       }
       systemProperty("testBatchSendSuppression", "true")

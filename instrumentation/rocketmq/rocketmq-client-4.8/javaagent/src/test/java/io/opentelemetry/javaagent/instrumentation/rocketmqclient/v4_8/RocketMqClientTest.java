@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
+package io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8;
 
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.PRODUCER;
@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.rocketmqclient.v4_8.AbstractRocketMqClientTest;
 import io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -53,20 +54,20 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Override
-  InstrumentationExtension testing() {
+  protected InstrumentationExtension testing() {
     return testing;
   }
 
   @Override
-  MQProducer configureMqProducer(DefaultMQProducer producer) {
+  protected MQProducer configureMqProducer(DefaultMQProducer producer) {
     return producer;
   }
 
   @Override
-  void configureMqPushConsumer(DefaultMQPushConsumer consumer) {}
+  protected void configureMqPushConsumer(DefaultMQPushConsumer consumer) {}
 
   @Override
-  boolean hasBatchCreateSpans() {
+  protected boolean hasBatchCreateSpans() {
     return !Boolean.getBoolean("testBatchCreateSpansDisabled");
   }
 
