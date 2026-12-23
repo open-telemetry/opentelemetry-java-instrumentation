@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -35,9 +36,8 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation("org.springframework.ai:spring-ai-model:1.0.0")
     }
   }
@@ -56,10 +56,16 @@ testing.suites {
       resources.srcDir("src/test/resources")
     }
   }
+}
 
-  executions("test", "version2Test") {
-    register("CaptureMessageContent") {
+testing.executions {
+  suites("test", "version2Test") {
+    execution("CaptureMessageContent") {
       telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
+    }
+    execution("ExceptionSignalLogs") {
+      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
+      filter.includeTestsMatching("ChatModelTest.errorEmitsConfiguredExceptionSignal")
     }
   }
 }

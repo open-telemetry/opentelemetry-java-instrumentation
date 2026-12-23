@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.incubator.semconv.genai;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
@@ -148,12 +149,14 @@ class GenAiAttributesExtractorTest {
         GenAiAttributesExtractor.create(new TestGetter());
     AttributesBuilder attributes = Attributes.builder();
 
-    extractor.onEnd(attributes, Context.root(), new Request(false), new Response(12L, 4L), null);
+    extractor.onEnd(
+        attributes, Context.root(), new Request(false), new Response(12L, 3L, 4L), null);
 
     assertThat(attributes.build())
         .isEqualTo(
             Attributes.builder()
                 .put(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 12L)
+                .put(longKey("gen_ai.usage.cache_write.input_tokens"), 3L)
                 .put(GEN_AI_USAGE_REASONING_OUTPUT_TOKENS, 4L)
                 .build());
   }
@@ -164,12 +167,13 @@ class GenAiAttributesExtractorTest {
         GenAiAttributesExtractor.create(new TestGetter());
     AttributesBuilder attributes = Attributes.builder();
 
-    extractor.onEnd(attributes, Context.root(), new Request(false), new Response(0L, 0L), null);
+    extractor.onEnd(attributes, Context.root(), new Request(false), new Response(0L, 0L, 0L), null);
 
     assertThat(attributes.build())
         .isEqualTo(
             Attributes.builder()
                 .put(GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, 0L)
+                .put(longKey("gen_ai.usage.cache_write.input_tokens"), 0L)
                 .put(GEN_AI_USAGE_REASONING_OUTPUT_TOKENS, 0L)
                 .build());
   }
@@ -195,10 +199,13 @@ class GenAiAttributesExtractorTest {
 
   private static final class Response {
     private final Long cacheReadInputTokens;
+    private final Long cacheWriteInputTokens;
     private final Long reasoningOutputTokens;
 
-    private Response(Long cacheReadInputTokens, Long reasoningOutputTokens) {
+    private Response(
+        Long cacheReadInputTokens, Long cacheWriteInputTokens, Long reasoningOutputTokens) {
       this.cacheReadInputTokens = cacheReadInputTokens;
+      this.cacheWriteInputTokens = cacheWriteInputTokens;
       this.reasoningOutputTokens = reasoningOutputTokens;
     }
   }
@@ -293,6 +300,11 @@ class GenAiAttributesExtractorTest {
     @Override
     public Long getUsageCacheReadInputTokens(Request request, @Nullable Response response) {
       return response == null ? null : response.cacheReadInputTokens;
+    }
+
+    @Override
+    public Long getUsageCacheWriteInputTokens(Request request, @Nullable Response response) {
+      return response == null ? null : response.cacheWriteInputTokens;
     }
 
     @Nullable

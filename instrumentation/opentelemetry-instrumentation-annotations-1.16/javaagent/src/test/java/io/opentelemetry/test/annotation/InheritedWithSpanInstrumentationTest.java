@@ -371,12 +371,9 @@ class InheritedWithSpanInstrumentationTest {
     service.overloaded("a");
     service.overloaded((Object) "b");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterfaceWithOverloads.overloaded")
-                        .hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfInterfaceWithOverloads.overloaded").hasNoParent()));
   }
 
   @Test
@@ -386,12 +383,9 @@ class InheritedWithSpanInstrumentationTest {
     service.handle(1);
     service.handle("a");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfGenericInterfaceWithOverloads.handle")
-                        .hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfGenericInterfaceWithOverloads.handle").hasNoParent()));
   }
 
   @Test
@@ -408,76 +402,63 @@ class InheritedWithSpanInstrumentationTest {
   void genericInterfaceOverriddenInSubclassOfImplementation() {
     new ExtendedImplementationOfGenericInterface().handle("hello");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ExtendedImplementationOfGenericInterface.handle")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ExtendedImplementationOfGenericInterface.class.getName()
-                                    + ".handle"),
-                            equalTo(stringKey("message"), "hello"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ExtendedImplementationOfGenericInterface.handle")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ExtendedImplementationOfGenericInterface.class.getName() + ".handle"),
+                    equalTo(stringKey("message"), "hello"))));
   }
 
   @Test
   void nonOverridingOverloadIsNotTreatedAsInheritingWithSpan() {
     new ImplementationWithNonOverridingOverload().parent();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationWithNonOverridingOverload.parent")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationWithNonOverridingOverload.class.getName()
-                                    + ".parent"),
-                            equalTo(stringKey("value"), "a"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationWithNonOverridingOverload.parent")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationWithNonOverridingOverload.class.getName() + ".parent"),
+                    equalTo(stringKey("value"), "a"))));
   }
 
   @Test
   void overrideOfGenericMethodInheritedFromInnerClassOfParameterizedOuter() {
     new ImplementationOfInnerBase(new OuterWithGenericBase<>()).handle("hello");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInnerBase.handle")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInnerBase.class.getName() + ".handle"),
-                            equalTo(stringKey("value"), "hello"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfInnerBase.handle")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, ImplementationOfInnerBase.class.getName() + ".handle"),
+                    equalTo(stringKey("value"), "hello"))));
   }
 
   @Test
   void overrideOfGenericMethodInheritedFromInnerClassOfUnboundOuter() {
     new OuterWithUnboundBase<String>().new Child().handle("hello");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("Child.handle")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                OuterWithUnboundBase.Child.class.getName() + ".handle"),
-                            equalTo(stringKey("value"), "hello"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("Child.handle")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME, OuterWithUnboundBase.Child.class.getName() + ".handle"),
+                    equalTo(stringKey("value"), "hello"))));
   }
 
   @Test
   void packagePrivateAnnotatedMethodOverriddenThroughPublicOverrideInOtherPackage() {
     new OverrideInOtherPackage().run();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("OverrideInOtherPackage.run").hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("OverrideInOtherPackage.run").hasNoParent()));
   }
 
   @Test
@@ -491,54 +472,46 @@ class InheritedWithSpanInstrumentationTest {
   void unrelatedOverloadOfGenericMethodKeepsAddingSpanAttributes() {
     new ImplementationWithUnrelatedGenericOverload().parent();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationWithUnrelatedGenericOverload.parent")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationWithUnrelatedGenericOverload.class.getName()
-                                    + ".parent"),
-                            equalTo(longKey("value"), 1L))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationWithUnrelatedGenericOverload.parent")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationWithUnrelatedGenericOverload.class.getName() + ".parent"),
+                    equalTo(longKey("value"), 1L))));
   }
 
   @Test
   void boundedGenericInterface() {
     new ImplementationOfBoundedGenericInterface().bounded(1);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfBoundedGenericInterface.bounded")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfBoundedGenericInterface.class.getName()
-                                    + ".bounded"),
-                            equalTo(longKey("number"), 1L))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfBoundedGenericInterface.bounded")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfBoundedGenericInterface.class.getName() + ".bounded"),
+                    equalTo(longKey("number"), 1L))));
   }
 
   @Test
   void arrayGenericInterface() {
     new ImplementationOfArrayGenericInterface().array(new String[] {"a", "b"});
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("ImplementationOfArrayGenericInterface.array")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("ImplementationOfArrayGenericInterface.array")));
   }
 
   @Test
   void covariantReturnType() {
     new ImplementationOfCovariantInterface().value();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("ImplementationOfCovariantInterface.value")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("ImplementationOfCovariantInterface.value")));
   }
 
   @Test
@@ -549,74 +522,65 @@ class InheritedWithSpanInstrumentationTest {
 
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterface.withAttributes")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterface.class.getName() + ".withAttributes"),
-                            equalTo(stringKey("value"), "a"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("ImplementationOfInterface.withAttributes")
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            ImplementationOfInterface.class.getName() + ".withAttributes"),
+                        equalTo(stringKey("value"), "a"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterface.withAttributes")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterface.class.getName() + ".withAttributes"),
-                            equalTo(stringKey("value"), "c"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("ImplementationOfInterface.withAttributes")
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(
+                            CODE_FUNCTION_NAME,
+                            ImplementationOfInterface.class.getName() + ".withAttributes"),
+                        equalTo(stringKey("value"), "c"))));
   }
 
   @Test
   void spanAttributeOnlyOnImplementation() {
     new ImplementationOfInterfaceWithAttributes().childAttribute("a");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterfaceWithAttributes.childAttribute")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterfaceWithAttributes.class.getName()
-                                    + ".childAttribute"),
-                            equalTo(stringKey("value"), "a"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfInterfaceWithAttributes.childAttribute")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfInterfaceWithAttributes.class.getName()
+                            + ".childAttribute"),
+                    equalTo(stringKey("value"), "a"))));
   }
 
   @Test
   void spanAttributesSplitBetweenInterfaceAndImplementation() {
     new ImplementationOfInterfaceWithAttributes().split("a", "b");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterfaceWithAttributes.split")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterfaceWithAttributes.class.getName() + ".split"),
-                            equalTo(stringKey("first"), "a"),
-                            equalTo(stringKey("second"), "b"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfInterfaceWithAttributes.split")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfInterfaceWithAttributes.class.getName() + ".split"),
+                    equalTo(stringKey("first"), "a"),
+                    equalTo(stringKey("second"), "b"))));
   }
 
   @Test
   void spanAttributeOnImplementationWins() {
     new ImplementationOfInterfaceWithAttributes().overridden("a");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterfaceWithAttributes.overridden")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterfaceWithAttributes.class.getName()
-                                    + ".overridden"),
-                            equalTo(stringKey("child"), "a"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfInterfaceWithAttributes.overridden")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfInterfaceWithAttributes.class.getName() + ".overridden"),
+                    equalTo(stringKey("child"), "a"))));
   }
 
   @Test
@@ -625,20 +589,18 @@ class InheritedWithSpanInstrumentationTest {
     service.notTraced();
     service.childAttribute("a");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("ImplementationOfInterfaceWithAttributes.childAttribute")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("ImplementationOfInterfaceWithAttributes.childAttribute")));
   }
 
   @Test
   void interfaceInheritedThroughOtherInterface() {
     new ImplementationOfExtendedInterface().named();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("interfaceName").hasKind(SpanKind.PRODUCER).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("interfaceName").hasKind(SpanKind.PRODUCER).hasNoParent()));
   }
 
   @Test
@@ -665,81 +627,71 @@ class InheritedWithSpanInstrumentationTest {
   void interfaceMethodImplementedByClass() {
     new ImplementationOfInterface().named();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("interfaceName")
-                        .hasKind(SpanKind.PRODUCER)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterface.class.getName() + ".named"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("interfaceName")
+                .hasKind(SpanKind.PRODUCER)
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfInterface.class.getName() + ".named"))));
   }
 
   @Test
   void interfaceMethodImplementedBySuperClass() {
     new ImplementationOfInterface().plain();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("AbstractImplementationOfInterface.plain")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("AbstractImplementationOfInterface.plain")
+                .hasKind(SpanKind.INTERNAL)
+                .hasNoParent()));
   }
 
   @Test
   void interfaceParameterAttributes() {
     new ImplementationOfInterface().withAttributes("a", "b");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfInterface.withAttributes")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfInterface.class.getName() + ".withAttributes"),
-                            equalTo(stringKey("value"), "a"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfInterface.withAttributes")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfInterface.class.getName() + ".withAttributes"),
+                    equalTo(stringKey("value"), "a"))));
   }
 
   @Test
   void genericInterface() {
     new ImplementationOfGenericInterface().handle("hi");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("ImplementationOfGenericInterface.handle")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(
-                                CODE_FUNCTION_NAME,
-                                ImplementationOfGenericInterface.class.getName() + ".handle"),
-                            equalTo(stringKey("message"), "hi"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("ImplementationOfGenericInterface.handle")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(
+                        CODE_FUNCTION_NAME,
+                        ImplementationOfGenericInterface.class.getName() + ".handle"),
+                    equalTo(stringKey("message"), "hi"))));
   }
 
   @Test
   void annotationOnImplementationWins() {
     new OverridingImplementationOfInterface().named();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("implName").hasKind(SpanKind.INTERNAL).hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("implName").hasKind(SpanKind.INTERNAL).hasNoParent()));
   }
 
   @Test
   void interfaceAnnotationWithImplementationWithoutAnnotation() {
     new OverridingImplementationOfInterface().plain();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("OverridingImplementationOfInterface.plain").hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("OverridingImplementationOfInterface.plain").hasNoParent()));
   }
 }

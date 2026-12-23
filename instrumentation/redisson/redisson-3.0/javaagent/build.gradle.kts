@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
@@ -27,8 +29,10 @@ dependencies {
   latestDepTestLibrary("org.redisson:redisson:3.16.+") // see redisson-3.17 module
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("org.redisson:redisson:${baseVersion("3.0.0").orLatest("3.16.+")}")
+    }
   }
 }

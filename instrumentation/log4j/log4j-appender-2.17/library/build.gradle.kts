@@ -5,6 +5,8 @@ plugins {
 }
 
 dependencies {
+  compileOnly(project(":muzzle"))
+
   library("org.apache.logging.log4j:log4j-core:2.17.0")
   annotationProcessor("org.apache.logging.log4j:log4j-core:2.17.0")
 
@@ -18,12 +20,9 @@ dependencies {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-    register("AsyncLogger") {
+testing.executions {
+  suite("test") {
+    execution("AsyncLogger") {
       jvmArgs(
         "-DLog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector",
         "-Dlog4j2.ContextDataInjector=io.opentelemetry.instrumentation.log4j.appender.v2_17.OpenTelemetryAppenderContextDataInjector",

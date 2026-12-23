@@ -9,7 +9,7 @@ import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.instrumentation.api.annotation.support.MethodSpanAttributesExtractor;
+import io.opentelemetry.instrumentation.annotations.support.MethodSpanAttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesExtractor;
 import io.opentelemetry.instrumentation.api.semconv.util.SpanNames;
@@ -75,7 +75,7 @@ public class WithSpanSingletons {
       application.io.opentelemetry.api.trace.SpanKind applicationSpanKind) {
     try {
       return SpanKind.valueOf(applicationSpanKind.name());
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException ignored) {
       logger.log(FINE, "unexpected span kind: {0}", applicationSpanKind.name());
       return SpanKind.INTERNAL;
     }

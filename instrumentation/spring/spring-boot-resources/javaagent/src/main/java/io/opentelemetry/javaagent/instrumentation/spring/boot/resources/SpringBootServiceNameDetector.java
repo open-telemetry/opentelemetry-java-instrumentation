@@ -10,7 +10,7 @@ import static java.util.logging.Level.FINE;
 import static java.util.logging.Level.FINER;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
 import io.opentelemetry.sdk.autoconfigure.spi.ResourceProvider;
 import io.opentelemetry.sdk.autoconfigure.spi.internal.ConditionalResourceProvider;
@@ -109,11 +109,10 @@ public class SpringBootServiceNameDetector implements ConditionalResourceProvide
         .map(Supplier::get)
         .filter(Objects::nonNull)
         .findFirst()
-        .map(
-            serviceName -> {
-              logger.log(FINE, "Auto-detected Spring Boot service name: {0}", serviceName);
-              return Resource.builder().put(SERVICE_NAME, serviceName).build();
-            })
+        .map(serviceName -> {
+          logger.log(FINE, "Auto-detected Spring Boot service name: {0}", serviceName);
+          return Resource.builder().put(SERVICE_NAME, serviceName).build();
+        })
         .orElseGet(Resource::empty);
   }
 

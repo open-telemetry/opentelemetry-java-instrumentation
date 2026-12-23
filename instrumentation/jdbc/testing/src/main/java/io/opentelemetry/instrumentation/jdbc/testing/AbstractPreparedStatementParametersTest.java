@@ -9,11 +9,10 @@ import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testL
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_QUERY_PARAMETER;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_QUERY_SUMMARY;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -31,7 +30,6 @@ import java.sql.Types;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -45,7 +43,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.sqlite.JDBC;
 
-@SuppressWarnings("deprecation") // using deprecated semconv
 public abstract class AbstractPreparedStatementParametersTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
@@ -57,7 +54,6 @@ public abstract class AbstractPreparedStatementParametersTest {
   }
 
   private static final String DATABASE_NAME = "jdbcUnitTest";
-  private static final String DATABASE_NAME_LOWER = DATABASE_NAME.toLowerCase(Locale.ROOT);
 
   private static final Map<String, String> JDBC_URLS;
   private static final Map<String, String> jdbcUserNames = new HashMap<>();
@@ -595,23 +591,20 @@ public abstract class AbstractPreparedStatementParametersTest {
     assertThat(resultSet.getInt(1)).isEqualTo(3);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(DB_QUERY_SUMMARY, spanName),
-                                equalTo(
-                                    DB_QUERY_PARAMETER.getAttributeKey("0"),
-                                    expectedParameterValue))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(DB_QUERY_SUMMARY, spanName),
+                            equalTo(
+                                DB_QUERY_PARAMETER.getAttributeKey("0"), expectedParameterValue))));
   }
 
   private static class IdType implements Serializable {

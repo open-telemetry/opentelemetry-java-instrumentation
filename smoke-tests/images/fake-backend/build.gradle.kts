@@ -12,7 +12,7 @@ plugins {
 }
 
 dependencies {
-  implementation("com.linecorp.armeria:armeria-grpc:1.43.0")
+  implementation("com.linecorp.armeria:armeria-grpc:1.44.0")
   implementation("io.opentelemetry.proto:opentelemetry-proto")
   runtimeOnly("org.slf4j:slf4j-simple")
 }
@@ -29,7 +29,7 @@ java {
 
 jib {
   from {
-    image = "eclipse-temurin:21-jre"
+    image = "eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
     platforms {
       platform {
         architecture = "amd64"

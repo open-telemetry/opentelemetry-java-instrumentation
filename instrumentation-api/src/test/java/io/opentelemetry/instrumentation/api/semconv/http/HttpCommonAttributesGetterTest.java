@@ -13,20 +13,20 @@ import org.junit.jupiter.api.Test;
 
 class HttpCommonAttributesGetterTest {
 
-  private static final HttpCommonAttributesGetter<String, String> GETTER =
+  private static final HttpCommonAttributesGetter<String, String> getter =
       new TestHttpCommonAttributesGetter();
 
   @Test
   void getErrorType_returnsExceptionClassName() {
     Throwable error = new IllegalStateException();
 
-    assertThat(GETTER.getErrorType("request", null, error))
+    assertThat(getter.getErrorType("request", null, error))
         .isEqualTo(IllegalStateException.class.getName());
   }
 
   @Test
   void getErrorType_returnsNullWithoutException() {
-    assertThat(GETTER.getErrorType("request", null, null)).isNull();
+    assertThat(getter.getErrorType("request", null, null)).isNull();
   }
 
   private static class TestHttpCommonAttributesGetter

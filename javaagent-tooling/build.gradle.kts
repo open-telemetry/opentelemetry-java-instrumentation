@@ -84,7 +84,7 @@ testing.suites {
       implementation(project(":javaagent-bootstrap"))
       implementation(project(":javaagent-tooling"))
       implementation("net.bytebuddy:byte-buddy-dep")
-      compileOnly("org.apache.commons:commons-lang3:3.21.0")
+      compileOnly("org.apache.commons:commons-lang3:3.22.0")
 
       // Used by byte-buddy but not brought in as a transitive dependency.
       compileOnly("com.google.code.findbugs:annotations")
@@ -107,9 +107,11 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
     }
   }
+}
 
-  executions("testMissingType") {
-    configureEach {
+testing.executions {
+  suite("testMissingType") {
+    allExecutions {
       filter {
         // Helper class used in test that refers to a class that is missing from the test
         // classpath. We need to exclude it to avoid junit failing while it is searching for
@@ -119,8 +121,8 @@ testing.suites {
     }
   }
 
-  executions("testDistributionConfig") {
-    configureEach {
+  suite("testDistributionConfig") {
+    allExecutions {
       jvmArgs(
         "-Dotel.config.file=$projectDir/src/testDistributionConfig/resources/distribution-config.yaml"
       )

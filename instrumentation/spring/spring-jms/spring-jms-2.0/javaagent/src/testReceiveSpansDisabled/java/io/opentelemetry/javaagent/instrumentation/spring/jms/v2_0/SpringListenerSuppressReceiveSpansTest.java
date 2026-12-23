@@ -31,7 +31,10 @@ import org.springframework.jms.listener.DefaultMessageListenerContainer;
 class SpringListenerSuppressReceiveSpansTest extends AbstractJmsTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jms-1.1")
+          .build();
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
@@ -43,30 +46,28 @@ class SpringListenerSuppressReceiveSpansTest extends AbstractJmsTest {
     cleanup.deferCleanup(context);
     JmsListenerEndpointRegistry registry = context.getBean(JmsListenerEndpointRegistry.class);
     await()
-        .until(
-            () ->
-                registry.getListenerContainers().stream()
-                    .map(DefaultMessageListenerContainer.class::cast)
-                    .allMatch(DefaultMessageListenerContainer::isRegisteredWithDestination));
+        .until(() ->
+            registry.getListenerContainers().stream()
+                .map(DefaultMessageListenerContainer.class::cast)
+                .allMatch(DefaultMessageListenerContainer::isRegisteredWithDestination));
     ConnectionFactory factory = context.getBean(ConnectionFactory.class);
     JmsTemplate template = new JmsTemplate(factory);
     template.setPubSubDomain(true);
 
     template.convertAndSend("SpringListenerJms2", "a message");
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertProducerSpan(span, "SpringListenerJms2", false),
-                span ->
-                    assertConsumerSpan(
-                        span,
-                        trace.getSpan(0),
-                        trace.getSpan(0),
-                        "SpringListenerJms2",
-                        "process",
-                        false,
-                        null,
-                        "durable-subscription")));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertProducerSpan(span, "SpringListenerJms2", false),
+            span ->
+                assertConsumerSpan(
+                    span,
+                    trace.getSpan(0),
+                    trace.getSpan(0),
+                    "SpringListenerJms2",
+                    "process",
+                    false,
+                    null,
+                    "durable-subscription")));
 
     Attributes sendAttributes =
         Attributes.of(

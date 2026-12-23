@@ -22,8 +22,8 @@ class KubernetesExperimentalAttributesExtractor
       return;
     }
     attributes
-        .put("kubernetes-client.namespace", resourceMeta.getNamespace())
-        .put("kubernetes-client.name", resourceMeta.getName());
+        .put("kubernetes_client.object.namespace", resourceMeta.getNamespace())
+        .put("kubernetes_client.object.name", resourceMeta.getName());
   }
 
   @Override

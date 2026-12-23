@@ -32,7 +32,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AwsLambdaSqsNestedEventHandlerTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-lambda-core-1.0")
+          .build();
 
   @Mock private Context context;
 
@@ -52,20 +55,19 @@ class AwsLambdaSqsNestedEventHandlerTest {
             .handleRequest(outerEvent, context);
 
     assertThat(result).isNull();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("my_function").hasKind(SpanKind.SERVER),
-                span ->
-                    span.hasName("process queue1")
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("process queue1")
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasKind(SpanKind.CONSUMER)
-                        .hasParent(trace.getSpan(1))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("my_function").hasKind(SpanKind.SERVER),
+            span ->
+                span.hasName("process queue1")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("process queue1")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasKind(SpanKind.CONSUMER)
+                    .hasParent(trace.getSpan(1))));
     assertMetrics(testing, TracingSqsEventHandler.INSTRUMENTATION_NAME, "queue1", 2, 2, null);
   }
 

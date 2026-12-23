@@ -7,9 +7,8 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.hasMultipleTargets;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parseServerTargetGroup;
-import static java.util.logging.Level.FINE;
 
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.logging.Logger;
@@ -46,6 +45,12 @@ public final class GenericUrlParser implements JdbcUrlParser {
   }
 
   void parse(String jdbcUrl, ParseContext ctx, @Nullable Integer defaultPort) {
+    if (parseUri(jdbcUrl, ctx, defaultPort)) {
+      ctx.applyCommonParams(jdbcUrl, "?", "&");
+    }
+  }
+
+  boolean parseUri(String jdbcUrl, ParseContext ctx, @Nullable Integer defaultPort) {
     if (ctx.system() == null) {
       ctx.system(OTHER_SQL);
     }
@@ -55,9 +60,9 @@ public final class GenericUrlParser implements JdbcUrlParser {
     URI uri;
     try {
       uri = new URI(jdbcUrl);
-    } catch (URISyntaxException e) {
-      logger.log(FINE, e.getMessage(), e);
-      return;
+    } catch (URISyntaxException ignored) {
+      logger.fine("Unable to parse JDBC URL");
+      return false;
     }
 
     // 1. User from URI userInfo
@@ -90,9 +95,7 @@ public final class GenericUrlParser implements JdbcUrlParser {
       ctx.databaseName(databaseName);
     }
 
-    // 4. Query params (highest precedence)
-    // URL is lowercased by JdbcConnectionUrlParser, so check lowercase param names
-    ctx.applyCommonParams(jdbcUrl, "?", "&");
+    return true;
   }
 
   private static void applyHostGroup(
@@ -100,7 +103,7 @@ public final class GenericUrlParser implements JdbcUrlParser {
     if (authority == null) {
       return;
     }
-    DbServerTarget target = parseServerTargetGroup(authority, defaultPort);
+    ServerTarget target = parseServerTargetGroup(authority, defaultPort);
     if (target != null || hasMultipleTargets(authority)) {
       ctx.resolveConfiguredServerTarget(target);
     }

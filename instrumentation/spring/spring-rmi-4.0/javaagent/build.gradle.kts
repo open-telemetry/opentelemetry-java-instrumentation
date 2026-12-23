@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.nullaway-conventions")
@@ -28,25 +31,16 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
-    dependencies {
-      implementation(project())
+  unitTests()
+}
+
+testing.executions {
+  suite("test") {
+    // OpenEJB calls Policy.setPolicy, which newer JDKs no longer support.
+    maxJavaVersion = JavaVersion.VERSION_23
+    allExecutions {
+      jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
     }
-  }
-}
-
-otelJava {
-  // due to security manager deprecation this test does not work on jdk 24 with default configuration
-  maxJavaVersionForTests.set(JavaVersion.VERSION_23)
-}
-
-tasks {
-  withType<Test>().configureEach {
-    jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
-  }
-
-  check {
-    dependsOn(testing.suites)
   }
 }
 

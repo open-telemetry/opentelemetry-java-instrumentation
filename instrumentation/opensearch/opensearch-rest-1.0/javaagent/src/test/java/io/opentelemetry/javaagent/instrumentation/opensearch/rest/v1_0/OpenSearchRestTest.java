@@ -26,11 +26,19 @@ import org.opensearch.client.RestClient;
 
 class OpenSearchRestTest extends AbstractOpenSearchRestTest {
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.apache-httpasyncclient-4.1")
+          .build();
 
   @Override
   protected InstrumentationExtension getTesting() {
     return testing;
+  }
+
+  @Override
+  protected boolean hasHttpClientNetworkPeerAttributes() {
+    return true;
   }
 
   @Override
@@ -44,14 +52,13 @@ class OpenSearchRestTest extends AbstractOpenSearchRestTest {
         SSLContextBuilder.create().loadTrustMaterial(null, new TrustAllStrategy()).build();
 
     return RestClient.builder(httpHosts(hostAddresses))
-        .setHttpClientConfigCallback(
-            httpClientBuilder ->
-                httpClientBuilder
-                    .setSSLContext(sslContext)
-                    // Required for non-localhost Docker runtimes, the SSL cert in the
-                    // OpenSearch image is registered to "localhost"
-                    .setSSLHostnameVerifier(new NoopHostnameVerifier())
-                    .setDefaultCredentialsProvider(credentialsProvider))
+        .setHttpClientConfigCallback(httpClientBuilder ->
+            httpClientBuilder
+                .setSSLContext(sslContext)
+                // Required for non-localhost Docker runtimes, the SSL cert in the
+                // OpenSearch image is registered to "localhost"
+                .setSSLHostnameVerifier(new NoopHostnameVerifier())
+                .setDefaultCredentialsProvider(credentialsProvider))
         .build();
   }
 

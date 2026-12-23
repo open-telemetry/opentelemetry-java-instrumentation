@@ -2,6 +2,7 @@ import io.opentelemetry.instrumentation.gradle.executions
 
 plugins {
   id("otel.library-instrumentation")
+  id("org.graalvm.buildtools.native")
 }
 
 val mrJarVersions = listOf(17)
@@ -89,15 +90,34 @@ testing.suites {
     }
   }
 
-  executions("testJava17") {
-    configureEach {
-      systemProperty("metadataConfig", "Java17")
+  register<JvmTestSuite>("testNativeImage") {
+    dependencies {
+      implementation(project())
+      implementation(project(":instrumentation-api"))
+      implementation("io.opentelemetry:opentelemetry-sdk-testing")
+    }
+
+    project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
+      options.release.set(17)
+    }
+  }
+}
+
+testing.executions {
+  suites("testJava17", "testNativeImage") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
+  }
 
-    configureDefault {
+  suite("testJava17") {
+    allExecutions {
+      systemProperty("metadataConfig", "Java17")
+    }
+
+    defaultExecution {
       filter {
         excludeTestsMatching("*G1GcMemoryMetricTest")
         excludeTestsMatching("*SerialGcMemoryMetricTest")
@@ -105,7 +125,7 @@ testing.suites {
       }
     }
 
-    register("G1") {
+    execution("G1") {
       filter {
         includeTestsMatching("*G1GcMemoryMetricTest*")
       }
@@ -113,7 +133,7 @@ testing.suites {
       jvmArgs("-XX:+UseG1GC")
     }
 
-    register("PS") {
+    execution("PS") {
       filter {
         includeTestsMatching("*PsGcMemoryMetricTest*")
       }
@@ -121,7 +141,7 @@ testing.suites {
       jvmArgs("-XX:+UseParallelGC")
     }
 
-    register("Serial") {
+    execution("Serial") {
       filter {
         includeTestsMatching("*SerialGcMemoryMetricTest*")
       }
@@ -130,14 +150,50 @@ testing.suites {
     }
   }
 
-  executions("testJava21") {
-    configureEach {
+  suite("testJava21") {
+    allExecutions {
       systemProperty("metadataConfig", "Java21")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
         enabled = false
       }
     }
   }
+}
+
+graalvmNative {
+  val testNativeImage = testing.suites.named<JvmTestSuite>("testNativeImage")
+  registerTestBinary("runtimeTelemetryTest") {
+    forTestTask(tasks.named<Test>(testNativeImage.name))
+    usingSourceSet(testNativeImage.get().sources)
+  }
+
+  binaries.named("runtimeTelemetryTest") {
+    quickBuild.set(true)
+    buildArgs.addAll("--gc=serial", "--enable-monitoring=jfr")
+    resources.autodetect()
+  }
+
+  // See https://github.com/graalvm/native-build-tools/issues/572
+  metadataRepository {
+    enabled.set(false)
+  }
+
+  toolchainDetection.set(false)
+}
+
+tasks.named("nativeTest") {
+  // Run the dedicated suite, not the regular JVM unit tests.
+  enabled = false
+  setDependsOn(listOf("nativeRuntimeTelemetryTest"))
+}
+
+tasks.named("nativeTestCompile") {
+  enabled = false
+}
+
+// See https://github.com/gradle/gradle/issues/17559
+tasks.named("collectReachabilityMetadata") {
+  enabled = false
 }
 
 tasks {

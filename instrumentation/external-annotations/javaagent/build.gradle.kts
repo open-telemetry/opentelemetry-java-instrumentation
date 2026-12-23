@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -36,15 +37,16 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation(project(":javaagent-extension-api"))
     }
   }
+}
 
-  executions("test") {
-    register("IncludeProperty") {
+testing.executions {
+  suite("test") {
+    execution("IncludeProperty") {
       filter {
         includeTestsMatching("ConfiguredTraceAnnotationsTest")
       }
@@ -52,7 +54,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.external-annotations.include=io.opentelemetry.javaagent.instrumentation.external.annotations.OuterClass\$InterestingMethod")
     }
 
-    register("DeclarativeConfigInclude") {
+    execution("DeclarativeConfigInclude") {
       filter {
         includeTestsMatching("ConfiguredTraceAnnotationsTest")
       }
@@ -62,7 +64,7 @@ testing.suites {
       )
     }
 
-    register("ExcludeMethodsProperty") {
+    execution("ExcludeMethodsProperty") {
       filter {
         includeTestsMatching("TracedMethodsExclusionTest")
       }
@@ -72,7 +74,7 @@ testing.suites {
       )
     }
 
-    register("DeclarativeConfigExcludeMethods") {
+    execution("DeclarativeConfigExcludeMethods") {
       filter {
         includeTestsMatching("TracedMethodsExclusionTest")
       }
@@ -82,17 +84,11 @@ testing.suites {
       )
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("ConfiguredTraceAnnotationsTest")
         excludeTestsMatching("TracedMethodsExclusionTest")
       }
     }
-  }
-}
-
-tasks {
-  check {
-    dependsOn(testing.suites)
   }
 }

@@ -45,12 +45,14 @@ testing.suites {
       implementation("com.amazonaws:aws-java-sdk-secretsmanager:$version")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter.excludeTestsMatching("SqsTracingTest.testProcessingOwnershipDisablesRawProcessSpansForResponse")
     }
-    register("ExperimentalAttributes") {
+    execution("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",
@@ -65,7 +67,7 @@ testing.suites {
         excludeTestsMatching("SqsTracingTest.testBatchLinksSurviveLaterRequestClone")
       }
     }
-    register("SqsReceiveTelemetry") {
+    execution("SqsReceiveTelemetry") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "test.messagingReceiveTelemetryEnabled",
@@ -84,7 +86,7 @@ testing.suites {
         excludeTestsMatching("SqsTracingTest.testBatchLinksSurviveLaterRequestClone")
       }
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
@@ -99,8 +101,8 @@ testing.suites {
     }
   }
 
-  executions("testSecretsManager") {
-    register("ExperimentalAttributes") {
+  suite("testSecretsManager") {
+    execution("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",
@@ -111,9 +113,6 @@ testing.suites {
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

@@ -37,11 +37,11 @@ dependencies {
   // Tests use JUnit's built-in assertions rather than assertj: assertj imports net.bytebuddy
   // mandatorily, and byte-buddy 1.18.10's multi-release jar advertises a JavaSE-24 execution
   // environment requirement that the JavaSE-21 OSGi runtime can't satisfy.
-  osgiInfraImplementation(platform("org.junit:junit-bom:5.14.4"))
+  osgiInfraImplementation(platform("org.junit:junit-bom:5.14.5"))
   osgiInfraImplementation("org.junit.jupiter:junit-jupiter")
-  osgiInfraImplementation("org.osgi:org.osgi.test.junit5:1.3.0")
+  osgiInfraImplementation("org.osgi:org.osgi.test.junit5:1.4.0")
   osgiInfraRuntimeOnly("org.junit.platform:junit-platform-launcher")
-  osgiInfraRuntimeOnly("org.apache.felix:org.apache.felix.framework:8.0.0")
+  osgiInfraRuntimeOnly("org.apache.felix:org.apache.felix.framework:8.1.0")
   osgiInfraRuntimeOnly("org.apache.aries.spifly:org.apache.aries.spifly.dynamic.bundle:1.3.8")
 }
 
@@ -199,7 +199,9 @@ fun registerOsgiSuite(
     dependsOn(bundleTask, generateBndrunTask)
     description = "Resolve $suiteName OSGi suite"
     group = JavaBasePlugin.VERIFICATION_GROUP
-    enabled = suiteEnabledForJavaVersion
+    if (!suiteEnabledForJavaVersion) {
+      enabled = false
+    }
     bndrun = inputBndrun.get().asFile
     outputBndrun = resolvedBndrun
     bundles = files(sourceSet.runtimeClasspath, bundleTask.get().archiveFile)
@@ -217,7 +219,9 @@ fun registerOsgiSuite(
     group = JavaBasePlugin.VERIFICATION_GROUP
     bndrun = resolveTask.flatMap { it.outputBndrun }
     bundles = files(sourceSet.runtimeClasspath, bundleTask.get().archiveFile)
-    enabled = suiteEnabledForJavaVersion
+    if (!suiteEnabledForJavaVersion) {
+      enabled = false
+    }
     // Boot the container on the same JVM the -runee targets (see suiteJavaVersion above) so the
     // java-version matrix runs the OSGi tests on each target Java version.
     javaLauncher.set(suiteJavaLauncher)

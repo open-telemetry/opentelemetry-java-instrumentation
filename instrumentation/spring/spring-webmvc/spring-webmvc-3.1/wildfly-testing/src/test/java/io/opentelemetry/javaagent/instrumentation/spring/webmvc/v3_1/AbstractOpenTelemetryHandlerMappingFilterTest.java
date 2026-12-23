@@ -29,7 +29,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 abstract class AbstractOpenTelemetryHandlerMappingFilterTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.servlet-3.0")
+          .build();
 
   private final WebClient client = WebClient.of();
 
@@ -46,14 +49,13 @@ abstract class AbstractOpenTelemetryHandlerMappingFilterTest {
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo("hello world");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET /hello/{name}").hasKind(SpanKind.SERVER).hasNoParent(),
-                span ->
-                    span.hasName("HelloController.hello")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("GET /hello/{name}").hasKind(SpanKind.SERVER).hasNoParent(),
+            span ->
+                span.hasName("HelloController.hello")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -62,14 +64,12 @@ abstract class AbstractOpenTelemetryHandlerMappingFilterTest {
 
     assertThat(response.status().code()).isEqualTo(500);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET /hello/{name}")
-                        .hasKind(SpanKind.SERVER)
-                        .hasStatus(StatusData.error())
-                        .hasNoParent()
-                        .hasException(new ServletException("exception"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET /hello/{name}")
+                .hasKind(SpanKind.SERVER)
+                .hasStatus(StatusData.error())
+                .hasNoParent()
+                .hasException(new ServletException("exception"))));
   }
 }

@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -25,21 +26,72 @@ dependencies {
 }
 
 testing.suites {
-  executions("test") {
-    configureEach {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+
+      val rocketmqVersion = baseVersion("5.0.0").orLatest()
+      implementation("org.apache.rocketmq:rocketmq-client-java:$rocketmqVersion")
+    }
+  }
+
+  unitTests("fixedVersionUnitTests") {
+    dependencies {
+      implementation(project(":instrumentation-api"))
+      implementation(project(":instrumentation-api-incubator"))
+      implementation("org.apache.rocketmq:rocketmq-client-java:5.2.2")
+    }
+  }
+
+  register<JvmTestSuite>("rocketmq52Test") {
+    dependencies {
+      val rocketmqVersion = baseVersion("5.2.2").orLatest()
+      implementation("org.apache.rocketmq:rocketmq-client-java:$rocketmqVersion")
+      implementation("org.apache.rocketmq:rocketmq-tools:5.5.1")
+      implementation("org.testcontainers:testcontainers")
+    }
+  }
+}
+
+testing.executions {
+  suites("test", "rocketmq52Test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
+  }
 
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("RocketMqClientSuppressReceiveSpanTest")
       }
-      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+        "true",
+      )
     }
 
-    register("ReceiveSpanDisabled") {
+    if (!otelProps.testLatestDeps) {
+      // Verify that enabling experimental attributes works with a client lacking both getters.
+      execution("Experimental") {
+        filter {
+          includeTestsMatching("RocketMqClientTest.testSendAndConsumeNormalMessage")
+        }
+        systemProperty(
+          "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+          "true",
+        )
+        systemProperty(
+          "otel.instrumentation.rocketmq-client.experimental-span-attributes",
+          "true",
+        )
+      }
+    }
+
+    execution("ReceiveSpanDisabled") {
       filter {
         includeTestsMatching("RocketMqClientSuppressReceiveSpanTest")
       }
@@ -48,7 +100,7 @@ testing.suites {
 
     // A SimpleConsumer pull has no process span, so it gets a receive span even when receive
     // telemetry is disabled by default.
-    register("SimpleConsumerReceiveTelemetryDisabled") {
+    execution("SimpleConsumerReceiveTelemetryDisabled") {
       filter {
         includeTestsMatching(
           "RocketMqSimpleConsumerTest.shouldInstrumentReceiveWhenReceiveTelemetryDisabled",
@@ -57,4 +109,21 @@ testing.suites {
       include("**/RocketMqSimpleConsumerTest.*")
     }
   }
+
+  suite("rocketmq52Test") {
+    execution("Experimental") {
+      telemetryConfig(
+        "otel.instrumentation.rocketmq-client.experimental-span-attributes",
+        "true",
+      )
+      telemetryConfig(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+        "true",
+      )
+    }
+  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

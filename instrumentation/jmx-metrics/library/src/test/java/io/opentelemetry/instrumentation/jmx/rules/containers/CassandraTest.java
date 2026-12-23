@@ -159,7 +159,7 @@ class CassandraTest extends TargetSystemTest {
               while (keepCompacting.get()) {
                 try {
                   nodetool(target, "compact", "--", "test", "data");
-                } catch (InterruptedException e) {
+                } catch (InterruptedException ignored) {
                   Thread.currentThread().interrupt();
                   return;
                 } catch (Exception e) {

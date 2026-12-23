@@ -35,22 +35,13 @@ dependencies {
   latestDepTestLibrary("org.hibernate:hibernate-entitymanager:5.+") // see hibernate-6.0 module
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      if (name != "testDisabled") {
-        jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
-      }
+testing.executions {
+  suite("test") {
+    allExecutions {
+      jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
-    }
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-
-      jvmArgs("-Dotel.instrumentation.jdbc.enabled=false")
     }
   }
 }

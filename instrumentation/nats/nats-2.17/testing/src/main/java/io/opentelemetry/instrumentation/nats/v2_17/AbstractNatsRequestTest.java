@@ -11,6 +11,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import io.nats.client.Dispatcher;
 import io.nats.client.Message;
@@ -19,6 +20,7 @@ import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsMessage;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,17 +54,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
 
     // then
     assertThat(message).isNull();
-    testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasNoParent(),
-                    span ->
-                        span.hasName("request sub")
-                            .hasKind(SpanKind.PRODUCER)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                messagingAttributes("request", "sub", clientId))));
+    assertRequestSpan(null);
     assertTraceparentHeader(subscription);
     assertProducerMetrics("request", "sub", null);
   }
@@ -239,10 +231,8 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
                 () -> connection.requestWithTimeout("sub", new byte[] {0}, Duration.ofSeconds(1)));
 
     // then
-    assertCancellationPublishSpan();
-    assertTraceparentHeader(subscription);
-    assertThat(message).isCompletedExceptionally();
-    assertProducerMetrics("request", "sub", CancellationException.class.getName());
+    assertTimedOutRequest(message);
+    assertProducerMetrics("request", "sub", null);
   }
 
   @Test
@@ -257,9 +247,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
                         "sub", new Headers(), new byte[] {0}, Duration.ofSeconds(1)));
 
     // then
-    assertCancellationPublishSpan();
-    assertTraceparentHeader(subscription);
-    assertThat(message).isCompletedExceptionally();
+    assertTimedOutRequest(message);
   }
 
   @Test
@@ -274,9 +262,7 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
                 "parent", () -> connection.requestWithTimeout(message, Duration.ofSeconds(1)));
 
     // then
-    assertCancellationPublishSpan();
-    assertTraceparentHeader(subscription);
-    assertThat(response).isCompletedExceptionally();
+    assertTimedOutRequest(response);
   }
 
   @Test
@@ -292,69 +278,98 @@ public abstract class AbstractNatsRequestTest extends AbstractNatsTest {
                 "parent", () -> connection.requestWithTimeout(message, Duration.ofSeconds(1)));
 
     // then
-    assertCancellationPublishSpan();
+    assertTimedOutRequest(response);
+  }
+
+  @Test
+  void testCancelRequestFutureAfterDelivery() throws InterruptedException {
+    CompletableFuture<Message> response =
+        testing().runWithSpan("parent", () -> connection.request("sub", new byte[] {0}));
+
     assertTraceparentHeader(subscription);
-    assertThat(response).isCompletedExceptionally();
+    assertThat(testing().spans()).extracting(SpanData::getName).containsExactly("parent");
+    assertThat(response.cancel(false)).isTrue();
+    assertThat(response).isCancelled();
+    assertRequestSpan(null);
+    assertProducerMetrics("request", "sub", null);
+  }
+
+  @Test
+  void testRequestFutureRejectsOversizedPayload() {
+    byte[] payload = new byte[Math.toIntExact(connection.getMaxPayload()) + 1];
+
+    IllegalArgumentException exception =
+        catchThrowableOfType(
+            () ->
+                testing()
+                    .runWithSpan("parent", () -> connection.request("sub", new Headers(), payload)),
+            IllegalArgumentException.class);
+
+    assertThat(exception).hasMessageStartingWith("Message payload size");
+    assertRequestSpan(exception);
+    assertProducerMetrics("request", "sub", IllegalArgumentException.class.getName());
   }
 
   private void assertPublishReceiveSpansSameTrace() {
     testing()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> asserts =
-                  new ArrayList<>(
-                      asList(
-                          // publisher: parent + publish
-                          span -> span.hasName("parent").hasNoParent(),
-                          span ->
-                              span.hasName("request sub")
-                                  .hasKind(SpanKind.PRODUCER)
-                                  .hasParent(trace.getSpan(0))
-                                  .hasAttributesSatisfyingExactly(
-                                      messagingAttributes("request", "sub", clientId)),
-                          // subscriber: process + publish(response)
-                          span ->
-                              span.hasName("process sub")
-                                  .hasKind(SpanKind.CONSUMER)
-                                  .hasParent(trace.getSpan(1)),
-                          span ->
-                              span.hasName("publish _INBOX.")
-                                  .hasKind(SpanKind.PRODUCER)
-                                  .hasParent(trace.getSpan(2)),
-                          // publisher: process
-                          span ->
-                              span.hasName("process _INBOX.")
-                                  .hasKind(SpanKind.CONSUMER)
-                                  .hasParent(trace.getSpan(3))
-                                  .hasAttributesSatisfyingExactly(
-                                      messagingAttributes("process", "(temporary)", clientId))));
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> asserts =
+              new ArrayList<>(
+                  asList(
+                      // publisher: parent + publish
+                      span -> span.hasName("parent").hasNoParent(),
+                      span ->
+                          span.hasName("request sub")
+                              .hasKind(SpanKind.PRODUCER)
+                              .hasParent(trace.getSpan(0))
+                              .hasAttributesSatisfyingExactly(
+                                  messagingAttributes("request", "sub", clientId)),
+                      // subscriber: process + publish(response)
+                      span ->
+                          span.hasName("process sub")
+                              .hasKind(SpanKind.CONSUMER)
+                              .hasParent(trace.getSpan(1)),
+                      span ->
+                          span.hasName("publish _INBOX.")
+                              .hasKind(SpanKind.PRODUCER)
+                              .hasParent(trace.getSpan(2)),
+                      // publisher: process
+                      span ->
+                          span.hasName("process _INBOX.")
+                              .hasKind(SpanKind.CONSUMER)
+                              .hasParent(trace.getSpan(3))
+                              .hasAttributesSatisfyingExactly(
+                                  messagingAttributes("process", "(temporary)", clientId))));
 
-              trace.hasSpansSatisfyingExactly(asserts);
-            });
+          trace.hasSpansSatisfyingExactly(asserts);
+        });
   }
 
-  private void assertCancellationPublishSpan() {
-    assertExceptionPublishSpan(
-        new CancellationException(
-            "Future cancelled, response not registered in time, check connection status."));
+  private void assertTimedOutRequest(CompletableFuture<Message> response)
+      throws InterruptedException {
+    assertTraceparentHeader(subscription);
+    assertThat(response.handle((message, error) -> error))
+        .succeedsWithin(Duration.ofSeconds(10))
+        .satisfies(error ->
+            assertThat(error)
+                .isInstanceOf(CancellationException.class)
+                .hasMessageStartingWith("Future cancelled, response not registered in time"));
+    assertRequestSpan(null);
   }
 
-  private void assertExceptionPublishSpan(Throwable exception) {
+  private void assertRequestSpan(Throwable exception) {
+    String errorType = exception == null ? null : exception.getClass().getName();
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasNoParent(),
-                    span ->
-                        span.hasName("request sub")
-                            .hasKind(SpanKind.PRODUCER)
-                            .hasParent(trace.getSpan(0))
-                            .hasException(exception)
-                            .hasAttributesSatisfyingExactly(
-                                messagingAttributes(
-                                    "request",
-                                    "sub",
-                                    clientId,
-                                    equalTo(ERROR_TYPE, exception.getClass().getName())))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasNoParent(),
+                span ->
+                    span.hasName("request sub")
+                        .hasKind(SpanKind.PRODUCER)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            messagingAttributes(
+                                "request", "sub", clientId, equalTo(ERROR_TYPE, errorType)))
+                        .hasException(exception)));
   }
 }

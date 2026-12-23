@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -24,14 +25,21 @@ dependencies {
 }
 
 testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-extension-api"))
+      implementation("biz.paluch.redis:lettuce:4.0.Final")
+      implementation("io.netty:netty-transport-native-epoll:4.0.56.Final")
     }
-    register("Experimental") {
+  }
+}
+
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.lettuce.experimental-span-attributes", "true")
     }
-    register("ConnectionTelemetryEnabled") {
+    execution("ConnectionTelemetryEnabled") {
       telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
     }
   }

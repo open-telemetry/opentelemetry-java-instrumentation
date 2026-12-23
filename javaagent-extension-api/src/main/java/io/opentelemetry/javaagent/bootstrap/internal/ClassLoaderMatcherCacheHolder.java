@@ -24,8 +24,6 @@ public final class ClassLoaderMatcherCacheHolder {
   @GuardedBy("allCaches")
   private static final List<Cache<ClassLoader, ?>> allCaches = new ArrayList<>();
 
-  private ClassLoaderMatcherCacheHolder() {}
-
   public static void addCache(Cache<ClassLoader, ?> cache) {
     synchronized (allCaches) {
       allCaches.add(cache);
@@ -39,4 +37,6 @@ public final class ClassLoaderMatcherCacheHolder {
       }
     }
   }
+
+  private ClassLoaderMatcherCacheHolder() {}
 }

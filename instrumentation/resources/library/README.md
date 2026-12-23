@@ -1,7 +1,47 @@
 # OpenTelemetry Resource Providers
 
-This package includes some standard `ResourceProvider`s for filling in attributes related to
-common environments. Currently, the resources provide the following semantic conventions:
+Provides OpenTelemetry resource providers that populate container, host, operating system, process,
+and Java runtime attributes.
+
+## Quickstart
+
+### Add these dependencies to your project
+
+Replace `OPENTELEMETRY_VERSION` with the [latest release](https://central.sonatype.com/artifact/io.opentelemetry.instrumentation/opentelemetry-resources).
+
+For Maven, add to your `pom.xml` dependencies:
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>io.opentelemetry.instrumentation</groupId>
+    <artifactId>opentelemetry-resources</artifactId>
+    <version>OPENTELEMETRY_VERSION</version>
+  </dependency>
+</dependencies>
+```
+
+For Gradle, add to your dependencies:
+
+```kotlin
+implementation("io.opentelemetry.instrumentation:opentelemetry-resources:OPENTELEMETRY_VERSION")
+```
+
+### Usage
+
+With flat SDK configuration, autoconfiguration discovers the resource providers on the runtime
+classpath. With declarative configuration, list the detectors you want to use. For example, to
+enable the host detector:
+
+```yaml
+resource:
+  detection/development:
+    detectors:
+      - host:
+```
+
+For manual SDK configuration, merge resources such as `HostResource.get()`
+and `ProcessRuntimeResource.get()` into the resource supplied to your SDK.
 
 ## Populated attributes
 
@@ -19,7 +59,7 @@ Implemented attributes:
 
 ### Host
 
-Provider: `io.opentelemetry.instrumentation.resources.HostResource`
+Provider: `io.opentelemetry.instrumentation.resources.HostResourceProvider`
 
 Specification: <https://github.com/open-telemetry/semantic-conventions/blob/main/docs/resource/host.md>
 
@@ -29,19 +69,13 @@ Implemented attributes:
 
 - `host.name`
 - `host.arch`
-
-Provider: `io.opentelemetry.instrumentation.resources.HostIdResourceProvider`
-
-Specification: <https://github.com/open-telemetry/semantic-conventions/blob/main/docs/resource/host.md>
-
-Included in [declarative config].
-
-Implemented attributes:
-
 - `host.id`
 
-The Java agent disables this provider by default. Enable it by setting
-`otel.resource.providers.host-id.enabled=true`.
+Host ID detection is enabled by default. With property-based configuration, local ID detection
+is skipped when `otel.resource.attributes` supplies `host.id`. A host ID supplied by a cloud
+provider bundled with the Java agent takes precedence over the locally detected ID.
+
+For programmatic use, `HostResource.create(true)` includes host ID detection, while `HostResource.get()` omits it.
 
 ### Operating System
 

@@ -13,7 +13,6 @@ import io.opentelemetry.instrumentation.testing.junit.db.DbConnectionPoolMetrics
 import java.sql.Connection;
 import java.sql.SQLException;
 import org.apache.tomcat.jdbc.pool.DataSource;
-import org.assertj.core.api.AbstractIterableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -149,25 +148,12 @@ class TomcatJdbcInstrumentationTest {
   }
 
   private static void assertNoConnectionPoolMetrics() {
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc-8.5",
-        "db.client.connection.count",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc-8.5",
-        "db.client.connection.idle.min",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc-8.5",
-        "db.client.connection.idle.max",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc-8.5",
-        "db.client.connection.limit",
-        AbstractIterableAssert::isEmpty);
-    testing.waitAndAssertMetrics(
-        "io.opentelemetry.tomcat-jdbc-8.5",
-        "db.client.connection.pending_requests",
-        AbstractIterableAssert::isEmpty);
+    assertThat(testing.metrics())
+        .filteredOn(metric ->
+            metric
+                .getInstrumentationScopeInfo()
+                .getName()
+                .equals("io.opentelemetry.tomcat-jdbc-8.5"))
+        .isEmpty();
   }
 }

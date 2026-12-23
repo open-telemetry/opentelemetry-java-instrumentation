@@ -1,3 +1,7 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
@@ -30,8 +34,21 @@ dependencies {
   testInstrumentation(project(":instrumentation:reactor:reactor-3.1:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:mongo:mongo-3.1:library"))
+      implementation("org.mongodb:mongodb-driver-core:4.0.1")
+    }
+  }
+}
+
+testing.executions {
+  suite("test") {
+    execution("QueryText") {
+      filter.includeTestsMatching("*MongoClientTest")
+      filter.includeTestsMatching("*Mongo4ReactiveClientTest")
+      telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
+    }
   }
 }

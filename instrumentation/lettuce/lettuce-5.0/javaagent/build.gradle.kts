@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -29,9 +30,8 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation(project(":instrumentation-api-incubator"))
       implementation(project(":javaagent-extension-api"))
       implementation("io.lettuce:lettuce-core:5.0.0.RELEASE")
@@ -79,19 +79,30 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.lettuce.experimental-span-attributes", "true")
     }
 
-    register("ConnectionTelemetryEnabled") {
+    execution("ConnectionTelemetryEnabled") {
       telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
     }
   }
 
-  executions("lettuce51Test") {
-    configureDefault {
+  suite("lettuce65Test") {
+    execution("ConnectionTelemetryEnabled") {
+      filter {
+        excludeTestsMatching("LettuceNativeTracingReactiveTest")
+      }
+      telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
+    }
+  }
+
+  suite("lettuce51Test") {
+    defaultExecution {
       if (otelProps.denyUnsafe) {
         // Lettuce 5.1.0 pulls in Reactor 3.2.0, whose RingBuffer accesses sun.misc.Unsafe directly.
         enabled = false

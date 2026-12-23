@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -34,6 +35,18 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:spring:spring-pulsar-1.0:javaagent"))
+      implementation(project(":instrumentation-api"))
+      implementation(project(":instrumentation-api-incubator"))
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("io.opentelemetry:opentelemetry-sdk-testing")
+      implementation("org.apache.pulsar:pulsar-client:2.8.0")
+    }
+  }
+
   register<JvmTestSuite>("version5Test") {
     sources {
       java {
@@ -51,37 +64,61 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("version5Test") {
-    configureDefault {
+testing.executions {
+  suites("test", "version5Test") {
+    allExecutions {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+  }
+
+  suite("version5Test") {
+    allExecutions {
       val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
+    }
+  }
 
+  suites("test", "version5Test") {
+    execution("ReceiveSpanDisabled") {
+      filter {
+        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
+      }
+      include("**/PulsarClientSuppressReceiveSpansTest.*")
+    }
+  }
+
+  suite("version5Test") {
+    defaultExecution {
       filter {
         includeTestsMatching("PulsarClientV5Test")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
+
+    execution("Experimental") {
+      filter {
+        includeTestsMatching("PulsarClientV5Test")
+      }
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      telemetryConfig("otel.instrumentation.pulsar.experimental-span-attributes", "true")
+    }
   }
 
-  executions("test") {
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpanDisabled") {
-      filter {
-        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
-      }
-      include("**/PulsarClientSuppressReceiveSpansTest.*")
-    }
-
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
@@ -92,13 +129,6 @@ testing.suites {
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("io.opentelemetry.pulsar-2.8.debug", "true")
-    if (otelProps.denyUnsafe) {
-      enabled = false
-    }
-  }
-
   check {
     dependsOn(testing.suites)
   }

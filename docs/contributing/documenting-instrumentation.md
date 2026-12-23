@@ -189,10 +189,10 @@ List of possible options:
 - [JVM_RUNTIME_METRICS](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/runtime/jvm-metrics.md)
 - [GRAPHQL_SERVER_SPANS](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/graphql/graphql-spans.md)
 - [FAAS_SERVER_SPANS](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/faas/faas-spans.md)
-- [GENAI_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md)
-- [GENAI_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md#generative-ai-client-metrics)
-- [MCP_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md#client)
-- [MCP_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md#metric-mcpclientoperationduration)
+- [GENAI_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md#spans)
+- [GENAI_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md#metrics)
+- [MCP_CLIENT_SPANS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/mcp/registry/spans/mcp.client.md)
+- [MCP_CLIENT_METRICS](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/mcp/registry/metrics/mcp.client.operation.duration.md)
 
 ### Features (optional)
 
@@ -220,7 +220,9 @@ main website or documentation, or if those don't exist, the GitHub repository.
 ### Configurations
 
 If an instrumentation module has configuration options, they should be documented in the
-`configurations` section of the `metadata.yaml` file.
+`configurations` section of the `metadata.yaml` file. Follow the
+[configuration naming rules](../../.github/instructions/configuration.instructions.md#names-and-stability)
+when adding a setting.
 
 Each configuration should include:
 
@@ -238,8 +240,9 @@ Each configuration should include:
   back to (see below).
 - `deprecated` (optional): Set to `true` for a deprecated configuration. It is required exactly when
   the description starts with "Deprecated".
-- `replaced_by` (optional): For a deprecated configuration, the name of the configuration that
-  replaces it.
+- `replaced_by` (optional): For a deprecated configuration, the documented replacement name.
+  Use the flat property name if both settings have one, or the YAML path if both have a
+  declarative form. If they share neither form, use the replacement's documented name.
 
 Configurations that many modules share are defined once in
 `instrumentation-docs/src/main/resources/shared-config-definitions.yaml` and referenced by id:
@@ -280,9 +283,9 @@ system-property form is a scalar or map. For these, keep `type` describing the f
   must be a subset of `properties`.
 
 The generated `docs/declarative-configuration-example.yaml` emits the empty-list default for a
-structured list and documents the entry shape in the comment above it, using each property's
-`example` (falling back to its `default`, then to a `<property-name>` placeholder) for the sample
-entry.
+structured list and documents all properties in the comment above it. The sample entry uses each
+property's `example`, falling back to its `default`. If neither is set, the sample uses a
+`<property-name>` placeholder for required properties and omits optional ones.
 
 For example, `server_service_mapping` is a `target=service_name` map as a flat property but a list
 of `{target, service_name, service_namespace}` objects in declarative configuration. A flat target
@@ -292,7 +295,9 @@ can be a hostname, IP address, or target including a port or path:
 configurations:
   - name: otel.instrumentation.common.server-service-mapping
     declarative_name: java.common.server_service_mapping
-    description: Maps server addresses or configured targets to logical server service identities.
+    description: >-
+      Maps server addresses or configured targets to logical server service identities.
+      Each declarative mapping requires `service_name`, `service_namespace`, or both.
     type: map
     default: ""
     declarative_type: structured_list

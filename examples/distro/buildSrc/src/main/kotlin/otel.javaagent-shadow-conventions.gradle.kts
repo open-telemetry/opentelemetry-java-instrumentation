@@ -115,7 +115,7 @@ tasks {
       attributes["Can-Redefine-Classes"] = "true"
       attributes["Can-Retransform-Classes"] = "true"
       attributes["Implementation-Vendor"] = "Demo"
-      attributes["Implementation-Version"] = "demo-${project.version}-otel-$opentelemetryJavaagentVersion"
+      attributes["Implementation-Version"] = "demo-${project.version}-otel-$OPENTELEMETRY_JAVAAGENT_VERSION"
     }
   }
 

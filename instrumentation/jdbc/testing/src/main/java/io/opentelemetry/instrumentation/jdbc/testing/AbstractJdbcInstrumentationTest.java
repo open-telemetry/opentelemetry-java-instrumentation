@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.jdbc.testing;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
@@ -27,10 +26,10 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_CONN
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_USER;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.HSQLDB;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OTHER_SQL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -102,7 +101,6 @@ public abstract class AbstractJdbcInstrumentationTest {
   }
 
   private static final String DATABASE_NAME = "jdbcUnitTest";
-  private static final String DATABASE_NAME_LOWER = DATABASE_NAME.toLowerCase(Locale.ROOT);
   private static final Map<String, String> JDBC_URLS;
   private static final Map<String, String> JDBC_DRIVER_CLASS_NAMES;
   private static final Map<String, String> jdbcUserNames = new HashMap<>();
@@ -141,19 +139,17 @@ public abstract class AbstractJdbcInstrumentationTest {
 
   static void prepareConnectionPoolDatasources() {
     List<String> connectionPoolNames = asList("tomcat", "hikari", "c3p0");
-    connectionPoolNames.forEach(
-        cpName -> {
-          Map<String, DataSource> dbDsMapping = new HashMap<>();
-          JDBC_URLS.forEach(
-              (dbType, jdbcUrl) -> {
-                DataSource dataSource = createDs(cpName, dbType, jdbcUrl);
-                if (dataSource instanceof Closeable) {
-                  cleanup.deferAfterAll((Closeable) dataSource);
-                }
-                dbDsMapping.put(dbType, dataSource);
-              });
-          cpDatasources.put(cpName, dbDsMapping);
-        });
+    connectionPoolNames.forEach(cpName -> {
+      Map<String, DataSource> dbDsMapping = new HashMap<>();
+      JDBC_URLS.forEach((dbType, jdbcUrl) -> {
+        DataSource dataSource = createDs(cpName, dbType, jdbcUrl);
+        if (dataSource instanceof Closeable) {
+          cleanup.deferAfterAll((Closeable) dataSource);
+        }
+        dbDsMapping.put(dbType, dataSource);
+      });
+      cpDatasources.put(cpName, dbDsMapping);
+    });
   }
 
   static DataSource createTomcatDs(String dbType, String jdbcUrl) {
@@ -435,63 +431,68 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     boolean isCallStatement = query.toUpperCase(Locale.ROOT).startsWith("CALL");
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    isCallStatement
-                                        ? "CALL ABS"
-                                        : table != null ? "SELECT " + table : "SELECT"),
-                                equalTo(
-                                    DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(
+                                DB_QUERY_SUMMARY,
+                                isCallStatement
+                                    ? "CALL ABS"
+                                    : table != null ? "SELECT " + table : "SELECT"),
+                            equalTo(DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
 
     assertDurationMetric(
         testing(), "io.opentelemetry.jdbc", DB_SYSTEM_NAME, DB_NAMESPACE, DB_QUERY_SUMMARY);
   }
 
-  @Test
-  void testFailedStatement() throws SQLException {
-    Connection connection = wrap(new org.h2.Driver().connect(JDBC_URLS.get("h2"), null));
-    cleanup.deferCleanup(connection);
+  @ParameterizedTest
+  @MethodSource("failedStatementDrivers")
+  void testFailedStatement(Driver driver, String system, String expectedDriverCode)
+      throws SQLException {
+    String url = JDBC_URLS.get(system);
+    Connection rawConnection =
+        driver.connect(system.equals("derby") ? url + ";create=true" : url, null);
+    cleanup.deferCleanup(rawConnection);
+    Connection connection = wrap(rawConnection);
     Statement statement = connection.createStatement();
     cleanup.deferCleanup(statement);
 
-    Throwable error =
-        catchThrowable(
-            () ->
-                testing()
-                    .runWithSpan(
-                        "parent",
-                        () -> statement.executeQuery("SELECT * FROM table_does_not_exist")));
+    String query = "SELECT * FROM table_does_not_exist";
+    SQLException error =
+        catchThrowableOfType(
+            () -> testing().runWithSpan("parent", () -> statement.executeQuery(query)),
+            SQLException.class);
 
-    assertThat(error).isInstanceOf(SQLException.class);
-    SQLException sqlException = (SQLException) error;
-    String expectedErrorCode = sqlException.getSQLState() + "/" + sqlException.getErrorCode();
+    assertThat((Throwable) error).isNotNull();
+    String expectedErrorCode =
+        expectedDriverCode != null
+            ? expectedDriverCode
+            : error.getSQLState() + "/" + error.getErrorCode();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasStatus(StatusData.error())
-                            .hasAttributesSatisfying(
-                                equalTo(DB_RESPONSE_STATUS_CODE, expectedErrorCode),
-                                equalTo(ERROR_TYPE, expectedErrorCode))
-                            .hasException(emitExceptionAsSpanEvents() ? error : null)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasStatus(StatusData.error())
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, query),
+                            equalTo(DB_QUERY_SUMMARY, "SELECT table_does_not_exist"),
+                            equalTo(DB_RESPONSE_STATUS_CODE, expectedErrorCode),
+                            equalTo(ERROR_TYPE, expectedErrorCode))
+                        .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
     if (emitExceptionAsLogs()) {
       testing()
@@ -509,6 +510,63 @@ public abstract class AbstractJdbcInstrumentationTest {
                       .hasException(error)
                       .hasTotalAttributeCount(3));
     }
+  }
+
+  @ParameterizedTest
+  @MethodSource("sqliteConstraintViolations")
+  void testSqliteExtendedResultCode(String query, String expectedQueryText, String expectedCode)
+      throws SQLException {
+    Statement statement =
+        testing()
+            .runWithSpan(
+                "setup",
+                () -> {
+                  Connection connection =
+                      wrap(new JDBC().connect("jdbc:sqlite::memory:", new Properties()));
+                  cleanup.deferCleanup(connection);
+                  Statement setupStatement = connection.createStatement();
+                  cleanup.deferCleanup(setupStatement);
+                  setupStatement.execute("CREATE TABLE example (value INTEGER NOT NULL UNIQUE)");
+                  return setupStatement;
+                });
+    testing().waitForTraces(1);
+    testing().clearData();
+
+    assertThatThrownBy(() -> statement.executeUpdate(query)).isInstanceOf(SQLException.class);
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "sqlite"),
+                        equalTo(DB_NAMESPACE, ":memory:"),
+                        equalTo(DB_QUERY_SUMMARY, "INSERT example"),
+                        equalTo(DB_QUERY_TEXT, expectedQueryText),
+                        equalTo(DB_RESPONSE_STATUS_CODE, expectedCode),
+                        equalTo(ERROR_TYPE, expectedCode))));
+  }
+
+  private static Stream<Arguments> sqliteConstraintViolations() {
+    return Stream.of(
+        argumentSet(
+            "UNIQUE",
+            "INSERT INTO example VALUES (1), (1)",
+            "INSERT INTO example VALUES (?), (?)",
+            "2067"),
+        argumentSet(
+            "NOT NULL",
+            "INSERT INTO example VALUES (NULL)",
+            "INSERT INTO example VALUES (NULL)",
+            "1299"));
+  }
+
+  private static Stream<Arguments> failedStatementDrivers() {
+    return Stream.of(
+        argumentSet("H2 combines both codes", new org.h2.Driver(), "h2", null),
+        argumentSet("Derby uses SQLSTATE", new EmbeddedDriver(), "derby", "42X05"),
+        argumentSet("HyperSQL uses the signed vendor code", new JDBCDriver(), "hsqldb", "-5501"));
   }
 
   static Stream<Arguments> preparedStatementStream() throws SQLException {
@@ -662,26 +720,23 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     boolean isCallStatement = query.toUpperCase(Locale.ROOT).startsWith("CALL");
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    isCallStatement
-                                        ? "CALL ABS"
-                                        : table != null ? "SELECT " + table : "SELECT"),
-                                equalTo(
-                                    DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(
+                                DB_QUERY_SUMMARY,
+                                isCallStatement
+                                    ? "CALL ABS"
+                                    : table != null ? "SELECT " + table : "SELECT"),
+                            equalTo(DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
   }
 
   @ParameterizedTest
@@ -706,26 +761,23 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     boolean isCallStatement = query.toUpperCase(Locale.ROOT).startsWith("CALL");
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    isCallStatement
-                                        ? "CALL ABS"
-                                        : table != null ? "SELECT " + table : "SELECT"),
-                                equalTo(
-                                    DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(
+                                DB_QUERY_SUMMARY,
+                                isCallStatement
+                                    ? "CALL ABS"
+                                    : table != null ? "SELECT " + table : "SELECT"),
+                            equalTo(DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
   }
 
   @ParameterizedTest
@@ -753,26 +805,23 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     boolean isCallStatement = query.toUpperCase(Locale.ROOT).startsWith("CALL");
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    isCallStatement
-                                        ? "CALL ABS"
-                                        : table != null ? "SELECT " + table : "SELECT"),
-                                equalTo(
-                                    DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(
+                                DB_QUERY_SUMMARY,
+                                isCallStatement
+                                    ? "CALL ABS"
+                                    : table != null ? "SELECT " + table : "SELECT"),
+                            equalTo(DB_STORED_PROCEDURE_NAME, isCallStatement ? "ABS" : null))));
   }
 
   static Stream<Arguments> statementUpdateStream() throws SQLException {
@@ -927,20 +976,18 @@ public abstract class AbstractJdbcInstrumentationTest {
     assertThat(statement.getUpdateCount()).isEqualTo(0);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, query),
-                                equalTo(DB_QUERY_SUMMARY, "CREATE TABLE " + table))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, query),
+                            equalTo(DB_QUERY_SUMMARY, "CREATE TABLE " + table))));
   }
 
   static Stream<Arguments> preparedStatementUpdateStream() throws SQLException {
@@ -1169,20 +1216,18 @@ public abstract class AbstractJdbcInstrumentationTest {
     testing().runWithSpan("parent", () -> action.accept(statement));
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, query),
-                                equalTo(DB_QUERY_SUMMARY, "CREATE TABLE " + table))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, query),
+                            equalTo(DB_QUERY_SUMMARY, "CREATE TABLE " + table))));
   }
 
   static Stream<Arguments> connectionConstructorStream() {
@@ -1277,22 +1322,19 @@ public abstract class AbstractJdbcInstrumentationTest {
     rs.next();
     assertThat(rs.getInt(1)).isEqualTo(3);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    table == null ? "SELECT" : "SELECT " + table))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(
+                                DB_QUERY_SUMMARY, table == null ? "SELECT" : "SELECT " + table))));
   }
 
   static Stream<Arguments> getConnectionStream() {
@@ -1347,42 +1389,33 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     testing().runWithSpan("parent", () -> datasource.getConnection().close());
     testing()
-        .waitAndAssertTraces(
-            trace -> {
-              List<Consumer<SpanDataAssert>> assertions =
-                  new ArrayList<>(
-                      asList(
-                          span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                          span ->
-                              span.hasName(
-                                      originalDatasourceClass.getSimpleName() + ".getConnection")
-                                  .hasKind(SpanKind.INTERNAL)
-                                  .hasParent(trace.getSpan(0))
-                                  .hasAttributesSatisfyingExactly(
-                                      equalTo(
-                                          CODE_FUNCTION_NAME,
-                                          originalDatasourceClass.getName() + ".getConnection"),
-                                      equalTo(
-                                          DB_SYSTEM_NAME,
-                                          system.equals("h2") ? "h2database" : system),
-                                      equalTo(DB_USER, null),
-                                      equalTo(DB_NAMESPACE, "jdbcunittest"),
-                                      equalTo(DB_CONNECTION_STRING, null))));
-              // sqlite-jdbc executes extra statements during connection init
-              if (ds instanceof SQLiteDataSource && hasSqliteConnectionInitializationSpans()) {
-                assertions.add(
-                    span ->
-                        span.hasName("jdbcunittest")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(1)));
-                assertions.add(
-                    span ->
-                        span.hasName("jdbcunittest")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(1)));
-              }
-              trace.hasSpansSatisfyingExactly(assertions);
-            });
+        .waitAndAssertTraces(trace -> {
+          List<Consumer<SpanDataAssert>> assertions =
+              new ArrayList<>(
+                  asList(
+                      span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                      span ->
+                          span.hasName(originalDatasourceClass.getSimpleName() + ".getConnection")
+                              .hasKind(SpanKind.INTERNAL)
+                              .hasParent(trace.getSpan(0))
+                              .hasAttributesSatisfyingExactly(
+                                  equalTo(
+                                      CODE_FUNCTION_NAME,
+                                      originalDatasourceClass.getName() + ".getConnection"),
+                                  equalTo(
+                                      DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                                  equalTo(DB_USER, null),
+                                  equalTo(DB_NAMESPACE, DATABASE_NAME),
+                                  equalTo(DB_CONNECTION_STRING, null))));
+          // sqlite-jdbc executes extra statements during connection init
+          if (ds instanceof SQLiteDataSource && hasSqliteConnectionInitializationSpans()) {
+            assertions.add(span ->
+                span.hasName(DATABASE_NAME).hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1)));
+            assertions.add(span ->
+                span.hasName(DATABASE_NAME).hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1)));
+          }
+          trace.hasSpansSatisfyingExactly(assertions);
+        });
   }
 
   @ParameterizedTest
@@ -1392,32 +1425,28 @@ public abstract class AbstractJdbcInstrumentationTest {
     Connection connection = wrap(new TestConnection("jdbc:testdb://localhost"));
     cleanup.deferCleanup(connection);
 
-    Statement statement =
-        testing()
-            .runWithSpan(
-                "parent",
-                () -> {
-                  Statement stmt = connection.createStatement();
-                  stmt.executeQuery(query);
-                  return stmt;
-                });
-    cleanup.deferCleanup(statement);
+    testing()
+        .runWithSpan(
+            "parent",
+            () -> {
+              Statement stmt = connection.createStatement();
+              cleanup.deferCleanup(stmt);
+              stmt.executeQuery(query);
+            });
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("localhost")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OTHER_SQL),
-                                equalTo(DB_QUERY_TEXT, "testing ?"),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
-                                equalTo(SERVER_ADDRESS, "localhost"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("localhost")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OTHER_SQL),
+                            equalTo(DB_QUERY_TEXT, "testing ?"),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(SERVER_ADDRESS, "localhost"))));
   }
 
   static Stream<Arguments> spanNameStream() {
@@ -1488,24 +1517,22 @@ public abstract class AbstractJdbcInstrumentationTest {
             });
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName(spanName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OTHER_SQL),
-                                equalTo(DB_NAMESPACE, databaseName),
-                                equalTo(DB_QUERY_TEXT, sanitizedQuery),
-                                equalTo(
-                                    DB_QUERY_SUMMARY,
-                                    table != null ? operation + " " + table : operation),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
-                                equalTo(SERVER_ADDRESS, "localhost"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName(spanName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OTHER_SQL),
+                            equalTo(DB_NAMESPACE, databaseName),
+                            equalTo(DB_QUERY_TEXT, sanitizedQuery),
+                            equalTo(
+                                DB_QUERY_SUMMARY,
+                                table != null ? operation + " " + table : operation),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(SERVER_ADDRESS, "localhost"))));
   }
 
   @ParameterizedTest
@@ -1513,12 +1540,11 @@ public abstract class AbstractJdbcInstrumentationTest {
   void testConnectionCached(String connectionPoolName) throws SQLException {
     String dbType = "hsqldb";
     DataSource ds = wrap(createDs(connectionPoolName, dbType, JDBC_URLS.get(dbType)));
-    cleanup.deferCleanup(
-        () -> {
-          if (ds instanceof Closeable) {
-            ((Closeable) ds).close();
-          }
-        });
+    cleanup.deferCleanup(() -> {
+      if (ds instanceof Closeable) {
+        ((Closeable) ds).close();
+      }
+    });
     String query = "SELECT 3 FROM INFORMATION_SCHEMA.SYSTEM_USERS";
     int numQueries = 5;
     int[] res = new int[numQueries];
@@ -1535,22 +1561,19 @@ public abstract class AbstractJdbcInstrumentationTest {
       }
     }
 
-    for (int i = 0; i < numQueries; ++i) {
-      assertThat(res[i]).isEqualTo(3);
-    }
+    assertThat(res).containsOnly(3);
 
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
     Consumer<TraceAssert> traceAssertConsumer =
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SELECT INFORMATION_SCHEMA.SYSTEM_USERS")
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(DB_SYSTEM_NAME, HSQLDB),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                            equalTo(DB_QUERY_TEXT, "SELECT 3 FROM INFORMATION_SCHEMA.SYSTEM_USERS"),
-                            equalTo(DB_QUERY_SUMMARY, "SELECT INFORMATION_SCHEMA.SYSTEM_USERS")));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SELECT INFORMATION_SCHEMA.SYSTEM_USERS")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, HSQLDB),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(DB_QUERY_TEXT, "SELECT 3 FROM INFORMATION_SCHEMA.SYSTEM_USERS"),
+                        equalTo(DB_QUERY_SUMMARY, "SELECT INFORMATION_SCHEMA.SYSTEM_USERS")));
     for (int i = 0; i < numQueries; i++) {
       assertions.add(traceAssertConsumer);
     }
@@ -1563,24 +1586,24 @@ public abstract class AbstractJdbcInstrumentationTest {
     void accept(T t, U u) throws SQLException;
   }
 
-  static Stream<Arguments> recursiveStatementsStream() {
+  private static Stream<Arguments> recursiveStatementsStream() {
     return Stream.of(
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses Statement, test Statement",
             false,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.createStatement().executeQuery(query)),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses PreparedStatement, test Statement",
             true,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.createStatement().executeQuery(query)),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses Statement, test PreparedStatement",
             false,
             (ThrowingBiConsumer<Connection, String>)
                 (con, query) -> con.prepareStatement(query).executeQuery()),
-        Arguments.of(
+        argumentSet(
             "getMetaData() uses PreparedStatement, test PreparedStatement",
             true,
             (ThrowingBiConsumer<Connection, String>)
@@ -1592,7 +1615,6 @@ public abstract class AbstractJdbcInstrumentationTest {
   @ParameterizedTest
   @MethodSource("recursiveStatementsStream")
   void testHandleRecursiveStatements(
-      String desc,
       boolean usePreparedStatementInConnection,
       ThrowingBiConsumer<Connection, String> executeQueryFunction)
       throws SQLException {
@@ -1607,21 +1629,19 @@ public abstract class AbstractJdbcInstrumentationTest {
             });
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("SELECT table")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, OTHER_SQL),
-                                equalTo(DB_QUERY_TEXT, "SELECT * FROM table"),
-                                equalTo(DB_QUERY_SUMMARY, "SELECT table"),
-                                equalTo(
-                                    stringKey("server.service.name"), expectedMappedServiceName()),
-                                equalTo(SERVER_ADDRESS, "localhost"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("SELECT table")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, OTHER_SQL),
+                            equalTo(DB_QUERY_TEXT, "SELECT * FROM table"),
+                            equalTo(DB_QUERY_SUMMARY, "SELECT table"),
+                            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                            equalTo(SERVER_ADDRESS, "localhost"))));
   }
 
   // regression test for
@@ -1640,14 +1660,11 @@ public abstract class AbstractJdbcInstrumentationTest {
     resultSet.next();
     assertThat(resultSet.getInt(1)).isEqualTo(3);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("SELECT")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("SELECT").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   // regression test for
@@ -1666,14 +1683,11 @@ public abstract class AbstractJdbcInstrumentationTest {
     resultSet.next();
     assertThat(resultSet.getInt(1)).isEqualTo(3);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("SELECT")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("SELECT").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0))));
   }
 
   static Stream<Arguments> batchCasesStream() {
@@ -1721,12 +1735,12 @@ public abstract class AbstractJdbcInstrumentationTest {
     // recreate a fresh batch_test table for each scenario so that batch row ids can be reused
     // without worrying about collisions from previous scenarios
     Statement dropTable = connection.createStatement();
-    dropTable.execute("DROP TABLE IF EXISTS batch_test");
     cleanup.deferCleanup(dropTable);
+    dropTable.execute("DROP TABLE IF EXISTS batch_test");
     Statement createTable = connection.createStatement();
+    cleanup.deferCleanup(createTable);
     createTable.execute(
         "CREATE TABLE batch_test (id INTEGER not NULL, num INTEGER, PRIMARY KEY ( id ))");
-    cleanup.deferCleanup(createTable);
     testing().waitForTraces(2);
     testing().clearData();
 
@@ -1750,7 +1764,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                             .hasParent(trace.getSpan(0))
                             .hasAttributesSatisfyingExactly(
                                 equalTo(DB_SYSTEM_NAME, "h2database"),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                                equalTo(DB_NAMESPACE, DATABASE_NAME),
                                 equalTo(DB_QUERY_TEXT, scenario.queryText),
                                 equalTo(DB_QUERY_SUMMARY, scenario.summary),
                                 equalTo(DB_OPERATION_BATCH_SIZE, scenario.batchSize))),
@@ -1766,7 +1780,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                 .hasParent(trace.getSpan(0))
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                    equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
                     equalTo(DB_QUERY_SUMMARY, "BATCH"),
                     equalTo(DB_OPERATION_BATCH_SIZE, 0L)));
   }
@@ -1852,14 +1866,13 @@ public abstract class AbstractJdbcInstrumentationTest {
         }
       }
       testing()
-          .waitAndAssertTraces(
-              trace ->
-                  trace.hasSpansSatisfyingExactly(
-                      span -> span.hasName("empty parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                      span -> {
-                        span.hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0));
-                        span.hasAttribute(equalTo(DB_OPERATION_BATCH_SIZE, 0L));
-                      }));
+          .waitAndAssertTraces(trace ->
+              trace.hasSpansSatisfyingExactly(
+                  span -> span.hasName("empty parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                  span -> {
+                    span.hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(0));
+                    span.hasAttribute(equalTo(DB_OPERATION_BATCH_SIZE, 0L));
+                  }));
     } else {
       assertThatThrownBy(statement::executeLargeBatch)
           .isInstanceOf(UnsupportedOperationException.class);
@@ -1873,8 +1886,8 @@ public abstract class AbstractJdbcInstrumentationTest {
     Connection connection = wrap(conn);
     String tableName = "prepared_batch_test";
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     testing().waitForTraces(1);
     testing().clearData();
@@ -1892,21 +1905,19 @@ public abstract class AbstractJdbcInstrumentationTest {
     testing().runWithSpan("parent", statement::executeBatch);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("BATCH INSERT " + tableName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
-                                equalTo(DB_QUERY_SUMMARY, "BATCH INSERT " + tableName),
-                                equalTo(DB_OPERATION_BATCH_SIZE, 2L))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("BATCH INSERT " + tableName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
+                            equalTo(DB_QUERY_SUMMARY, "BATCH INSERT " + tableName),
+                            equalTo(DB_OPERATION_BATCH_SIZE, 2L))));
   }
 
   @Test
@@ -1915,8 +1926,8 @@ public abstract class AbstractJdbcInstrumentationTest {
     cleanup.deferCleanup(connection);
     String tableName = "prepared_batch_state_test";
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     testing().waitForTraces(1);
     testing().clearData();
 
@@ -1996,7 +2007,7 @@ public abstract class AbstractJdbcInstrumentationTest {
                 .hasParent(trace.getSpan(0))
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                    equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                    equalTo(DB_NAMESPACE, DATABASE_NAME),
                     equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
                     equalTo(DB_QUERY_SUMMARY, "BATCH INSERT " + tableName),
                     equalTo(DB_OPERATION_BATCH_SIZE, batchSize)));
@@ -2025,8 +2036,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     String tableName = "TXN_COMMIT_TEST_" + system.toUpperCase(Locale.ROOT);
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     connection.setAutoCommit(false);
 
@@ -2045,31 +2056,28 @@ public abstract class AbstractJdbcInstrumentationTest {
             });
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("INSERT " + tableName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
-                                equalTo(DB_QUERY_SUMMARY, "INSERT " + tableName)),
-                    span ->
-                        span.hasName("COMMIT")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                // COMMIT is not extracted from db.query.text - it's an explicit
-                                // transaction operation
-                                equalTo(DB_OPERATION_NAME, "COMMIT"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("INSERT " + tableName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
+                            equalTo(DB_QUERY_SUMMARY, "INSERT " + tableName)),
+                span ->
+                    span.hasName("COMMIT")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            // COMMIT is not extracted from db.query.text - it's an explicit
+                            // transaction operation
+                            equalTo(DB_OPERATION_NAME, "COMMIT"))));
   }
 
   @ParameterizedTest
@@ -2080,8 +2088,8 @@ public abstract class AbstractJdbcInstrumentationTest {
 
     String tableName = "TXN_ROLLBACK_TEST_" + system.toUpperCase(Locale.ROOT);
     Statement createTable = connection.createStatement();
-    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
     cleanup.deferCleanup(createTable);
+    createTable.execute("CREATE TABLE " + tableName + " (id INTEGER not NULL, PRIMARY KEY ( id ))");
 
     connection.setAutoCommit(false);
 
@@ -2100,31 +2108,28 @@ public abstract class AbstractJdbcInstrumentationTest {
             });
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("INSERT " + tableName)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
-                                equalTo(DB_QUERY_SUMMARY, "INSERT " + tableName)),
-                    span ->
-                        span.hasName("ROLLBACK")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(0))
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(
-                                    DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                // ROLLBACK is not extracted from db.query.text - it's an explicit
-                                // transaction operation
-                                equalTo(DB_OPERATION_NAME, "ROLLBACK"))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("INSERT " + tableName)
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            equalTo(DB_QUERY_TEXT, "INSERT INTO " + tableName + " VALUES(?)"),
+                            equalTo(DB_QUERY_SUMMARY, "INSERT " + tableName)),
+                span ->
+                    span.hasName("ROLLBACK")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
+                            // ROLLBACK is not extracted from db.query.text - it's an explicit
+                            // transaction operation
+                            equalTo(DB_OPERATION_NAME, "ROLLBACK"))));
   }
 
   @ParameterizedTest
@@ -2148,34 +2153,30 @@ public abstract class AbstractJdbcInstrumentationTest {
     assertThat((Throwable) error).isNotNull();
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        span.hasName(operation)
-                            .hasKind(SpanKind.CLIENT)
-                            .hasNoParent()
-                            .hasStatus(StatusData.error())
-                            .hasException(emitExceptionAsSpanEvents() ? error : null)
-                            .hasAttributesSatisfyingExactly(
-                                equalTo(DB_SYSTEM_NAME, "h2database"),
-                                equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
-                                equalTo(DB_OPERATION_NAME, operation),
-                                equalTo(
-                                    ERROR_TYPE, error.getSQLState() + "/" + error.getErrorCode()),
-                                equalTo(
-                                    DB_RESPONSE_STATUS_CODE,
-                                    error.getSQLState() + "/" + error.getErrorCode()))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(operation)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(emitExceptionAsSpanEvents() ? error : null)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, "h2database"),
+                        equalTo(DB_NAMESPACE, DATABASE_NAME),
+                        equalTo(DB_OPERATION_NAME, operation),
+                        equalTo(ERROR_TYPE, error.getSQLState() + "/" + error.getErrorCode()),
+                        equalTo(
+                            DB_RESPONSE_STATUS_CODE,
+                            error.getSQLState() + "/" + error.getErrorCode()))));
 
     if (emitExceptionAsLogs()) {
       testing()
-          .waitAndAssertLogRecords(
-              logRecord ->
-                  logRecord
-                      .hasSeverity(Severity.WARN)
-                      .hasEventName("db.client.operation.exception")
-                      .hasException(error)
-                      .hasTotalAttributeCount(3));
+          .waitAndAssertLogRecords(logRecord ->
+              logRecord
+                  .hasSeverity(Severity.WARN)
+                  .hasEventName("db.client.operation.exception")
+                  .hasException(error)
+                  .hasTotalAttributeCount(3));
     }
   }
 
@@ -2203,20 +2204,19 @@ public abstract class AbstractJdbcInstrumentationTest {
   }
 
   private PreparedStatement wrapPreparedStatement(PreparedStatement statement) {
-    return ProxyStatementFactory.proxyPreparedStatement(
-        (proxy, method, args) -> {
-          if ("isWrapperFor".equals(method.getName())
-              && args.length == 1
-              && args[0] == PreparedStatement.class) {
-            return true;
-          }
-          if ("unwrap".equals(method.getName())
-              && args.length == 1
-              && args[0] == PreparedStatement.class) {
-            return statement;
-          }
-          return testing().runWithSpan("wrapper", () -> method.invoke(statement, args));
-        });
+    return ProxyStatementFactory.proxyPreparedStatement((proxy, method, args) -> {
+      if ("isWrapperFor".equals(method.getName())
+          && args.length == 1
+          && args[0] == PreparedStatement.class) {
+        return true;
+      }
+      if ("unwrap".equals(method.getName())
+          && args.length == 1
+          && args[0] == PreparedStatement.class) {
+        return statement;
+      }
+      return testing().runWithSpan("wrapper", () -> method.invoke(statement, args));
+    });
   }
 
   // test that tracing does not start from a wrapper
@@ -2245,18 +2245,13 @@ public abstract class AbstractJdbcInstrumentationTest {
     resultSet.next();
     assertThat(resultSet.getInt(1)).isEqualTo(3);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("wrapper")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0)),
-                    span ->
-                        span.hasName("SELECT")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(1))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("wrapper").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)),
+                span ->
+                    span.hasName("SELECT").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1))));
   }
 
   // test that tracing does not start from a wrapper
@@ -2270,38 +2265,30 @@ public abstract class AbstractJdbcInstrumentationTest {
     cleanup.deferCleanup(statement);
 
     Statement proxyStatement =
-        ProxyStatementFactory.proxyStatement(
-            (proxy, method, args) -> {
-              if ("isWrapperFor".equals(method.getName())
-                  && args.length == 1
-                  && args[0] == Statement.class) {
-                return true;
-              }
-              if ("unwrap".equals(method.getName())
-                  && args.length == 1
-                  && args[0] == Statement.class) {
-                return statement;
-              }
-              return testing().runWithSpan("wrapper", () -> method.invoke(statement, args));
-            });
+        ProxyStatementFactory.proxyStatement((proxy, method, args) -> {
+          if ("isWrapperFor".equals(method.getName())
+              && args.length == 1
+              && args[0] == Statement.class) {
+            return true;
+          }
+          if ("unwrap".equals(method.getName()) && args.length == 1 && args[0] == Statement.class) {
+            return statement;
+          }
+          return testing().runWithSpan("wrapper", () -> method.invoke(statement, args));
+        });
     ResultSet resultSet =
         testing().runWithSpan("parent", () -> proxyStatement.executeQuery("SELECT 3"));
 
     resultSet.next();
     assertThat(resultSet.getInt(1)).isEqualTo(3);
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                    span ->
-                        span.hasName("wrapper")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(0)),
-                    span ->
-                        span.hasName("SELECT")
-                            .hasKind(SpanKind.CLIENT)
-                            .hasParent(trace.getSpan(1))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span ->
+                    span.hasName("wrapper").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0)),
+                span ->
+                    span.hasName("SELECT").hasKind(SpanKind.CLIENT).hasParent(trace.getSpan(1))));
   }
 
   private static final class BatchScenario {

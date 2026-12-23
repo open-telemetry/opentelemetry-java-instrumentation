@@ -5,12 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v3_8.client;
 
-import static io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.HttpSchemeUtil.getScheme;
-
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
-import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.ChannelUtil;
-import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -30,7 +26,7 @@ final class NettyHttpClientAttributesGetter
       String target = requestAndChannel.request().getUri();
       URI uri = new URI(target);
       if ((uri.getHost() == null || uri.getHost().equals("")) && hostHeader != null) {
-        return getScheme(requestAndChannel) + "://" + hostHeader + target;
+        return requestAndChannel.scheme() + "://" + hostHeader + target;
       }
       return uri.toString();
     } catch (URISyntaxException ignored) {
@@ -67,12 +63,6 @@ final class NettyHttpClientAttributesGetter
   }
 
   @Override
-  public String getNetworkTransport(
-      NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    return ChannelUtil.getNetworkTransport(requestAndChannel.channel());
-  }
-
-  @Override
   public String getNetworkProtocolName(
       NettyRequest requestAndChannel, @Nullable HttpResponse httpResponse) {
     return requestAndChannel.request().getProtocolVersion().getProtocolName();
@@ -102,12 +92,8 @@ final class NettyHttpClientAttributesGetter
 
   @Override
   @Nullable
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
+  public SocketAddress getNetworkPeerSocketAddress(
       NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    SocketAddress address = requestAndChannel.channel().getRemoteAddress();
-    if (address instanceof InetSocketAddress) {
-      return (InetSocketAddress) address;
-    }
-    return null;
+    return requestAndChannel.remoteAddress();
   }
 }

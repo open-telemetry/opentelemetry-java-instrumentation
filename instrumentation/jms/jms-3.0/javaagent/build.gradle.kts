@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
@@ -28,7 +30,10 @@ dependencies {
 
   library("jakarta.jms:jakarta.jms-api:3.0.0")
 
-  testImplementation("org.apache.activemq:artemis-jakarta-client:2.27.1")
+  testImplementation("org.apache.activemq:artemis-jakarta-client:2.27.1") {
+    // Use the jakarta.jms-api version from library() instead of Artemis's 3.1.0.
+    exclude(group = "jakarta.jms", module = "jakarta.jms-api")
+  }
 
   testInstrumentation(project(":instrumentation:jms:jms-1.1:javaagent"))
 }
@@ -38,20 +43,13 @@ otelJava {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation(project(":javaagent-bootstrap"))
       implementation(project(":instrumentation:jms:jms-common-1.1:bootstrap"))
       implementation(project(":instrumentation:jms:jms-common-1.1:javaagent"))
       implementation(project(":javaagent-extension-api"))
       implementation("jakarta.jms:jakarta.jms-api:3.0.0")
     }
-  }
-}
-
-tasks {
-  check {
-    dependsOn(testing.suites)
   }
 }

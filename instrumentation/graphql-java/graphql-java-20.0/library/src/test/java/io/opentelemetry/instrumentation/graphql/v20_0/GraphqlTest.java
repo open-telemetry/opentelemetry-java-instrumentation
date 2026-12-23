@@ -9,7 +9,6 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
-import static io.opentelemetry.semconv.incubating.GraphqlIncubatingAttributes.GRAPHQL_DOCUMENT;
 import static io.opentelemetry.semconv.incubating.GraphqlIncubatingAttributes.GRAPHQL_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GraphqlIncubatingAttributes.GRAPHQL_OPERATION_TYPE;
 
@@ -36,12 +35,16 @@ class GraphqlTest extends AbstractGraphqlTest {
 
   @Override
   protected void configure(GraphQL.Builder builder) {
-    GraphQLTelemetry telemetry =
+    GraphQLTelemetryBuilder telemetryBuilder =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
-            .setDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
-            .build();
-    builder.instrumentation(telemetry.createInstrumentation());
+            .setOperationNameInSpanNameEnabled(operationNameInSpanNameEnabled());
+    if (dataFetcherInstrumentationEnabled()) {
+      telemetryBuilder.setDataFetcherInstrumentationEnabled(true);
+    }
+    if (captureDocumentEnabled()) {
+      telemetryBuilder.setCaptureDocument(true);
+    }
+    builder.instrumentation(telemetryBuilder.build().createInstrumentation());
   }
 
   @Override
@@ -55,7 +58,6 @@ class GraphqlTest extends AbstractGraphqlTest {
     GraphQLTelemetry telemetry =
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
             .setDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
             .build();
 
     GraphQL graphql =
@@ -79,41 +81,37 @@ class GraphqlTest extends AbstractGraphqlTest {
     // Assert
     assertThat(result.getErrors()).isEmpty();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("query findBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                            equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                            normalizedQueryEqualsTo(
-                                GRAPHQL_DOCUMENT,
-                                "query findBookById { bookById(id: ?) { name author { name } } }")),
-                span ->
-                    span.hasName("bookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("query findBookById"))
-                        .satisfies(hasScopeSchemaUrl(null))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("graphql.field.name"), "bookById"),
-                            equalTo(stringKey("graphql.field.path"), "/bookById")),
-                span ->
-                    span.hasName("fetchBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("bookById"))
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("author")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("bookById"))
-                        .satisfies(hasScopeSchemaUrl(null))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("graphql.field.name"), "author"),
-                            equalTo(stringKey("graphql.field.path"), "/bookById/author"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("query")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "query")),
+            span ->
+                span.hasName("bookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("query"))
+                    .satisfies(hasScopeSchemaUrl(null))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.name"), "bookById"),
+                        equalTo(stringKey("graphql.field.path"), "/bookById")),
+            span ->
+                span.hasName("fetchBookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("bookById"))
+                    .hasTotalAttributeCount(0),
+            span ->
+                span.hasName("author")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("bookById"))
+                    .satisfies(hasScopeSchemaUrl(null))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.name"), "author"),
+                        equalTo(stringKey("graphql.field.path"), "/bookById/author"))));
   }
 
   @Test
@@ -123,7 +121,6 @@ class GraphqlTest extends AbstractGraphqlTest {
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
             .setDataFetcherInstrumentationEnabled(true)
             .setTrivialDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
             .build();
 
     GraphQL graphql =
@@ -147,52 +144,48 @@ class GraphqlTest extends AbstractGraphqlTest {
     // Assert
     assertThat(result.getErrors()).isEmpty();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("query findBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                            equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                            normalizedQueryEqualsTo(
-                                GRAPHQL_DOCUMENT,
-                                "query findBookById { bookById(id: ?) { name author { name } } }")),
-                span ->
-                    span.hasName("bookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("query findBookById"))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("graphql.field.name"), "bookById"),
-                            equalTo(stringKey("graphql.field.path"), "/bookById")),
-                span ->
-                    span.hasName("fetchBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("bookById"))
-                        .hasTotalAttributeCount(0),
-                span ->
-                    span.hasName("name")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("bookById"))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("graphql.field.name"), "name"),
-                            equalTo(stringKey("graphql.field.path"), "/bookById/name")),
-                span ->
-                    span.hasName("author")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("bookById"))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("graphql.field.name"), "author"),
-                            equalTo(stringKey("graphql.field.path"), "/bookById/author")),
-                span ->
-                    span.hasName("name")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("author"))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("graphql.field.name"), "name"),
-                            equalTo(stringKey("graphql.field.path"), "/bookById/author/name"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("query")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "query")),
+            span ->
+                span.hasName("bookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("query"))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.name"), "bookById"),
+                        equalTo(stringKey("graphql.field.path"), "/bookById")),
+            span ->
+                span.hasName("fetchBookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("bookById"))
+                    .hasTotalAttributeCount(0),
+            span ->
+                span.hasName("name")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("bookById"))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.name"), "name"),
+                        equalTo(stringKey("graphql.field.path"), "/bookById/name")),
+            span ->
+                span.hasName("author")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("bookById"))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.name"), "author"),
+                        equalTo(stringKey("graphql.field.path"), "/bookById/author")),
+            span ->
+                span.hasName("name")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("author"))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(stringKey("graphql.field.name"), "name"),
+                        equalTo(stringKey("graphql.field.path"), "/bookById/author/name"))));
   }
 
   @Test
@@ -202,7 +195,6 @@ class GraphqlTest extends AbstractGraphqlTest {
         GraphQLTelemetry.builder(testing.getOpenTelemetry())
             .setDataFetcherInstrumentationEnabled(false)
             .setTrivialDataFetcherInstrumentationEnabled(true)
-            .setOperationNameInSpanNameEnabled(true)
             .build();
 
     GraphQL graphql =
@@ -226,24 +218,20 @@ class GraphqlTest extends AbstractGraphqlTest {
     // Assert
     assertThat(result.getErrors()).isEmpty();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("query findBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
-                            equalTo(GRAPHQL_OPERATION_TYPE, "query"),
-                            normalizedQueryEqualsTo(
-                                GRAPHQL_DOCUMENT,
-                                "query findBookById { bookById(id: ?) { name author { name } } }")),
-                span ->
-                    span.hasName("fetchBookById")
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasParent(spanWithName("query findBookById"))
-                        .hasTotalAttributeCount(0)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("query")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GRAPHQL_OPERATION_NAME, "findBookById"),
+                        equalTo(GRAPHQL_OPERATION_TYPE, "query")),
+            span ->
+                span.hasName("fetchBookById")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(spanWithName("query"))
+                    .hasTotalAttributeCount(0)));
   }
 
   private static SpanData spanWithName(String name) {

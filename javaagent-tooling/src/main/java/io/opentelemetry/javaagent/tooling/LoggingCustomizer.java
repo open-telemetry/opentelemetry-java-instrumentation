@@ -12,9 +12,9 @@ import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 public interface LoggingCustomizer {
 
   /**
-   * Returns name of the logger implementation. Will be matched against the value of the {@code
-   * otel.javavagent.logger} system property - in case it is the same, this {@link
-   * LoggingCustomizer} will be used to initialize the javaagent logging subsystem.
+   * Returns the name of the logging implementation. The agent uses this customizer to initialize
+   * its logging when this name matches the configured {@code otel.javaagent.logging} value,
+   * ignoring case.
    */
   String name();
 

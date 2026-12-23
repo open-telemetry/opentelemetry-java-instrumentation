@@ -6,8 +6,9 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockMessageConverter.convertMessage;
+import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.BedrockMessageConverter.convertMessageData;
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.singletonList;
 import static java.util.logging.Level.FINE;
 import static java.util.stream.Collectors.toList;
@@ -24,10 +25,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.awscore.eventstream.EventStreamResponseHandler;
 import software.amazon.awssdk.core.SdkBytes;
@@ -39,7 +40,7 @@ import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.core.interceptor.ExecutionAttribute;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
-import software.amazon.awssdk.protocols.json.SdkJsonGenerator;
+import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.protocols.jsoncore.JsonNode;
 import software.amazon.awssdk.protocols.jsoncore.JsonNodeParser;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
@@ -73,7 +74,6 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolResultBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolResultContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
-import software.amazon.awssdk.thirdparty.jackson.core.JsonFactory;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
@@ -89,6 +89,7 @@ public final class BedrockRuntimeImpl {
   // copied from GenAiIncubatingAttributes
   private static final class GenAiOperationNameIncubatingValues {
     static final String CHAT = "chat";
+    static final String EMBEDDINGS = "embeddings";
     static final String TEXT_COMPLETION = "text_completion";
 
     private GenAiOperationNameIncubatingValues() {}
@@ -101,20 +102,21 @@ public final class BedrockRuntimeImpl {
   private static final AttributeKey<String> GEN_AI_PROVIDER_NAME =
       stringKey("gen_ai.provider.name");
 
+  private static final Pattern GATEWAY_TARGET_PREFIX = Pattern.compile("^[a-zA-Z0-9._-]+/");
+
+  private static final Pattern EMBEDDING_MODEL_ID =
+      Pattern.compile(
+          "(?:[a-z][a-z-]*\\.)?(?:amazon\\.(?:titan-embed-|nova-2-multimodal-embeddings-)"
+              + "|cohere\\.embed-|twelvelabs\\.marengo-embed-).+");
+
   private static final ExecutionAttribute<Document> INVOKE_MODEL_REQUEST_BODY =
       new ExecutionAttribute<>(BedrockRuntimeImpl.class.getName() + ".InvokeModelRequestBody");
 
   private static final ExecutionAttribute<Document> INVOKE_MODEL_RESPONSE_BODY =
       new ExecutionAttribute<>(BedrockRuntimeImpl.class.getName() + ".InvokeModelResponseBody");
 
-  private static final JsonFactory JSON_FACTORY = new JsonFactory();
-  private static final JsonNodeParser JSON_PARSER = JsonNode.parser();
-  private static final DocumentUnmarshaller DOCUMENT_UNMARSHALLER = new DocumentUnmarshaller();
-
-  // used to approximate input/output token count for Cohere and Mistral AI models,
-  // which don't provide these values in the response body.
-  // https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-prepare.html
-  private static final double CHARS_PER_TOKEN = 6.0;
+  private static final JsonNodeParser jsonParser = JsonNode.parser();
+  private static final DocumentUnmarshaller documentUnmarshaller = new DocumentUnmarshaller();
 
   private enum ModelFamily {
     AMAZON_NOVA,
@@ -243,11 +245,48 @@ public final class BedrockRuntimeImpl {
     if (modelId == null) {
       return null;
     }
+    String foundationModelId = getFoundationModelId(modelId);
+    if (foundationModelId != null && EMBEDDING_MODEL_ID.matcher(foundationModelId).matches()) {
+      return GenAiOperationNameIncubatingValues.EMBEDDINGS;
+    }
     if (modelId.contains("amazon.titan")) {
       // titan using invoke model is a text completion request
       return GenAiOperationNameIncubatingValues.TEXT_COMPLETION;
     }
     return GenAiOperationNameIncubatingValues.CHAT;
+  }
+
+  static boolean isInference(ExecutionAttributes executionAttributes) {
+    SdkRequest request = executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE);
+    if (request instanceof ConverseRequest || request instanceof ConverseStreamRequest) {
+      return true;
+    }
+    // An opaque InvokeModel target can serve embeddings despite the chat fallback.
+    String modelId = getFoundationModelId(getModelId(executionAttributes));
+    return modelId != null
+        && !EMBEDDING_MODEL_ID.matcher(modelId).matches()
+        && !modelId.equals("cohere.rerank-v3-5:0");
+  }
+
+  @Nullable
+  private static String getFoundationModelId(@Nullable String modelId) {
+    if (modelId == null) {
+      return null;
+    }
+    if (!modelId.startsWith("arn:") && modelId.indexOf('/') >= 0) {
+      modelId = GATEWAY_TARGET_PREFIX.matcher(modelId).replaceFirst("");
+    }
+    if (modelId.startsWith("arn:")) {
+      int separator = modelId.indexOf('/');
+      if (separator < 0
+          || !(modelId.substring(0, separator).endsWith(":foundation-model")
+              || modelId.substring(0, separator).endsWith(":inference-profile"))) {
+        return null;
+      }
+      modelId = modelId.substring(separator + 1);
+    }
+    // A bare profile ID lacks the provider prefix of a foundation model ID.
+    return modelId.contains(".") ? modelId : null;
   }
 
   @Nullable
@@ -585,31 +624,35 @@ public final class BedrockRuntimeImpl {
     if (sdkResponse instanceof InvokeModelResponse) {
       return getUsageInputTokens(
           executionAttributes,
-          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE));
+          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE),
+          response.getSdkHttpResponse());
     }
 
-    TokenUsage usage = null;
-    if (sdkResponse instanceof ConverseResponse) {
-      usage = ((ConverseResponse) sdkResponse).usage();
-    } else {
-      BedrockRuntimeStreamResponseHandler<?, ?> streamHandler =
-          BedrockRuntimeStreamResponseHandler.fromContext(response.otelContext());
-      if (streamHandler != null) {
-        usage = streamHandler.usage;
-      }
+    TokenUsage usage = getConverseTokenUsage(response);
+    if (usage == null || usage.inputTokens() == null) {
+      return null;
     }
-    if (usage != null) {
-      return integerToLong(usage.inputTokens());
+    long inputTokens = usage.inputTokens().longValue();
+    if (sdkResponse instanceof ConverseResponse || sdkResponse instanceof ConverseStreamResponse) {
+      // Converse reports only uncached input tokens in inputTokens.
+      Long cacheRead = getTokenUsageCount(usage, "cacheReadInputTokens");
+      Long cacheWrite = getTokenUsageCount(usage, "cacheWriteInputTokens");
+      inputTokens += (cacheRead == null ? 0 : cacheRead) + (cacheWrite == null ? 0 : cacheWrite);
     }
-    return null;
+    return inputTokens;
   }
 
   @Nullable
   private static Long getUsageInputTokens(
-      ExecutionAttributes executionAttributes, InvokeModelRequest request) {
+      ExecutionAttributes executionAttributes,
+      InvokeModelRequest request,
+      SdkHttpResponse response) {
     String modelId = request.modelId();
     if (modelId == null) {
       return null;
+    }
+    if (usesBedrockTokenCounts(modelId)) {
+      return getHeaderTokenCount(response, "x-amzn-bedrock-input-token-count");
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
     if (!body.isMap()) {
@@ -632,28 +675,6 @@ public final class BedrockRuntimeImpl {
       count = usage.asMap().get("input_tokens");
     } else if (modelId.contains("meta.llama")) {
       count = body.asMap().get("prompt_token_count");
-    } else if (modelId.contains("cohere.command-r")) {
-      // approximate input tokens based on prompt length
-      Document requestBody = executionAttributes.getAttribute(INVOKE_MODEL_REQUEST_BODY);
-      if (requestBody == null || !requestBody.isMap()) {
-        return null;
-      }
-      String prompt = requestBody.asMap().get("message").asString();
-      if (prompt == null) {
-        return null;
-      }
-      count = Document.fromNumber(Math.ceil(prompt.length() / CHARS_PER_TOKEN));
-    } else if (modelId.contains("cohere.command") || modelId.contains("mistral.mistral")) {
-      // approximate input tokens based on prompt length
-      Document requestBody = executionAttributes.getAttribute(INVOKE_MODEL_REQUEST_BODY);
-      if (requestBody == null || !requestBody.isMap()) {
-        return null;
-      }
-      String prompt = requestBody.asMap().get("prompt").asString();
-      if (prompt == null) {
-        return null;
-      }
-      count = Document.fromNumber(Math.ceil(prompt.length() / CHARS_PER_TOKEN));
     }
     if (count != null && count.isNumber()) {
       return count.asNumber().longValue();
@@ -662,24 +683,46 @@ public final class BedrockRuntimeImpl {
   }
 
   @Nullable
+  static Long getUsageCacheReadInputTokens(Response response) {
+    return getTokenUsageCount(getConverseTokenUsage(response), "cacheReadInputTokens");
+  }
+
+  @Nullable
+  static Long getUsageCacheWriteInputTokens(Response response) {
+    return getTokenUsageCount(getConverseTokenUsage(response), "cacheWriteInputTokens");
+  }
+
+  @Nullable
+  private static Long getTokenUsageCount(@Nullable TokenUsage usage, String fieldName) {
+    if (usage == null) {
+      return null;
+    }
+    // The cache token fields were added in bedrockruntime 2.31.12, after the version this library
+    // compiles against, so they are read by name and are absent on older SDKs.
+    return usage.getValueForField(fieldName, Integer.class).map(Integer::longValue).orElse(null);
+  }
+
+  @Nullable
+  private static TokenUsage getConverseTokenUsage(Response response) {
+    if (response.getSdkResponse() instanceof ConverseResponse) {
+      return ((ConverseResponse) response.getSdkResponse()).usage();
+    }
+    BedrockRuntimeStreamResponseHandler<?, ?> streamHandler =
+        BedrockRuntimeStreamResponseHandler.fromContext(response.otelContext());
+    return streamHandler != null ? streamHandler.usage : null;
+  }
+
+  @Nullable
   static Long getUsageOutputTokens(ExecutionAttributes executionAttributes, Response response) {
     SdkResponse sdkResponse = response.getSdkResponse();
     if (sdkResponse instanceof InvokeModelResponse) {
       return getUsageOutputTokens(
           executionAttributes,
-          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE));
+          (InvokeModelRequest) executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE),
+          response.getSdkHttpResponse());
     }
 
-    TokenUsage usage = null;
-    if (sdkResponse instanceof ConverseResponse) {
-      usage = ((ConverseResponse) sdkResponse).usage();
-    } else {
-      BedrockRuntimeStreamResponseHandler<?, ?> streamHandler =
-          BedrockRuntimeStreamResponseHandler.fromContext(response.otelContext());
-      if (streamHandler != null) {
-        usage = streamHandler.usage;
-      }
-    }
+    TokenUsage usage = getConverseTokenUsage(response);
     if (usage != null) {
       return integerToLong(usage.outputTokens());
     }
@@ -688,10 +731,15 @@ public final class BedrockRuntimeImpl {
 
   @Nullable
   private static Long getUsageOutputTokens(
-      ExecutionAttributes executionAttributes, InvokeModelRequest request) {
+      ExecutionAttributes executionAttributes,
+      InvokeModelRequest request,
+      SdkHttpResponse response) {
     String modelId = request.modelId();
     if (modelId == null) {
       return null;
+    }
+    if (usesBedrockTokenCounts(modelId)) {
+      return getHeaderTokenCount(response, "x-amzn-bedrock-output-token-count");
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
     if (!body.isMap()) {
@@ -726,44 +774,38 @@ public final class BedrockRuntimeImpl {
       count = usage.asMap().get("output_tokens");
     } else if (modelId.contains("meta.llama")) {
       count = body.asMap().get("generation_token_count");
-    } else if (modelId.contains("cohere.command-r")) {
-      Document text = body.asMap().get("text");
-      if (text == null || !text.isString()) {
-        return null;
-      }
-      count = Document.fromNumber(Math.ceil(text.asString().length() / CHARS_PER_TOKEN));
-    } else if (modelId.contains("cohere.command")) {
-      Document generations = body.asMap().get("generations");
-      if (generations == null || !generations.isList()) {
-        return null;
-      }
-      long outputLength = 0;
-      for (Document generation : generations.asList()) {
-        Document text = generation.asMap().get("text");
-        if (text == null || !text.isString()) {
-          continue;
-        }
-        outputLength += text.asString().length();
-      }
-      count = Document.fromNumber(Math.ceil(outputLength / CHARS_PER_TOKEN));
-    } else if (modelId.contains("mistral.mistral")) {
-      Document outputs = body.asMap().get("outputs");
-      if (outputs == null || !outputs.isList()) {
-        return null;
-      }
-      long outputLength = 0;
-      for (Document output : outputs.asList()) {
-        Document text = output.asMap().get("text");
-        if (text == null || !text.isString()) {
-          continue;
-        }
-        outputLength += text.asString().length();
-      }
-      count = Document.fromNumber(Math.ceil(outputLength / CHARS_PER_TOKEN));
     }
     if (count != null && count.isNumber()) {
       return count.asNumber().longValue();
     }
+    return null;
+  }
+
+  private static boolean usesBedrockTokenCounts(String modelId) {
+    return modelId.contains("cohere.command") || modelId.contains("mistral.mistral");
+  }
+
+  @Nullable
+  private static Long getHeaderTokenCount(SdkHttpResponse response, String header) {
+    return response
+        .firstMatchingHeader(header)
+        .map(value -> parseTokenCount(value, header))
+        .map(Integer::longValue)
+        .orElse(null);
+  }
+
+  @Nullable
+  private static Integer parseTokenCount(String value, String field) {
+    try {
+      int count = Integer.parseInt(value);
+      if (count >= 0) {
+        return count;
+      }
+    } catch (NumberFormatException e) {
+      logger.log(FINE, "Invalid Bedrock token count in {0}", field);
+      return null;
+    }
+    logger.log(FINE, "Invalid Bedrock token count in {0}", field);
     return null;
   }
 
@@ -1066,16 +1108,15 @@ public final class BedrockRuntimeImpl {
         if (toolResultContent != null && toolResultContent.isList()) {
           List<ToolResultContentBlock> toolResultContentBlocks =
               toolResultContent.asList().stream()
-                  .map(
-                      toolResultContentBlockDoc -> {
-                        if (toolResultContentBlockDoc.isMap()) {
-                          Document json = toolResultContentBlockDoc.asMap().get("json");
-                          if (json != null) {
-                            return ToolResultContentBlock.builder().json(json).build();
-                          }
-                        }
-                        return null;
-                      })
+                  .map(toolResultContentBlockDoc -> {
+                    if (toolResultContentBlockDoc.isMap()) {
+                      Document json = toolResultContentBlockDoc.asMap().get("json");
+                      if (json != null) {
+                        return ToolResultContentBlock.builder().json(json).build();
+                      }
+                    }
+                    return null;
+                  })
                   .filter(Objects::nonNull)
                   .collect(toList());
           resultBlockBuilder.content(toolResultContentBlocks);
@@ -1169,6 +1210,19 @@ public final class BedrockRuntimeImpl {
                 }
               } else if (method.getName().equals("invokeModelWithResponseStream")
                   && args.length >= 2
+                  && args[0] instanceof Consumer
+                  && args[1] instanceof InvokeModelWithResponseStreamResponseHandler) {
+                @SuppressWarnings(
+                    "unchecked") // The SDK overload fixes the consumer's builder type.
+                Consumer<InvokeModelWithResponseStreamRequest.Builder> consumer =
+                    (Consumer<InvokeModelWithResponseStreamRequest.Builder>) args[0];
+                InvokeModelWithResponseStreamRequest request =
+                    InvokeModelWithResponseStreamRequest.builder().applyMutation(consumer).build();
+                return ((BedrockRuntimeAsyncClient) proxy)
+                    .invokeModelWithResponseStream(
+                        request, (InvokeModelWithResponseStreamResponseHandler) args[1]);
+              } else if (method.getName().equals("invokeModelWithResponseStream")
+                  && args.length >= 2
                   && args[0] instanceof InvokeModelWithResponseStreamRequest
                   && args[1] instanceof InvokeModelWithResponseStreamResponseHandler) {
                 InvokeModelWithResponseStreamRequest request =
@@ -1197,6 +1251,7 @@ public final class BedrockRuntimeImpl {
     }
   }
 
+  // visible for testing
   abstract static class BedrockRuntimeStreamResponseHandler<R, S>
       implements EventStreamResponseHandler<R, S>, ImplicitContextKeyed {
     @Nullable
@@ -1218,6 +1273,7 @@ public final class BedrockRuntimeImpl {
     List<String> stopReasons;
     TokenUsage usage;
 
+    // visible for testing
     BedrockRuntimeStreamResponseHandler(EventStreamResponseHandler<R, S> delegate) {
       this.delegate = delegate;
     }
@@ -1232,11 +1288,10 @@ public final class BedrockRuntimeImpl {
     @Override
     public final void onEventStream(SdkPublisher<S> sdkPublisher) {
       delegate.onEventStream(
-          sdkPublisher.map(
-              event -> {
-                handleEventSafely(event);
-                return event;
-              }));
+          sdkPublisher.map(event -> {
+            handleEventSafely(event);
+            return event;
+          }));
     }
 
     // Telemetry parsing must never change the behavior of the application's stream.
@@ -1396,7 +1451,44 @@ public final class BedrockRuntimeImpl {
         handleEventAmazonNova(result);
       } else if (requestModel.contains("anthropic.claude")) {
         handleEventAnthropicClaude(result);
+      } else if (usesBedrockTokenCounts(requestModel)) {
+        handleInvocationMetrics(result);
       }
+    }
+
+    private void handleInvocationMetrics(Document result) {
+      if (!result.isMap()) {
+        return;
+      }
+      Document metrics = result.asMap().get("amazon-bedrock-invocationMetrics");
+      if (metrics == null || !metrics.isMap()) {
+        return;
+      }
+      Integer input = getInvocationMetric(metrics, "inputTokenCount");
+      Integer output = getInvocationMetric(metrics, "outputTokenCount");
+      if (input != null || output != null) {
+        TokenUsage.Builder builder = usage == null ? TokenUsage.builder() : usage.toBuilder();
+        if (input != null) {
+          builder.inputTokens(input);
+        }
+        if (output != null) {
+          builder.outputTokens(output);
+        }
+        usage = builder.build();
+      }
+    }
+
+    @Nullable
+    private static Integer getInvocationMetric(Document metrics, String field) {
+      Document count = metrics.asMap().get(field);
+      if (count == null) {
+        return null;
+      }
+      if (count.isNumber()) {
+        return parseTokenCount(count.asNumber().toString(), field);
+      }
+      logger.log(FINE, "Invalid Bedrock token count in {0}", field);
+      return null;
     }
 
     private void handleEventAmazonTitan(Document result) {
@@ -1683,51 +1775,16 @@ public final class BedrockRuntimeImpl {
   private static void emitToolResultEvents(
       Context otelContext, Logger eventLogger, Message message, boolean captureMessageContent) {
     for (ContentBlock content : message.content()) {
-      if (content.toolResult() == null) {
+      ToolResultBlock toolResult = content.toolResult();
+      if (toolResult == null) {
         continue;
       }
-      Map<String, Value<?>> body = new HashMap<>();
-      body.put("id", Value.of(content.toolResult().toolUseId()));
-      if (captureMessageContent) {
-        StringBuilder text = new StringBuilder();
-        for (ToolResultContentBlock toolContent : content.toolResult().content()) {
-          if (toolContent.text() != null) {
-            text.append(toolContent.text());
-          }
-          if (toolContent.json() != null) {
-            text.append(serializeDocument(toolContent.json()));
-          }
-        }
-        body.put("content", Value.of(text.toString()));
-      }
+      Value<?> body = BedrockMessageConverter.convertToolResult(toolResult, captureMessageContent);
       newEvent(otelContext, eventLogger)
           .setAttribute(EVENT_NAME, "gen_ai.tool.message")
-          .setBody(Value.of(body))
+          .setBody(body)
           .emit();
     }
-  }
-
-  @Nullable
-  private static Value<?> convertMessage(
-      Message message, int index, @Nullable String stopReason, boolean captureMessageContent) {
-    StringBuilder text = null;
-    List<ToolUseBlock> toolCalls = null;
-    for (ContentBlock content : message.content()) {
-      if (captureMessageContent && content.text() != null) {
-        if (text == null) {
-          text = new StringBuilder();
-        }
-        text.append(content.text());
-      }
-      if (content.toolUse() != null) {
-        if (toolCalls == null) {
-          toolCalls = new ArrayList<>();
-        }
-        toolCalls.add(content.toolUse());
-      }
-    }
-
-    return convertMessageData(text, toolCalls, index, stopReason, captureMessageContent);
   }
 
   private static void handleToolUseAmazonNova(Document toolUse, ToolUseBlock.Builder currentTool) {
@@ -1767,61 +1824,16 @@ public final class BedrockRuntimeImpl {
     }
   }
 
-  @Nullable
-  private static Value<?> convertMessageData(
-      @Nullable StringBuilder text,
-      List<ToolUseBlock> toolCalls,
-      int index,
-      @Nullable String stopReason,
-      boolean captureMessageContent) {
-    Map<String, Value<?>> body = new HashMap<>();
-    if (text != null) {
-      body.put("content", Value.of(text.toString()));
-    }
-    if (toolCalls != null) {
-      List<Value<?>> toolCallValues =
-          toolCalls.stream()
-              .map(tool -> convertToolCall(tool, captureMessageContent))
-              .collect(toList());
-      body.put("toolCalls", Value.of(toolCallValues));
-    }
-    if (stopReason != null) {
-      body.put("finish_reason", Value.of(stopReason.toString()));
-    }
-    if (index >= 0) {
-      body.put("index", Value.of(index));
-    }
-    return body.isEmpty() ? null : Value.of(body);
-  }
-
-  private static Value<?> convertToolCall(ToolUseBlock toolCall, boolean captureMessageContent) {
-    Map<String, Value<?>> body = new HashMap<>();
-    body.put("id", Value.of(toolCall.toolUseId()));
-    body.put("name", Value.of(toolCall.name()));
-    body.put("type", Value.of("function"));
-    if (captureMessageContent) {
-      body.put("arguments", Value.of(serializeDocument(toolCall.input())));
-    }
-    return Value.of(body);
-  }
-
-  private static String serializeDocument(Document document) {
-    SdkJsonGenerator generator = new SdkJsonGenerator(JSON_FACTORY, "application/json");
-    DocumentTypeJsonMarshaller marshaller = new DocumentTypeJsonMarshaller(generator);
-    document.accept(marshaller);
-    return new String(generator.getBytes(), UTF_8);
-  }
-
   private static Document deserializeDocument(String json) {
-    JsonNode node = JSON_PARSER.parse(json);
+    JsonNode node = jsonParser.parse(json);
     if (node == null) {
       return Document.mapBuilder().build();
     }
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    return node.visit(documentUnmarshaller);
   }
 
   private static Document deserializeDocument(byte[] json) {
-    JsonNode node = JSON_PARSER.parse(json);
-    return node.visit(DOCUMENT_UNMARSHALLER);
+    JsonNode node = jsonParser.parse(json);
+    return node.visit(documentUnmarshaller);
   }
 }

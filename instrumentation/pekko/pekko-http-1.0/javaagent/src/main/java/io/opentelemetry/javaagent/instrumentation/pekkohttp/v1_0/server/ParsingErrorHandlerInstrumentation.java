@@ -18,7 +18,6 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
-import net.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.apache.pekko.http.javadsl.model.HttpResponse;
 import org.apache.pekko.http.scaladsl.model.ErrorInfo;
@@ -72,10 +71,10 @@ class ParsingErrorHandlerInstrumentation implements TypeInstrumentation {
       return PekkoHttpParsingErrorSingletons.startSpan(info);
     }
 
-    // the return value is written back because the response customizer may have added headers, and
-    // the typing is dynamic because a scala implementation declares the more specific scaladsl
-    // HttpResponse, which the javadsl one that is returned here is assignable to at runtime
-    @Advice.AssignReturned.ToReturned(typing = Assigner.Typing.DYNAMIC)
+    // Write back the response because adding customized headers creates a copy. On a scaladsl
+    // HttpResponse, addHeaders still returns a scaladsl HttpResponse, even though endSpan exposes
+    // it as a javadsl HttpResponse.
+    @Advice.AssignReturned.ToReturned
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static Object onExit(
         @Advice.Return Object response,

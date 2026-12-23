@@ -35,6 +35,9 @@ public abstract class AbstractSpringWebFluxServerTest
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-webflux-5.0";
 
+  static final String NOT_FOUND_RESOURCE_MESSAGE_PREFIX =
+      "404 NOT_FOUND \"No static resource notFound";
+
   public static final ServerEndpoint NESTED_PATH =
       new ServerEndpoint("NESTED_PATH", "nestedPath/hello/world", 200, "nested path");
 
@@ -81,25 +84,22 @@ public abstract class AbstractSpringWebFluxServerTest
   protected static void assertHandlerExceptionLog(
       StringAssertConsumer exceptionTypeAssertion, StringAssertConsumer exceptionMessageAssertion) {
     Awaitility.await()
-        .untilAsserted(
-            () -> {
-              List<LogRecordData> logs =
-                  testing.logRecords().stream()
-                      .filter(log -> "exception".equals(log.getEventName()))
-                      .filter(
-                          log ->
-                              INSTRUMENTATION_NAME.equals(
-                                  log.getInstrumentationScopeInfo().getName()))
-                      .collect(toList());
+        .untilAsserted(() -> {
+          List<LogRecordData> logs =
+              testing.logRecords().stream()
+                  .filter(log -> "exception".equals(log.getEventName()))
+                  .filter(log ->
+                      INSTRUMENTATION_NAME.equals(log.getInstrumentationScopeInfo().getName()))
+                  .collect(toList());
 
-              assertThat(logs).hasSize(1);
-              assertThat(logs.get(0))
-                  .hasSeverity(Severity.WARN)
-                  .hasEventName("exception")
-                  .hasAttributesSatisfyingExactly(
-                      satisfies(EXCEPTION_TYPE, exceptionTypeAssertion),
-                      satisfies(EXCEPTION_MESSAGE, exceptionMessageAssertion),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
-            });
+          assertThat(logs).hasSize(1);
+          assertThat(logs.get(0))
+              .hasSeverity(Severity.WARN)
+              .hasEventName("exception")
+              .hasAttributesSatisfyingExactly(
+                  satisfies(EXCEPTION_TYPE, exceptionTypeAssertion),
+                  satisfies(EXCEPTION_MESSAGE, exceptionMessageAssertion),
+                  satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
+        });
   }
 }

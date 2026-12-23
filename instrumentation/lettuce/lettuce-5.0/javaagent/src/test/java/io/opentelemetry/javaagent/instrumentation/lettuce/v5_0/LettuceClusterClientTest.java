@@ -35,6 +35,8 @@ import io.lettuce.core.cluster.api.reactive.RedisAdvancedClusterReactiveCommands
 import io.lettuce.core.cluster.api.sync.RedisAdvancedClusterCommands;
 import io.lettuce.core.cluster.pubsub.StatefulRedisClusterPubSubConnection;
 import io.lettuce.core.cluster.pubsub.api.reactive.RedisClusterPubSubReactiveCommands;
+import io.lettuce.core.resource.ClientResources;
+import io.lettuce.core.resource.DefaultClientResources;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -72,6 +74,7 @@ class LettuceClusterClientTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
+  private static ClientResources clientResources;
   private static TestRedisCluster redisServer;
   private static StatefulRedisClusterConnection<String, String> connection;
   private static StatefulRedisClusterPubSubConnection<String, String> pubSubConnection;
@@ -81,6 +84,10 @@ class LettuceClusterClientTest {
 
   @BeforeAll
   static void setUp() throws Exception {
+    // Keep the channel-close listener executor alive until both cluster clients have shut down.
+    clientResources = DefaultClientResources.create();
+    cleanup.deferAfterAll(() -> clientResources.shutdown(0, 15, SECONDS).get(15, SECONDS));
+
     redisServer = new TestRedisCluster();
     cleanup.deferAfterAll(redisServer);
 
@@ -88,7 +95,8 @@ class LettuceClusterClientTest {
     port = redisServer.getPort();
     RedisURI seedUri = RedisURI.create("redis://" + host + ":" + port);
     configuredTarget = host + ":" + port + "," + host + ":" + port;
-    RedisClusterClient client = RedisClusterClient.create(asList(seedUri, seedUri));
+    RedisClusterClient client =
+        RedisClusterClient.create(clientResources, asList(seedUri, seedUri));
     cleanup.deferAfterAll(() -> client.shutdown(0, 15, SECONDS));
 
     connection = client.connect();
@@ -126,70 +134,64 @@ class LettuceClusterClientTest {
 
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SET " + configuredTarget)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, configuredTarget),
-                            equalTo(NETWORK_PEER_ADDRESS, host),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_QUERY_TEXT, "SET CLUSTER_COMMAND_KEY ?"),
-                            equalTo(DB_OPERATION_NAME, "SET"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET " + configuredTarget)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, configuredTarget),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_QUERY_TEXT, "SET CLUSTER_COMMAND_KEY ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("PIPELINE SET " + configuredTarget)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, configuredTarget),
-                            equalTo(NETWORK_PEER_ADDRESS, host),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(
-                                DB_QUERY_TEXT,
-                                "SET CLUSTER_BATCH_KEY_1 ?; SET CLUSTER_BATCH_KEY_2 ?"),
-                            equalTo(DB_OPERATION_NAME, "PIPELINE SET"),
-                            equalTo(DB_OPERATION_BATCH_SIZE, Long.valueOf(2)))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("PIPELINE SET " + configuredTarget)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, configuredTarget),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(
+                            DB_QUERY_TEXT, "SET CLUSTER_BATCH_KEY_1 ?; SET CLUSTER_BATCH_KEY_2 ?"),
+                        equalTo(DB_OPERATION_NAME, "PIPELINE SET"),
+                        equalTo(DB_OPERATION_BATCH_SIZE, Long.valueOf(2)))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SET " + configuredTarget)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, configuredTarget),
-                            equalTo(NETWORK_PEER_ADDRESS, host),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_QUERY_TEXT, "SET CLUSTER_REACTIVE_KEY ?"),
-                            equalTo(DB_OPERATION_NAME, "SET"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET " + configuredTarget)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, configuredTarget),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_QUERY_TEXT, "SET CLUSTER_REACTIVE_KEY ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SET " + configuredTarget)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, configuredTarget),
-                            equalTo(NETWORK_PEER_ADDRESS, host),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_QUERY_TEXT, "SET NODE_REACTIVE_KEY ?"),
-                            equalTo(DB_OPERATION_NAME, "SET"))),
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET " + configuredTarget)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, configuredTarget),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_QUERY_TEXT, "SET NODE_REACTIVE_KEY ?"),
+                        equalTo(DB_OPERATION_NAME, "SET"))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("PUBLISH " + configuredTarget)
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, configuredTarget),
-                            equalTo(NETWORK_PEER_ADDRESS, host),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_QUERY_TEXT, "PUBLISH CLUSTER_CHANNEL ?"),
-                            equalTo(DB_OPERATION_NAME, "PUBLISH"))));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("PUBLISH " + configuredTarget)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, configuredTarget),
+                        equalTo(NETWORK_PEER_ADDRESS, host),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(port)),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_QUERY_TEXT, "PUBLISH CLUSTER_CHANNEL ?"),
+                        equalTo(DB_OPERATION_NAME, "PUBLISH"))));
 
     redisServer.assertNoFailure();
   }
@@ -203,6 +205,7 @@ class LettuceClusterClientTest {
     cleanup.deferCleanup(source);
     RedisClusterClient client =
         RedisClusterClient.create(
+            clientResources,
             RedisURI.create("redis://" + source.getHost() + ":" + source.getPort()));
     cleanup.deferCleanup(() -> client.shutdown(0, 15, SECONDS));
     StatefulRedisClusterConnection<String, String> redirectConnection = client.connect();
@@ -212,13 +215,11 @@ class LettuceClusterClientTest {
 
     assertThat(redirectConnection.sync().set("REDIRECT_WARMUP_KEY", "value")).isEqualTo("OK");
     await()
-        .untilAsserted(
-            () ->
-                assertThat(testing.spans())
-                    .anySatisfy(
-                        span ->
-                            assertThat(span.getAttributes().get(DB_QUERY_TEXT))
-                                .isEqualTo("SET REDIRECT_WARMUP_KEY ?")));
+        .untilAsserted(() ->
+            assertThat(testing.spans())
+                .anySatisfy(span ->
+                    assertThat(span.getAttributes().get(DB_QUERY_TEXT))
+                        .isEqualTo("SET REDIRECT_WARMUP_KEY ?")));
     source.resetRedirect();
     testing.clearData();
 
@@ -226,19 +227,18 @@ class LettuceClusterClientTest {
 
     Consumer<TraceAssert> traceAssertion =
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("SET " + source.getHost() + ":" + source.getPort())
-                        .hasKind(SpanKind.CLIENT)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(SERVER_ADDRESS, source.getHost()),
-                            equalTo(SERVER_PORT, Long.valueOf(source.getPort())),
-                            equalTo(NETWORK_PEER_ADDRESS, target.getHost()),
-                            equalTo(NETWORK_PEER_PORT, Long.valueOf(target.getPort())),
-                            equalTo(DB_SYSTEM_NAME, REDIS),
-                            equalTo(DB_NAMESPACE, "0"),
-                            equalTo(DB_QUERY_TEXT, "SET REDIRECT_KEY ?"),
-                            equalTo(DB_OPERATION_NAME, "SET")));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SET " + source.getHost() + ":" + source.getPort())
+                    .hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(SERVER_ADDRESS, source.getHost()),
+                        equalTo(SERVER_PORT, Long.valueOf(source.getPort())),
+                        equalTo(NETWORK_PEER_ADDRESS, target.getHost()),
+                        equalTo(NETWORK_PEER_PORT, Long.valueOf(target.getPort())),
+                        equalTo(DB_SYSTEM_NAME, REDIS),
+                        equalTo(DB_NAMESPACE, "0"),
+                        equalTo(DB_QUERY_TEXT, "SET REDIRECT_KEY ?"),
+                        equalTo(DB_OPERATION_NAME, "SET")));
     List<Consumer<TraceAssert>> traceAssertions = new ArrayList<>();
     traceAssertions.add(traceAssertion);
     testing.waitAndAssertTraces(traceAssertions);

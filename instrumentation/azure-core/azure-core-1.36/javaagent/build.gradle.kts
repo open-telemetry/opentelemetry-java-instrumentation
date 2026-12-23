@@ -49,12 +49,6 @@ dependencies {
   testInstrumentation(project(":instrumentation:azure-core:azure-core-1.53:javaagent"))
 }
 
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-}
-
 testing.suites {
   // using a test suite to ensure that classes from library-instrumentation-shaded that were
   // extracted to the output directory are not available during tests

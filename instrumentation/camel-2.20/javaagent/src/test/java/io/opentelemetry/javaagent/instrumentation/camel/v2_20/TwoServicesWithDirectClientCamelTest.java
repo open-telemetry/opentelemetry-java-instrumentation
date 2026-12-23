@@ -25,6 +25,7 @@ import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.ImmutableMap;
 import io.opentelemetry.api.trace.SpanKind;
@@ -44,6 +45,8 @@ import org.apache.camel.impl.DefaultCamelContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -88,6 +91,7 @@ class TwoServicesWithDirectClientCamelTest
 
   void createAndStartClient() throws Exception {
     clientContext = new DefaultCamelContext();
+    cleanup.deferCleanup(clientContext::stop);
     clientContext.addRoutes(
         new RouteBuilder() {
           @Override
@@ -99,7 +103,6 @@ class TwoServicesWithDirectClientCamelTest
           }
         });
     clientContext.start();
-    cleanup.deferAfterAll(clientContext::stop);
   }
 
   @Test
@@ -110,100 +113,134 @@ class TwoServicesWithDirectClientCamelTest
 
     template.sendBody("direct:input", "Example request");
 
-    testing.waitAndAssertTraces(
-        trace -> {
-          int nested = nestedHttpClientSpans();
-          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-          assertions.add(
-              span ->
-                  span.hasName("input")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasNoParent()
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(stringKey("camel.uri"), experimental("direct://input"))));
-          assertions.add(
-              span ->
-                  span.hasName("POST")
-                      .hasKind(SpanKind.CLIENT)
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(HTTP_REQUEST_METHOD, "POST"),
-                          equalTo(URL_FULL, "http://localhost:" + portOne + "/serviceOne"),
-                          equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                          equalTo(
-                              stringKey("camel.uri"),
-                              experimental("http://localhost:" + portOne + "/serviceOne"))));
-          addNestedHttpClientSpan(
-              assertions,
-              "POST",
-              "http://localhost:" + portOne + "/serviceOne",
-              "localhost",
-              portOne,
-              expectedMappedServiceName(),
-              trace.getSpan(1));
-          assertions.add(
-              span ->
-                  span.hasName("POST /serviceOne")
-                      .hasKind(SpanKind.SERVER)
-                      .hasParent(trace.getSpan(1 + nested))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(HTTP_REQUEST_METHOD, "POST"),
-                          equalTo(URL_FULL, "http://localhost:" + portOne + "/serviceOne"),
-                          equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                          equalTo(
-                              stringKey("camel.uri"),
-                              experimental("http://0.0.0.0:" + portOne + "/serviceOne"))));
-          assertions.add(
-              span ->
-                  span.hasName("POST")
-                      .hasKind(SpanKind.CLIENT)
-                      .hasParent(trace.getSpan(2 + nested))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(HTTP_REQUEST_METHOD, "POST"),
-                          equalTo(URL_FULL, "http://127.0.0.1:" + portTwo + "/serviceTwo"),
-                          equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                          equalTo(
-                              stringKey("camel.uri"),
-                              experimental("http://127.0.0.1:" + portTwo + "/serviceTwo"))));
-          addNestedHttpClientSpan(
-              assertions,
-              "POST",
-              "http://127.0.0.1:" + portTwo + "/serviceTwo",
-              "127.0.0.1",
-              portTwo,
-              expectedMappedServiceName(),
-              trace.getSpan(3 + nested));
-          assertions.add(
-              span ->
-                  span.hasName("POST /serviceTwo")
-                      .hasKind(SpanKind.SERVER)
-                      .hasParent(trace.getSpan(3 + 2 * nested))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(HTTP_REQUEST_METHOD, "POST"),
-                          equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                          equalTo(URL_SCHEME, "http"),
-                          equalTo(URL_PATH, "/serviceTwo"),
-                          equalTo(USER_AGENT_ORIGINAL, "Jakarta Commons-HttpClient/3.1"),
-                          equalTo(HTTP_ROUTE, "/serviceTwo"),
-                          equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                          equalTo(SERVER_ADDRESS, "127.0.0.1"),
-                          equalTo(SERVER_PORT, portTwo),
-                          equalTo(CLIENT_ADDRESS, "127.0.0.1"),
-                          equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
-                          satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class))));
-          assertions.add(
-              span ->
-                  span.hasName("POST /serviceTwo")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasParent(trace.getSpan(4 + 2 * nested))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(HTTP_REQUEST_METHOD, "POST"),
-                          equalTo(URL_FULL, "http://127.0.0.1:" + portTwo + "/serviceTwo"),
-                          equalTo(
-                              stringKey("camel.uri"),
-                              experimental(
-                                  "jetty:http://0.0.0.0:" + portTwo + "/serviceTwo?arg=value"))));
-          trace.hasSpansSatisfyingExactly(assertions);
-        });
+    testing.waitAndAssertTraces(trace -> {
+      int nested = nestedHttpClientSpans();
+      List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+      assertions.add(span ->
+          span.hasName("input")
+              .hasKind(SpanKind.INTERNAL)
+              .hasNoParent()
+              .hasAttributesSatisfyingExactly(
+                  equalTo(stringKey("camel.uri"), experimental("direct://input"))));
+      assertions.add(span ->
+          span.hasName("POST")
+              .hasKind(SpanKind.CLIENT)
+              .hasParent(trace.getSpan(0))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "POST"),
+                  equalTo(URL_FULL, "http://localhost:" + portOne + "/serviceOne"),
+                  equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
+                  equalTo(
+                      stringKey("camel.uri"),
+                      experimental("http://localhost:" + portOne + "/serviceOne"))));
+      addNestedHttpClientSpan(
+          assertions,
+          "POST",
+          "http://localhost:" + portOne + "/serviceOne",
+          "localhost",
+          portOne,
+          expectedMappedServiceName(),
+          trace.getSpan(1));
+      assertions.add(span ->
+          span.hasName("POST /serviceOne")
+              .hasKind(SpanKind.SERVER)
+              .hasParent(trace.getSpan(1 + nested))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "POST"),
+                  equalTo(URL_FULL, "http://localhost:" + portOne + "/serviceOne"),
+                  equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
+                  equalTo(
+                      stringKey("camel.uri"),
+                      experimental("http://0.0.0.0:" + portOne + "/serviceOne"))));
+      assertions.add(span ->
+          span.hasName("POST")
+              .hasKind(SpanKind.CLIENT)
+              .hasParent(trace.getSpan(2 + nested))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "POST"),
+                  equalTo(URL_FULL, "http://127.0.0.1:" + portTwo + "/serviceTwo"),
+                  equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
+                  equalTo(
+                      stringKey("camel.uri"),
+                      experimental("http://127.0.0.1:" + portTwo + "/serviceTwo"))));
+      addNestedHttpClientSpan(
+          assertions,
+          "POST",
+          "http://127.0.0.1:" + portTwo + "/serviceTwo",
+          "127.0.0.1",
+          portTwo,
+          expectedMappedServiceName(),
+          trace.getSpan(3 + nested));
+      assertions.add(span ->
+          span.hasName("POST /serviceTwo")
+              .hasKind(SpanKind.SERVER)
+              .hasParent(trace.getSpan(3 + 2 * nested))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "POST"),
+                  equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
+                  equalTo(URL_SCHEME, "http"),
+                  equalTo(URL_PATH, "/serviceTwo"),
+                  equalTo(USER_AGENT_ORIGINAL, "Jakarta Commons-HttpClient/3.1"),
+                  equalTo(HTTP_ROUTE, "/serviceTwo"),
+                  equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                  equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                  equalTo(SERVER_PORT, portTwo),
+                  equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                  equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                  satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class))));
+      assertions.add(span ->
+          span.hasName("POST /serviceTwo")
+              .hasKind(SpanKind.INTERNAL)
+              .hasParent(trace.getSpan(4 + 2 * nested))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(HTTP_REQUEST_METHOD, "POST"),
+                  equalTo(URL_FULL, "http://127.0.0.1:" + portTwo + "/serviceTwo"),
+                  equalTo(
+                      stringKey("camel.uri"),
+                      experimental("jetty:http://0.0.0.0:" + portTwo + "/serviceTwo?arg=value"))));
+      trace.hasSpansSatisfyingExactly(assertions);
+    });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/ITEMS", "/items/"})
+  void jettyPathVariantsUseConfiguredRoute(String path) {
+    String server = "localhost:" + portTwo;
+    assertThat(client.get("h1c://" + server + path).aggregate().join().contentUtf8())
+        .isEqualTo("item");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /items")
+                    .hasKind(SpanKind.SERVER)
+                    .hasAttribute(HTTP_ROUTE, "/items")
+                    .hasAttribute(URL_PATH, path),
+            span ->
+                span.hasName("GET /items")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttribute(URL_FULL, "http://" + server + path)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/items/123", "/items/456"})
+  void prefixMatchedRequestPathIsNotARoute(String path) {
+    String server = "localhost:" + portTwo;
+    assertThat(client.get("h1c://" + server + path).aggregate().join().contentUtf8())
+        .isEqualTo("item");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET /*")
+                    .hasKind(SpanKind.SERVER)
+                    .hasAttribute(HTTP_ROUTE, "/*")
+                    .hasAttribute(URL_PATH, path),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttribute(URL_FULL, "http://" + server + path)));
   }
 }

@@ -5,9 +5,9 @@
 
 package io.opentelemetry.javaagent.tooling.asyncannotationsupport;
 
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategies;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategy;
-import io.opentelemetry.instrumentation.api.annotation.support.async.Jdk8AsyncOperationEndStrategy;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategies;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategy;
+import io.opentelemetry.instrumentation.annotations.support.async.Jdk8AsyncOperationEndStrategy;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -38,11 +38,10 @@ public final class WeakRefAsyncOperationEndStrategies extends AsyncOperationEndS
 
   @Override
   public void unregisterStrategy(AsyncOperationEndStrategy strategy) {
-    strategies.removeIf(
-        ref -> {
-          AsyncOperationEndStrategy s = ref.get();
-          return s == null || s == strategy;
-        });
+    strategies.removeIf(ref -> {
+      AsyncOperationEndStrategy s = ref.get();
+      return s == null || s == strategy;
+    });
   }
 
   @Nullable

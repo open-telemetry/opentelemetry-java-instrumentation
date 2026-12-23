@@ -28,7 +28,7 @@ class AgentForTestingTest {
 
   @Test
   void empty() {
-    assertThat(AgentTestingExporterAccess.getExportedSpans().size()).isEqualTo(0);
+    assertThat(AgentTestingExporterAccess.getExportedSpans()).isEmpty();
   }
 
   @Test
@@ -41,8 +41,7 @@ class AgentForTestingTest {
     GlobalOpenTelemetry.getTracer("test").spanBuilder("test").startSpan().end();
 
     List<SpanData> spans = AgentTestingExporterAccess.getExportedSpans();
-    assertThat(spans.size()).isEqualTo(1);
-    assertThat(spans.get(0).getName()).isEqualTo("test");
+    assertThat(spans).extracting(SpanData::getName).containsExactly("test");
   }
 
   @Test

@@ -101,13 +101,17 @@ class JedisConnectionInstrumentation implements TypeInstrumentation {
     }
 
     public void end(@Nullable Socket socket, @Nullable Throwable throwable) {
-      // sendCommand may connect after start(), so capture the socket after the command is sent.
-      request.setSocket(socket);
-      if (scope == null || context == null) {
-        return;
+      if (scope != null) {
+        scope.close();
       }
-      scope.close();
-      JedisRequestContext.endIfNotAttached(instrumenter(), context, request, throwable);
+      try {
+        // sendCommand may connect after start(), so capture the socket after the command is sent.
+        request.setSocket(socket);
+      } finally {
+        if (context != null) {
+          JedisRequestContext.endIfNotAttached(instrumenter(), context, request, throwable);
+        }
+      }
     }
   }
 

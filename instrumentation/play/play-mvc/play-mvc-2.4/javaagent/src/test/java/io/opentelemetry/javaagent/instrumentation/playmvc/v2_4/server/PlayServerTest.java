@@ -14,6 +14,7 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.REDIRECT;
 import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint.SUCCESS;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
+import static java.util.Collections.singletonList;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -26,10 +27,12 @@ import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import play.mvc.Http;
+import play.mvc.Http.Context.Implicit;
 import play.mvc.Results;
 import play.routing.RoutingDsl;
 import play.server.Server;
+import scala.Tuple2;
+import scala.collection.JavaConverters;
 
 class PlayServerTest extends AbstractHttpServerTest<Server> {
 
@@ -41,49 +44,53 @@ class PlayServerTest extends AbstractHttpServerTest<Server> {
     RoutingDsl router =
         new RoutingDsl()
             .GET(SUCCESS.getPath())
-            .routeTo(
-                () ->
-                    controller(
-                        SUCCESS, () -> Results.status(SUCCESS.getStatus(), SUCCESS.getBody())))
+            .routeTo(() ->
+                controller(SUCCESS, () -> Results.status(SUCCESS.getStatus(), SUCCESS.getBody())))
             .GET(INDEXED_CHILD.getPath())
-            .routeTo(
-                () ->
-                    controller(
-                        INDEXED_CHILD,
-                        () -> {
-                          INDEXED_CHILD.collectSpanAttributes(
-                              it -> Http.Context.Implicit.request().getQueryString(it));
-                          return Results.status(INDEXED_CHILD.getStatus(), INDEXED_CHILD.getBody());
-                        }))
+            .routeTo(() ->
+                controller(
+                    INDEXED_CHILD,
+                    () -> {
+                      INDEXED_CHILD.collectSpanAttributes(
+                          it -> Implicit.request().getQueryString(it));
+                      return Results.status(INDEXED_CHILD.getStatus(), INDEXED_CHILD.getBody());
+                    }))
             .GET(QUERY_PARAM.getPath())
-            .routeTo(
-                () ->
-                    controller(
-                        QUERY_PARAM,
-                        () -> Results.status(QUERY_PARAM.getStatus(), QUERY_PARAM.getBody())))
+            .routeTo(() ->
+                controller(
+                    QUERY_PARAM,
+                    () -> Results.status(QUERY_PARAM.getStatus(), QUERY_PARAM.getBody())))
             .GET(REDIRECT.getPath())
             .routeTo(() -> controller(REDIRECT, () -> Results.found(REDIRECT.getBody())))
             .GET(CAPTURE_HEADERS.getPath())
-            .routeTo(
-                () ->
-                    controller(
-                        CAPTURE_HEADERS,
-                        () ->
-                            Results.status(CAPTURE_HEADERS.getStatus(), CAPTURE_HEADERS.getBody())
-                                .withHeader(
-                                    "X-Test-Response",
-                                    Http.Context.Implicit.request().getHeader("X-Test-Request"))))
+            .routeTo(() ->
+                controller(
+                    CAPTURE_HEADERS,
+                    () -> {
+                      Results.Status javaResult =
+                          Results.status(CAPTURE_HEADERS.getStatus(), CAPTURE_HEADERS.getBody());
+                      Tuple2<String, String> header =
+                          new Tuple2<>(
+                              "X-Test-Response", Implicit.request().getHeader("X-Test-Request"));
+                      return new Results.Status(
+                          javaResult
+                              .toScala()
+                              .withHeaders(
+                                  JavaConverters.asScalaIteratorConverter(
+                                          singletonList(header).iterator())
+                                      .asScala()
+                                      .toSeq()));
+                    }))
             .GET(ERROR.getPath())
             .routeTo(
                 () -> controller(ERROR, () -> Results.status(ERROR.getStatus(), ERROR.getBody())))
             .GET(EXCEPTION.getPath())
-            .routeTo(
-                () ->
-                    controller(
-                        EXCEPTION,
-                        () -> {
-                          throw new IllegalArgumentException(EXCEPTION.getBody());
-                        }));
+            .routeTo(() ->
+                controller(
+                    EXCEPTION,
+                    () -> {
+                      throw new IllegalArgumentException(EXCEPTION.getBody());
+                    }));
 
     return Server.forRouter(router.build(), port);
   }
@@ -100,13 +107,12 @@ class PlayServerTest extends AbstractHttpServerTest<Server> {
     options.setResponseCodeOnNonStandardHttpMethod(404);
     options.setVerifyServerSpanEndTime(
         false); // server spans are ended inside of the controller spans
-    options.setHttpAttributes(
-        serverEndpoint -> {
-          Set<AttributeKey<?>> attributes =
-              new HashSet<>(HttpServerTestOptions.DEFAULT_HTTP_ATTRIBUTES);
-          attributes.remove(HTTP_ROUTE);
-          return attributes;
-        });
+    options.setHttpAttributes(serverEndpoint -> {
+      Set<AttributeKey<?>> attributes =
+          new HashSet<>(HttpServerTestOptions.DEFAULT_HTTP_ATTRIBUTES);
+      attributes.remove(HTTP_ROUTE);
+      return attributes;
+    });
 
     options.setExpectedException(new IllegalArgumentException(EXCEPTION.getBody()));
   }

@@ -53,6 +53,9 @@ public abstract class AbstractSpringBootBasedTest
 
   static final ServerEndpoint DEFERRED_RESULT =
       new ServerEndpoint("DEFERRED_RESULT", "deferred-result", 200, "deferred result");
+  static final ServerEndpoint NAMED_REDIRECT =
+      new ServerEndpoint(
+          "NAMED_REDIRECT", "named-redirect", REDIRECT.getStatus(), REDIRECT.getBody());
 
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.spring-webmvc.experimental-span-attributes");
@@ -75,10 +78,11 @@ public abstract class AbstractSpringBootBasedTest
     super.configure(options);
     options.setContextPath("/xyz");
     options.setHasHandlerSpan(unused -> true);
-    options.setHasResponseSpan(endpoint -> endpoint == REDIRECT || endpoint == NOT_FOUND);
+    options.setHasResponseSpan(
+        endpoint -> endpoint == REDIRECT || endpoint == NAMED_REDIRECT || endpoint == NOT_FOUND);
     options.setTestPathParam(true);
     options.setHasErrorPageSpans(endpoint -> endpoint == NOT_FOUND);
-    options.setHasRenderSpan(endpoint -> endpoint == REDIRECT);
+    options.setHasRenderSpan(endpoint -> endpoint == REDIRECT || endpoint == NAMED_REDIRECT);
   }
 
   @Override
@@ -110,15 +114,14 @@ public abstract class AbstractSpringBootBasedTest
     assertThat(response.status().code()).isEqualTo(401); // not secured
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> assertServerSpan(span, "GET", AUTH_ERROR, AUTH_ERROR.getStatus()),
-                    span ->
-                        span.satisfies(
-                                spanData -> assertThat(spanData.getName()).endsWith(".sendError"))
-                            .hasKind(SpanKind.INTERNAL),
-                    span -> errorPageSpanAssertions(null, null)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertServerSpan(span, "GET", AUTH_ERROR, AUTH_ERROR.getStatus()),
+                span ->
+                    span.satisfies(
+                            spanData -> assertThat(spanData.getName()).endsWith(".sendError"))
+                        .hasKind(SpanKind.INTERNAL),
+                span -> errorPageSpanAssertions(null, null)));
   }
 
   @ParameterizedTest
@@ -140,15 +143,23 @@ public abstract class AbstractSpringBootBasedTest
     assertThat(authProvider.latestAuthentications.get(0).getPassword()).isEqualTo(testPassword);
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span -> assertServerSpan(span, "POST", LOGIN, LOGIN.getStatus()),
-                    span ->
-                        span.satisfies(
-                                spanData ->
-                                    assertThat(spanData.getName()).endsWith(".sendRedirect"))
-                            .hasKind(SpanKind.INTERNAL)));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertServerSpan(span, "POST", LOGIN, LOGIN.getStatus()),
+                span ->
+                    span.satisfies(
+                            spanData -> assertThat(spanData.getName()).endsWith(".sendRedirect"))
+                        .hasKind(SpanKind.INTERNAL)));
+  }
+
+  @Test
+  void requestWithNamedRedirect() {
+    AggregatedHttpResponse response =
+        client.execute(request(NAMED_REDIRECT, "GET")).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(NAMED_REDIRECT.getStatus());
+    String spanId = assertResponseHasCustomizedHeaders(response, NAMED_REDIRECT, null);
+    assertTheTraces(1, null, null, spanId, "GET", NAMED_REDIRECT);
   }
 
   @Test
@@ -162,38 +173,33 @@ public abstract class AbstractSpringBootBasedTest
     assertThat(response.contentUtf8()).isEqualTo(DEFERRED_RESULT.getBody());
 
     testing()
-        .waitAndAssertTraces(
-            trace ->
-                trace.hasSpansSatisfyingExactly(
-                    span ->
-                        assertServerSpan(span, "GET", DEFERRED_RESULT, DEFERRED_RESULT.getStatus())
-                            .hasNoParent(),
-                    span ->
-                        assertHandlerSpan(span, "GET", DEFERRED_RESULT).hasParent(trace.getSpan(0)),
-                    span ->
-                        span.hasName("async-call-child")
-                            .hasKind(SpanKind.INTERNAL)
-                            .hasParent(trace.getSpan(1))
-                            .hasTotalAttributeCount(0),
-                    // Handler method runs once for the initial request and again for the async
-                    // redispatch when DeferredResult completes, so we expect two spans with the
-                    // same name. The second handler span is parented to the async child span.
-                    span ->
-                        assertHandlerSpan(span, "GET", DEFERRED_RESULT)
-                            .hasParent(trace.getSpan(2))));
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    assertServerSpan(span, "GET", DEFERRED_RESULT, DEFERRED_RESULT.getStatus())
+                        .hasNoParent(),
+                span -> assertHandlerSpan(span, "GET", DEFERRED_RESULT).hasParent(trace.getSpan(0)),
+                span ->
+                    span.hasName("async-call-child")
+                        .hasKind(SpanKind.INTERNAL)
+                        .hasParent(trace.getSpan(1))
+                        .hasTotalAttributeCount(0),
+                // Handler method runs once for the initial request and again for the async
+                // redispatch when DeferredResult completes, so we expect two spans with the
+                // same name. The second handler span is parented to the async child span.
+                span ->
+                    assertHandlerSpan(span, "GET", DEFERRED_RESULT).hasParent(trace.getSpan(2))));
   }
 
   @Override
   protected List<Consumer<SpanDataAssert>> errorPageSpanAssertions(
       String method, ServerEndpoint endpoint) {
     List<Consumer<SpanDataAssert>> spanAssertions = new ArrayList<>();
-    spanAssertions.add(
-        span ->
-            span.hasName("BasicErrorController.error")
-                .hasKind(SpanKind.INTERNAL)
-                .hasAttributesSatisfyingExactly(
-                    satisfies(
-                        CODE_FUNCTION_NAME, val -> val.endsWith(".BasicErrorController.error"))));
+    spanAssertions.add(span ->
+        span.hasName("BasicErrorController.error")
+            .hasKind(SpanKind.INTERNAL)
+            .hasAttributesSatisfyingExactly(
+                satisfies(CODE_FUNCTION_NAME, val -> val.endsWith(".BasicErrorController.error"))));
     return spanAssertions;
   }
 
@@ -217,12 +223,18 @@ public abstract class AbstractSpringBootBasedTest
   @Override
   protected SpanDataAssert assertRenderSpan(
       SpanDataAssert span, String method, ServerEndpoint endpoint) {
-    span.hasName("Render RedirectView")
+    if (endpoint == NAMED_REDIRECT) {
+      String viewName = "redirect:" + NAMED_REDIRECT.getBody();
+      return span.hasName("Render " + viewName)
+          .hasKind(SpanKind.INTERNAL)
+          .hasAttributesSatisfyingExactly(
+              equalTo(stringKey("spring.webmvc.view.name"), experimental(viewName)));
+    }
+    return span.hasName("Render RedirectView")
         .hasKind(SpanKind.INTERNAL)
         .hasAttributesSatisfyingExactly(
             equalTo(
-                stringKey("spring-webmvc.view.type"), experimental(RedirectView.class.getName())));
-    return span;
+                stringKey("spring.webmvc.view.type"), experimental(RedirectView.class.getName())));
   }
 
   @Override
@@ -241,14 +253,13 @@ public abstract class AbstractSpringBootBasedTest
             equalTo(CODE_FUNCTION_NAME, codeNamespace + "." + codeFunction));
     if (endpoint == EXCEPTION) {
       span.hasStatus(StatusData.error());
-      span.hasEventsSatisfyingExactly(
-          event ->
-              event
-                  .hasName("exception")
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(EXCEPTION_TYPE, "java.lang.RuntimeException"),
-                      equalTo(EXCEPTION_MESSAGE, EXCEPTION.getBody()),
-                      satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
+      span.hasEventsSatisfyingExactly(event ->
+          event
+              .hasName("exception")
+              .hasAttributesSatisfyingExactly(
+                  equalTo(EXCEPTION_TYPE, "java.lang.RuntimeException"),
+                  equalTo(EXCEPTION_MESSAGE, EXCEPTION.getBody()),
+                  satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))));
     }
     return span;
   }
@@ -271,6 +282,8 @@ public abstract class AbstractSpringBootBasedTest
       return "TestController.indexedChild";
     } else if (DEFERRED_RESULT.equals(endpoint)) {
       return "TestController.deferredResult";
+    } else if (NAMED_REDIRECT.equals(endpoint)) {
+      return "TestController.namedRedirect";
     }
     return "TestController." + endpoint.name().toLowerCase(Locale.ROOT);
   }

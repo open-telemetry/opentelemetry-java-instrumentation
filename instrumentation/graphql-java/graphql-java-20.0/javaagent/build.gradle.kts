@@ -27,30 +27,31 @@ dependencies {
   testImplementation(project(":instrumentation:graphql-java:graphql-java-common-12.0:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.graphql.operation-name-in-span-name.enabled=true")
+testing.executions {
+  suite("test") {
+    execution("OperationNameInSpanName") {
+      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
     }
-    register("DataFetcher") {
+    execution("CaptureDocument") {
+      telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
+    }
+    execution("DataFetcher") {
       telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
     }
-    register("ExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+    execution("ExceptionLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")
         includeTestsMatching("*.GraphqlTest.validationError")
-        includeTestsMatching("*.GraphqlTest.dataFetcherException")
-        includeTestsMatching("*.GraphqlTest.dataFetcherError")
-      }
-    }
-    register("DataFetcherExceptionLogs") {
-      telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
-      telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
-      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
-      filter {
         includeTestsMatching("*.GraphqlTest.dataFetcherException")
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }

@@ -5,15 +5,12 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlDialectUtil.fromDbSystemName;
-
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlDialect;
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlResponseStatusCodeUtil;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.sql.SQLException;
-import java.sql.SQLTimeoutException;
 import java.util.Collection;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -23,6 +20,16 @@ import javax.annotation.Nullable;
  * any time.
  */
 public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
+
+  private static final String POLARDB = "polardb";
+  private static final String SQLITE = "sqlite";
+  private static final String OCEANBASE = "oceanbase";
+
+  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
+  private static final String CLICKHOUSE = "clickhouse";
+  private static final String DERBY = "derby";
+  private static final String HSQLDB = "hsqldb";
+  private static final String IBM_DB2 = "ibm.db2";
 
   @Override
   public String getDbSystemName(DbRequest request) {
@@ -37,7 +44,13 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
 
   @Override
   public SqlDialect getSqlDialect(DbRequest request) {
-    return fromDbSystemName(request.getDbInfo().getDbSystemName());
+    String dbSystemName = getDbSystemName(request);
+    if (POLARDB.equals(dbSystemName)) {
+      // The JDBC driver for PolarDB's Oracle-compatible edition uses PostgreSQL's wire protocol.
+      // https://www.alibabacloud.com/help/en/polardb/polardb-for-oracle/jdbc-o-1-0
+      return SqlDialect.forDbSystemName("postgresql");
+    }
+    return SqlDialect.forDbSystemName(dbSystemName);
   }
 
   @Override
@@ -54,9 +67,6 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   @Override
   public String getErrorType(
       DbRequest request, @Nullable Void response, @Nullable Throwable error) {
-    if (error instanceof SQLTimeoutException) {
-      return error.getClass().getName();
-    }
     if (!(error instanceof SQLException)) {
       return error == null ? null : error.getClass().getName();
     }
@@ -81,8 +91,31 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   private String getSqlResponseStatusCode(DbRequest request, SQLException sqlException) {
     String dbSystemName = getDbSystemName(request);
     String sqlState = sqlException.getSQLState();
-    int errorCode = sqlException.getErrorCode();
-    String vendorCode = errorCode == 0 ? null : Integer.toString(errorCode);
+    // Derby's embedded driver reports severity in getErrorCode().
+    if (DERBY.equals(dbSystemName) && sqlState != null && !sqlState.isEmpty()) {
+      return sqlState;
+    }
+
+    int errorCode =
+        SQLITE.equals(dbSystemName)
+            ? SqliteErrorCode.get(sqlException)
+            : sqlException.getErrorCode();
+    // Some Db2 JDBC drivers use -99999 as a placeholder for driver-generated errors.
+    // Use SQLSTATE instead when available.
+    String vendorCode =
+        errorCode == 0 || (IBM_DB2.equals(dbSystemName) && errorCode == -99999)
+            ? null
+            : Integer.toString(errorCode);
+    // HyperSQL uses -1 in 2.0.0 and 5800 in 2.7.4 for unmapped SIGNAL SQLSTATEs.
+    if (HSQLDB.equals(dbSystemName) && (errorCode == -1 || errorCode == 5800)) {
+      return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
+    }
+    if (vendorCode != null
+        && (CLICKHOUSE.equals(dbSystemName)
+            || HSQLDB.equals(dbSystemName)
+            || OCEANBASE.equals(dbSystemName))) {
+      return vendorCode;
+    }
     return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
   }
 
@@ -101,7 +134,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   @Override
   public String getServerAddress(DbRequest request) {
     DbInfo dbInfo = request.getDbInfo();
-    DbServerTarget target = dbInfo.getConfiguredServerTarget();
+    ServerTarget target = dbInfo.getConfiguredServerTarget();
     return target == null ? null : target.getAddress();
   }
 
@@ -109,7 +142,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   @Override
   public Integer getServerPort(DbRequest request) {
     DbInfo dbInfo = request.getDbInfo();
-    DbServerTarget target = dbInfo.getConfiguredServerTarget();
+    ServerTarget target = dbInfo.getConfiguredServerTarget();
     return target == null ? null : target.getPort();
   }
 }

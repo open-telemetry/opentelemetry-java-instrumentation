@@ -28,7 +28,9 @@ class LegacySpringBootLogCorrelationSmokeTest {
   void logCorrelationInExecutableJar() {
     String appPath = System.getProperty("io.opentelemetry.smoketest.springboot13.path");
     try (GenericContainer<?> target =
-        new GenericContainer<>(DockerImageName.parse("eclipse-temurin:8"))
+        new GenericContainer<>(
+                DockerImageName.parse(
+                    "eclipse-temurin:8@sha256:79858ffa9e993df822562517e2503ad03efd1743288ebdeeb2ac198e17a522bc"))
             .withCopyFileToContainer(
                 MountableFile.forHostPath(
                     System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path")),

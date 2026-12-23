@@ -5,14 +5,14 @@
 
 package io.opentelemetry.instrumentation.api.instrumenter;
 
-import static io.opentelemetry.api.incubator.config.DeclarativeConfigProperties.empty;
+import static io.opentelemetry.api.config.DeclarativeConfigProperties.empty;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toSet;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.logs.Logger;
 import io.opentelemetry.api.logs.LoggerBuilder;
 import io.opentelemetry.api.metrics.Meter;
@@ -80,15 +80,13 @@ public final class InstrumenterBuilder<REQUEST, RESPONSE> {
             builder.operationListenerAttributesExtractors.add(
                 requireNonNull(
                     operationListenerAttributesExtractor, "operationListenerAttributesExtractor")));
-    Experimental.internalSetExceptionEventExtractor(
-        (builder, exceptionEventExtractor) ->
-            builder.exceptionEventExtractor =
-                requireNonNull(exceptionEventExtractor, "exceptionEventExtractor"));
-    Experimental.internalSetSpanSuppressionStrategy(
-        (builder, strategy) ->
-            builder.spanSuppressionStrategy =
-                SpanSuppressionStrategy.fromProgrammatic(
-                    requireNonNull(strategy, "spanSuppressionStrategy")));
+    Experimental.internalSetExceptionEventExtractor((builder, exceptionEventExtractor) ->
+        builder.exceptionEventExtractor =
+            requireNonNull(exceptionEventExtractor, "exceptionEventExtractor"));
+    Experimental.internalSetSpanSuppressionStrategy((builder, strategy) ->
+        builder.spanSuppressionStrategy =
+            SpanSuppressionStrategy.fromProgrammatic(
+                requireNonNull(strategy, "spanSuppressionStrategy")));
   }
 
   InstrumenterBuilder(
@@ -392,11 +390,10 @@ public final class InstrumenterBuilder<REQUEST, RESPONSE> {
     return attributesExtractors.stream()
         .filter(SpanKeyProvider.class::isInstance)
         .map(SpanKeyProvider.class::cast)
-        .flatMap(
-            provider -> {
-              SpanKey spanKey = provider.internalGetSpanKey();
-              return spanKey == null ? Stream.of() : Stream.of(spanKey);
-            })
+        .flatMap(provider -> {
+          SpanKey spanKey = provider.internalGetSpanKey();
+          return spanKey == null ? Stream.of() : Stream.of(spanKey);
+        })
         .collect(toSet());
   }
 

@@ -25,24 +25,24 @@ dependencies {
   latestDepTestLibrary("org.apache.tomcat.embed:tomcat-embed-jasper:9.+") // see servlet-5.0 module
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
     }
 
-    register("RequestParameterCapture") {
+    execution("RequestParameterCapture") {
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-*")
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.excluded", "test-secret")
     }
 
-    register("UserNameCapture") {
+    execution("UserNameCapture") {
       filter {
         includeTestsMatching("*Servlet3UserNameTest.capturesUserNameFromPrincipal")
       }
-      telemetryConfig("otel.instrumentation.common.user.name.enabled", "true")
+      telemetryConfig("otel.instrumentation.common.capture-user-name", "true")
     }
   }
 }

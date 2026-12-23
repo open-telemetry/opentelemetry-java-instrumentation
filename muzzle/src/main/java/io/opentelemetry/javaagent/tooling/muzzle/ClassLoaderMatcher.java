@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.tooling.muzzle;
 import static java.util.Collections.emptySet;
 
 import io.opentelemetry.javaagent.extension.instrumentation.InstrumentationModule;
-import io.opentelemetry.javaagent.tooling.HelperInjector;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -135,7 +134,7 @@ public class ClassLoaderMatcher {
                 null)
             .transform(null, null, classLoader, null, null);
       }
-    } catch (RuntimeException e) {
+    } catch (RuntimeException ignored) {
       mismatches = ReferenceMatcher.add(mismatches, new Mismatch.HelperClassesInjectionError());
     }
     return mismatches;

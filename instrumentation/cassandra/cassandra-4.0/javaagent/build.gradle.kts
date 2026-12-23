@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -46,10 +47,20 @@ fun shadedRuntimeClasspath(name: String, version: String) = configurations.creat
 }
 
 testing.suites {
-  executions("test") {
+  unitTests {
+    dependencies {
+      implementation(project(":javaagent-extension-api"))
+      // SniEndPoint arrived in driver 4.3; test reflective detection against that version.
+      implementation("com.datastax.oss:java-driver-core:4.3.1")
+    }
+  }
+}
+
+testing.executions {
+  suite("test") {
     mapOf("Shaded" to "4.0.0", "ShadedLatest" to "4.3.1").forEach { (suffix, version) ->
       val shadedClasspath = shadedRuntimeClasspath("test${suffix}RuntimeClasspath", version)
-      register(suffix) {
+      execution(suffix) {
         classpath = files(sourceSets.test.get().output, shadedClasspath)
         if (otelProps.denyUnsafe) {
           systemProperty("com.datastax.oss.driver.shaded.netty.noUnsafe", "true")

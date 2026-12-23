@@ -48,6 +48,8 @@ import io.opentelemetry.javaagent.tooling.ignore.IgnoredTypesBuilderImpl;
 import io.opentelemetry.javaagent.tooling.ignore.IgnoredTypesMatcher;
 import io.opentelemetry.javaagent.tooling.internal.AgentCircularityLock;
 import io.opentelemetry.javaagent.tooling.muzzle.AgentTooling;
+import io.opentelemetry.javaagent.tooling.muzzle.HelperInjector;
+import io.opentelemetry.javaagent.tooling.muzzle.TransformSafeLogger;
 import io.opentelemetry.javaagent.tooling.util.Trie;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.SdkAutoconfigureAccess;
@@ -147,7 +149,7 @@ public class AgentInstaller {
     }
 
     installEarlyInstrumentation(agentBuilder, inst);
-
+    DeclarativeConfigProviderShim.install();
     AutoConfiguredOpenTelemetrySdk autoConfiguredSdk =
         installOpenTelemetrySdk(extensionClassLoader);
     ConfigProperties sdkConfig = getConfig(autoConfiguredSdk);
@@ -320,21 +322,19 @@ public class AgentInstaller {
     Trie<Boolean> ignoredTasksTrie = builder.buildIgnoredTasksTrie();
     InstrumentedTaskClasses.setIgnoredTaskClassesPredicate(ignoredTasksTrie::contains);
     Trie<IgnoreAllow> ignoredClassLoadersTrie = builder.buildIgnoredClassLoadersTrie();
-    DefineClassHandler.setIgnoredClassLoadersPredicate(
-        classLoader -> {
-          if (classLoader == null) {
-            return false;
-          }
-          IgnoreAllow ignored = ignoredClassLoadersTrie.getOrNull(classLoader.getClass().getName());
-          return ignored == IgnoreAllow.IGNORE;
-        });
+    DefineClassHandler.setIgnoredClassLoadersPredicate(classLoader -> {
+      if (classLoader == null) {
+        return false;
+      }
+      IgnoreAllow ignored = ignoredClassLoadersTrie.getOrNull(classLoader.getClass().getName());
+      return ignored == IgnoreAllow.IGNORE;
+    });
 
     return agentBuilder
         .ignore(any(), new IgnoredClassLoadersMatcher(ignoredClassLoadersTrie))
         .or(new IgnoredTypesMatcher(builder.buildIgnoredTypesTrie()))
-        .or(
-            (typeDescription, classLoader, module, classBeingRedefined, protectionDomain) ->
-                HelperInjector.isInjectedClass(classLoader, typeDescription.getName()));
+        .or((typeDescription, classLoader, module, classBeingRedefined, protectionDomain) ->
+            HelperInjector.isInjectedClass(classLoader, typeDescription.getName()));
   }
 
   private static void addHttpServerResponseCustomizers(ClassLoader extensionClassLoader) {
@@ -366,12 +366,11 @@ public class AgentInstaller {
     List<SqlCommenterCustomizer> customizers =
         load(SqlCommenterCustomizer.class, extensionClassLoader);
 
-    SqlCommenterCustomizerHolder.setCustomizer(
-        builder -> {
-          for (SqlCommenterCustomizer modifier : customizers) {
-            modifier.customize(builder);
-          }
-        });
+    SqlCommenterCustomizerHolder.setCustomizer(builder -> {
+      for (SqlCommenterCustomizer modifier : customizers) {
+        modifier.customize(builder);
+      }
+    });
   }
 
   private static void runAfterAgentListeners(
@@ -702,7 +701,7 @@ public class AgentInstaller {
       return () -> {
         try {
           Thread.sleep(sleepMillis);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException ignored) {
           Thread.currentThread().interrupt();
         }
         scope.close();

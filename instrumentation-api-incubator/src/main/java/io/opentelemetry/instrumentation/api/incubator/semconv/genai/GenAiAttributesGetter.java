@@ -23,7 +23,27 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   String getRequestModel(REQUEST request);
 
+  @Nullable
+  default String getOutputType(REQUEST request) {
+    return null;
+  }
+
+  @Nullable
+  default String getRequestPreviousResponseId(REQUEST request) {
+    return null;
+  }
+
+  @Nullable
+  default String getRequestReasoningLevel(REQUEST request) {
+    return null;
+  }
+
   boolean isRequestStreaming(REQUEST request);
+
+  @Nullable
+  default Long getRequestChoiceCount(REQUEST request) {
+    return null;
+  }
 
   @Nullable
   Long getRequestSeed(REQUEST request);
@@ -60,11 +80,21 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
   @Nullable
   String getResponseModel(REQUEST request, @Nullable RESPONSE response);
 
+  /** Returns the total input tokens, including tokens read from or written to the cache. */
   @Nullable
   Long getUsageInputTokens(REQUEST request, @Nullable RESPONSE response);
 
   @Nullable
   default Long getUsageCacheReadInputTokens(REQUEST request, @Nullable RESPONSE response) {
+    return null;
+  }
+
+  /**
+   * Returns the input tokens written to the cache, for {@code
+   * gen_ai.usage.cache_write.input_tokens}.
+   */
+  @Nullable
+  default Long getUsageCacheWriteInputTokens(REQUEST request, @Nullable RESPONSE response) {
     return null;
   }
 

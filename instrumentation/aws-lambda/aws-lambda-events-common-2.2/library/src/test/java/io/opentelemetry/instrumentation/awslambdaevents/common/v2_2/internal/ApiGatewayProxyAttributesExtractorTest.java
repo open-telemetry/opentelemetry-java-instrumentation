@@ -8,6 +8,8 @@ package io.opentelemetry.instrumentation.awslambdaevents.common.v2_2.internal;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD_ORIGINAL;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
@@ -42,6 +44,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 
@@ -49,6 +52,20 @@ class ApiGatewayProxyAttributesExtractorTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+
+  @ParameterizedTest
+  @CsvSource({"GET, GET,", "PURGE, _OTHER, PURGE", "_OTHER, _OTHER,"})
+  void recordsOriginalMethodOnlyWhenNormalized(
+      String method, String expectedMethod, String expectedOriginal) {
+    APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent().withHttpMethod(method);
+    AttributesBuilder attributes = Attributes.builder();
+
+    extractor().onRequest(attributes, request);
+
+    Attributes extracted = attributes.build();
+    assertThat(extracted.get(HTTP_REQUEST_METHOD)).isEqualTo(expectedMethod);
+    assertThat(extracted.get(HTTP_REQUEST_METHOD_ORIGINAL)).isEqualTo(expectedOriginal);
+  }
 
   @Test
   void redactsSensitiveQueryParameters() {
@@ -167,15 +184,13 @@ class ApiGatewayProxyAttributesExtractorTest {
     Context context = instrumenter.start(Context.root(), request);
     instrumenter.end(context, request, response, error);
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("test_function")
-                        .hasKind(SpanKind.SERVER)
-                        .hasStatus(error == null ? StatusData.unset() : StatusData.error())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(stringKey("faas.invocation.id"), "request-id"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("test_function")
+                .hasKind(SpanKind.SERVER)
+                .hasStatus(error == null ? StatusData.unset() : StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(stringKey("faas.invocation.id"), "request-id"))));
   }
 
   private static AwsLambdaRequest awsRequest(Object input) {

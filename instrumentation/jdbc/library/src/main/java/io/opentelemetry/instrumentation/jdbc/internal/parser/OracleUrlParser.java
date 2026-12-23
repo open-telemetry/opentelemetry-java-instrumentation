@@ -8,8 +8,9 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.extractHostPort;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.indexOfAny;
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.parsePort;
+import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
 
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,20 +40,24 @@ public final class OracleUrlParser implements JdbcUrlParser {
 
   private static final int DEFAULT_PORT = 1521;
 
+  // Oracle Thin's TNSAddress.Description matches descriptor keywords case-insensitively.
   // LIMITATION: Simple regex matching across entire DESCRIPTION may extract values from
   // non-primary ADDRESS blocks when the first block has incomplete specifications.
-  private static final Pattern DESCRIPTION_PATTERN = Pattern.compile("@\\s*\\(\\s*description");
+  private static final Pattern DESCRIPTION_PATTERN =
+      Pattern.compile("@\\s*\\(\\s*description", Pattern.CASE_INSENSITIVE);
   private static final Pattern DESCRIPTION_LIST_PATTERN =
-      Pattern.compile("\\(\\s*description_list\\s*=");
-  private static final Pattern ADDRESS_PATTERN = Pattern.compile("\\(\\s*address\\s*=");
+      Pattern.compile("\\(\\s*description_list\\s*=", Pattern.CASE_INSENSITIVE);
+  private static final Pattern ADDRESS_PATTERN =
+      Pattern.compile("\\(\\s*address\\s*=", Pattern.CASE_INSENSITIVE);
   private static final Pattern SOURCE_ROUTE_PATTERN =
-      Pattern.compile("\\(\\s*source_route\\s*=\\s*(?:on|yes|true)\\s*\\)");
+      Pattern.compile(
+          "\\(\\s*source_route\\s*=\\s*(?:on|yes|true)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern HOST_PATTERN =
-      Pattern.compile("\\(\\s*host\\s*=\\s*([^ )]+)\\s*\\)");
+      Pattern.compile("\\(\\s*host\\s*=\\s*([^ )]+)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern PORT_PATTERN =
-      Pattern.compile("\\(\\s*port\\s*=\\s*([\\d]+)\\s*\\)");
+      Pattern.compile("\\(\\s*port\\s*=\\s*([\\d]+)\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern SERVICE_NAME_PATTERN =
-      Pattern.compile("\\(\\s*service_name\\s*=\\s*([^ )]+)\\s*\\)");
+      Pattern.compile("\\(\\s*service_name\\s*=\\s*([^ )]+)\\s*\\)", Pattern.CASE_INSENSITIVE);
 
   public static final OracleUrlParser INSTANCE = new OracleUrlParser();
 
@@ -88,21 +93,22 @@ public final class OracleUrlParser implements JdbcUrlParser {
     String[] atSplit = jdbcUrl.split("@", 2);
 
     String connectInfo = atSplit[1];
-    if (connectInfo.startsWith("ldap://")) {
+    if (startsWithIgnoreCase(connectInfo, "ldap://")) {
       parseLdapConnectInfo(connectInfo, "ldap", ctx);
       return;
     }
-    if (connectInfo.startsWith("ldaps://")) {
+    if (startsWithIgnoreCase(connectInfo, "ldaps://")) {
       parseLdapConnectInfo(connectInfo, "ldaps", ctx);
       return;
     }
 
+    // Oracle Thin's EZConnectResolver matches Easy Connect protocols case-insensitively.
     int hostStart;
     if (connectInfo.startsWith("//")) {
       hostStart = "//".length();
-    } else if (connectInfo.startsWith("tcp://")) {
+    } else if (startsWithIgnoreCase(connectInfo, "tcp://")) {
       hostStart = "tcp://".length();
-    } else if (connectInfo.startsWith("tcps://")) {
+    } else if (startsWithIgnoreCase(connectInfo, "tcps://")) {
       hostStart = "tcps://".length();
     } else {
       hostStart = 0;
@@ -123,15 +129,15 @@ public final class OracleUrlParser implements JdbcUrlParser {
   }
 
   @Nullable
-  private static DbServerTarget parseLdapTarget(String connectInfo, String scheme) {
+  private static ServerTarget parseLdapTarget(String connectInfo, String scheme) {
     String authority = UrlParsingUtils.extractAuthority(connectInfo);
     if (authority == null || authority.indexOf(',') >= 0 || authority.indexOf('@') >= 0) {
       return null;
     }
 
     HostPort hostPort = extractHostPort(authority);
-    DbServerTarget discoveryEndpoint =
-        DbServerTarget.builder()
+    ServerTarget discoveryEndpoint =
+        ServerTarget.builder()
             .setPortAlwaysInline(true)
             .addEndpoint(hostPort.host(), hostPort.port() == null ? -1 : hostPort.port())
             .build();
@@ -153,7 +159,7 @@ public final class OracleUrlParser implements JdbcUrlParser {
     if (!isSafeLdapLookup(lookup)) {
       return null;
     }
-    return DbServerTarget.create(
+    return ServerTarget.create(
         scheme + "://" + discoveryEndpoint.getAddress() + "/" + lookup, null);
   }
 
@@ -188,7 +194,9 @@ public final class OracleUrlParser implements JdbcUrlParser {
 
   private static boolean isSourceRouteEnabled(String connectInfo) {
     String value = UrlParsingUtils.extractQueryParams(connectInfo, "&").get("source_route");
-    return "on".equals(value) || "yes".equals(value) || "true".equals(value);
+    return "on".equalsIgnoreCase(value)
+        || "yes".equalsIgnoreCase(value)
+        || "true".equalsIgnoreCase(value);
   }
 
   private static void parseEasyConnectList(String connectInfo, String authority, ParseContext ctx) {

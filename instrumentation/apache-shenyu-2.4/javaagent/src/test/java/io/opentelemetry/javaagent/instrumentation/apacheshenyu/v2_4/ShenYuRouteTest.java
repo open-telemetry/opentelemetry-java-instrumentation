@@ -25,6 +25,7 @@ import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.apache.shenyu.common.dto.MetaData;
@@ -46,8 +47,15 @@ import reactor.netty.http.client.HttpClient;
     classes = {ShenYuBootstrapApplication.class})
 class ShenYuRouteTest {
 
+  private static final ExperimentalAttributeAssertions experimental =
+      ExperimentalAttributeAssertions.fromSystemProperty(
+          "otel.instrumentation.apache-shenyu.experimental-span-attributes");
+
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   @Value("${local.server.port}")
   private int port;
@@ -62,7 +70,7 @@ class ShenYuRouteTest {
     Class<?> metaDataCache;
     try {
       metaDataCache = Class.forName("org.apache.shenyu.plugin.global.cache.MetaDataCache");
-    } catch (ClassNotFoundException e) {
+    } catch (ClassNotFoundException ignored) {
       // in 2.5.0, the MetaDataCache turned to be org.apache.shenyu.plugin.base.cache
       metaDataCache = Class.forName("org.apache.shenyu.plugin.base.cache.MetaDataCache");
     }
@@ -90,46 +98,45 @@ class ShenYuRouteTest {
   void testUpdateRouter() {
     HttpClient httpClient = HttpClient.create();
     httpClient.get().uri("http://localhost:" + port + "/a/b/c").response().block();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
-                span ->
-                    span.hasName("GET /a/b/c")
-                        .hasKind(SpanKind.SERVER)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_ROUTE, "/a/b/c"),
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                            equalTo(URL_PATH, "/a/b/c"),
-                            equalTo(URL_SCHEME, "http"),
-                            satisfies(CLIENT_ADDRESS, AbstractStringAssert::isNotBlank),
-                            satisfies(NETWORK_PEER_ADDRESS, AbstractStringAssert::isNotBlank),
-                            satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isPositive),
-                            satisfies(NETWORK_PROTOCOL_VERSION, AbstractStringAssert::isNotBlank),
-                            satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
-                            satisfies(SERVER_PORT, AbstractLongAssert::isPositive),
-                            satisfies(USER_AGENT_ORIGINAL, AbstractStringAssert::isNotBlank),
-                            equalTo(stringKey("apache-shenyu.meta.id"), "123"),
-                            equalTo(booleanKey("apache-shenyu.meta.enabled"), true),
-                            equalTo(stringKey("apache-shenyu.meta.method-name"), "hello"),
-                            equalTo(stringKey("apache-shenyu.meta.param-types"), "string"),
-                            equalTo(stringKey("apache-shenyu.meta.path"), "/a/b/c"),
-                            equalTo(stringKey("apache-shenyu.meta.rpc-ext"), "test-ext"),
-                            equalTo(stringKey("apache-shenyu.meta.rpc-type"), "http"),
-                            equalTo(stringKey("apache-shenyu.meta.service-name"), "shenyu-service"),
-                            equalTo(stringKey("apache-shenyu.meta.app-name"), "test-shenyu"),
-                            equalTo(stringKey("apache-shenyu.meta.context-path"), "/"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
+            span ->
+                span.hasName("GET /a/b/c")
+                    .hasKind(SpanKind.SERVER)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(HTTP_ROUTE, "/a/b/c"),
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(URL_PATH, "/a/b/c"),
+                        equalTo(URL_SCHEME, "http"),
+                        satisfies(CLIENT_ADDRESS, AbstractStringAssert::isNotBlank),
+                        satisfies(NETWORK_PEER_ADDRESS, AbstractStringAssert::isNotBlank),
+                        satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isPositive),
+                        satisfies(NETWORK_PROTOCOL_VERSION, AbstractStringAssert::isNotBlank),
+                        satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
+                        satisfies(SERVER_PORT, AbstractLongAssert::isPositive),
+                        satisfies(USER_AGENT_ORIGINAL, AbstractStringAssert::isNotBlank),
+                        experimental.equalTo(stringKey("shenyu.metadata.id"), "123"),
+                        experimental.equalTo(booleanKey("shenyu.metadata.enabled"), true),
+                        experimental.equalTo(stringKey("shenyu.metadata.method_name"), "hello"),
+                        experimental.equalTo(stringKey("shenyu.metadata.param_types"), "string"),
+                        experimental.equalTo(stringKey("shenyu.metadata.path"), "/a/b/c"),
+                        experimental.equalTo(stringKey("shenyu.metadata.rpc_ext"), "test-ext"),
+                        experimental.equalTo(stringKey("shenyu.metadata.rpc_type"), "http"),
+                        experimental.equalTo(
+                            stringKey("shenyu.metadata.service_name"), "shenyu-service"),
+                        experimental.equalTo(stringKey("shenyu.metadata.app_name"), "test-shenyu"),
+                        experimental.equalTo(stringKey("shenyu.metadata.context_path"), "/"))));
   }
 
   @Test
   void testUnmatchedRouter() {
     HttpClient httpClient = HttpClient.create();
     httpClient.get().uri("http://localhost:" + port + "/a/b/c/d").response().block();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
-                span -> span.hasName("GET").hasKind(SpanKind.SERVER)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("GET").hasKind(SpanKind.CLIENT),
+            span -> span.hasName("GET").hasKind(SpanKind.SERVER)));
   }
 }

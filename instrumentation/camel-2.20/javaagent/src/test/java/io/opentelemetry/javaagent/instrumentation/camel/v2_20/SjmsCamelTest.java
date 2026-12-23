@@ -5,8 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.camel.v2_20;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.concurrent.TimeUnit.MINUTES;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -40,12 +40,12 @@ class SjmsCamelTest {
   @BeforeAll
   static void setUp() throws Exception {
     BrokerService broker = new BrokerService();
+    cleanup.deferAfterAll(broker::stop);
     broker.setBrokerName("sjms");
     broker.setPersistent(false);
     broker.setUseJmx(false);
     broker.addConnector("vm://sjms");
     broker.start();
-    cleanup.deferAfterAll(broker::stop);
 
     camelContext = new DefaultCamelContext();
     ConnectionFactory connectionFactory = new ActiveMQConnectionFactory("vm://sjms");
@@ -80,19 +80,15 @@ class SjmsCamelTest {
         instrumentationName,
         "messaging.process.duration",
         metrics ->
-            metrics.satisfiesExactly(
-                metric ->
-                    assertThat(metric.getHistogramData().getPoints())
-                        .singleElement()
-                        .satisfies(
-                            point -> assertThat(point.getCount()).isEqualTo(expectedCount))));
+            metrics.satisfiesExactly(metric ->
+                assertThat(metric)
+                    .hasHistogramPointsSatisfying(point -> point.hasCount(expectedCount))));
   }
 
   private static void assertNoProcessDuration(String instrumentationName) {
     assertThat(testing.metrics())
-        .noneMatch(
-            metric ->
-                instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
-                    && metric.getName().equals("messaging.process.duration"));
+        .noneMatch(metric ->
+            instrumentationName.equals(metric.getInstrumentationScopeInfo().getName())
+                && metric.getName().equals("messaging.process.duration"));
   }
 }

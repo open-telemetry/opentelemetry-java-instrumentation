@@ -12,11 +12,13 @@ import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.i
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetryState.add;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingTelemetryState.enable;
 import static io.opentelemetry.javaagent.instrumentation.camel.v2_20.CamelMessageTelemetry.messageTelemetry;
+import static io.opentelemetry.javaagent.instrumentation.camel.v2_20.CamelPropagationUtil.messagingPropagator;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbSchemaUrls;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
@@ -36,6 +38,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.internal.HttpSchemaUrls;
 import io.opentelemetry.javaagent.instrumentation.camel.v2_20.decorators.DecoratorRegistry;
 import io.opentelemetry.javaagent.instrumentation.camel.v2_20.decorators.HttpSpanDecorator;
+import java.util.Map;
 import javax.annotation.Nullable;
 import org.apache.camel.Endpoint;
 import org.apache.camel.util.StringHelper;
@@ -100,16 +103,13 @@ class CamelSingletons {
     }
     if (operationType == PROCESS) {
       builder.addOperationMetrics(MessagingProcessMetrics.get());
-      builder.addContextCustomizer(
-          (context, request, startAttributes) ->
-              messageTelemetry().contains(request.getExchange().getIn(), RECEIVE, CONSUMED_MESSAGES)
-                  ? add(context, RECEIVE, CONSUMED_MESSAGES)
-                  : context);
+      builder.addContextCustomizer((context, request, startAttributes) ->
+          messageTelemetry().contains(request.getExchange().getIn(), RECEIVE, CONSUMED_MESSAGES)
+              ? add(context, RECEIVE, CONSUMED_MESSAGES)
+              : context);
       builder.addOperationMetrics(MessagingConsumerMetrics.getConsumedMessages());
       return MessagingProcessInstrumenterFactory.create(
-          builder,
-          CamelPropagationUtil.messagingPropagator(),
-          CamelPropagationUtil.messagingGetter());
+          builder, messagingPropagator(), new CamelRequestGetter());
     }
     return builder.buildInstrumenter(
         MessagingSpanKindExtractor.create(
@@ -120,7 +120,7 @@ class CamelSingletons {
       SpanNameExtractor<CamelRequest> spanNameExtractor) {
     SpanStatusExtractor<CamelRequest, Void> spanStatusExtractor =
         (spanStatusBuilder, request, unused, error) -> {
-          if (request.getExchange().isFailed()) {
+          if (request.getExchange().isFailed() || isHttpErrorResponse(request)) {
             spanStatusBuilder.setStatus(StatusCode.ERROR);
           }
         };
@@ -128,6 +128,18 @@ class CamelSingletons {
             GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, spanNameExtractor)
         .addAttributesExtractor(new CamelAttributesExtractor())
         .setSpanStatusExtractor(spanStatusExtractor);
+  }
+
+  private static boolean isHttpErrorResponse(CamelRequest request) {
+    if (!(request.getSpanDecorator() instanceof HttpSpanDecorator)) {
+      return false;
+    }
+    CamelDirection direction = request.getCamelDirection();
+    Integer statusCode =
+        HttpSpanDecorator.getHttpResponseStatusCode(request.getExchange(), direction);
+    // Use the server rules for inbound routes even when their spans are INTERNAL.
+    int errorThreshold = direction == CamelDirection.OUTBOUND ? 400 : 500;
+    return statusCode != null && (statusCode < 100 || statusCode >= errorThreshold);
   }
 
   static Instrumenter<CamelRequest, Void> instrumenter(CamelRequest request) {
@@ -161,6 +173,26 @@ class CamelSingletons {
     return registry.forComponent(component);
   }
 
+  private static final class CamelRequestGetter implements TextMapGetter<CamelRequest> {
+
+    @Override
+    public Iterable<String> keys(CamelRequest request) {
+      return request.getExchange().getIn().getHeaders().keySet();
+    }
+
+    @Override
+    @Nullable
+    public String get(@Nullable CamelRequest request, String key) {
+      if (request == null) {
+        return null;
+      }
+      Map<String, Object> headers = request.getExchange().getIn().getHeaders();
+      Object value =
+          key.equals("X-Amzn-Trace-Id") ? headers.get("AWSTraceHeader") : headers.get(key);
+      return value == null ? null : value.toString();
+    }
+  }
+
   private static class CamelAttributesExtractor implements AttributesExtractor<CamelRequest, Void> {
 
     @Override
@@ -182,7 +214,11 @@ class CamelSingletons {
         @Nullable Void unused,
         @Nullable Throwable error) {
       SpanDecorator spanDecorator = camelRequest.getSpanDecorator();
-      spanDecorator.post(attributes, camelRequest.getExchange(), camelRequest.getEndpoint());
+      spanDecorator.post(
+          attributes,
+          camelRequest.getExchange(),
+          camelRequest.getEndpoint(),
+          camelRequest.getCamelDirection());
     }
   }
 

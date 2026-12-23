@@ -8,8 +8,6 @@ package io.opentelemetry.instrumentation.awssdk.v2_2;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
-import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
-import java.util.Collection;
 
 /** A builder of {@link AwsSdkTelemetry}. */
 public final class AwsSdkTelemetryBuilder {
@@ -45,26 +43,6 @@ public final class AwsSdkTelemetryBuilder {
   public AwsSdkTelemetryBuilder setHeaders(IncludeExclude headers) {
     this.headers = headers;
     return this;
-  }
-
-  /**
-   * Configures the messaging headers that will be captured as span attributes.
-   *
-   * <p>The header names are matched literally. Names containing {@code *} or {@code ?} are ignored
-   * and logged, since this setting never supported wildcards.
-   *
-   * @param capturedHeaders A list of messaging header names.
-   * @deprecated Use {@link #setHeaders(IncludeExclude)} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @CanIgnoreReturnValue
-  public AwsSdkTelemetryBuilder setCapturedHeaders(Collection<String> capturedHeaders) {
-    return setHeaders(
-        DeprecatedCaptureNames.toSelectorOrEmpty(
-            capturedHeaders,
-            "AwsSdkTelemetryBuilder.setCapturedHeaders()",
-            "setHeaders(IncludeExclude)"));
   }
 
   /**
@@ -107,7 +85,7 @@ public final class AwsSdkTelemetryBuilder {
    *
    * <p>This option is off by default. If enabled, the HTTP error code and the error message will be
    * captured and associated with the span. This provides detailed insights into errors on a
-   * per-request basis.
+   * per-request basis. The error message is the first 32 KB of the response body, decoded as UTF-8.
    */
   @CanIgnoreReturnValue
   public AwsSdkTelemetryBuilder setRecordIndividualHttpError(boolean recordIndividualHttpError) {

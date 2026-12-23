@@ -8,7 +8,7 @@ package io.opentelemetry.instrumentation.grpc.v1_6.internal;
 import static java.util.Collections.emptyList;
 
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import java.util.List;
@@ -27,6 +27,7 @@ public class GrpcConfig {
     return new GrpcConfig(DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "grpc"));
   }
 
+  // visible for testing
   GrpcConfig(DeclarativeConfigProperties config) {
     clientRequestHeaders = getRequestHeaders(config, "client");
     serverRequestHeaders = getRequestHeaders(config, "server");

@@ -24,7 +24,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class AzureSdkTestOld {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder().allowAdditionalSpanScopes("azure-core").build();
 
   @Test
   void testHelperClassesInjected() {
@@ -43,15 +44,13 @@ class AzureSdkTestOld {
     Context context = azTracer.start("hello", Context.NONE);
     azTracer.end(null, null, context);
 
-    testing.waitAndAssertTracesWithoutScopeVersionVerification(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("hello")
-                        .satisfies(hasScopeSchemaUrl("https://opentelemetry.io/schemas/1.23.1"))
-                        .hasKind(SpanKind.INTERNAL)
-                        .hasStatus(StatusData.unset())
-                        .hasTotalAttributeCount(0)));
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("hello")
+                .satisfies(hasScopeSchemaUrl("https://opentelemetry.io/schemas/1.23.1"))
+                .hasKind(SpanKind.INTERNAL)
+                .hasStatus(StatusData.unset())
+                .hasTotalAttributeCount(0)));
   }
 
   private static Tracer createAzTracer() {

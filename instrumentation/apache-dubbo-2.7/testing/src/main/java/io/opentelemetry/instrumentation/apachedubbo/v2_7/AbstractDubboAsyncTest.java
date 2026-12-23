@@ -33,9 +33,8 @@ import org.apache.dubbo.config.ProtocolConfig;
 import org.apache.dubbo.config.ReferenceConfig;
 import org.apache.dubbo.config.RegistryConfig;
 import org.apache.dubbo.config.ServiceConfig;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class AbstractDubboAsyncTest {
 
@@ -43,15 +42,36 @@ public abstract class AbstractDubboAsyncTest {
 
   protected abstract InstrumentationExtension testing();
 
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
+  @Test
+  void delayedProviderCompletion() throws Exception {
+    DelayedServiceImpl provider = new DelayedServiceImpl();
+    CompletableFuture<String> response = startDelayedCall(provider);
+
+    provider.result.complete("hello");
+    assertThat(response.get(10, SECONDS)).isEqualTo("hello");
+
+    assertDelayedCompletion(provider.serverSpan.join(), false);
+  }
+
+  @Test
+  void delayedProviderFailure() throws Exception {
+    DelayedServiceImpl provider = new DelayedServiceImpl();
+    CompletableFuture<String> response = startDelayedCall(provider);
+
+    provider.result.completeExceptionally(new IllegalStateException("delayed failure"));
+    assertThatThrownBy(response::join)
+        .hasCauseInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("delayed failure");
+
+    assertDelayedCompletion(provider.serverSpan.join(), true);
+  }
+
   @SuppressWarnings({
     "InterruptedExceptionSwallowed", // JUnit handles test exceptions.
     "deprecation" // Dubbo 2.7 configuration API
   })
-  void delayedProviderCompletion(boolean fail) throws Exception {
+  private CompletableFuture<String> startDelayedCall(DelayedServiceImpl provider) throws Exception {
     int port = PortUtils.findOpenPort();
-    DelayedServiceImpl provider = new DelayedServiceImpl();
     cleanup.deferCleanup(() -> provider.result.complete("cleanup"));
     ProtocolConfig protocol = new ProtocolConfig("dubbo", port);
     protocol.setHost("127.0.0.1");
@@ -87,16 +107,10 @@ public abstract class AbstractDubboAsyncTest {
     assertThat(response).isNotDone();
     assertThat(serverSpan.isRecording()).isTrue();
 
-    if (fail) {
-      provider.result.completeExceptionally(new IllegalStateException("delayed failure"));
-      assertThatThrownBy(response::join)
-          .hasCauseInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("delayed failure");
-    } else {
-      provider.result.complete("hello");
-      assertThat(response.get(10, SECONDS)).isEqualTo("hello");
-    }
+    return response;
+  }
 
+  private void assertDelayedCompletion(Span serverSpan, boolean fail) {
     testing()
         .waitAndAssertSortedTraces(
             Comparator.comparing(trace -> trace.get(0).getName()),
@@ -112,38 +126,29 @@ public abstract class AbstractDubboAsyncTest {
                     .hasName("rpc.server.call.duration")
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                     .hasUnit("s")
-                    .hasHistogramSatisfying(
-                        histogram ->
-                            histogram.hasPointsSatisfying(
-                                point ->
-                                    point
-                                        .hasCount(1)
-                                        .hasBucketBoundaries(
-                                            0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01,
-                                            0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
-                                            60.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(RPC_SYSTEM_NAME, "dubbo"),
-                                            equalTo(
-                                                RPC_METHOD,
-                                                DelayedService.class.getName() + "/barrier")),
-                                point ->
-                                    point
-                                        .hasCount(1)
-                                        .hasBucketBoundaries(
-                                            0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01,
-                                            0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
-                                            60.0)
-                                        .hasAttributesSatisfyingExactly(
-                                            equalTo(RPC_SYSTEM_NAME, "dubbo"),
-                                            equalTo(
-                                                RPC_METHOD,
-                                                DelayedService.class.getName() + "/hello"),
-                                            equalTo(
-                                                ERROR_TYPE,
-                                                fail
-                                                    ? IllegalStateException.class.getName()
-                                                    : null)))));
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasCount(1)
+                                .hasBucketBoundaries(
+                                    0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
+                                    0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(RPC_SYSTEM_NAME, "dubbo"),
+                                    equalTo(
+                                        RPC_METHOD, DelayedService.class.getName() + "/barrier")),
+                        point ->
+                            point
+                                .hasCount(1)
+                                .hasBucketBoundaries(
+                                    0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
+                                    0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(RPC_SYSTEM_NAME, "dubbo"),
+                                    equalTo(RPC_METHOD, DelayedService.class.getName() + "/hello"),
+                                    equalTo(
+                                        ERROR_TYPE,
+                                        fail ? IllegalStateException.class.getName() : null))));
   }
 
   private static void assertCall(TraceAssert trace, String method, boolean fail) {

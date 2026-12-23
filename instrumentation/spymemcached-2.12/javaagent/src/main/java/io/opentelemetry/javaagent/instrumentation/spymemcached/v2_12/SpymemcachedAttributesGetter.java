@@ -6,9 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.spymemcached.v2_12;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
-import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import javax.annotation.Nullable;
 import net.spy.memcached.ops.OperationException;
@@ -43,13 +44,23 @@ class SpymemcachedAttributesGetter
   @Nullable
   public String getDbResponseStatusCode(
       SpymemcachedRequest request, @Nullable Object response, @Nullable Throwable error) {
-    return getErrorStatusCode(response);
+    OperationStatus status = SpymemcachedSingletons.getResponseStatus(response);
+    StatusCode code = status != null ? status.getStatusCode() : null;
+    return code == null ? null : code.name();
   }
 
   @Override
   @Nullable
   public String getErrorType(
       SpymemcachedRequest request, @Nullable Object response, @Nullable Throwable error) {
+    // mutateWithDefault wraps the failed add's ExecutionException without exposing its future.
+    if (response == null && error != null && error.getClass() == RuntimeException.class) {
+      Throwable cause = error.getCause();
+      Throwable failure = cause instanceof ExecutionException ? cause.getCause() : null;
+      if (failure instanceof OperationException) {
+        return failure.getClass().getName();
+      }
+    }
     if (error != null && !(error instanceof OperationException)) {
       return error.getClass().getName();
     }
@@ -87,23 +98,22 @@ class SpymemcachedAttributesGetter
 
   @Override
   @Nullable
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
+  public SocketAddress getNetworkPeerSocketAddress(
       SpymemcachedRequest spymemcachedRequest, @Nullable Object response) {
-    InetSocketAddress address = spymemcachedRequest.getHandlingNodeAddress();
-    return address == null || address.isUnresolved() ? null : address;
+    return spymemcachedRequest.getHandlingNodeAddress();
   }
 
   @Override
   @Nullable
   public String getServerAddress(SpymemcachedRequest spymemcachedRequest) {
-    DbServerTarget target = spymemcachedRequest.getServerTarget();
+    ServerTarget target = spymemcachedRequest.getServerTarget();
     return target == null ? null : target.getAddress();
   }
 
   @Override
   @Nullable
   public Integer getServerPort(SpymemcachedRequest spymemcachedRequest) {
-    DbServerTarget target = spymemcachedRequest.getServerTarget();
+    ServerTarget target = spymemcachedRequest.getServerTarget();
     return target == null ? null : target.getPort();
   }
 }

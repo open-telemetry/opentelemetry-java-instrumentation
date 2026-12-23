@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.javaagent.tooling.AgentVersion;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
@@ -60,11 +60,10 @@ class DistroResourceProviderTest {
   void resourceAttributesOverrideDistro() {
     AutoConfiguredOpenTelemetrySdk sdk =
         AutoConfiguredOpenTelemetrySdk.builder()
-            .addPropertiesSupplier(
-                () ->
-                    singletonMap(
-                        "otel.resource.attributes",
-                        "telemetry.distro.name=custom-distro,telemetry.distro.version=1.2.3"))
+            .addPropertiesSupplier(() ->
+                singletonMap(
+                    "otel.resource.attributes",
+                    "telemetry.distro.name=custom-distro,telemetry.distro.version=1.2.3"))
             .build();
     cleanup.deferCleanup(sdk.getOpenTelemetrySdk());
 
@@ -77,15 +76,14 @@ class DistroResourceProviderTest {
   void resourceCustomizerOverridesDistro() {
     AutoConfiguredOpenTelemetrySdk sdk =
         AutoConfiguredOpenTelemetrySdk.builder()
-            .addResourceCustomizer(
-                (resource, config) ->
-                    resource.merge(
-                        Resource.create(
-                            Attributes.of(
-                                TELEMETRY_DISTRO_NAME,
-                                "custom-distro",
-                                TELEMETRY_DISTRO_VERSION,
-                                "1.2.3"))))
+            .addResourceCustomizer((resource, config) ->
+                resource.merge(
+                    Resource.create(
+                        Attributes.of(
+                            TELEMETRY_DISTRO_NAME,
+                            "custom-distro",
+                            TELEMETRY_DISTRO_VERSION,
+                            "1.2.3"))))
             .build();
     cleanup.deferCleanup(sdk.getOpenTelemetrySdk());
 

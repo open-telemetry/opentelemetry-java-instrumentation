@@ -5,12 +5,14 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
+import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
+import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_FREQUENCY_PENALTY;
@@ -39,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
+import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
@@ -223,11 +226,10 @@ class ChatModelTest {
     testing.runWithSpan("parent", () -> chatModel.call(prompt()));
 
     assertThat(TestAgentListenerAccess.getAndResetAdviceFailureCount()).isZero();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
     assertMetrics();
   }
 
@@ -235,11 +237,10 @@ class ChatModelTest {
   void optionalPromptProcessingFailureStillTracesCall() {
     testing.runWithSpan("parent", () -> chatModel.call(promptWithFailingInstructions()));
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
     assertMetrics();
   }
 
@@ -248,11 +249,10 @@ class ChatModelTest {
     testing.runWithSpan(
         "parent", () -> chatModel.stream(promptWithFailingInstructions()).blockLast());
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
     assertMetrics();
   }
 
@@ -272,16 +272,14 @@ class ChatModelTest {
     Context parentContext = testing.runWithSpan("parent", Context::current);
 
     chatModel.stream(prompt())
-        .contextWrite(
-            reactorContext ->
-                ContextPropagationOperator.storeOpenTelemetryContext(reactorContext, parentContext))
+        .contextWrite(reactorContext ->
+            ContextPropagationOperator.storeOpenTelemetryContext(reactorContext, parentContext))
         .blockLast();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
   }
 
   @Test
@@ -324,22 +322,20 @@ class ChatModelTest {
                 .flatMap(response -> chatModel.stream(new Prompt("Tell me more about traces")))
                 .blockLast());
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0)),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0)),
+            span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
   }
 
   @Test
   void streamNestedInDownstreamCallbackWithoutParentIsInstrumented() {
     chatModel.stream(prompt())
-        .flatMap(
-            response -> {
-              assertThat(Span.current().getSpanContext().isValid()).isFalse();
-              return chatModel.stream(new Prompt("Tell me more about traces"));
-            })
+        .flatMap(response -> {
+          assertThat(Span.current().getSpanContext().isValid()).isFalse();
+          return chatModel.stream(new Prompt("Tell me more about traces"));
+        })
         .blockLast();
 
     testing.waitAndAssertTraces(
@@ -366,15 +362,13 @@ class ChatModelTest {
         .onErrorComplete(failure::equals)
         .blockLast();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasNoParent()
-                        .hasStatus(fails ? StatusData.error() : StatusData.unset())
-                        .hasException(fails ? failure : null)));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("chat " + MODEL)
+                .hasKind(CLIENT)
+                .hasNoParent()
+                .hasStatus(fails ? StatusData.error() : StatusData.unset())
+                .hasException(fails ? failure : null)));
     assertThat(Span.current().getSpanContext().isValid()).isFalse();
   }
 
@@ -399,11 +393,7 @@ class ChatModelTest {
     assertThat(cancellationContexts)
         .singleElement()
         .satisfies(current -> assertCurrentSpanContext(current, spanContext));
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasName("chat " + MODEL).hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    assertTraceWithoutResponseMetadata(true, singletonList("stop"));
   }
 
   @Test
@@ -433,31 +423,30 @@ class ChatModelTest {
     testing.runWithSpan("parent", () -> chatModel.stream(prompt()).blockLast());
 
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                            equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                            equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                            equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                            equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                            equalTo(GEN_AI_REQUEST_STREAM, true),
-                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                            equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                            equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "length")),
-                            equalTo(GEN_AI_RESPONSE_ID, "response-id"),
-                            equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
-                            equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3L),
-                            equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 2L))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("chat " + MODEL)
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                        equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                        equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "length")),
+                        equalTo(GEN_AI_RESPONSE_ID, "response-id"),
+                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3L),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 2L))));
     assertMetrics();
     assertMultiChoiceEvents(spanContext);
   }
@@ -481,6 +470,37 @@ class ChatModelTest {
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
     assertTraces("test", true);
     assertMessageEvents(spanContext);
+  }
+
+  @Test
+  void streamCompletionOmitsMissingFinishReasonsWithUsageOnlyFinalChunk() {
+    ChatResponse textChunk =
+        response(
+            singletonList(generation(RESPONSE, null)),
+            ChatResponseMetadata.builder().id("response-id").model(MODEL).build());
+    ChatResponse usageChunk =
+        response(emptyList(), ChatResponseMetadata.builder().usage(new DefaultUsage(3, 2)).build());
+    chatModel.setStreamPublisher(Flux.just(textChunk, usageChunk));
+
+    testing.runWithSpan("parent", () -> chatModel.stream(prompt()).blockLast());
+
+    assertTraces("test", true, null);
+  }
+
+  @Test
+  void streamCompletionKeepsPositionsWhenFinalReasonIsMissing() {
+    ChatResponse firstChunk =
+        new ChatResponse(
+            asList(
+                generationWithChoiceIndex("finished", "content_filter", 3),
+                generationWithChoiceIndex("partial", null, 1)));
+    ChatResponse lastChunk =
+        new ChatResponse(singletonList(generationWithChoiceIndex(" output", "", 1)));
+    chatModel.setStreamPublisher(Flux.just(firstChunk, lastChunk));
+
+    testing.runWithSpan("parent", () -> chatModel.stream(prompt()).blockLast());
+
+    assertTraceWithoutResponseMetadata(true, asList("error", "content_filter"));
   }
 
   @Test
@@ -510,13 +530,12 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBodyWithToolCall("")));
   }
@@ -530,28 +549,51 @@ class ChatModelTest {
 
     testing.runWithSpan("parent", () -> chatModel.call(prompt()));
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                            equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                            equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                            equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                            equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                            equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                            equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
-                            equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("chat " + MODEL)
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                        equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                        equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                        equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
+                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
     assertMetricsWithoutTokenUsage();
+  }
+
+  @Test
+  void callOmitsFinishReasonsWhenAllAreMissing() {
+    chatModel.setCallResponse(
+        new ChatResponse(asList(generation("one", null), generation("two", ""))));
+
+    testing.runWithSpan("parent", () -> chatModel.call(prompt()));
+
+    assertTraceWithoutResponseMetadata(false, null);
+  }
+
+  @Test
+  void callKeepsFinishReasonsInGenerationOrder() {
+    chatModel.setCallResponse(
+        new ChatResponse(
+            asList(
+                generationWithChoiceIndex("one", "length", 2),
+                generationWithChoiceIndex("two", null, 0),
+                generationWithChoiceIndex("three", "stop", 1))));
+
+    testing.runWithSpan("parent", () -> chatModel.call(prompt()));
+
+    assertTraceWithoutResponseMetadata(false, asList("length", "error", "stop"));
   }
 
   @Test
@@ -573,25 +615,23 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.assistant.message"))
+                    equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(null)),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("tool_calls", 0, null)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 1, RESPONSE)));
   }
@@ -610,25 +650,24 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.assistant.message"))
+                    equalTo(EVENT_NAME, "gen_ai.assistant.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(assistantToolCallBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.tool.message"))
+                    equalTo(EVENT_NAME, "gen_ai.tool.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(toolResponseBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBodyWithToolCall()));
   }
@@ -655,20 +694,19 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.tool.message"))
+                    equalTo(EVENT_NAME, "gen_ai.tool.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(toolResponseBody()),
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.tool.message"))
+                    equalTo(EVENT_NAME, "gen_ai.tool.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(
                     toolResponseBody(SECOND_TOOL_CALL_ID, SECOND_TOOL_NAME, SECOND_TOOL_RESPONSE)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 0, RESPONSE)));
   }
@@ -682,6 +720,40 @@ class ChatModelTest {
         .isSameAs(error);
 
     assertErrorTrace(error, false);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void errorEmitsConfiguredExceptionSignal(boolean streaming) {
+    IllegalStateException error = new IllegalStateException("chat failed");
+    if (streaming) {
+      chatModel.setStreamPublisher(Flux.error(error));
+      assertThatThrownBy(() -> chatModel.stream(prompt()).blockLast()).isSameAs(error);
+    } else {
+      chatModel.setCallFailure(error);
+      assertThatThrownBy(() -> chatModel.call(prompt())).isSameAs(error);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("chat " + MODEL)
+                .hasKind(CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttribute(ERROR_TYPE, error.getClass().getName())
+                .hasException(emitExceptionAsSpanEvents() ? error : null)));
+    if (emitExceptionAsLogs()) {
+      SpanContext spanContext = testing.waitForTraces(1).get(0).get(0).getSpanContext();
+      testing.waitAndAssertLogRecords(
+          log -> log.hasAttributesSatisfying(equalTo(EVENT_NAME, "gen_ai.user.message")),
+          log ->
+              log.hasEventName("gen_ai.client.inference.exception")
+                  .hasSeverity(Severity.WARN)
+                  .hasSpanContext(spanContext)
+                  .hasException(error));
+    } else {
+      testing.waitAndAssertLogRecords(
+          log -> log.hasAttributesSatisfying(equalTo(EVENT_NAME, "gen_ai.user.message")));
+    }
   }
 
   @Test
@@ -698,7 +770,7 @@ class ChatModelTest {
 
   @ParameterizedTest
   @NullAndEmptySource
-  void streamErrorAfterPartialResponseOmitsMissingFinishReason(String finishReason) {
+  void streamErrorAfterPartialResponseRecordsMissingFinishReason(String finishReason) {
     IllegalStateException error = new IllegalStateException("stream failed");
     ChatResponse response = new ChatResponse(singletonList(generation(RESPONSE, finishReason)));
     chatModel.setStreamPublisher(Flux.concat(Flux.just(response), Flux.error(error)));
@@ -707,7 +779,7 @@ class ChatModelTest {
             () -> testing.runWithSpan("parent", () -> chatModel.stream(prompt()).blockLast()))
         .isSameAs(error);
 
-    assertErrorTrace(error, true);
+    assertErrorTrace(error, true, singletonList("error"));
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
     assertMessageEvents(
         spanContext,
@@ -749,109 +821,115 @@ class ChatModelTest {
           subscription.dispose();
         });
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.unset())));
+    assertTraceWithoutResponseMetadata(true, null);
   }
 
   @ParameterizedTest
   @NullAndEmptySource
-  void streamCancellationOmitsMissingFinishReason(String finishReason) {
+  void streamCancellationRecordsMissingFinishReason(String finishReason) {
     ChatResponse response = new ChatResponse(singletonList(generation(RESPONSE, finishReason)));
     chatModel.setStreamPublisher(Flux.concat(Flux.just(response), Flux.never()));
 
     testing.runWithSpan("parent", () -> chatModel.stream(prompt()).take(1).blockLast());
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.unset())
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                            equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                            equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                            equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                            equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                            equalTo(GEN_AI_REQUEST_STREAM, true),
-                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                            equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                            equalTo(GEN_AI_REQUEST_TOP_P, 0.5))));
+    assertTraceWithoutResponseMetadata(true, singletonList("error"));
     SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
     assertMessageEvents(
         spanContext,
         Value.of(KeyValue.of("index", Value.of(0)), KeyValue.of("message", messageBody(RESPONSE))));
   }
 
+  private static void assertTraceWithoutResponseMetadata(
+      boolean streaming, List<String> finishReasons) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("chat " + MODEL)
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                        equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                        equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                        equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                        equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons))));
+  }
+
   private static void assertTraces(String provider, boolean streaming) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GEN_AI_PROVIDER_NAME, provider),
-                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                            equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                            equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                            equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                            equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                            equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
-                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                            equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                            equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
-                            equalTo(GEN_AI_RESPONSE_ID, "response-id"),
-                            equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
-                            equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3L),
-                            equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 2L))));
+    assertTraces(provider, streaming, singletonList("stop"));
+  }
+
+  private static void assertTraces(String provider, boolean streaming, List<String> finishReasons) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("chat " + MODEL)
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, provider),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                        equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                        equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                        equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                        equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons),
+                        equalTo(GEN_AI_RESPONSE_ID, "response-id"),
+                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
+                        equalTo(GEN_AI_USAGE_INPUT_TOKENS, 3L),
+                        equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 2L))));
   }
 
   private static void assertErrorTrace(IllegalStateException error, boolean streaming) {
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("parent")
-                        .hasKind(INTERNAL)
-                        .hasNoParent()
-                        .hasStatus(StatusData.error())
-                        .hasException(error),
-                span ->
-                    span.hasName("chat " + MODEL)
-                        .hasKind(CLIENT)
-                        .hasParent(trace.getSpan(0))
-                        .hasStatus(StatusData.error())
-                        .hasException(error)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                            equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                            equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                            equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                            equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                            equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
-                            equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                            equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                            equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                            equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
+    assertErrorTrace(error, streaming, null);
+  }
+
+  private static void assertErrorTrace(
+      IllegalStateException error, boolean streaming, List<String> finishReasons) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("parent")
+                    .hasKind(INTERNAL)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(error),
+            span ->
+                span.hasName("chat " + MODEL)
+                    .hasKind(CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(error)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                        equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                        equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                        equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                        equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons),
+                        equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
   }
 
   private static void assertMetrics() {
@@ -860,41 +938,36 @@ class ChatModelTest {
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSumGreaterThan(0.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL)))),
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasSumGreaterThan(0.0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                            equalTo(GEN_AI_RESPONSE_MODEL, MODEL))),
         metric ->
             metric
                 .hasName("gen_ai.client.token.usage")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(3.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
-                            point ->
-                                point
-                                    .hasSum(2.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, OUTPUT)))));
+                .hasHistogramPointsSatisfying(
+                    point ->
+                        point
+                            .hasSum(3.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
+                                equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
+                    point ->
+                        point
+                            .hasSum(2.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, MODEL),
+                                equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
   }
 
   private static void assertMetricsWithoutTokenUsage() {
@@ -903,17 +976,14 @@ class ChatModelTest {
         metric ->
             metric
                 .hasName("gen_ai.client.operation.duration")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSumGreaterThan(0.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, MODEL)))));
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasSumGreaterThan(0.0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                            equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
     testing.waitAndAssertMetrics(
         INSTRUMENTATION_NAME, "gen_ai.client.token.usage", metrics -> metrics.isEmpty());
   }
@@ -927,13 +997,12 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choice));
   }
@@ -943,19 +1012,17 @@ class ChatModelTest {
         log ->
             log.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
+                    equalTo(EVENT_NAME, "gen_ai.user.message"))
                 .hasSpanContext(spanContext)
                 .hasBody(messageBody(PROMPT)),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("stop", 1, "A one")),
         log ->
             log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
+                    equalTo(GEN_AI_PROVIDER_NAME, "test"), equalTo(EVENT_NAME, "gen_ai.choice"))
                 .hasSpanContext(spanContext)
                 .hasBody(choiceBody("length", 3, "B two")));
   }
@@ -1132,14 +1199,14 @@ class ChatModelTest {
       List<AssistantMessage.ToolCall> toolCalls,
       List<Media> media,
       Map<String, Object> metadata,
-      NoSuchMethodException e) {
+      NoSuchMethodException builderException) {
     try {
       return AssistantMessage.class
           .getConstructor(String.class, Map.class, List.class, List.class)
           .newInstance(content, metadata, toolCalls, media);
-    } catch (ReflectiveOperationException f) {
-      e.addSuppressed(f);
-      throw new IllegalStateException("Could not create AssistantMessage", e);
+    } catch (ReflectiveOperationException e) {
+      builderException.addSuppressed(e);
+      throw new IllegalStateException("Could not create AssistantMessage", builderException);
     }
   }
 
@@ -1158,14 +1225,14 @@ class ChatModelTest {
   }
 
   private static ToolResponseMessage toolResponseMessageWithConstructor(
-      List<ToolResponseMessage.ToolResponse> responses, NoSuchMethodException e) {
+      List<ToolResponseMessage.ToolResponse> responses, NoSuchMethodException builderException) {
     try {
       return ToolResponseMessage.class
           .getConstructor(List.class, Map.class)
           .newInstance(responses, emptyMetadata());
-    } catch (ReflectiveOperationException f) {
-      e.addSuppressed(f);
-      throw new IllegalStateException("Could not create ToolResponseMessage", e);
+    } catch (ReflectiveOperationException e) {
+      builderException.addSuppressed(e);
+      throw new IllegalStateException("Could not create ToolResponseMessage", builderException);
     }
   }
 

@@ -16,6 +16,7 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD_ORIGINAL;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static java.util.Arrays.asList;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -28,6 +29,9 @@ import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.io.File;
+import java.io.InvalidObjectException;
+import java.io.Serializable;
+import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import javax.ejb.EJBException;
 import javax.ejb.embeddable.EJBContainer;
 import org.junit.jupiter.api.BeforeAll;
@@ -49,10 +54,11 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
+import org.springframework.remoting.rmi.RmiInvocationHandler;
 import org.springframework.remoting.rmi.RmiProxyFactoryBean;
 import org.springframework.remoting.rmi.RmiServiceExporter;
-import org.springframework.remoting.support.RemoteExporter;
 import org.springframework.remoting.support.RemoteInvocation;
+import org.springframework.remoting.support.RemoteInvocationFactory;
 import org.springframework.stereotype.Component;
 import springrmi.app.SpringRmiGreeter;
 import springrmi.app.SpringRmiGreeterImpl;
@@ -74,16 +80,31 @@ class SpringRmiTest {
   @Component
   private static class ServerConfig {
     @Bean
-    static RemoteExporter registerRmiExporter() {
+    static TestRmiServiceExporter registerRmiExporter() {
       SpringRmiGreeter greeter = new SpringRmiGreeterImpl();
 
-      RmiServiceExporter exporter = new RmiServiceExporter();
+      TestRmiServiceExporter exporter = new TestRmiServiceExporter();
       exporter.setServiceName("springRmiGreeter");
       exporter.setServiceInterface(SpringRmiGreeter.class);
       exporter.setService(greeter);
       exporter.setRegistryPort(registryPort);
 
       return exporter;
+    }
+  }
+
+  private static class TestRmiServiceExporter extends RmiServiceExporter {
+    @Nullable private RmiInvocationHandler handler;
+
+    @Override
+    protected Remote getObjectToExport() {
+      RmiInvocationHandler handler = (RmiInvocationHandler) super.getObjectToExport();
+      this.handler = handler;
+      return handler;
+    }
+
+    RmiInvocationHandler getLocalHandler() {
+      return requireNonNull(handler);
     }
   }
 
@@ -151,33 +172,30 @@ class SpringRmiTest {
     SpringRmiGreeter client = testSource.appContext.getBean(SpringRmiGreeter.class);
     String response = testing.runWithSpan("parent", () -> client.hello("Test Name"));
     assertThat(response).isEqualTo("Hello Test Name");
-    testing.waitAndAssertTraces(
-        trace -> {
-          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-          assertions.add(span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent());
-          assertions.add(
-              span ->
-                  span.hasName("springrmi.app.SpringRmiGreeter/hello")
-                      .hasKind(SpanKind.CLIENT)
-                      .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                      .hasParent(trace.getSpan(0))
-                      .hasAttributesSatisfyingExactly(
-                          equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                          equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello")));
-          if (testSource == TestSource.RMI) {
-            assertions.add(
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeter/hello")
-                        .hasKind(SpanKind.SERVER)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(RPC_SYSTEM_NAME, testSource.serverSystem),
-                            equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello")));
-          }
+    testing.waitAndAssertTraces(trace -> {
+      List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+      assertions.add(span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent());
+      assertions.add(span ->
+          span.hasName("springrmi.app.SpringRmiGreeter/hello")
+              .hasKind(SpanKind.CLIENT)
+              .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+              .hasParent(trace.getSpan(0))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                  equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello")));
+      if (testSource == TestSource.RMI) {
+        assertions.add(span ->
+            span.hasName("springrmi.app.SpringRmiGreeter/hello")
+                .hasKind(SpanKind.SERVER)
+                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                .hasParent(trace.getSpan(1))
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, testSource.serverSystem),
+                    equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello")));
+      }
 
-          trace.hasSpansSatisfyingExactly(assertions);
-        });
+      trace.hasSpansSatisfyingExactly(assertions);
+    });
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spring-rmi-4.0",
         metric ->
@@ -185,20 +203,16 @@ class SpringRmiTest {
                 .hasName("rpc.client.call.duration")
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                 .hasUnit("s")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello")))));
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasSumGreaterThan(0)
+                        .hasBucketBoundaries(
+                            0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1,
+                            0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                            equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
     if (testSource == TestSource.RMI) {
       testing.waitAndAssertMetrics(
           "io.opentelemetry.spring-rmi-4.0",
@@ -207,23 +221,28 @@ class SpringRmiTest {
                   .hasName("rpc.server.call.duration")
                   .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                   .hasUnit("s")
-                  .hasHistogramSatisfying(
-                      histogram ->
-                          histogram.hasPointsSatisfying(
-                              point ->
-                                  point
-                                      .hasCount(1)
-                                      .hasSumGreaterThan(0)
-                                      .hasBucketBoundaries(
-                                          0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01,
-                                          0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
-                                          60.0)
-                                      .hasAttributesSatisfyingExactly(
-                                          equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                          equalTo(
-                                              RPC_METHOD,
-                                              "springrmi.app.SpringRmiGreeter/hello")))));
+                  .hasHistogramPointsSatisfying(point ->
+                      point
+                          .hasCount(1)
+                          .hasSumGreaterThan(0)
+                          .hasBucketBoundaries(
+                              0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1,
+                              0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                          .hasAttributesSatisfyingExactly(
+                              equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                              equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/hello"))));
     }
+  }
+
+  @Test
+  void localWrapperCallDoesNotCreateServerSpan() throws Exception {
+    RmiInvocationHandler local =
+        serverAppContext.getBean(TestRmiServiceExporter.class).getLocalHandler();
+    RemoteInvocation invocation =
+        new RemoteInvocation("hello", new Class<?>[] {String.class}, new Object[] {"you"});
+
+    assertThat(local.invoke(invocation)).isEqualTo("Hello you");
+    assertThat(testing.spans()).isEmpty();
   }
 
   @Test
@@ -237,51 +256,50 @@ class SpringRmiTest {
                     client.inherited("value"), client.overloaded("value"), client.overloaded(1)));
 
     assertThat(responses).containsExactly("Inherited value", "String value", "Integer 1");
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeterParent/inherited")
-                        .hasKind(SpanKind.CLIENT)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeterParent/inherited")
-                        .hasKind(SpanKind.SERVER)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(1))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                            equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/inherited")),
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeterParent/overloaded")
-                        .hasKind(SpanKind.CLIENT)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeterParent/overloaded")
-                        .hasKind(SpanKind.SERVER)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(3))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                            equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/overloaded")),
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeterIntegerOverload/overloaded")
-                        .hasKind(SpanKind.CLIENT)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(0)),
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeterIntegerOverload/overloaded")
-                        .hasKind(SpanKind.SERVER)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(5))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                            equalTo(
-                                RPC_METHOD,
-                                "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeterParent/inherited")
+                    .hasKind(SpanKind.CLIENT)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeterParent/inherited")
+                    .hasKind(SpanKind.SERVER)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(1))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                        equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/inherited")),
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeterParent/overloaded")
+                    .hasKind(SpanKind.CLIENT)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeterParent/overloaded")
+                    .hasKind(SpanKind.SERVER)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(3))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                        equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/overloaded")),
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeterIntegerOverload/overloaded")
+                    .hasKind(SpanKind.CLIENT)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(0)),
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeterIntegerOverload/overloaded")
+                    .hasKind(SpanKind.SERVER)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(5))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                        equalTo(
+                            RPC_METHOD,
+                            "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded"))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spring-rmi-4.0",
         metric ->
@@ -289,45 +307,41 @@ class SpringRmiTest {
                 .hasName("rpc.client.call.duration")
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                 .hasUnit("s")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeterParent/inherited")),
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeterParent/overloaded")),
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded")))));
+                .hasHistogramPointsSatisfying(
+                    point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasBucketBoundaries(
+                                0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05,
+                                0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                                equalTo(
+                                    RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/inherited")),
+                    point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasBucketBoundaries(
+                                0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05,
+                                0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                                equalTo(
+                                    RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/overloaded")),
+                    point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasBucketBoundaries(
+                                0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05,
+                                0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                                equalTo(
+                                    RPC_METHOD,
+                                    "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded"))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spring-rmi-4.0",
         metric ->
@@ -335,80 +349,134 @@ class SpringRmiTest {
                 .hasName("rpc.server.call.duration")
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                 .hasUnit("s")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeterParent/inherited")),
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeterParent/overloaded")),
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded")))));
+                .hasHistogramPointsSatisfying(
+                    point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasBucketBoundaries(
+                                0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05,
+                                0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                                equalTo(
+                                    RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/inherited")),
+                    point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasBucketBoundaries(
+                                0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05,
+                                0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                                equalTo(
+                                    RPC_METHOD, "springrmi.app.SpringRmiGreeterParent/overloaded")),
+                    point ->
+                        point
+                            .hasCount(1)
+                            .hasSumGreaterThan(0)
+                            .hasBucketBoundaries(
+                                0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05,
+                                0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                                equalTo(
+                                    RPC_METHOD,
+                                    "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded"))));
+  }
+
+  @Test
+  void localInvocationDuringArgumentDeserializationDoesNotConsumeParent() throws RemoteException {
+    LocalInvocationArgument.handler =
+        serverAppContext.getBean(TestRmiServiceExporter.class).getLocalHandler();
+    cleanup.deferCleanup(() -> LocalInvocationArgument.handler = null);
+
+    SpringRmiGreeter client =
+        newRmiClient(invocation ->
+            new RemoteInvocation(
+                invocation.getMethod().getName(),
+                invocation.getMethod().getParameterTypes(),
+                new Object[] {new LocalInvocationArgument()}));
+
+    assertThat(client.hello("ignored")).isEqualTo("Hello Inherited Test Name");
+
+    String rpcMethod = "springrmi.app.SpringRmiGreeter/hello";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
+            span ->
+                span.hasName(rpcMethod)
+                    .hasKind(SpanKind.SERVER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"), equalTo(RPC_METHOD, rpcMethod))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.spring-rmi-4.0",
+        metric ->
+            metric
+                .hasName("rpc.server.call.duration")
+                .hasUnit("s")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasSumGreaterThan(0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                            equalTo(RPC_METHOD, rpcMethod))));
   }
 
   @ParameterizedTest
   @MethodSource("invalidInvocations")
   void unknownMethodsUseFallbackServerSpan(
-      String methodName, Class<?>[] parameterTypes, Object[] arguments) throws RemoteException {
-    RmiProxyFactoryBean proxyFactory = new RmiProxyFactoryBean();
-    proxyFactory.setServiceInterface(SpringRmiGreeter.class);
-    proxyFactory.setServiceUrl("rmi://localhost:" + registryPort + "/springRmiGreeter");
-    proxyFactory.setRemoteInvocationFactory(
-        ignored -> new RemoteInvocation(methodName, parameterTypes, arguments));
-    proxyFactory.afterPropertiesSet();
-    SpringRmiGreeter client = (SpringRmiGreeter) proxyFactory.getObject();
+      String methodName, Class<?>[] parameterTypes, Object[] arguments) {
+    SpringRmiGreeter client =
+        newRmiClient(ignored -> new RemoteInvocation(methodName, parameterTypes, arguments));
 
     assertThat(catchThrowable(() -> client.hello("Test Name"))).isNotNull();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeter/hello")
-                        .hasKind(SpanKind.CLIENT)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasNoParent(),
-                span ->
-                    span.hasName("spring_rmi")
-                        .hasKind(SpanKind.SERVER)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(0))
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                            equalTo(RPC_METHOD, "_OTHER"),
-                            equalTo(
-                                RPC_METHOD_ORIGINAL,
-                                "springrmi.app.SpringRmiGreeter/" + methodName),
-                            equalTo(ERROR_TYPE, NoSuchMethodException.class.getName()))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("springrmi.app.SpringRmiGreeter/hello")
+                    .hasKind(SpanKind.CLIENT)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasNoParent(),
+            span ->
+                span.hasName("spring_rmi")
+                    .hasKind(SpanKind.SERVER)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                        equalTo(RPC_METHOD, "_OTHER"),
+                        equalTo(
+                            RPC_METHOD_ORIGINAL, "springrmi.app.SpringRmiGreeter/" + methodName),
+                        equalTo(ERROR_TYPE, NoSuchMethodException.class.getName()))));
+  }
+
+  private static SpringRmiGreeter newRmiClient(RemoteInvocationFactory invocationFactory) {
+    RmiProxyFactoryBean proxyFactory = ClientConfig.rmiProxy();
+    proxyFactory.setRemoteInvocationFactory(invocationFactory);
+    proxyFactory.afterPropertiesSet();
+    return (SpringRmiGreeter) proxyFactory.getObject();
+  }
+
+  private static final class LocalInvocationArgument implements Serializable {
+    private static final long serialVersionUID = 1L;
+    @Nullable private static volatile RmiInvocationHandler handler;
+
+    private Object readResolve() throws InvalidObjectException {
+      try {
+        return requireNonNull(handler)
+            .invoke(
+                new RemoteInvocation(
+                    "inherited", new Class<?>[] {String.class}, new Object[] {"Test Name"}));
+      } catch (ReflectiveOperationException | RemoteException e) {
+        InvalidObjectException exception = new InvalidObjectException("Local invocation failed");
+        exception.initCause(e);
+        throw exception;
+      }
+    }
   }
 
   private static Stream<Arguments> invalidInvocations() {
@@ -423,73 +491,59 @@ class SpringRmiTest {
     SpringRmiGreeter client = testSource.appContext.getBean(SpringRmiGreeter.class);
     Throwable error = catchThrowable(() -> testing.runWithSpan("parent", client::exceptional));
     assertThat(error).isInstanceOf(testSource.expectedException);
-    testing.waitAndAssertTraces(
-        trace -> {
-          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
-          assertions.add(
-              span ->
-                  span.hasName("parent")
-                      .hasKind(SpanKind.INTERNAL)
-                      .hasStatus(StatusData.error())
-                      .hasNoParent()
-                      .hasEventsSatisfyingExactly(
-                          event ->
-                              event
-                                  .hasName("exception")
-                                  .hasAttributesSatisfyingExactly(
-                                      equalTo(EXCEPTION_TYPE, error.getClass().getCanonicalName()),
-                                      equalTo(EXCEPTION_MESSAGE, error.getMessage()),
-                                      satisfies(
-                                          EXCEPTION_STACKTRACE,
-                                          val -> val.isInstanceOf(String.class)))));
-          assertions.add(
-              span ->
-                  span.hasName("springrmi.app.SpringRmiGreeter/exceptional")
-                      .hasKind(SpanKind.CLIENT)
-                      .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                      .hasStatus(StatusData.error())
-                      .hasParent(trace.getSpan(0))
-                      .hasEventsSatisfyingExactly(
-                          event ->
-                              event
-                                  .hasName("exception")
-                                  .hasAttributesSatisfyingExactly(
-                                      equalTo(EXCEPTION_TYPE, error.getClass().getCanonicalName()),
-                                      equalTo(EXCEPTION_MESSAGE, error.getMessage()),
-                                      satisfies(
-                                          EXCEPTION_STACKTRACE,
-                                          val -> val.isInstanceOf(String.class))))
+    testing.waitAndAssertTraces(trace -> {
+      List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+      assertions.add(span ->
+          span.hasName("parent")
+              .hasKind(SpanKind.INTERNAL)
+              .hasStatus(StatusData.error())
+              .hasNoParent()
+              .hasEventsSatisfyingExactly(event ->
+                  event
+                      .hasName("exception")
                       .hasAttributesSatisfyingExactly(
-                          equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                          equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/exceptional"),
-                          equalTo(ERROR_TYPE, error.getClass().getName())));
-          if (testSource == TestSource.RMI) {
-            assertions.add(
-                span ->
-                    span.hasName("springrmi.app.SpringRmiGreeter/exceptional")
-                        .hasKind(SpanKind.SERVER)
-                        .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
-                        .hasParent(trace.getSpan(1))
-                        .hasStatus(StatusData.error())
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("exception")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(
-                                            EXCEPTION_TYPE, error.getClass().getCanonicalName()),
-                                        equalTo(EXCEPTION_MESSAGE, error.getMessage()),
-                                        satisfies(
-                                            EXCEPTION_STACKTRACE,
-                                            val -> val.isInstanceOf(String.class))))
+                          equalTo(EXCEPTION_TYPE, error.getClass().getCanonicalName()),
+                          equalTo(EXCEPTION_MESSAGE, error.getMessage()),
+                          satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)))));
+      assertions.add(span ->
+          span.hasName("springrmi.app.SpringRmiGreeter/exceptional")
+              .hasKind(SpanKind.CLIENT)
+              .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+              .hasStatus(StatusData.error())
+              .hasParent(trace.getSpan(0))
+              .hasEventsSatisfyingExactly(event ->
+                  event
+                      .hasName("exception")
+                      .hasAttributesSatisfyingExactly(
+                          equalTo(EXCEPTION_TYPE, error.getClass().getCanonicalName()),
+                          equalTo(EXCEPTION_MESSAGE, error.getMessage()),
+                          satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))))
+              .hasAttributesSatisfyingExactly(
+                  equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                  equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/exceptional"),
+                  equalTo(ERROR_TYPE, error.getClass().getName())));
+      if (testSource == TestSource.RMI) {
+        assertions.add(span ->
+            span.hasName("springrmi.app.SpringRmiGreeter/exceptional")
+                .hasKind(SpanKind.SERVER)
+                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                .hasParent(trace.getSpan(1))
+                .hasStatus(StatusData.error())
+                .hasEventsSatisfyingExactly(event ->
+                    event
+                        .hasName("exception")
                         .hasAttributesSatisfyingExactly(
-                            equalTo(RPC_SYSTEM_NAME, testSource.serverSystem),
-                            equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/exceptional"),
-                            equalTo(ERROR_TYPE, error.getClass().getName())));
-          }
+                            equalTo(EXCEPTION_TYPE, error.getClass().getCanonicalName()),
+                            equalTo(EXCEPTION_MESSAGE, error.getMessage()),
+                            satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class))))
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, testSource.serverSystem),
+                    equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/exceptional"),
+                    equalTo(ERROR_TYPE, error.getClass().getName())));
+      }
 
-          trace.hasSpansSatisfyingExactly(assertions);
-        });
+      trace.hasSpansSatisfyingExactly(assertions);
+    });
     testing.waitAndAssertMetrics(
         "io.opentelemetry.spring-rmi-4.0",
         metric ->
@@ -497,22 +551,17 @@ class SpringRmiTest {
                 .hasName("rpc.client.call.duration")
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                 .hasUnit("s")
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasCount(1)
-                                    .hasSumGreaterThan(0)
-                                    .hasBucketBoundaries(
-                                        0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025,
-                                        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                        equalTo(
-                                            RPC_METHOD,
-                                            "springrmi.app.SpringRmiGreeter/exceptional"),
-                                        equalTo(ERROR_TYPE, error.getClass().getName())))));
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasSumGreaterThan(0)
+                        .hasBucketBoundaries(
+                            0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1,
+                            0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                            equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/exceptional"),
+                            equalTo(ERROR_TYPE, error.getClass().getName()))));
     if (testSource == TestSource.RMI) {
       testing.waitAndAssertMetrics(
           "io.opentelemetry.spring-rmi-4.0",
@@ -521,23 +570,17 @@ class SpringRmiTest {
                   .hasName("rpc.server.call.duration")
                   .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
                   .hasUnit("s")
-                  .hasHistogramSatisfying(
-                      histogram ->
-                          histogram.hasPointsSatisfying(
-                              point ->
-                                  point
-                                      .hasCount(1)
-                                      .hasSumGreaterThan(0)
-                                      .hasBucketBoundaries(
-                                          0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01,
-                                          0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
-                                          60.0)
-                                      .hasAttributesSatisfyingExactly(
-                                          equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
-                                          equalTo(
-                                              RPC_METHOD,
-                                              "springrmi.app.SpringRmiGreeter/exceptional"),
-                                          equalTo(ERROR_TYPE, error.getClass().getName())))));
+                  .hasHistogramPointsSatisfying(point ->
+                      point
+                          .hasCount(1)
+                          .hasSumGreaterThan(0)
+                          .hasBucketBoundaries(
+                              0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1,
+                              0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
+                          .hasAttributesSatisfyingExactly(
+                              equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                              equalTo(RPC_METHOD, "springrmi.app.SpringRmiGreeter/exceptional"),
+                              equalTo(ERROR_TYPE, error.getClass().getName()))));
     }
   }
 }

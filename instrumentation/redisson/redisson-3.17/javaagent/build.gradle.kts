@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -25,6 +26,13 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      // Redisson 3.24.3 routes configuration through ServiceManager.
+      implementation("org.redisson:redisson:3.24.3")
+    }
+  }
+
   register<JvmTestSuite>("redisson324Test") {
     sources {
       java {
@@ -39,28 +47,52 @@ testing.suites {
     }
   }
 
-  executions("redisson324Test") {
-    configureEach {
+  register<JvmTestSuite>("redisson344Test") {
+    sources {
+      java {
+        setSrcDirs(listOf("src/redisson344Test/java"))
+      }
+    }
+
+    dependencies {
+      implementation(project(":instrumentation:redisson:redisson-common-3.0:testing"))
+      implementation("org.redisson:redisson:3.44.0")
+      implementation("io.netty:netty-transport-native-epoll:4.1.116.Final:linux-x86_64")
+      implementation("org.testcontainers:testcontainers")
+    }
+  }
+}
+
+testing.executions {
+  suites("test", "redisson324Test", "redisson344Test") {
+    allExecutions {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+  }
+
+  suite("redisson324Test") {
+    allExecutions {
       filter {
         includeTestsMatching("*RedissonClientTest.configuredMasterSlaveServerTarget")
         includeTestsMatching("*RedissonClientTest.configuredSingleServerTarget")
       }
     }
   }
+
+  suite("redisson344Test") {
+    allExecutions {
+      filter {
+        includeTestsMatching("*RedissonUnixSocketTest.*")
+      }
+    }
+  }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)
-  }
-
-  if (otelProps.denyUnsafe) {
-    withType<Test>().configureEach {
-      enabled = false
-    }
   }
 }

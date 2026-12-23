@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -30,20 +31,32 @@ dependencies {
 }
 
 testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation-api-incubator"))
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
+      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
+      implementation(project(":instrumentation:kafka:kafka-streams-0.11:javaagent"))
+      implementation(project(":javaagent-bootstrap"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("io.opentelemetry:opentelemetry-api")
+      implementation("org.apache.kafka:kafka-clients:0.11.0.0")
     }
+  }
+}
 
-    configureDefault {
+testing.executions {
+  suite("test") {
+
+    defaultExecution {
       filter {
         excludeTestsMatching("KafkaClientPropagationDisabledTest")
         excludeTestsMatching("KafkaClientSuppressReceiveSpansTest")
+        excludeTestsMatching("OpenTelemetryMetricsReporterTest")
       }
-      jvmArgs("-Dotel.instrumentation.kafka-clients-metrics.enabled=true")
     }
 
-    register("PropagationDisabled") {
+    execution("PropagationDisabled") {
       filter {
         includeTestsMatching("KafkaClientPropagationDisabledTest")
       }
@@ -51,42 +64,43 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.kafka.producer-propagation.enabled=false")
     }
 
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("KafkaClientSuppressReceiveSpansTest")
       }
       include("**/KafkaClientSuppressReceiveSpansTest.*")
     }
 
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-    }
-
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       filter {
         excludeTestsMatching("KafkaClientPropagationDisabledTest")
         excludeTestsMatching("KafkaClientSuppressReceiveSpansTest")
+        excludeTestsMatching("OpenTelemetryMetricsReporterTest")
       }
       telemetryConfig(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
         "true",
       )
-      jvmArgs("-Dotel.instrumentation.kafka-clients-metrics.enabled=true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         excludeTestsMatching("KafkaClientPropagationDisabledTest")
         excludeTestsMatching("KafkaClientSuppressReceiveSpansTest")
+        excludeTestsMatching("OpenTelemetryMetricsReporterTest")
       }
       telemetryConfig(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
         "true",
       )
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
-      jvmArgs("-Dotel.instrumentation.kafka-clients-metrics.enabled=true")
+    }
+
+    execution("Metrics") {
+      filter {
+        includeTestsMatching("OpenTelemetryMetricsReporterTest")
+      }
+      telemetryConfig("otel.instrumentation.kafka-clients-metrics.enabled", "true")
     }
   }
 }

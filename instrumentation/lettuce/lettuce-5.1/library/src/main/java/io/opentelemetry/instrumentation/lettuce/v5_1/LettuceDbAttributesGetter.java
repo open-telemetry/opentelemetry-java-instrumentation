@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.lettuce.v5_1;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import java.net.InetSocketAddress;
 import javax.annotation.Nullable;
 
@@ -66,21 +67,21 @@ final class LettuceDbAttributesGetter
   @Nullable
   @Override
   public String getServerAddress(LettuceRequest request) {
-    InetSocketAddress address = request.getAddress();
-    return address != null ? address.getHostString() : null;
+    RedisServerTarget target = request.getServerTarget();
+    return target == null ? null : target.getAddress();
   }
 
   @Nullable
   @Override
   public Integer getServerPort(LettuceRequest request) {
-    InetSocketAddress address = request.getAddress();
-    return address != null ? address.getPort() : null;
+    RedisServerTarget target = request.getServerTarget();
+    return target == null ? null : target.getPort();
   }
 
   @Nullable
   @Override
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
+  public InetSocketAddress getNetworkPeerSocketAddress(
       LettuceRequest request, @Nullable LettuceResponse unused) {
-    return request.getAddress();
+    return request.getPeerAddress();
   }
 }

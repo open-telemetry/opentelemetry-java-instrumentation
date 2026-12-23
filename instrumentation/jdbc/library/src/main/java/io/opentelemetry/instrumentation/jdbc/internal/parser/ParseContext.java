@@ -5,7 +5,7 @@
 
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
-import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbServerTarget;
+import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.UrlParams;
@@ -28,7 +28,7 @@ public final class ParseContext {
   @Nullable private Integer parserDefaultPort;
   @Nullable private String singleServerHost;
   @Nullable private Integer singleServerPort;
-  @Nullable private DbServerTarget configuredServerTarget;
+  @Nullable private ServerTarget configuredServerTarget;
   private boolean allowSingleServerFallback = true;
   @Nullable private String user;
   @Nullable private String databaseName;
@@ -107,7 +107,7 @@ public final class ParseContext {
    * Resolve the configured target, or {@code null} when it cannot be represented safely. Disables
    * single-server fallback in either case.
    */
-  public void resolveConfiguredServerTarget(@Nullable DbServerTarget configuredServerTarget) {
+  public void resolveConfiguredServerTarget(@Nullable ServerTarget configuredServerTarget) {
     allowSingleServerFallback = false;
     this.configuredServerTarget = configuredServerTarget;
   }
@@ -159,8 +159,8 @@ public final class ParseContext {
   /**
    * Apply common parameters from URL parameters to the context.
    *
-   * <p>Extracts the same properties as {@link #applyDataSourceProperties()} but using lowercase
-   * keys (servername, portnumber, databasename, user) as URL params are typically lowercased.
+   * <p>Extracts the same properties as {@link #applyDataSourceProperties()} using the lowercase
+   * keys from {@link UrlParsingUtils}.
    *
    * @param jdbcUrl the JDBC URL containing parameters
    * @param startDelimiter the delimiter marking the start of parameters (";" or "?")
@@ -175,7 +175,7 @@ public final class ParseContext {
    * #applyCommonParams(String, String, String)} but avoids re-parsing the URL when the caller has
    * already extracted the parameters.
    *
-   * @param params the parameter map (keys must be lowercase)
+   * @param params the parameter map (common keys are matched in lowercase)
    */
   public void applyCommonParams(Map<String, String> params) {
     if (params.isEmpty()) {
@@ -316,7 +316,7 @@ public final class ParseContext {
   }
 
   @Nullable
-  private DbServerTarget buildConfiguredServerTarget() {
+  private ServerTarget buildConfiguredServerTarget() {
     if (!allowSingleServerFallback) {
       return configuredServerTarget;
     }
@@ -327,6 +327,6 @@ public final class ParseContext {
     if (parserDefaultPort != null && parserDefaultPort.equals(configuredPort)) {
       configuredPort = null;
     }
-    return DbServerTarget.create(singleServerHost, configuredPort);
+    return ServerTarget.create(singleServerHost, configuredPort);
   }
 }

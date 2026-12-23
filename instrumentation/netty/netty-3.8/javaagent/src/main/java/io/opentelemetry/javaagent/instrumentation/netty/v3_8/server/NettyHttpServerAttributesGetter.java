@@ -7,9 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.netty.v3_8.server;
 
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
-import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.ChannelUtil;
-import io.opentelemetry.javaagent.instrumentation.netty.v3_8.util.HttpSchemeUtil;
-import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -43,7 +40,7 @@ final class NettyHttpServerAttributesGetter
 
   @Override
   public String getUrlScheme(NettyRequest requestAndChannel) {
-    return HttpSchemeUtil.getScheme(requestAndChannel);
+    return requestAndChannel.scheme();
   }
 
   @Override
@@ -59,11 +56,6 @@ final class NettyHttpServerAttributesGetter
     String fullPath = requestAndChannel.request().getUri();
     int separatorPos = fullPath.indexOf('?');
     return separatorPos == -1 ? null : fullPath.substring(separatorPos + 1);
-  }
-
-  @Override
-  public String getNetworkTransport(NettyRequest requestAndChannel, HttpResponse response) {
-    return ChannelUtil.getNetworkTransport(requestAndChannel.channel());
   }
 
   @Override
@@ -84,23 +76,8 @@ final class NettyHttpServerAttributesGetter
 
   @Override
   @Nullable
-  public InetSocketAddress getNetworkPeerInetSocketAddress(
+  public SocketAddress getNetworkPeerSocketAddress(
       NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    SocketAddress address = requestAndChannel.channel().getRemoteAddress();
-    if (address instanceof InetSocketAddress) {
-      return (InetSocketAddress) address;
-    }
-    return null;
-  }
-
-  @Nullable
-  @Override
-  public InetSocketAddress getNetworkLocalInetSocketAddress(
-      NettyRequest requestAndChannel, @Nullable HttpResponse response) {
-    SocketAddress address = requestAndChannel.channel().getLocalAddress();
-    if (address instanceof InetSocketAddress) {
-      return (InetSocketAddress) address;
-    }
-    return null;
+    return requestAndChannel.remoteAddress();
   }
 }

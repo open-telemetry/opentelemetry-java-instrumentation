@@ -12,12 +12,12 @@ dependencies {
   testInstrumentation(project(":instrumentation:jboss-logmanager:jboss-logmanager-appender-1.1:javaagent"))
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.java-util-logging.experimental-log-attributes=true")
     }
-    register("CaptureTemplateAndArguments") {
+    execution("CaptureTemplateAndArguments") {
       jvmArgs(
         "-Dotel.instrumentation.java-util-logging.experimental.capture-template=true",
         "-Dotel.instrumentation.java-util-logging.experimental.capture-arguments=true",

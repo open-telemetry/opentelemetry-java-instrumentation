@@ -16,20 +16,18 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AgentDistributionConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.ExperimentalInstrumentationModule.HelperClassStrategy;
-import io.opentelemetry.javaagent.tooling.HelperClassDefinition;
-import io.opentelemetry.javaagent.tooling.HelperInjector;
-import io.opentelemetry.javaagent.tooling.InjectionMode;
 import io.opentelemetry.javaagent.tooling.ModuleOpener;
-import io.opentelemetry.javaagent.tooling.TransformSafeLogger;
 import io.opentelemetry.javaagent.tooling.Utils;
 import io.opentelemetry.javaagent.tooling.bytebuddy.LoggingFailSafeMatcher;
 import io.opentelemetry.javaagent.tooling.field.VirtualFieldImplementationInstaller;
 import io.opentelemetry.javaagent.tooling.field.VirtualFieldImplementationInstallerFactory;
-import io.opentelemetry.javaagent.tooling.instrumentation.indy.AdviceCallForwardingTransformer;
-import io.opentelemetry.javaagent.tooling.instrumentation.indy.InstrumentationClassLoaderRegistry;
 import io.opentelemetry.javaagent.tooling.muzzle.AdviceInspector;
+import io.opentelemetry.javaagent.tooling.muzzle.HelperClassDefinition;
+import io.opentelemetry.javaagent.tooling.muzzle.HelperInjector;
 import io.opentelemetry.javaagent.tooling.muzzle.HelperResourceBuilderImpl;
+import io.opentelemetry.javaagent.tooling.muzzle.InjectionMode;
 import io.opentelemetry.javaagent.tooling.muzzle.InstrumentationModuleMuzzle;
+import io.opentelemetry.javaagent.tooling.muzzle.TransformSafeLogger;
 import io.opentelemetry.javaagent.tooling.util.IgnoreFailedTypeMatcher;
 import io.opentelemetry.javaagent.tooling.util.NamedMatcher;
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties;
@@ -244,25 +242,22 @@ public final class InstrumentationModuleInstaller {
           setTypeMatcher(agentBuilder, instrumentationModule, typeInstrumentation)
               .and(muzzleMatcher)
               .transform(ConstantAdjuster.instance())
-              .transform(
-                  (builder, typeDescription, classLoader, module, protectionDomain) -> {
-                    if (JavaModule.isSupported()
-                        && instrumentationModule instanceof ExperimentalInstrumentationModule
-                        && !openerRun.get()) {
-                      ExperimentalInstrumentationModule experimentalModule =
-                          (ExperimentalInstrumentationModule) instrumentationModule;
-                      experimentalModule
-                          .jpmsModulesToOpen()
-                          .forEach(
-                              (javaModule, packages) -> {
-                                ModuleOpener.open(
-                                    instrumentation, javaModule, classLoader, packages);
-                              });
-                      openerRun.set(true);
-                    }
+              .transform((builder, typeDescription, classLoader, module, protectionDomain) -> {
+                if (JavaModule.isSupported()
+                    && instrumentationModule instanceof ExperimentalInstrumentationModule
+                    && !openerRun.get()) {
+                  ExperimentalInstrumentationModule experimentalModule =
+                      (ExperimentalInstrumentationModule) instrumentationModule;
+                  experimentalModule
+                      .jpmsModulesToOpen()
+                      .forEach((javaModule, packages) -> {
+                        ModuleOpener.open(instrumentation, javaModule, classLoader, packages);
+                      });
+                  openerRun.set(true);
+                }
 
-                    return builder;
-                  })
+                return builder;
+              })
               .transform(helperInjector);
       extendableAgentBuilder = contextProvider.injectHelperClasses(extendableAgentBuilder);
       extendableAgentBuilder = contextProvider.rewriteVirtualFieldsCalls(extendableAgentBuilder);
@@ -306,8 +301,7 @@ public final class InstrumentationModuleInstaller {
             new LoggingFailSafeMatcher<>(
                 classLoaderMatcher,
                 "Instrumentation class loader matcher unexpected exception: " + classLoaderMatcher))
-        .and(
-            (typeDescription, classLoader, module, classBeingRedefined, protectionDomain) ->
-                classLoader == null || NOT_DECORATOR_MATCHER.matches(typeDescription));
+        .and((typeDescription, classLoader, module, classBeingRedefined, protectionDomain) ->
+            classLoader == null || NOT_DECORATOR_MATCHER.matches(typeDescription));
   }
 }

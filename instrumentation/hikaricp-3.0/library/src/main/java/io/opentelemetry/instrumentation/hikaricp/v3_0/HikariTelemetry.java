@@ -28,26 +28,23 @@ public final class HikariTelemetry {
    * com.zaxxer.hikari.HikariConfig#setMetricsTrackerFactory(MetricsTrackerFactory)}.
    */
   public MetricsTrackerFactory createMetricsTrackerFactory() {
-    return createMetricsTrackerFactory(null, Attributes.empty());
+    return instrument(null, Attributes.empty());
   }
 
   /**
-   * Returns a new {@link MetricsTrackerFactory} that can be registered using {@link
-   * com.zaxxer.hikari.HikariConfig#setMetricsTrackerFactory(MetricsTrackerFactory)}. The {@link
-   * com.zaxxer.hikari.metrics.IMetricsTracker} objects created by the returned factory will
-   * delegate to trackers created by the {@code delegate} metrics tracker factory, if it is not
-   * null.
+   * Returns an instrumented metrics tracker factory that delegates to the supplied factory, if
+   * non-null. Register it using {@link
+   * com.zaxxer.hikari.HikariConfig#setMetricsTrackerFactory(MetricsTrackerFactory)}.
    */
-  public MetricsTrackerFactory createMetricsTrackerFactory(
-      @Nullable MetricsTrackerFactory delegate) {
-    return createMetricsTrackerFactory(delegate, Attributes.empty());
+  public MetricsTrackerFactory instrument(@Nullable MetricsTrackerFactory delegate) {
+    return instrument(delegate, Attributes.empty());
   }
 
   /**
-   * Returns a metrics tracker factory that adds the supplied configured database attributes to
-   * database metrics.
+   * Returns an instrumented metrics tracker factory with the supplied database attributes,
+   * delegating to the supplied factory if non-null.
    */
-  public MetricsTrackerFactory createMetricsTrackerFactory(
+  public MetricsTrackerFactory instrument(
       @Nullable MetricsTrackerFactory delegate, Attributes databaseAttributes) {
     return new OpenTelemetryMetricsTrackerFactory(openTelemetry, delegate, databaseAttributes);
   }

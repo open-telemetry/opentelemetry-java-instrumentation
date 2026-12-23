@@ -21,12 +21,13 @@ import jdk.jfr.FlightRecorder;
 import jdk.jfr.consumer.RecordingStream;
 
 /**
- * Configuration holder for JFR telemetry. On Java 17+, this implementation manages JFR metrics and
- * creates JFR telemetry.
+ * Configuration holder for JFR telemetry. The multi-release JAR uses this implementation in place
+ * of the base class on Java 17 and later.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
  */
+@SuppressWarnings("ClasspathShadowing")
 public class JfrConfig {
 
   public static JfrConfig create() {
@@ -85,6 +86,7 @@ public class JfrConfig {
    * This class is internal and is hence not for public use. Its APIs are unstable and can change at
    * any time.
    */
+  // visible for testing
   public static class JfrRuntimeMetrics implements Closeable {
     private final List<RecordedEventHandler> recordedEventHandlers;
     private final Set<String> metricNames;
@@ -97,13 +99,12 @@ public class JfrConfig {
       this.recordedEventHandlers = recordedEventHandlers;
       this.metricNames = Collections.unmodifiableSet(new HashSet<>(metricNames));
       recordingStream = new RecordingStream();
-      recordedEventHandlers.forEach(
-          handler -> {
-            EventSettings eventSettings = recordingStream.enable(handler.getEventName());
-            handler.getPollingDuration().ifPresent(eventSettings::withPeriod);
-            handler.getThreshold().ifPresent(eventSettings::withThreshold);
-            recordingStream.onEvent(handler.getEventName(), handler);
-          });
+      recordedEventHandlers.forEach(handler -> {
+        EventSettings eventSettings = recordingStream.enable(handler.getEventName());
+        handler.getPollingDuration().ifPresent(eventSettings::withPeriod);
+        handler.getThreshold().ifPresent(eventSettings::withThreshold);
+        recordingStream.onEvent(handler.getEventName(), handler);
+      });
       recordingStream.onMetadata(event -> startUpLatch.countDown());
       Thread daemonRunner =
           new Thread(this::startRecordingStream, "OpenTelemetry JFR-Metrics-Runner");
@@ -189,7 +190,7 @@ public class JfrConfig {
     private static boolean isJfrAvailable() {
       try {
         return FlightRecorder.isAvailable();
-      } catch (Throwable t) {
+      } catch (Throwable ignored) {
         // NoClassDefFoundError, UnsatisfiedLinkError (native images), or other issues
         return false;
       }

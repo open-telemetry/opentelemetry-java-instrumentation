@@ -9,7 +9,6 @@ import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.Ve
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientDeferredRequest;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientInfo;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientUtil;
@@ -39,9 +38,6 @@ public final class VertxSqlClientQueryState {
   }
 
   public void end(Throwable throwable) {
-    Scope parentScope = VertxSqlClientUtil.endQuerySpan(instrumenter(), promise, throwable);
-    if (parentScope != null) {
-      parentScope.close();
-    }
+    VertxSqlClientUtil.endQuerySpanAndGetParentContext(instrumenter(), promise, throwable);
   }
 }

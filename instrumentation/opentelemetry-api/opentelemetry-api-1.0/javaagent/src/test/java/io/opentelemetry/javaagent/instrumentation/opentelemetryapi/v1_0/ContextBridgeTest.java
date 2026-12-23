@@ -33,7 +33,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ContextBridgeTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+          .build();
 
   private static final ContextKey<String> ANIMAL = ContextKey.named("animal");
 
@@ -81,15 +85,13 @@ class ContextBridgeTest {
     // When
     runnable.run();
     // Then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("test")
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(CODE_FUNCTION_NAME, runnable.getClass().getName() + ".run"),
-                            equalTo(stringKey("cat"), "yes"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("test")
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, runnable.getClass().getName() + ".run"),
+                    equalTo(stringKey("cat"), "yes"))));
   }
 
   @Test
@@ -109,13 +111,11 @@ class ContextBridgeTest {
     }
     testSpan.end();
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("test")
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(equalTo(stringKey("cat"), "yes"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("test")
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(equalTo(stringKey("cat"), "yes"))));
   }
 
   @Test
@@ -143,15 +143,13 @@ class ContextBridgeTest {
     runnable.run();
 
     // Then
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("test")
-                        .hasNoParent()
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(CODE_FUNCTION_NAME, runnable.getClass().getName() + ".run"),
-                            equalTo(stringKey("cat"), "yes"))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("test")
+                .hasNoParent()
+                .hasAttributesSatisfyingExactly(
+                    equalTo(CODE_FUNCTION_NAME, runnable.getClass().getName() + ".run"),
+                    equalTo(stringKey("cat"), "yes"))));
   }
 
   @Test

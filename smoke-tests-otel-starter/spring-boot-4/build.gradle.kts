@@ -25,7 +25,7 @@ dependencies {
 
   testImplementation(project(":smoke-tests-otel-starter:spring-boot-common"))
 
-  testImplementation("org.springframework:spring-test:7.0.10")
+  testImplementation("org.springframework:spring-test")
   testImplementation("org.springframework.boot:spring-boot-resttestclient")
   testImplementation("org.springframework.boot:spring-boot-restclient")
   testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -58,10 +58,12 @@ plugins.withId("org.graalvm.buildtools.native") {
   // Spring Boot 4 requires GraalVM native-image with Java 25+ support
   // Disable native test tasks if running on Java < 25
   val javaVersionSupportsNative = JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_25)
-  tasks.named("nativeTest").configure {
-    enabled = javaVersionSupportsNative
-  }
-  tasks.named("nativeTestCompile").configure {
-    enabled = javaVersionSupportsNative
+  if (!javaVersionSupportsNative) {
+    tasks.named("nativeTest").configure {
+      enabled = false
+    }
+    tasks.named("nativeTestCompile").configure {
+      enabled = false
+    }
   }
 }

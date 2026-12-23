@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
@@ -35,6 +38,13 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:vertx:vertx-sql-client:vertx-sql-client-common-4.0:javaagent"))
+      implementation("io.vertx:vertx-sql-client:4.0.0")
+    }
+  }
+
   // pools over a list of servers were added in 4.2, and the module's own tests run against 4.0
   register<JvmTestSuite>("vertx42Test") {
     dependencies {
@@ -46,15 +56,17 @@ testing.suites {
   }
 }
 
-tasks {
-  check {
-    dependsOn(testing.suites)
+if (!otelProps.testLatestDeps) {
+  testing.executions {
+    suites("test", "vertx42Test") {
+      // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
+      maxJavaVersion = JavaVersion.VERSION_21
+    }
   }
 }
 
-if (!otelProps.testLatestDeps) {
-  // https://bugs.openjdk.org/browse/JDK-8320431
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_21)
+tasks {
+  check {
+    dependsOn(testing.suites)
   }
 }

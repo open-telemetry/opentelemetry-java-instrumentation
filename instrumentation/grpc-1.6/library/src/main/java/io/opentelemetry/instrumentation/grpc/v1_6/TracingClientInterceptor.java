@@ -128,9 +128,9 @@ final class TracingClientInterceptor implements ClientInterceptor {
         super.start(
             new TracingClientCallListener(responseListener, parentContext, context, request),
             headers);
-      } catch (Throwable e) {
-        instrumenter.end(context, request, Status.UNKNOWN, e);
-        throw e;
+      } catch (Throwable t) {
+        instrumenter.end(context, request, Status.UNKNOWN, t);
+        throw t;
       }
     }
 
@@ -139,9 +139,9 @@ final class TracingClientInterceptor implements ClientInterceptor {
       request.setRequestSize(BodySizeUtil.getBodySize(message));
       try (Scope ignored = context.makeCurrent()) {
         super.sendMessage(message);
-      } catch (Throwable e) {
-        instrumenter.end(context, request, Status.UNKNOWN, e);
-        throw e;
+      } catch (Throwable t) {
+        instrumenter.end(context, request, Status.UNKNOWN, t);
+        throw t;
       }
       long messageId = SENT_MESSAGE_ID_UPDATER.incrementAndGet(this);
       if (emitMessageEvents) {
@@ -169,6 +169,13 @@ final class TracingClientInterceptor implements ClientInterceptor {
       }
 
       @Override
+      public void onHeaders(Metadata headers) {
+        try (Scope ignored = parentContext.makeCurrent()) {
+          delegate().onHeaders(headers);
+        }
+      }
+
+      @Override
       public void onMessage(RESPONSE message) {
         request.setResponseSize(BodySizeUtil.getBodySize(message));
         long messageId = RECEIVED_MESSAGE_ID_UPDATER.incrementAndGet(TracingClientCall.this);
@@ -183,7 +190,9 @@ final class TracingClientInterceptor implements ClientInterceptor {
 
       @Override
       public void onClose(Status status, Metadata trailers) {
-        request.setPeerSocketAddress(getAttributes().get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR));
+        io.grpc.Attributes attributes = getAttributes();
+        request.setPeerSocketAddress(attributes.get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR));
+        request.setLocalSocketAddress(GrpcAttributesUtil.getLocalSocketAddress(attributes));
         if (captureExperimentalSpanAttributes) {
           Span span = Span.fromContext(context);
           span.setAttribute(

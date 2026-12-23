@@ -8,11 +8,11 @@ package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
@@ -35,7 +35,6 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.api.trace.SpanContext;
-import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.util.List;
@@ -59,13 +58,12 @@ abstract class AbstractOpenAiChatModelTest {
       Boolean.getBoolean("otel.instrumentation.genai.capture-message-content");
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
-
-  @RegisterExtension
   static final WireMockExtension openAi =
       WireMockExtension.newInstance()
           .options(options().dynamicPort().usingFilesUnderClasspath("wiremock"))
           .build();
+
+  protected abstract InstrumentationExtension testing();
 
   protected abstract ChatModel openAiChatModel(String baseUrl, String model);
 
@@ -73,7 +71,8 @@ abstract class AbstractOpenAiChatModelTest {
   void callRecordsOpenAiSpringAiResponse() {
     ChatModel chatModel = openAiChatModel(openAi.baseUrl(), MODEL);
 
-    ChatResponse response = testing.runWithSpan("parent", () -> chatModel.call(new Prompt(PROMPT)));
+    ChatResponse response =
+        testing().runWithSpan("parent", () -> chatModel.call(new Prompt(PROMPT)));
 
     assertThat(response.getResult().getOutput().getText()).isEqualTo(RESPONSE);
     List<LoggedRequest> requests =
@@ -81,9 +80,9 @@ abstract class AbstractOpenAiChatModelTest {
     assertThat(requests).hasSize(1);
     assertThat(requests.get(0).getBodyAsString()).contains(MODEL, PROMPT);
 
-    SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
-    testing.waitAndAssertTraces(
-        trace ->
+    SpanContext spanContext = testing().waitForTraces(1).get(0).get(1).getSpanContext();
+    testing()
+        .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
                 span ->
@@ -106,67 +105,63 @@ abstract class AbstractOpenAiChatModelTest {
     assertMessageEvents(spanContext);
   }
 
-  private static void assertMetrics() {
-    testing.waitAndAssertMetrics(
-        INSTRUMENTATION_NAME,
-        metric ->
-            metric
-                .hasName("gen_ai.client.operation.duration")
-                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSumGreaterThan(0.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, RESPONSE_MODEL)))),
-        metric ->
-            metric
-                .hasName("gen_ai.client.token.usage")
-                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
-                .hasHistogramSatisfying(
-                    histogram ->
-                        histogram.hasPointsSatisfying(
-                            point ->
-                                point
-                                    .hasSum(22.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
-                            point ->
-                                point
-                                    .hasSum(2.0)
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                                        equalTo(GEN_AI_RESPONSE_MODEL, RESPONSE_MODEL),
-                                        equalTo(GEN_AI_TOKEN_TYPE, OUTPUT)))));
+  private void assertMetrics() {
+    testing()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.operation.duration")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, RESPONSE_MODEL))),
+            metric ->
+                metric
+                    .hasName("gen_ai.client.token.usage")
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
+                    .hasHistogramPointsSatisfying(
+                        point ->
+                            point
+                                .hasSum(22.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
+                        point ->
+                            point
+                                .hasSum(2.0)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                    equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                                    equalTo(GEN_AI_RESPONSE_MODEL, RESPONSE_MODEL),
+                                    equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
   }
 
-  private static void assertMessageEvents(SpanContext spanContext) {
-    testing.waitAndAssertLogRecords(
-        log ->
-            log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                    equalTo(stringKey("event.name"), "gen_ai.user.message"))
-                .hasSpanContext(spanContext)
-                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
-                .hasBody(messageBody(PROMPT)),
-        log ->
-            log.hasAttributesSatisfyingExactly(
-                    equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                    equalTo(stringKey("event.name"), "gen_ai.choice"))
-                .hasSpanContext(spanContext)
-                .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
-                .hasBody(choiceBody()));
+  private void assertMessageEvents(SpanContext spanContext) {
+    testing()
+        .waitAndAssertLogRecords(
+            log ->
+                log.hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                        equalTo(EVENT_NAME, "gen_ai.user.message"))
+                    .hasSpanContext(spanContext)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
+                    .hasBody(messageBody(PROMPT)),
+            log ->
+                log.hasAttributesSatisfyingExactly(
+                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.choice"))
+                    .hasSpanContext(spanContext)
+                    .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
+                    .hasBody(choiceBody()));
   }
 
   private static Value<?> messageBody(String content) {

@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -47,9 +48,8 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation(project(":instrumentation:couchbase:couchbase-common-3.1:javaagent"))
       implementation("com.couchbase.client:java-client:3.4.3")
       implementation("org.objenesis:objenesis")
@@ -77,13 +77,15 @@ testing.suites {
       implementation("org.testcontainers:testcontainers-couchbase")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
 
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       filter {
         includeTestsMatching("*CouchbaseExceptionSignalTest")
       }
@@ -94,7 +96,6 @@ testing.suites {
 
 tasks {
   withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
     if (otelProps.denyUnsafe) {
       enabled = false
     }

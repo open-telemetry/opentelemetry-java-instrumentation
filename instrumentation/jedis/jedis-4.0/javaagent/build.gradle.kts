@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
+
 plugins {
   id("otel.javaagent-instrumentation")
   id("otel.testcontainers-testing")
@@ -25,11 +28,9 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation(project(":instrumentation:jedis:jedis-common:javaagent"))
-      implementation(project(":instrumentation-api-incubator"))
       implementation("redis.clients:jedis:4.0.0")
     }
   }
@@ -48,18 +49,28 @@ testing.suites {
   }
 }
 
-tasks {
-  withType<Test>().configureEach {
-    // latest dep test fails because peer ip is 0:0:0:0:0:0:0:1 instead of 127.0.0.1
-    jvmArgs("-Djava.net.preferIPv4Stack=true")
-    systemProperty("testLatestDeps", otelProps.testLatestDeps && !name.startsWith("jedis51"))
-    systemProperty(
-      "testJedis51OrLater",
-      otelProps.testLatestDeps || name.startsWith("jedis51"),
-    )
+testing.executions {
+  suites("test", "jedis51Test") {
+    allExecutions {
+      // The integration tests expect 127.0.0.1 rather than an IPv6 loopback address.
+      jvmArgs("-Djava.net.preferIPv4Stack=true")
+    }
   }
 
-  check {
-    dependsOn(testing.suites)
+  suite("test") {
+    allExecutions {
+      systemProperty("testJedis51OrLater", otelProps.testLatestDeps)
+    }
   }
+  suite("jedis51Test") {
+    allExecutions {
+      // This suite tests the pinned 5.1.0 dependency even in latest-dependency builds.
+      systemProperty("testLatestDeps", false)
+      systemProperty("testJedis51OrLater", true)
+    }
+  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }

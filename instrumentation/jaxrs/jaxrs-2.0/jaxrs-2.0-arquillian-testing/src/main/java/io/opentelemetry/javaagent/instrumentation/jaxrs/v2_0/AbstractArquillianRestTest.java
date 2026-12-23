@@ -34,7 +34,11 @@ import test.RestApplication;
 abstract class AbstractArquillianRestTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.servlet-3.0", "io.opentelemetry.jaxrs-annotations-2.0")
+          .build();
 
   private final WebClient client = WebClient.of();
 
@@ -67,14 +71,13 @@ abstract class AbstractArquillianRestTest {
     assertThat(response.status().code()).isEqualTo(200);
     assertThat(response.contentUtf8()).isEqualTo("hello");
 
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    span.hasName("GET " + getContextRoot() + path)
-                        .hasKind(SpanKind.SERVER)
-                        .hasNoParent(),
-                span -> span.hasName(className + ".hello").hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("GET " + getContextRoot() + path)
+                    .hasKind(SpanKind.SERVER)
+                    .hasNoParent(),
+            span -> span.hasName(className + ".hello").hasParent(trace.getSpan(0))));
   }
 
   private String getContextRoot() {

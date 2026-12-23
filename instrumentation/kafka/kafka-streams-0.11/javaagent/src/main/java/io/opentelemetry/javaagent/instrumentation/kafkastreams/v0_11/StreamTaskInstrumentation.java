@@ -6,11 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11;
 
 import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.KafkaStreamsSingletons.instrumenter;
-import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.StateHolder.holder;
+import static io.opentelemetry.javaagent.instrumentation.kafkastreams.v0_11.StateHolder.currentState;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 
-import io.opentelemetry.context.Context;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -39,7 +38,7 @@ class StreamTaskInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static StateHolder onEnter() {
       StateHolder holder = new StateHolder();
-      holder().set(holder);
+      currentState().set(holder);
       return holder;
     }
 
@@ -47,15 +46,14 @@ class StreamTaskInstrumentation implements TypeInstrumentation {
     public static void stopSpan(
         @Advice.Enter @Nullable StateHolder stateHolder,
         @Advice.Thrown @Nullable Throwable throwable) {
-      holder().remove();
+      currentState().remove();
       if (stateHolder == null) {
         return;
       }
-
-      Context context = stateHolder.getContext();
-      if (context != null) {
-        stateHolder.closeScope();
-        instrumenter().end(context, stateHolder.getRequest(), null, throwable);
+      StateHolder.State state = stateHolder.getState();
+      if (state != null) {
+        state.getScope().close();
+        instrumenter().end(state.getContext(), state.getRequest(), null, throwable);
       }
     }
   }

@@ -21,7 +21,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class AwsLambdaSqsEventHandlerTest extends AbstractAwsLambdaSqsEventHandlerTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-lambda-core-1.0")
+          .build();
 
   @Override
   protected RequestHandler<SQSEvent, Void> handler() {
@@ -81,10 +84,9 @@ class AwsLambdaSqsEventHandlerTest extends AbstractAwsLambdaSqsEventHandlerTest 
     public Void handleRequest(SQSEvent input, Context context) {
       CompletableFuture.runAsync(
               io.opentelemetry.context.Context.current()
-                  .wrap(
-                      () -> {
-                        delegate.handleRequest(nestedEvent, context);
-                      }))
+                  .wrap(() -> {
+                    delegate.handleRequest(nestedEvent, context);
+                  }))
           .join();
       return null;
     }

@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -16,82 +17,74 @@ muzzle {
 }
 
 dependencies {
-  compileOnly("org.influxdb:influxdb-java:2.4")
+  library("org.influxdb:influxdb-java:2.4")
+  // version214Test covers the latest client.
+  latestDepTestLibrary("org.influxdb:influxdb-java:2.4") // see test suite below
 
   compileOnly("com.google.auto.value:auto-value-annotations")
   annotationProcessor("com.google.auto.value:auto-value")
 
   testInstrumentation(project(":instrumentation:okhttp:okhttp-3.0:javaagent"))
-
-  // we use methods that weren't present before 2.14 in tests
-  testLibrary("org.influxdb:influxdb-java:2.14")
-}
-
-val test225RuntimeClasspath = configurations.create("test225RuntimeClasspath") {
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.force("org.influxdb:influxdb-java:2.25")
-}
-val test213RuntimeClasspath = configurations.create("test213RuntimeClasspath") {
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.force("org.influxdb:influxdb-java:2.13")
-}
-val test29RuntimeClasspath = configurations.create("test29RuntimeClasspath") {
-  extendsFrom(configurations.testRuntimeClasspath.get())
-  resolutionStrategy.force("org.influxdb:influxdb-java:2.9")
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
       implementation("org.influxdb:influxdb-java:2.4")
     }
   }
 
-  register<JvmTestSuite>("test24") {
+  register<JvmTestSuite>("version29Test") {
     dependencies {
-      implementation(project())
-      implementation("org.influxdb:influxdb-java:2.4")
+      implementation("org.influxdb:influxdb-java:2.9")
+    }
+  }
+
+  register<JvmTestSuite>("version213Test") {
+    sources.java.setSrcDirs(listOf("src/version29Test/java"))
+    dependencies {
+      implementation("org.influxdb:influxdb-java:2.13")
+    }
+  }
+
+  register<JvmTestSuite>("version214Test") {
+    sources.java.srcDir("src/version29Test/java")
+    dependencies {
+      implementation("org.influxdb:influxdb-java:${baseVersion("2.14").orLatest()}")
       implementation("org.testcontainers:testcontainers")
     }
   }
 
-  executions("test") {
-    configureDefault {
+  register<JvmTestSuite>("version225Test") {
+    sources.java {
+      setSrcDirs(listOf("src/version214Test/java"))
+      include("**/InfluxDbQueryLifecycleTest.java")
+    }
+    dependencies {
+      implementation("org.influxdb:influxdb-java:2.25")
+    }
+  }
+}
+
+testing.executions {
+  suite("version214Test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("InfluxDbQuerySanitizationDisabledTest")
       }
     }
 
-    register("QuerySanitizationDisabled") {
+    execution("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("InfluxDbQuerySanitizationDisabledTest")
       }
       telemetryConfig("otel.instrumentation.influxdb.query-sanitization.enabled", "false")
     }
+  }
 
-    register("225") {
-      classpath = sourceSets.test.get().output + test225RuntimeClasspath
+  suite("version225Test") {
+    allExecutions {
       systemProperty("influxdb.test.client-version", "2.25")
-      filter {
-        includeTestsMatching("InfluxDbQueryLifecycleTest")
-      }
-    }
-
-    register("213") {
-      classpath = sourceSets.test.get().output + test213RuntimeClasspath
-      include("**/InfluxDbLegacyQueryLifecycleTest.class")
-      filter {
-        includeTestsMatching("*InfluxDbLegacyQueryLifecycleTest.sameQueryReentrantAsyncQueryDuringChunkedEncodingDoesNotEndOuterQuery")
-      }
-    }
-
-    register("29") {
-      classpath = sourceSets.test.get().output + test29RuntimeClasspath
-      include("**/InfluxDbLegacyQueryLifecycleTest.class")
-      filter {
-        includeTestsMatching("*InfluxDbLegacyQueryLifecycleTest.sameQueryReentrantAsyncQueryDuringChunkedEncodingDoesNotEndOuterQuery")
-      }
     }
   }
 }
@@ -101,7 +94,6 @@ tasks {
     // we disable the okhttp instrumentation, so we don't need to assert on the okhttp spans
     // from the okhttp instrumentation we need OkHttp3IgnoredTypesConfigurer to fix context leaks
     jvmArgs("-Dotel.instrumentation.okhttp.enabled=false")
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 
   check {

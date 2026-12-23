@@ -9,8 +9,6 @@ import java.lang.management.ManagementFactory;
 
 final class ProcessPid {
 
-  private ProcessPid() {}
-
   static long getPid() {
     // While this is not strictly defined, almost all commonly used JVMs format this as
     // pid@hostname.
@@ -26,4 +24,6 @@ final class ProcessPid {
     }
     return -1;
   }
+
+  private ProcessPid() {}
 }

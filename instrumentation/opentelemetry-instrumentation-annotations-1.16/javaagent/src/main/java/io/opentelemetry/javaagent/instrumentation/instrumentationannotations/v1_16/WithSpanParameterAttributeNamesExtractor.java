@@ -5,8 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.instrumentationannotations.v1_16;
 
-import io.opentelemetry.instrumentation.api.annotation.support.AnnotationReflectionHelper;
-import io.opentelemetry.instrumentation.api.annotation.support.ParameterAttributeNamesExtractor;
+import io.opentelemetry.instrumentation.annotations.support.AnnotationReflectionHelper;
+import io.opentelemetry.instrumentation.annotations.support.ParameterAttributeNamesExtractor;
 import java.lang.annotation.Annotation;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;

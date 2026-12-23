@@ -66,8 +66,8 @@ class ChatModelInstrumentation implements TypeInstrumentation {
 
       private AdviceScope(Context context, SpringAiRequest request) {
         this.context = context;
-        this.scope = context.makeCurrent();
         this.request = request;
+        this.scope = context.makeCurrent();
       }
 
       @Nullable
@@ -97,7 +97,7 @@ class ChatModelInstrumentation implements TypeInstrumentation {
             .end(
                 context,
                 request,
-                response == null ? null : new SpringAiResponse(response, null),
+                response == null ? null : new SpringAiResponse(response, null, false),
                 throwable);
       }
     }

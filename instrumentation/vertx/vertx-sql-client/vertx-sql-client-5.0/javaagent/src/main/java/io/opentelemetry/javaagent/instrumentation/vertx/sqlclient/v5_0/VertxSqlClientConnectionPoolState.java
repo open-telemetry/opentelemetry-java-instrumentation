@@ -5,10 +5,11 @@
 
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
+import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientConstructionState.currentConstructionState;
 import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientQueryState.QUERY_STATE;
-import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientSingletons.currentSubmission;
 
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientInfo;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientSingletons.ConnectionAttempt;
@@ -18,14 +19,19 @@ import io.vertx.core.internal.pool.PoolWaiter;
 import javax.annotation.Nullable;
 
 public final class VertxSqlClientConnectionPoolState {
+  private static final ScopedThreadValue<Submission> currentSubmission = new ScopedThreadValue<>();
+
   private static final VirtualField<ConnectionPool<?>, VertxSqlClientInfo> POOL_SUPPLIER =
       VirtualField.find(ConnectionPool.class, VertxSqlClientInfo.class);
   private static final VirtualField<PoolWaiter<?>, VertxSqlClientQueryState> WAITER_QUERY =
       VirtualField.find(PoolWaiter.class, VertxSqlClientQueryState.class);
 
+  static ScopedThreadValue<Submission> currentSubmission() {
+    return currentSubmission;
+  }
+
   public static void attachSupplier(ConnectionPool<?> pool) {
-    VertxSqlClientConstructionState constructionState =
-        VertxSqlClientSingletons.currentConstructionState().get();
+    VertxSqlClientConstructionState constructionState = currentConstructionState().get();
     VertxSqlClientState state = constructionState != null ? constructionState.getState() : null;
     if (state != null && state.isSupplier()) {
       POOL_SUPPLIER.set(pool, state.getInfo());

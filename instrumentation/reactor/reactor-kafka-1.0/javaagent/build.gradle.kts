@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -42,27 +43,8 @@ dependencies {
 }
 
 testing.suites {
-  register<JvmTestSuite>("unitTests") {
+  unitTests {
     dependencies {
-      implementation(project())
-      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
-      implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
-      implementation(project(":instrumentation:reactor:reactor-3.1:library"))
-      implementation(project(":javaagent-bootstrap"))
-      implementation(project(":javaagent-extension-api"))
-      implementation("io.projectreactor.kafka:reactor-kafka:1.0.0.RELEASE")
-    }
-  }
-
-  register<JvmTestSuite>("receiveTelemetryDisabledUnitTests") {
-    sources {
-      java {
-        srcDir("src/unitTests/java")
-      }
-    }
-
-    dependencies {
-      implementation(project())
       implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
       implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
       implementation(project(":instrumentation:reactor:reactor-3.1:library"))
@@ -93,47 +75,39 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("unitTests") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
-    }
-  }
-
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       systemProperty("hasConsumerGroup", otelProps.testLatestDeps)
     }
 
-    configureDefault {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
-      enabled = tasks.named<Test>("test").get().enabled
     }
 
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
-      enabled = tasks.named<Test>("test").get().enabled
     }
   }
 
-  executions("testV1_3_3", "testV1_3_21") {
-    configureEach {
+  suites("testV1_3_3", "testV1_3_21") {
+    allExecutions {
       systemProperty("hasConsumerGroup", true)
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
-      enabled = tasks.named<Test>(name.removeSuffix("Experimental")).get().enabled
     }
 
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-      enabled = tasks.named<Test>(name.removeSuffix("ReceiveTelemetry")).get().enabled
     }
   }
 }

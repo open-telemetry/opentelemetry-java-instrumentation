@@ -39,7 +39,13 @@ import test.HelloServiceImpl;
 abstract class AbstractArquillianJaxWsTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.servlet-3.0",
+              "io.opentelemetry.jaxws-2.0-cxf-3.0",
+              "io.opentelemetry.jaxws-jws-api-1.1")
+          .build();
 
   private final WebClient client = WebClient.of();
 
@@ -97,14 +103,13 @@ abstract class AbstractArquillianJaxWsTest {
     assertThat(doc.selectFirst("message").text()).isEqualTo("Hello Test");
 
     String methodName = "hello";
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> assertServerSpan(span, serverSpanName(service, methodName)).hasNoParent(),
-                span -> assertHandlerSpan(span, service, methodName).hasParent(trace.getSpan(0)),
-                span ->
-                    assertAnnotationHandlerSpan(span, service, methodName)
-                        .hasParent(trace.getSpan(1))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertServerSpan(span, serverSpanName(service, methodName)).hasNoParent(),
+            span -> assertHandlerSpan(span, service, methodName).hasParent(trace.getSpan(0)),
+            span ->
+                assertAnnotationHandlerSpan(span, service, methodName)
+                    .hasParent(trace.getSpan(1))));
   }
 
   private String serverSpanName(String service, String operation) {

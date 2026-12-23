@@ -1,3 +1,3 @@
-FROM eclipse-temurin:21.0.13_9-jdk-windowsservercore-ltsc2022@sha256:c5e2be747d154e1949731f9429ae0285217ae3bdded8d82fbea1c4da4adb2aad
+FROM eclipse-temurin:21.0.13.1_2-jdk-windowsservercore-ltsc2022@sha256:9241591614a7cf1f4cd00dfe63ca9c80593651496c22bb917984fa69c9d43bbd
 COPY fake-backend.jar /fake-backend.jar
 CMD ["java", "-jar", "/fake-backend.jar"]

@@ -14,9 +14,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
 import io.opentelemetry.api.incubator.config.ConfigProvider;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.sdk.testing.junit5.OpenTelemetryExtension;
 import java.sql.Connection;
@@ -136,10 +136,9 @@ class OpenTelemetryDriverQuerySanitizationTest {
     assertThat(resultSet.getString(1)).isEqualTo("test-value");
     assertThat(otelTesting.getSpans())
         .singleElement()
-        .satisfies(
-            span ->
-                assertThat(span)
-                    .hasAttribute(
-                        equalTo(DB_QUERY_TEXT, expected ? "SELECT ?" : "SELECT 'test-value'")));
+        .satisfies(span ->
+            assertThat(span)
+                .hasAttribute(
+                    equalTo(DB_QUERY_TEXT, expected ? "SELECT ?" : "SELECT 'test-value'")));
   }
 }

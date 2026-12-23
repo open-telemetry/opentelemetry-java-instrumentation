@@ -16,9 +16,9 @@ import static net.bytebuddy.matcher.ElementMatchers.not;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.javaagent.bootstrap.InstrumentationHolder;
 import io.opentelemetry.javaagent.bootstrap.field.VirtualFieldDetector;
-import io.opentelemetry.javaagent.tooling.HelperInjector;
-import io.opentelemetry.javaagent.tooling.TransformSafeLogger;
 import io.opentelemetry.javaagent.tooling.instrumentation.InstrumentationModuleInstaller;
+import io.opentelemetry.javaagent.tooling.muzzle.HelperInjector;
+import io.opentelemetry.javaagent.tooling.muzzle.TransformSafeLogger;
 import io.opentelemetry.javaagent.tooling.muzzle.VirtualFieldMappings;
 import io.opentelemetry.javaagent.tooling.muzzle.VirtualFieldMappings.Mapping;
 import io.opentelemetry.javaagent.tooling.util.IgnoreFailedTypeMatcher;
@@ -91,12 +91,11 @@ final class FieldBackedImplementationInstaller implements VirtualFieldImplementa
        */
       builder =
           builder.transform(
-              getTransformerForAsmVisitor(
-                  classes ->
-                      new VirtualFieldFindRewriter(
-                          instrumenterClass,
-                          virtualFieldMappings,
-                          classes.virtualFieldImplementations)));
+              getTransformerForAsmVisitor(classes ->
+                  new VirtualFieldFindRewriter(
+                      instrumenterClass,
+                      virtualFieldMappings,
+                      classes.virtualFieldImplementations)));
     }
     return builder;
   }
@@ -230,13 +229,12 @@ final class FieldBackedImplementationInstaller implements VirtualFieldImplementa
 
           builder =
               builder.transform(
-                  getTransformerForAsmVisitor(
-                      classes ->
-                          new RealFieldInjector(
-                              classes.fieldAccessorInterfaces,
-                              mapping.getTypeName(),
-                              mapping.getFieldTypeName(),
-                              mapping.getFieldName())));
+                  getTransformerForAsmVisitor(classes ->
+                      new RealFieldInjector(
+                          classes.fieldAccessorInterfaces,
+                          mapping.getTypeName(),
+                          mapping.getFieldTypeName(),
+                          mapping.getFieldName())));
         }
       }
     }

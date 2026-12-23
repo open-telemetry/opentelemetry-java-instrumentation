@@ -10,8 +10,8 @@ import org.springframework.batch.item.ItemReader;
 import org.springframework.batch.item.ItemStream;
 
 public class TestPartitionedItemReader implements ItemReader<String>, ItemStream {
-  ThreadLocal<Integer> start = new ThreadLocal<>();
-  ThreadLocal<Integer> end = new ThreadLocal<>();
+  final ThreadLocal<Integer> start = new ThreadLocal<>();
+  final ThreadLocal<Integer> end = new ThreadLocal<>();
 
   @Override
   public String read() {

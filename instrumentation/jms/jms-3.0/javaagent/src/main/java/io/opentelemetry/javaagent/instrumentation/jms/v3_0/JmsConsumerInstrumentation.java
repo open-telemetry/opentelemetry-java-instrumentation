@@ -76,7 +76,7 @@ class JmsConsumerInstrumentation implements TypeInstrumentation {
       this.timer = timer;
     }
 
-    public static AdviceScope enter() {
+    public static AdviceScope start() {
       // deliberately keyed on MessageConsumer, not JMSConsumer: providers typically implement
       // JMSConsumer.receive by delegating to a MessageConsumer, and sharing the key means the
       // outermost receive wins and exactly one receive span is emitted
@@ -87,7 +87,7 @@ class JmsConsumerInstrumentation implements TypeInstrumentation {
       return new AdviceScope(callDepth, Timer.start());
     }
 
-    public void exit(@Nullable Message message) {
+    public void end(@Nullable Message message) {
       if (callDepth.decrementAndGet() > 0 || timer == null) {
         return;
       }
@@ -109,13 +109,13 @@ class JmsConsumerInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter() {
-      return AdviceScope.enter();
+      return AdviceScope.start();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
         @Advice.Enter AdviceScope adviceScope, @Advice.Return @Nullable Message message) {
-      adviceScope.exit(message);
+      adviceScope.end(message);
     }
   }
 }

@@ -21,7 +21,10 @@ import org.slf4j.LoggerFactory;
 class SnsCamelTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-sdk-1.11")
+          .build();
 
   private static final Logger logger = LoggerFactory.getLogger(SnsCamelTest.class);
 
@@ -72,14 +75,13 @@ class SnsCamelTest {
                 span ->
                     CamelSpanAssertions.sqsConsume(span, queueName).hasParent(trace.getSpan(0))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", metaData.queueUrl, queueName)
-                        .hasNoParent()));
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", metaData.queueUrl, queueName)
+                    .hasNoParent()));
 
     try {
       awsConnector.purgeQueue(metaData.queueUrl);
-    } catch (PurgeQueueInProgressException e) {
+    } catch (PurgeQueueInProgressException ignored) {
       logger.warn("Throttled by AWS trying to purge queue, try doing it manually.");
     }
     camelApp.stop();
@@ -124,14 +126,13 @@ class SnsCamelTest {
                 span ->
                     CamelSpanAssertions.sqsConsume(span, queueName).hasParent(trace.getSpan(2))),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", queueUrl, queueName)
-                        .hasNoParent()));
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.DeleteMessage", queueUrl, queueName)
+                    .hasNoParent()));
 
     try {
       awsConnector.purgeQueue(queueUrl);
-    } catch (PurgeQueueInProgressException e) {
+    } catch (PurgeQueueInProgressException ignored) {
       logger.warn("Throttled by AWS trying to purge queue, try doing it manually.");
     }
     camelApp.stop();
@@ -140,27 +141,20 @@ class SnsCamelTest {
   private static void waitAndClearSetupTraces(String queueUrl, String queueName, String topicArn) {
     testing.waitAndAssertTraces(
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.CreateQueue", queueUrl, queueName)
-                        .hasNoParent()),
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.CreateQueue", queueUrl, queueName).hasNoParent()),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.GetQueueAttributes", queueUrl).hasNoParent()),
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.GetQueueAttributes", queueUrl).hasNoParent()),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sqs(span, "SQS.SetQueueAttributes", queueUrl).hasNoParent()),
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sqs(span, "SQS.SetQueueAttributes", queueUrl).hasNoParent()),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sns(span, "SNS.CreateTopic", topicArn, null).hasNoParent()),
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sns(span, "SNS.CreateTopic", topicArn, null).hasNoParent()),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span ->
-                    AwsSpanAssertions.sns(span, "SNS.Subscribe", topicArn, topicArn)
-                        .hasNoParent()));
+            trace.hasSpansSatisfyingExactly(span ->
+                AwsSpanAssertions.sns(span, "SNS.Subscribe", topicArn, topicArn).hasNoParent()));
     testing.clearData();
   }
 
