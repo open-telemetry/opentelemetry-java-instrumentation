@@ -6,27 +6,42 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v1_9;
 
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ning.http.client.AsyncCompletionHandler;
+import com.ning.http.client.AsyncCompletionHandlerBase;
 import com.ning.http.client.AsyncHttpClient;
 import com.ning.http.client.AsyncHttpClientConfig;
 import com.ning.http.client.Request;
 import com.ning.http.client.RequestBuilder;
 import com.ning.http.client.Response;
+import com.ning.http.client.providers.jdk.JDKAsyncHttpProvider;
 import com.ning.http.client.uri.Uri;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.trace.data.StatusData;
+import java.io.IOException;
 import java.net.URI;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
@@ -66,6 +81,78 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
       return clientWithReadTimeout;
     }
     return client;
+  }
+
+  @Test
+  void executorRejectsSubmission() {
+    RejectedExecutionException failure = new RejectedExecutionException("Submission rejected");
+    ThreadPoolExecutor executor =
+        new ThreadPoolExecutor(
+            1,
+            1,
+            0,
+            SECONDS,
+            new LinkedBlockingQueue<>(),
+            (task, pool) -> {
+              throw failure;
+            });
+    executor.shutdown();
+    AsyncHttpClientConfig config =
+        new AsyncHttpClientConfig.Builder().setExecutorService(executor).build();
+    Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
+    Context callerContext = Context.current();
+
+    try (AsyncHttpClient jdkClient =
+        new AsyncHttpClient(new JDKAsyncHttpProvider(config), config)) {
+      assertThatThrownBy(() -> jdkClient.executeRequest(request)).isSameAs(failure);
+      assertThat(Context.current()).isSameAs(callerContext);
+    }
+
+    assertSubmissionFailure(RejectedExecutionException.class.getName());
+  }
+
+  @Test
+  void onThrowableCompletesBeforeSubmissionThrows() {
+    AsyncHttpClientConfig config = new AsyncHttpClientConfig.Builder().build();
+    JDKAsyncHttpProvider provider = new JDKAsyncHttpProvider(config);
+    provider.close();
+    Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
+    Context callerContext = Context.current();
+    IllegalStateException failure = new IllegalStateException("Callback failed");
+    AsyncCompletionHandlerBase handler =
+        new AsyncCompletionHandlerBase() {
+          @Override
+          public void onThrowable(Throwable throwable) {
+            assertThat(throwable).isExactlyInstanceOf(IOException.class).hasMessage("Closed");
+            assertThat(Context.current()).isSameAs(callerContext);
+            throw failure;
+          }
+        };
+
+    try (AsyncHttpClient jdkClient = new AsyncHttpClient(provider, config)) {
+      assertThatThrownBy(() -> jdkClient.executeRequest(request, handler)).isSameAs(failure);
+      assertThat(Context.current()).isSameAs(callerContext);
+    }
+
+    assertSubmissionFailure(IOException.class.getName());
+  }
+
+  private static void assertSubmissionFailure(String errorType) {
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.async-http-client-1.9",
+        "http.client.request.duration",
+        metrics ->
+            metrics
+                .singleElement()
+                .satisfies(metric ->
+                    assertThat(metric)
+                        .hasHistogramPointsSatisfying(
+                            point -> point.hasCount(1).hasAttribute(ERROR_TYPE, errorType))));
   }
 
   @Override

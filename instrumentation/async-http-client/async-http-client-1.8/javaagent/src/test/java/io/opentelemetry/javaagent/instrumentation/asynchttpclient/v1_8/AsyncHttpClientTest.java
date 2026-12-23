@@ -6,20 +6,29 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v1_8;
 
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ning.http.client.AsyncCompletionHandler;
+import com.ning.http.client.AsyncCompletionHandlerBase;
 import com.ning.http.client.AsyncHttpClient;
 import com.ning.http.client.AsyncHttpClientConfig;
 import com.ning.http.client.Request;
 import com.ning.http.client.RequestBuilder;
 import com.ning.http.client.Response;
+import com.ning.http.client.providers.netty.NettyAsyncHttpProvider;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.IOException;
 import java.net.URI;
 import java.util.HashSet;
@@ -27,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
@@ -60,6 +70,37 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
       return clientWithReadTimeout;
     }
     return client;
+  }
+
+  @Test
+  void closedProviderThrowsOnSubmission() {
+    NettyAsyncHttpProvider provider =
+        new NettyAsyncHttpProvider(new AsyncHttpClientConfig.Builder().build());
+    provider.close();
+    Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
+    Context callerContext = Context.current();
+
+    assertThatThrownBy(() -> provider.execute(request, new AsyncCompletionHandlerBase()))
+        .isExactlyInstanceOf(IOException.class)
+        .hasMessage("Closed");
+    assertThat(Context.current()).isSameAs(callerContext);
+
+    String errorType = IOException.class.getName();
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.async-http-client-1.8",
+        "http.client.request.duration",
+        metrics ->
+            metrics
+                .singleElement()
+                .satisfies(metric ->
+                    assertThat(metric)
+                        .hasHistogramPointsSatisfying(
+                            point -> point.hasCount(1).hasAttribute(ERROR_TYPE, errorType))));
   }
 
   @Override

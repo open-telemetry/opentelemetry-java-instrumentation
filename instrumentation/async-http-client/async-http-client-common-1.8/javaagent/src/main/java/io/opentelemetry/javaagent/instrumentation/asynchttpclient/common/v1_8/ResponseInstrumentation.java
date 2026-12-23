@@ -55,13 +55,7 @@ public class ResponseInstrumentation implements TypeInstrumentation {
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
       AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      if (data == null) {
-        return null;
-      }
-      ASYNC_HANDLER_DATA.set(handler, null);
-
-      data.end(response, null);
-      return data.getParentContext().makeCurrent();
+      return data == null ? null : data.endCallback(handler, response, null);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -81,13 +75,7 @@ public class ResponseInstrumentation implements TypeInstrumentation {
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
       AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      if (data == null) {
-        return null;
-      }
-      ASYNC_HANDLER_DATA.set(handler, null);
-
-      data.end(null, throwable);
-      return data.getParentContext().makeCurrent();
+      return data == null ? null : data.endCallback(handler, null, throwable);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

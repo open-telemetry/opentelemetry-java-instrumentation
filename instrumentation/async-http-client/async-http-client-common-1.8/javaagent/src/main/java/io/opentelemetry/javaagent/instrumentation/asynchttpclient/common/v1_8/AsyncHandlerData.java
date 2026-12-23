@@ -5,34 +5,82 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.common.v1_8;
 
-import com.google.auto.value.AutoValue;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.common.v1_8.VirtualFieldHelper.ASYNC_HANDLER_DATA;
+
+import com.ning.http.client.AsyncHandler;
 import com.ning.http.client.Request;
 import com.ning.http.client.Response;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
-@AutoValue
-public abstract class AsyncHandlerData {
+public final class AsyncHandlerData {
 
-  public static AsyncHandlerData create(
+  private final Context parentContext;
+  private final Context context;
+  private final Request request;
+  private final Instrumenter<Request, Response> instrumenter;
+  private final AtomicBoolean completed = new AtomicBoolean();
+
+  private AsyncHandlerData(
       Context parentContext,
       Context context,
       Request request,
       Instrumenter<Request, Response> instrumenter) {
-    return new AutoValue_AsyncHandlerData(parentContext, context, request, instrumenter);
+    this.parentContext = parentContext;
+    this.context = context;
+    this.request = request;
+    this.instrumenter = instrumenter;
   }
 
-  public abstract Context getParentContext();
+  @Nullable
+  Scope endCallback(
+      AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
+    return end(handler, response, throwable) ? parentContext.makeCurrent() : null;
+  }
 
-  public abstract Context getContext();
+  private boolean end(
+      AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
+    if (!completed.compareAndSet(false, true)) {
+      return false;
+    }
+    if (ASYNC_HANDLER_DATA.get(handler) == this) {
+      ASYNC_HANDLER_DATA.set(handler, null);
+    }
+    instrumenter.end(context, request, response, throwable);
+    return true;
+  }
 
-  public abstract Request getRequest();
+  public static final class AdviceScope {
+    private final AsyncHandlerData data;
+    private final Scope scope;
 
-  public abstract Instrumenter<Request, Response> getInstrumenter();
+    @Nullable
+    public static AdviceScope start(
+        Instrumenter<Request, Response> instrumenter, Request request, AsyncHandler<?> handler) {
+      Context parentContext = Context.current();
+      if (!instrumenter.shouldStart(parentContext, request)) {
+        return null;
+      }
 
-  public void end(@Nullable Response response, @Nullable Throwable throwable) {
-    Instrumenter<Request, Response> instrumenter = getInstrumenter();
-    instrumenter.end(getContext(), getRequest(), response, throwable);
+      Context context = instrumenter.start(parentContext, request);
+      AsyncHandlerData data = new AsyncHandlerData(parentContext, context, request, instrumenter);
+      ASYNC_HANDLER_DATA.set(handler, data);
+      return new AdviceScope(data, context.makeCurrent());
+    }
+
+    private AdviceScope(AsyncHandlerData data, Scope scope) {
+      this.data = data;
+      this.scope = scope;
+    }
+
+    public void end(AsyncHandler<?> handler, @Nullable Throwable throwable) {
+      scope.close();
+      if (throwable != null) {
+        data.end(handler, null, throwable);
+      }
+    }
   }
 }
