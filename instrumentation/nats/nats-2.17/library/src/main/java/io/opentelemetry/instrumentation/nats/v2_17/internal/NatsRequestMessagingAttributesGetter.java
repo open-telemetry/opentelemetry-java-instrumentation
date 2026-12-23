@@ -41,7 +41,7 @@ class NatsRequestMessagingAttributesGetter
     if (isTemporaryDestination(request)) {
       return request.getInboxPrefix();
     }
-    return null;
+    return request.getDestinationTemplate();
   }
 
   @Override

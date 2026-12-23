@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.nats.v2_17;
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.instrumentation.nats.v2_17.NatsTestHelper.messagingAttributes;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_TEMPLATE;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +20,7 @@ import io.nats.client.Subscription;
 import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsMessage;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.List;
@@ -26,6 +28,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public abstract class AbstractNatsDispatcherTest extends AbstractNatsTest {
 
@@ -58,6 +62,37 @@ public abstract class AbstractNatsDispatcherTest extends AbstractNatsTest {
 
     assertThat(handled.await(10, SECONDS)).isTrue();
     assertProcessMetrics("metrics", null);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"orders.*, orders.123, orders.456", "orders.>, orders.123, orders.456.updated"})
+  void testWildcardSubscription(String subscription, String firstSubject, String secondSubject) {
+    Dispatcher dispatcher = connection.createDispatcher(msg -> {}).subscribe(subscription);
+    cleanup.deferCleanup(() -> connection.closeDispatcher(dispatcher));
+
+    connection.publish(firstSubject, new byte[] {0});
+    connection.publish(secondSubject, new byte[] {0});
+
+    testing()
+        .waitAndAssertTraces(
+            trace -> assertWildcardDelivery(trace, firstSubject, subscription),
+            trace -> assertWildcardDelivery(trace, secondSubject, subscription));
+    assertProcessMetrics(null, subscription, null, 2);
+  }
+
+  private void assertWildcardDelivery(TraceAssert trace, String subject, String subscription) {
+    trace.hasSpansSatisfyingExactly(
+        span -> span.hasName("publish " + subject).hasKind(SpanKind.PRODUCER).hasNoParent(),
+        span ->
+            span.hasName("process " + subscription)
+                .hasKind(SpanKind.CONSUMER)
+                .hasParent(trace.getSpan(0))
+                .hasAttributesSatisfyingExactly(
+                    messagingAttributes(
+                        "process",
+                        subject,
+                        clientId,
+                        equalTo(MESSAGING_DESTINATION_TEMPLATE, subscription))));
   }
 
   @Test
