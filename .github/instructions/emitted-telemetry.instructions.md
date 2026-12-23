@@ -79,7 +79,8 @@ OpenTelemetry log export.
 - In `getErrorType` overrides, if the interface default only returns the exception class name or
   `null`, use `error.getClass().getName()` directly for a non-null `error` instead of calling
   `Interface.super.getErrorType(...)`. Preserve the null case and classification precedence.
-  Keep delegation when the default performs additional classification, such as HTTP status handling.
+  For HTTP client and server overrides, use `HttpErrorType.forClient(...)` or
+  `HttpErrorType.forServer(...)` to retain the default classification.
 
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the
