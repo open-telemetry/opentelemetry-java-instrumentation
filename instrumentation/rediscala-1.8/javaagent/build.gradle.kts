@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -15,13 +14,9 @@ testing.suites {
   }
 }
 
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
-    }
+tasks.test {
+  if (otelProps.denyUnsafe) {
+    enabled = false
   }
 }
 

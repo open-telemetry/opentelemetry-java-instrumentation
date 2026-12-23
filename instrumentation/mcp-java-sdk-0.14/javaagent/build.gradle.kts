@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -38,10 +37,6 @@ testing.suites {
   }
 }
 
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      systemProperty("collectMetadata", otelProps.collectMetadata)
-    }
-  }
+tasks.test {
+  systemProperty("collectMetadata", otelProps.collectMetadata)
 }
