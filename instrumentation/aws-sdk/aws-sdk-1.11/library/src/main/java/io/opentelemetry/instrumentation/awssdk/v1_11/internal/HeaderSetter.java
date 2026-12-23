@@ -9,7 +9,8 @@ import com.amazonaws.Request;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import javax.annotation.Nullable;
 
-class HeaderSetter implements TextMapSetter<Request<?>> {
+enum HeaderSetter implements TextMapSetter<Request<?>> {
+  INSTANCE;
 
   @Override
   public void set(@Nullable Request<?> request, String name, String value) {
