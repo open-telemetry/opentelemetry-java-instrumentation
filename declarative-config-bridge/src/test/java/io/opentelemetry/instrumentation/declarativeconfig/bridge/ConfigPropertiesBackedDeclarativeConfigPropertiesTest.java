@@ -354,6 +354,13 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
                 .getStructured("discovery")
                 .getLong("delay"))
         .isEqualTo(30000L);
+
+    DeclarativeConfigProperties component =
+        ConfigPropertiesBackedDeclarativeConfigProperties.createComponentProperties(
+            DefaultConfigProperties.createFromMap(singletonMap("component.min-duration", "42ms")),
+            "component.");
+    assertThat(component.getLong("min_duration")).isEqualTo(42L);
+    assertThat(component.isLong("min_duration")).isTrue();
   }
 
   @Test

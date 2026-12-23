@@ -150,10 +150,11 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
     String property = resolvePropertyKey(name);
     try {
       return configProperties.getLong(property);
-    } catch (ConfigurationException e) {
+    } catch (RuntimeException e) {
       // Declarative configuration represents durations as milliseconds while property based
-      // configuration uses numeric values with unit suffix. If the numeric value failed to parse we
-      // retry reading it as duration.
+      // configuration uses numeric values with unit suffix. Some ConfigProperties implementations
+      // (e.g. SpringConfigProperties) throw a runtime conversion exception for duration strings
+      // instead of ConfigurationException. Retry those values as durations as well.
       try {
         Duration duration = configProperties.getDuration(property);
         if (duration != null) {
@@ -203,7 +204,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isLong(String name) {
     try {
       return getLong(name) != null;
-    } catch (ConfigurationException ignored) {
+    } catch (RuntimeException ignored) {
       return false;
     }
   }
