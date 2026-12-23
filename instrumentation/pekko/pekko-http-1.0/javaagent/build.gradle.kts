@@ -207,16 +207,20 @@ testing.suites {
       }
     }
   }
+}
 
+testing.executions {
   val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-  executions("pekko2Test") {
-    configureEach {
+  suites("pekko2Test", "pekko2Scala3Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
+  }
 
-    register("NoSpanSuppression") {
+  suite("pekko2Test") {
+    execution("NoSpanSuppression") {
       jvmArgs("-Dotel.instrumentation.common.span-suppression-strategy=none")
 
       // a rejection passes through both instrumented handler overloads, check that it still gets
@@ -227,22 +231,14 @@ testing.suites {
     }
   }
 
-  executions("pekko2Scala3Test") {
-    configureEach {
-      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
-        enabled = false
-      }
-    }
-  }
-
-  executions("test") {
-    register("NewServerAt") {
+  suite("test") {
+    execution("NewServerAt") {
       systemProperty("testNewServerAt", true)
     }
   }
 
-  executions("pekko11Test") {
-    register("NoSpanSuppression") {
+  suite("pekko11Test") {
+    execution("NoSpanSuppression") {
       jvmArgs("-Dotel.instrumentation.common.span-suppression-strategy=none")
 
       filter {

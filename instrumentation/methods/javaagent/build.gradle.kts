@@ -17,16 +17,18 @@ dependencies {
 testing.suites {
   register<JvmTestSuite>("declarativeConfigTest") {
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       jvmArgs(
         "-Dotel.instrumentation.methods.include=io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCallable[call];io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCompletableFuture[getResult];javax.naming.directory.InitialDirContext[search]"
       )
     }
   }
-  executions("declarativeConfigTest") {
-    configureEach {
+  suite("declarativeConfigTest") {
+    allExecutions {
       jvmArgs(
         "-Dotel.config.file=$projectDir/src/declarativeConfigTest/resources/declarative-config.yaml"
       )

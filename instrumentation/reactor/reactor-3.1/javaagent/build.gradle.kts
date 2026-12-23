@@ -68,9 +68,11 @@ testing.suites {
       implementation("io.projectreactor:reactor-core:$version")
     }
   }
+}
 
-  executions("test") {
-    register("ExperimentalAttributes") {
+testing.executions {
+  suite("test") {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.reactor.experimental-span-attributes", "true")
       filter.includeTestsMatching("*WithSpanTest")
     }

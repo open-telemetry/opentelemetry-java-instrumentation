@@ -20,9 +20,9 @@ dependencies {
   testImplementation("org.apache.curator:curator-test:5.1.0")
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.apache-elasticjob.experimental-span-attributes", "true")
     }
   }
