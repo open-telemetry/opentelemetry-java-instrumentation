@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -24,11 +25,12 @@ public final class JdbcUtils {
 
   private static final Logger logger = Logger.getLogger(JdbcUtils.class.getName());
 
-  private static final ClassValue<C3p0ConnectionField> c3p0Fields =
-      new ClassValue<C3p0ConnectionField>() {
+  // Use a JDK holder so a shared c3p0 class does not retain this helper's loader.
+  private static final ClassValue<AtomicReference<Field>> c3p0Fields =
+      new ClassValue<AtomicReference<Field>>() {
         @Override
-        protected C3p0ConnectionField computeValue(Class<?> type) {
-          return new C3p0ConnectionField();
+        protected AtomicReference<Field> computeValue(Class<?> type) {
+          return new AtomicReference<>();
         }
       };
 
@@ -43,14 +45,18 @@ public final class JdbcUtils {
     }
   }
 
-  /** Returns the unwrapped connection or null if exception was thrown. */
+  /** Returns the unwrapped connection, or {@code null} if absent or on unexpected failure. */
   @Nullable
-  public static Connection unwrapConnection(Connection connection) {
+  public static Connection unwrapConnection(@Nullable Connection connection) {
+    if (connection == null) {
+      return null;
+    }
     try {
-      C3p0ConnectionField c3p0Field = null;
-      if (connection.getClass().getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
-        c3p0Field = c3p0Fields.get(connection.getClass());
-        Field inner = c3p0Field.inner;
+      Class<?> connectionClass = connection.getClass();
+      AtomicReference<Field> c3p0Field = null;
+      if (connectionClass.getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
+        c3p0Field = c3p0Fields.get(connectionClass);
+        Field inner = c3p0Field.get();
         if (inner != null) {
           return (Connection) inner.get(connection);
         }
@@ -60,15 +66,15 @@ public final class JdbcUtils {
         // unwrap the connection to cache the underlying actual connection and to not cache proxy
         // objects
         if (connection.isWrapperFor(Connection.class)) {
-          connection = connection.unwrap(Connection.class);
+          return connection.unwrap(Connection.class);
         }
       } catch (Exception | AbstractMethodError ignored) {
-        if (connection != null && c3p0Field != null) {
+        if (c3p0Field != null) {
           // Attempt to work around c3p0 delegating to a connection that doesn't support
           // unwrapping.
-          Field inner = connection.getClass().getDeclaredField("inner");
+          Field inner = connectionClass.getDeclaredField("inner");
           inner.setAccessible(true);
-          c3p0Field.inner = inner;
+          c3p0Field.set(inner);
           return (Connection) inner.get(connection);
         }
 
@@ -128,8 +134,4 @@ public final class JdbcUtils {
   }
 
   private JdbcUtils() {}
-
-  private static final class C3p0ConnectionField {
-    @Nullable private volatile Field inner;
-  }
 }

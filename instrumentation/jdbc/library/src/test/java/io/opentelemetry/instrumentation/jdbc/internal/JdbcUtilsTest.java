@@ -6,7 +6,9 @@
 package io.opentelemetry.instrumentation.jdbc.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mchange.v2.c3p0.ComboPooledDataSource;
@@ -20,6 +22,8 @@ import org.junit.jupiter.api.Test;
 
 class JdbcUtilsTest {
 
+  private static final String NEW_PROXY_CONNECTION = "com.mchange.v2.c3p0.impl.NewProxyConnection";
+
   @Test
   void unwrapsC3p0ConnectionsFromDifferentClassLoaders() throws Exception {
     URL[] urls = {
@@ -28,6 +32,10 @@ class JdbcUtilsTest {
     };
     try (URLClassLoader firstLoader = new URLClassLoader(urls, Connection.class.getClassLoader());
         URLClassLoader secondLoader = new URLClassLoader(urls, Connection.class.getClassLoader())) {
+      assumeTrue(
+          firstLoader.findResource(NEW_PROXY_CONNECTION.replace('.', '/') + ".class") != null,
+          "Requires the legacy c3p0 NewProxyConnection");
+
       Connection firstInner = mock(Connection.class);
       Connection secondInner = mock(Connection.class);
       when(firstInner.unwrap(Connection.class)).thenThrow(new SQLException("Not supported"));
@@ -41,6 +49,8 @@ class JdbcUtilsTest {
       assertThat(JdbcUtils.unwrapConnection(second)).isSameAs(secondInner);
       assertThat(JdbcUtils.unwrapConnection(first)).isSameAs(firstInner);
       assertThat(JdbcUtils.unwrapConnection(second)).isSameAs(secondInner);
+      verify(firstInner).unwrap(Connection.class);
+      verify(secondInner).unwrap(Connection.class);
     }
   }
 
@@ -48,7 +58,7 @@ class JdbcUtilsTest {
       throws ReflectiveOperationException {
     Constructor<? extends Connection> constructor =
         loader
-            .loadClass("com.mchange.v2.c3p0.impl.NewProxyConnection")
+            .loadClass(NEW_PROXY_CONNECTION)
             .asSubclass(Connection.class)
             .getDeclaredConstructor(Connection.class);
     constructor.setAccessible(true);
