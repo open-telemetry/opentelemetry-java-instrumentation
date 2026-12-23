@@ -172,7 +172,7 @@ class SpringRabbitMessageAttributesGetter
   @Nullable
   @Override
   public Long getBatchMessageCount(SpringRabbitRequest request, @Nullable Void unused) {
-    return request.isBatch() ? (long) request.getBatchMessageCount() : null;
+    return request.isBatch() ? (long) request.getBatchSize() : null;
   }
 
   @Override

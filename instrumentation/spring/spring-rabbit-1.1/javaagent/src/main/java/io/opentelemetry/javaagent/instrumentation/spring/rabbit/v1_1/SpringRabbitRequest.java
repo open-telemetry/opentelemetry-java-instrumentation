@@ -58,7 +58,7 @@ public class SpringRabbitRequest {
     return batchMessageCount > 0 || deliveredMessageCount > 1;
   }
 
-  int getBatchMessageCount() {
+  int getBatchSize() {
     return batchMessageCount > 0 ? batchMessageCount : deliveredMessageCount;
   }
 
