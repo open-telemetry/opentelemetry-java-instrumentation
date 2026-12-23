@@ -26,7 +26,8 @@ public class ConfigServerTargetUtil30 {
 
   @Nullable
   private static final MethodHandle CONFIG_GET_ELASTICACHE_SERVERS =
-      findConfigMethod("getElasticacheServersConfig", "org.redisson.config.ElasticacheServersConfig");
+      findConfigMethod(
+          "getElasticacheServersConfig", "org.redisson.config.ElasticacheServersConfig");
 
   @Nullable
   private static final MethodHandle ELASTICACHE_SERVERS_GET_NODE_ADDRESSES =

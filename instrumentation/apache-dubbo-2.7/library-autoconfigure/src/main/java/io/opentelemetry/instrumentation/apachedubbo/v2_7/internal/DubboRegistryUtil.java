@@ -5,14 +5,13 @@
 
 package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 
-import static java.lang.invoke.MethodType.methodType;
-
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import javax.annotation.Nullable;
 import org.apache.dubbo.common.URL;
+import org.apache.dubbo.registry.Registry;
 import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.RpcInvocation;
 import org.apache.dubbo.rpc.cluster.Directory;
@@ -29,18 +28,6 @@ public final class DubboRegistryUtil {
       createAccessor("getDirectory", "directory");
   private static final ClassValue<MethodHandle> registryAccessorCache =
       createAccessor("getRegistry", "registry");
-  private static final ClassValue<MethodHandle> urlAccessorCache =
-      new ClassValue<MethodHandle>() {
-        @Nullable
-        @Override
-        protected MethodHandle computeValue(Class<?> type) {
-          try {
-            return LOOKUP.findVirtual(type, "getUrl", methodType(URL.class));
-          } catch (NoSuchMethodException | IllegalAccessException ignored) {
-            return null;
-          }
-        }
-      };
 
   private static final ThreadLocal<String> currentRegistryAddress = new ThreadLocal<>();
 
@@ -143,19 +130,11 @@ public final class DubboRegistryUtil {
     }
     try {
       Object registry = getRegistry.invoke(directory);
-      if (registry == null) {
+      if (!(registry instanceof Registry)) {
         return null;
       }
-      MethodHandle getUrl = urlAccessorCache.get(registry.getClass());
-      if (getUrl == null) {
-        return null;
-      }
-      Object urlObj = getUrl.invoke(registry);
-      if (!(urlObj instanceof URL)) {
-        return null;
-      }
-      URL url = (URL) urlObj;
-      return url.getProtocol() + "://" + url.getAddress();
+      URL url = ((Registry) registry).getUrl();
+      return url == null ? null : url.getProtocol() + "://" + url.getAddress();
     } catch (Throwable ignored) {
       return null;
     }
