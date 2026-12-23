@@ -13,7 +13,8 @@ Apply these rules to Java code. The hot-path allocation rules also apply to Kotl
   them from a field, a variable, a parameter, or a helper. HotSpot can fail to eliminate the iterator
   allocation when a loop sees more than one class. This covers sets and map views too.
 
-  If the loop iterates a list field, copy the list where the constructor stores it:
+  If the loop iterates a list field initialized off the hot path, copy the list where the
+  constructor stores it:
 
   - Store `new ArrayList<>(list)`, whatever the source: a caller, a builder, a helper, `emptyList()`,
     or `collect(toList())`. Skip the copy when the constructor built the `ArrayList` itself.
@@ -22,8 +23,9 @@ Apply these rules to Java code. The hot-path allocation rules also apply to Kotl
   - Leave helpers, builders, getters, and accessors unchanged, including their `emptyList()`,
     `singletonList()`, and `collect(toList())` calls.
 
-  When a constructor copy does not apply, one fix is to give each collection class its own loop and
-  share the per-element work in a method.
+  When a constructor copy does not apply, use an indexed loop if every list the loop can see
+  implements `RandomAccess`, or give each known collection class its own loop and share the
+  per-element work in a method. Otherwise, keep the enhanced `for` loop.
 
 ## Lambdas and method references
 
