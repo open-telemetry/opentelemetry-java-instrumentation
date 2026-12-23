@@ -1,0 +1,2 @@
+otelManualClient=io.opentelemetry.instrumentation.apachedubbo.v2_7.DubboManualRegistryTest$ManualClientFilter
+otelManualServer=io.opentelemetry.instrumentation.apachedubbo.v2_7.DubboManualRegistryTest$ManualServerFilter

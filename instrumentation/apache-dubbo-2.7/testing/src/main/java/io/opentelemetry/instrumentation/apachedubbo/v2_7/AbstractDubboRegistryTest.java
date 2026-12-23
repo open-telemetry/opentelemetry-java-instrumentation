@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
 import static io.opentelemetry.instrumentation.apachedubbo.v2_7.AbstractDubboTest.assertLatestDeps;
-import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -57,6 +56,10 @@ public abstract class AbstractDubboRegistryTest {
 
   protected abstract InstrumentationExtension testing();
 
+  protected void configureService(ServiceConfig<?> service) {}
+
+  protected void configureReference(ReferenceConfig<?> reference) {}
+
   @BeforeAll
   static void setUp() throws Exception {
     zkServer = new TestingServer();
@@ -98,6 +101,7 @@ public abstract class AbstractDubboRegistryTest {
     service.setRef(new HelloServiceImpl());
     service.setVersion(SERVICE_VERSION);
     service.setGroup(SERVICE_GROUP);
+    configureService(service);
 
     DubboBootstrap providerBootstrap = DubboTestUtil.newDubboBootstrap();
     cleanup.deferCleanup(providerBootstrap::destroy);
@@ -116,6 +120,7 @@ public abstract class AbstractDubboRegistryTest {
     referenceConfig.setGroup(SERVICE_GROUP);
     referenceConfig.setTimeout(30000);
     referenceConfig.setInjvm(false);
+    configureReference(referenceConfig);
 
     ProtocolConfig consumerProtocol = new ProtocolConfig();
     consumerProtocol.setRegister(false);
@@ -134,11 +139,12 @@ public abstract class AbstractDubboRegistryTest {
     GenericService genericService = reference.get();
 
     Object response =
-        runWithSpan(
-            "parent",
-            () ->
-                genericService.$invoke(
-                    "hello", new String[] {String.class.getName()}, new Object[] {"hello"}));
+        testing()
+            .runWithSpan(
+                "parent",
+                () ->
+                    genericService.$invoke(
+                        "hello", new String[] {String.class.getName()}, new Object[] {"hello"}));
 
     assertThat(response).isEqualTo("hello");
 
