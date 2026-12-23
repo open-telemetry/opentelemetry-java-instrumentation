@@ -120,7 +120,7 @@ targets:
       target: ':instrumentation:finagle-http-23.11:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:finatra-2.9:javaagent'
+      target: ':instrumentation:finatra-18.9:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:geode-1.4:javaagent'
