@@ -65,9 +65,11 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("version21Test") {
-    register("SpringDisabled") {
+testing.executions {
+  suite("version21Test") {
+    execution("SpringDisabled") {
       filter {
         includeTestsMatching("*SpringRabbitRegistrationTest")
         includeTestsMatching("*SpringRabbitTemplateTest")

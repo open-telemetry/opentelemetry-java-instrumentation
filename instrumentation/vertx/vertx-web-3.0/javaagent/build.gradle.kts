@@ -76,9 +76,11 @@ testing.suites {
       options.release.set(11)
     }
   }
+}
 
-  executions("version45Test") {
-    configureEach {
+testing.executions {
+  suite("version45Test") {
+    allExecutions {
       filter {
         includeTestsMatching("*.multiHandlerRoute")
         includeTestsMatching("*.subRouterRouteIncludesMountPath")
@@ -89,8 +91,8 @@ testing.suites {
     }
   }
 
-  executions("version5Test") {
-    configureEach {
+  suite("version5Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
         enabled = false
       }

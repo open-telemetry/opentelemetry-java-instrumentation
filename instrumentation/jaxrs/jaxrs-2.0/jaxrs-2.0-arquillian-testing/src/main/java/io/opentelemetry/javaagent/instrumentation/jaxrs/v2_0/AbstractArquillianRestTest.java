@@ -34,7 +34,11 @@ import test.RestApplication;
 abstract class AbstractArquillianRestTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.servlet-3.0", "io.opentelemetry.jaxrs-annotations-2.0")
+          .build();
 
   private final WebClient client = WebClient.of();
 

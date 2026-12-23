@@ -25,7 +25,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JavaagentInstrumentationTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.opencensusshim")
+          .build();
 
   @RegisterExtension final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

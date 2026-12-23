@@ -28,6 +28,11 @@ the desired major version, e.g., `./gradlew test -PtestJavaVersion=8` or
 If you don't have a JDK of these versions installed, Gradle will automatically download
 it for you.
 
+Instrumentation projects can cap a JVM test suite and its variants with `maxJavaVersion` in a
+suite selector inside `testing.executions`. The lower of the suite cap and the project-wide
+`otelJava.maxJavaVersionForTests` cap applies. An explicit `testJavaVersion` above that cap skips
+the suite.
+
 ### Executing tests against the latest versions of libraries under instrumentation
 
 This is done as part of the nightly build in order to catch when a new version of a library is

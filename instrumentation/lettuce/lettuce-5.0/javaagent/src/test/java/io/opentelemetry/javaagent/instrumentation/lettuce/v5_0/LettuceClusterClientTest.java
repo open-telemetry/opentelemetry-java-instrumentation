@@ -35,6 +35,8 @@ import io.lettuce.core.cluster.api.reactive.RedisAdvancedClusterReactiveCommands
 import io.lettuce.core.cluster.api.sync.RedisAdvancedClusterCommands;
 import io.lettuce.core.cluster.pubsub.StatefulRedisClusterPubSubConnection;
 import io.lettuce.core.cluster.pubsub.api.reactive.RedisClusterPubSubReactiveCommands;
+import io.lettuce.core.resource.ClientResources;
+import io.lettuce.core.resource.DefaultClientResources;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -72,6 +74,7 @@ class LettuceClusterClientTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
+  private static ClientResources clientResources;
   private static TestRedisCluster redisServer;
   private static StatefulRedisClusterConnection<String, String> connection;
   private static StatefulRedisClusterPubSubConnection<String, String> pubSubConnection;
@@ -81,6 +84,10 @@ class LettuceClusterClientTest {
 
   @BeforeAll
   static void setUp() throws Exception {
+    // Keep the channel-close listener executor alive until both cluster clients have shut down.
+    clientResources = DefaultClientResources.create();
+    cleanup.deferAfterAll(() -> clientResources.shutdown(0, 15, SECONDS).get(15, SECONDS));
+
     redisServer = new TestRedisCluster();
     cleanup.deferAfterAll(redisServer);
 
@@ -88,7 +95,8 @@ class LettuceClusterClientTest {
     port = redisServer.getPort();
     RedisURI seedUri = RedisURI.create("redis://" + host + ":" + port);
     configuredTarget = host + ":" + port + "," + host + ":" + port;
-    RedisClusterClient client = RedisClusterClient.create(asList(seedUri, seedUri));
+    RedisClusterClient client =
+        RedisClusterClient.create(clientResources, asList(seedUri, seedUri));
     cleanup.deferAfterAll(() -> client.shutdown(0, 15, SECONDS));
 
     connection = client.connect();
@@ -197,6 +205,7 @@ class LettuceClusterClientTest {
     cleanup.deferCleanup(source);
     RedisClusterClient client =
         RedisClusterClient.create(
+            clientResources,
             RedisURI.create("redis://" + source.getHost() + ":" + source.getPort()));
     cleanup.deferCleanup(() -> client.shutdown(0, 15, SECONDS));
     StatefulRedisClusterConnection<String, String> redirectConnection = client.connect();

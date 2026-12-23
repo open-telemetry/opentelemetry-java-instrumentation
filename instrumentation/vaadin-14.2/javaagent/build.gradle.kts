@@ -41,6 +41,7 @@ dependencies {
 
   bootstrap(project(":instrumentation:servlet:servlet-common:bootstrap"))
 
+  compileOnly(project(":muzzle")) // For @NoMuzzle
   compileOnly("com.vaadin:flow-server:2.2.0")
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
@@ -69,17 +70,14 @@ testing.suites {
       implementation("org.seleniumhq.selenium:selenium-java:4.8.3")
     }
   }
+}
 
-  executions("test") {
-    register("ControllerTelemetry") {
+testing.executions {
+  val controllerTelemetrySuites =
+    if (otelProps.testLatestDeps) arrayOf("test", "vaadinLatestTest") else arrayOf("test")
+  suites(*controllerTelemetrySuites) {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
-    }
-  }
-  if (otelProps.testLatestDeps) {
-    executions("vaadinLatestTest") {
-      register("ControllerTelemetry") {
-        telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
-      }
     }
   }
 }

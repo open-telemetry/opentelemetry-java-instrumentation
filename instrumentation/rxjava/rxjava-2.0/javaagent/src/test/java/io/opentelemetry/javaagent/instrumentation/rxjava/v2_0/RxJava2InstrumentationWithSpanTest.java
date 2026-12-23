@@ -12,7 +12,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class RxJava2InstrumentationWithSpanTest extends BaseRxJava2WithSpanTest {
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+          .build();
 
   @Override
   protected AbstractTracedWithSpan newTraced() {

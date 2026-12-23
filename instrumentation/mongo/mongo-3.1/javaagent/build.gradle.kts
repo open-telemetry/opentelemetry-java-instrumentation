@@ -64,9 +64,11 @@ testing.suites {
       implementation("com.github.jnr:jnr-unixsocket:0.18")
     }
   }
+}
 
-  executions("version37Test") {
-    register("QueryText") {
+testing.executions {
+  suite("version37Test") {
+    execution("QueryText") {
       filter.includeTestsMatching("*MongoClientTest")
       telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
     }

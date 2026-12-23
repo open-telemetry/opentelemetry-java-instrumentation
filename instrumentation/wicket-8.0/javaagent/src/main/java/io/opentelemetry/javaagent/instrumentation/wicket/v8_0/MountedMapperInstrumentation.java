@@ -40,7 +40,7 @@ class MountedMapperInstrumentation implements TypeInstrumentation {
 
   // MountedMapper can return a handler for a home-page redirect without matching its mount.
   public static class MountMatch {
-    static final ScopedThreadValue<MountMatch> CURRENT = new ScopedThreadValue<>();
+    private static final ScopedThreadValue<MountMatch> CURRENT = new ScopedThreadValue<>();
 
     final MountedMapper mapper;
     boolean matched;

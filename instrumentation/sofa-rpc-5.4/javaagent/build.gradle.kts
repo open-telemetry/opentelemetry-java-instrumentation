@@ -30,9 +30,9 @@ configurations.testRuntimeClasspath {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
@@ -41,7 +41,7 @@ testing.suites {
       }
     }
 
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }

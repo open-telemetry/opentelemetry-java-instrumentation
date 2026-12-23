@@ -31,12 +31,12 @@ dependencies {
   latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:4.0.+") // related dependency
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
     }
-    register("ExperimentalAttributes") {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.spring-cloud-gateway.experimental-span-attributes", "true")
     }
   }
