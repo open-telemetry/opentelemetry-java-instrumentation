@@ -1,0 +1,247 @@
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package io.opentelemetry.javaagent.instrumentation.netty.v4_0;
+
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+
+import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.PrematureChannelClosureException;
+import io.netty.handler.codec.http.DefaultFullHttpRequest;
+import io.netty.handler.codec.http.HttpClientCodec;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http.HttpVersion;
+import io.netty.util.CharsetUtil;
+import io.netty.util.ReferenceCountUtil;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.data.StatusData;
+import java.nio.channels.ClosedChannelException;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class Netty40ChannelLifecycleTest {
+
+  @RegisterExtension
+  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+
+  @ParameterizedTest
+  @CsvSource({"false, false", "true, false", "false, true"})
+  void endsClientRequestWhenChannelClosesBeforeResponseCompletes(
+      boolean partialResponse, boolean failOnMissingResponse) {
+    AtomicReference<Throwable> caught = new AtomicReference<>();
+    EmbeddedChannel channel =
+        new EmbeddedChannel(
+            new HttpClientCodec(4096, 8192, 8192, failOnMissingResponse),
+            new ChannelInboundHandlerAdapter() {
+              @Override
+              public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+                testing.runWithSpan("close callback", () -> {});
+                super.channelInactive(ctx);
+              }
+
+              @Override
+              public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                caught.set(cause);
+              }
+            });
+    try {
+      testing.runWithSpan("caller", () -> writeClientRequest(channel));
+      if (partialResponse) {
+        // A body larger than the maximum chunk size makes even 4.0.0 emit headers before EOF.
+        assertThat(
+                channel.writeInbound(
+                    Unpooled.copiedBuffer(
+                        "HTTP/1.1 200 OK\r\nContent-Length: 10000\r\n\r\nx", CharsetUtil.US_ASCII)))
+            .isTrue();
+      }
+      assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("caller");
+    } finally {
+      finish(channel);
+    }
+
+    Throwable expected;
+    if (failOnMissingResponse) {
+      expected = caught.get();
+      assertThat(expected).isInstanceOf(PrematureChannelClosureException.class);
+    } else {
+      assertThat(caught.get()).isNull();
+      expected = new ClosedChannelException();
+    }
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("caller").hasNoParent(),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(expected)
+                    .satisfies(data ->
+                        assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE))
+                            .isEqualTo(partialResponse ? 200L : null)),
+            span -> span.hasName("close callback").hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void endsClientRequestWhenWritePromiseFails() {
+    IllegalStateException failure = new IllegalStateException("write failed");
+    EmbeddedChannel channel =
+        new EmbeddedChannel(
+            new ChannelOutboundHandlerAdapter() {
+              @Override
+              public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+                ReferenceCountUtil.release(msg);
+                promise.setFailure(failure);
+              }
+            },
+            new HttpClientCodec());
+    try {
+      ChannelPromise promise = channel.newPromise();
+      assertThat(channel.writeAndFlush(newClientRequest(), promise)).isSameAs(promise);
+      assertThat(promise.cause()).isSameAs(failure);
+      assertThat(testing.spans()).hasSize(1);
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(failure)));
+  }
+
+  @Test
+  void writesRequestWithVoidPromise() {
+    EmbeddedChannel channel = new EmbeddedChannel(new HttpClientCodec());
+    try {
+      channel.writeAndFlush(newClientRequest(), channel.voidPromise());
+      Object encoded = channel.readOutbound();
+      try {
+        assertThat(encoded).isNotNull();
+      } finally {
+        ReferenceCountUtil.release(encoded);
+      }
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasException(new ClosedChannelException())));
+  }
+
+  @Test
+  void endsServerRequestWhenChannelClosesWithoutResponse() {
+    EmbeddedChannel channel = new EmbeddedChannel(new HttpServerCodec());
+    try {
+      channel.writeInbound(
+          Unpooled.copiedBuffer("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n", CharsetUtil.US_ASCII));
+      assertThat(testing.spans()).isEmpty();
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("GET").hasKind(SpanKind.SERVER).hasNoParent()));
+  }
+
+  @Test
+  void doesNotCarryPartialResponseIntoNextRequestAfterException() {
+    AtomicReference<Throwable> caught = new AtomicReference<>();
+    EmbeddedChannel channel =
+        new EmbeddedChannel(
+            new HttpClientCodec(),
+            new ChannelInboundHandlerAdapter() {
+              @Override
+              public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                caught.set(cause);
+              }
+            });
+    IllegalStateException firstFailure = new IllegalStateException("after response headers");
+    IllegalStateException secondFailure = new IllegalStateException("before response headers");
+    try {
+      writeClientRequest(channel);
+      assertThat(
+              channel.writeInbound(
+                  Unpooled.copiedBuffer(
+                      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n",
+                      CharsetUtil.US_ASCII)))
+          .isTrue();
+      channel.pipeline().fireExceptionCaught(firstFailure);
+      assertThat(caught.get()).isSameAs(firstFailure);
+      channel.writeInbound(Unpooled.copiedBuffer("1\r\nx\r\n0\r\n\r\n", CharsetUtil.US_ASCII));
+
+      writeClientRequest(channel);
+      channel.pipeline().fireExceptionCaught(secondFailure);
+      assertThat(caught.get()).isSameAs(secondFailure);
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(firstFailure)
+                    .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L)),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasStatus(StatusData.error())
+                    .hasException(secondFailure)
+                    .satisfies(data ->
+                        assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE)).isNull())));
+  }
+
+  private static void writeClientRequest(EmbeddedChannel channel) {
+    channel.writeOutbound(newClientRequest());
+  }
+
+  private static DefaultFullHttpRequest newClientRequest() {
+    DefaultFullHttpRequest request =
+        new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, "/");
+    request.headers().set("Host", "localhost");
+    return request;
+  }
+
+  private static void finish(EmbeddedChannel channel) {
+    try {
+      channel.finish();
+    } finally {
+      Object message;
+      while ((message = channel.readInbound()) != null) {
+        ReferenceCountUtil.release(message);
+      }
+      while ((message = channel.readOutbound()) != null) {
+        ReferenceCountUtil.release(message);
+      }
+    }
+  }
+}

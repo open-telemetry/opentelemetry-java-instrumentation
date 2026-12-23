@@ -15,6 +15,7 @@ import io.netty.util.Attribute;
 import io.netty.util.AttributeKey;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.NettyCommonRequest;
 import io.opentelemetry.javaagent.instrumentation.netty.v4_0.AttributeKeys;
 
@@ -53,16 +54,28 @@ public class HttpServerRequestTracingHandler extends ChannelInboundHandlerAdapte
     }
 
     Context context = instrumenter().start(parentContext, request);
-    contextAttr.set(context);
     requestAttr.set(request);
+    contextAttr.set(context);
 
     try (Scope ignored = context.makeCurrent()) {
       super.channelRead(ctx, msg);
     } catch (Throwable t) {
-      // make sure to remove the server context on end() call
-      instrumenter().end(contextAttr.getAndRemove(), requestAttr.getAndRemove(), null, t);
+      if (contextAttr.compareAndSet(context, null)) {
+        requestAttr.set(null);
+        instrumenter().end(context, request, null, t);
+      }
       throw t;
     }
     // the span is ended normally in HttpServerResponseTracingHandler
+  }
+
+  @Override
+  public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).getAndSet(null);
+    if (context != null) {
+      NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndSet(null);
+      instrumenter().end(context, request, null, NettyErrorHolder.getOrDefault(context, null));
+    }
+    super.channelInactive(ctx);
   }
 }

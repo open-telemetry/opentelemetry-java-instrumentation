@@ -24,18 +24,23 @@ public class HttpServerResponseTracingHandler extends ChannelOutboundHandlerAdap
 
   @Override
   public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise prm) {
-    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).get();
-    if (context == null || !(msg instanceof HttpResponse)) {
+    if (!(msg instanceof HttpResponse)) {
       ctx.write(msg, prm);
       return;
     }
 
-    customizeResponse(context, (HttpResponse) msg);
-
-    ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).remove();
-    NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndRemove();
-    try (Scope ignored = context.makeCurrent()) {
+    Context context = ctx.channel().attr(AttributeKeys.SERVER_CONTEXT).getAndSet(null);
+    if (context == null) {
       ctx.write(msg, prm);
+      return;
+    }
+
+    NettyCommonRequest request = ctx.channel().attr(HTTP_SERVER_REQUEST).getAndSet(null);
+    try {
+      customizeResponse(context, (HttpResponse) msg);
+      try (Scope ignored = context.makeCurrent()) {
+        ctx.write(msg, prm);
+      }
     } catch (Throwable t) {
       end(context, request, (HttpResponse) msg, t);
       throw t;
