@@ -62,22 +62,22 @@ testing.suites {
 }
 
 testing.executions {
-  suite("testReceiveSpansDisabled") {
+  suites("test", "testReceiveSpansDisabled") {
     allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
+    }
+  }
+
+  suite("testReceiveSpansDisabled") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=false")
       telemetryConfig("otel.instrumentation.pulsar.experimental-span-attributes", "true")
     }
   }
 
   suite("test") {
-    allExecutions {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
-    }
     defaultExecution {
       jvmArgs("-Dotel.instrumentation.pulsar.experimental-span-attributes=false")
       telemetryConfig(
