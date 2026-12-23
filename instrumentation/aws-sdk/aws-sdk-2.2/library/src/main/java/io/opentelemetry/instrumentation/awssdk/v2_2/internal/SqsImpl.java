@@ -494,8 +494,8 @@ public final class SqsImpl {
       return null;
     }
 
-    for (BatchResultErrorEntry failure : failures) {
-      String code = failure.code();
+    for (int i = 0; i < failures.size(); i++) {
+      String code = failures.get(i).code();
       if (code != null && !code.trim().isEmpty()) {
         return code;
       }

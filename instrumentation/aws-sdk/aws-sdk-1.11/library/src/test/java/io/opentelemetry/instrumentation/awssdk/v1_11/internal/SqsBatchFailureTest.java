@@ -22,6 +22,8 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 
 import com.amazonaws.DefaultRequest;
 import com.amazonaws.Response;
@@ -142,6 +144,7 @@ class SqsBatchFailureTest {
     assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("_OTHER");
   }
 
+  @SuppressWarnings("deprecation")
   private static void assertBatchError(
       String rpcMethod, String operation, String operationType, int batchSize, String errorType) {
     URI endpoint = server.httpUri();
@@ -151,8 +154,8 @@ class SqsBatchFailureTest {
                 .hasStatus(StatusData.error())
                 .hasAttributesSatisfyingExactly(
                     equalTo(AWS_SQS_QUEUE_URL, queueUrl()),
-                    equalTo(stringKey("rpc.system"), "aws-api"),
-                    equalTo(stringKey("rpc.service"), "AmazonSQS"),
+                    equalTo(RPC_SYSTEM, "aws-api"),
+                    equalTo(RPC_SERVICE, "AmazonSQS"),
                     equalTo(RPC_METHOD, rpcMethod),
                     equalTo(HTTP_REQUEST_METHOD, "POST"),
                     equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
