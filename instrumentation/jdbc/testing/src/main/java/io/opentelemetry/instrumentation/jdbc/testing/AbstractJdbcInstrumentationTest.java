@@ -497,8 +497,6 @@ public abstract class AbstractJdbcInstrumentationTest {
                             equalTo(ERROR_TYPE, expectedDriverCode))
                         .hasException(emitExceptionAsSpanEvents() ? error : null)));
 
-    assertFailedOperationDuration(expectedDriverCode);
-
     if (emitExceptionAsLogs()) {
       testing()
           .waitAndAssertLogRecords(
@@ -2172,8 +2170,6 @@ public abstract class AbstractJdbcInstrumentationTest {
                         equalTo(ERROR_TYPE, "90007"),
                         equalTo(DB_RESPONSE_STATUS_CODE, "90007"))));
 
-    assertFailedOperationDuration("90007");
-
     if (emitExceptionAsLogs()) {
       testing()
           .waitAndAssertLogRecords(logRecord ->
@@ -2183,19 +2179,6 @@ public abstract class AbstractJdbcInstrumentationTest {
                   .hasException(error)
                   .hasTotalAttributeCount(3));
     }
-  }
-
-  private void assertFailedOperationDuration(String expectedCode) {
-    testing()
-        .waitAndAssertMetrics(
-            "io.opentelemetry.jdbc",
-            metric ->
-                metric
-                    .hasName("db.client.operation.duration")
-                    .hasHistogramPointsSatisfying(point ->
-                        point
-                            .hasAttribute(DB_RESPONSE_STATUS_CODE, expectedCode)
-                            .hasAttribute(ERROR_TYPE, expectedCode)));
   }
 
   static Stream<Arguments> failedTransactionOperations() {

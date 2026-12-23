@@ -28,7 +28,6 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String CLICKHOUSE = "clickhouse";
   private static final String DERBY = "derby";
-  private static final String H2DATABASE = "h2database";
   private static final String HSQLDB = "hsqldb";
   private static final String IBM_DB2 = "ibm.db2";
 
@@ -114,8 +113,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
     if (vendorCode != null
         && (CLICKHOUSE.equals(dbSystemName)
             || HSQLDB.equals(dbSystemName)
-            || OCEANBASE.equals(dbSystemName)
-            || (H2DATABASE.equals(dbSystemName) && vendorCode.equals(sqlState)))) {
+            || OCEANBASE.equals(dbSystemName))) {
       return vendorCode;
     }
     return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
