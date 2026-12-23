@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v3_8;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -23,6 +24,8 @@ import org.jboss.netty.channel.Channels;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelDownstreamHandler;
 import org.jboss.netty.channel.SimpleChannelUpstreamHandler;
+import org.jboss.netty.handler.codec.PrematureChannelClosureException;
+import org.jboss.netty.handler.codec.embedder.CodecEmbedderException;
 import org.jboss.netty.handler.codec.embedder.DecoderEmbedder;
 import org.jboss.netty.handler.codec.embedder.EncoderEmbedder;
 import org.jboss.netty.handler.codec.http.DefaultHttpRequest;
@@ -35,15 +38,19 @@ import org.jboss.netty.handler.codec.http.HttpVersion;
 import org.jboss.netty.util.CharsetUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class Netty38ChannelLifecycleTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
-  @Test
-  void endsClientRequestWhenChannelClosesWithoutResponse() {
-    EncoderEmbedder<ChannelBuffer> channel = new EncoderEmbedder<>(new HttpClientCodec());
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void endsClientRequestWhenChannelClosesWithoutResponse(boolean failOnMissingResponse) {
+    EncoderEmbedder<ChannelBuffer> channel =
+        new EncoderEmbedder<>(new HttpClientCodec(4096, 8192, 8192, failOnMissingResponse));
     channel
         .getPipeline()
         .addBefore(
@@ -57,11 +64,23 @@ class Netty38ChannelLifecycleTest {
                 super.channelClosed(ctx, event);
               }
             });
+    Throwable closeFailure;
     try {
       testing.runWithSpan("caller", () -> channel.offer(newClientRequest()));
       assertThat(testing.spans()).extracting(SpanData::getName).containsExactly("caller");
     } finally {
-      channel.finish();
+      closeFailure = catchThrowable(channel::finish);
+    }
+
+    Throwable expected;
+    if (failOnMissingResponse) {
+      assertThat(closeFailure)
+          .isInstanceOf(CodecEmbedderException.class)
+          .hasCauseInstanceOf(PrematureChannelClosureException.class);
+      expected = closeFailure.getCause();
+    } else {
+      assertThat(closeFailure).isNull();
+      expected = new ClosedChannelException();
     }
 
     testing.waitAndAssertTraces(trace ->
@@ -72,7 +91,7 @@ class Netty38ChannelLifecycleTest {
                     .hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.error())
-                    .hasException(new ClosedChannelException()),
+                    .hasException(expected),
             span -> span.hasName("close callback").hasParent(trace.getSpan(0))));
   }
 
