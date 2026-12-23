@@ -4,6 +4,9 @@
 
 ### ⚠️ Breaking changes
 
+- Rename `otel.instrumentation.finatra-2.9.enabled` to `otel.instrumentation.finatra-18.9.enabled`
+  and update controller span filters to use the scope `io.opentelemetry.finatra-18.9`.
+
 - Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
   server span names. UI events and requests without a known template retain the underlying
   servlet route when available.
@@ -509,6 +512,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
+  `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
+  respectively. The Maven group IDs and Java packages are unchanged.
 - OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
   `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
   log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock

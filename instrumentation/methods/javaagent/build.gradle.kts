@@ -19,14 +19,13 @@ testing.suites {
   }
 }
 
+tasks.test {
+  jvmArgs(
+    "-Dotel.instrumentation.methods.include=io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCallable[call];io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCompletableFuture[getResult];javax.naming.directory.InitialDirContext[search]"
+  )
+}
+
 testing.executions {
-  suite("test") {
-    defaultExecution {
-      jvmArgs(
-        "-Dotel.instrumentation.methods.include=io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCallable[call];io.opentelemetry.javaagent.instrumentation.methods.MethodTest\$ConfigTracedCompletableFuture[getResult];javax.naming.directory.InitialDirContext[search]"
-      )
-    }
-  }
   suite("declarativeConfigTest") {
     allExecutions {
       jvmArgs(

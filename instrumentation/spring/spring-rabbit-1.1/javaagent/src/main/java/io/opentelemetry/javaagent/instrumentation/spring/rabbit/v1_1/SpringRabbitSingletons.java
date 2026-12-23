@@ -62,7 +62,8 @@ public class SpringRabbitSingletons {
 
     MessageHeaderGetter headerGetter = new MessageHeaderGetter();
     builder.addSpanLinksExtractor((links, parentContext, request) -> {
-      for (Message message : request.getMessages()) {
+      for (int i = 0, size = request.getMessageCount(); i < size; i++) {
+        Message message = request.getMessage(i);
         SpanContext creationContext =
             Span.fromContext(
                     openTelemetry

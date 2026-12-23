@@ -103,6 +103,7 @@ testing.executions {
         excludeTestsMatching("Aws2SqsDefaultPropagatorTest.testNoopTelemetryDoesNotInjectInvalidCreationContext")
         excludeTestsMatching("Aws2ClientNotRecordHttpErrorTest")
         excludeTestsMatching("Aws2ClientRecordHttpErrorTest")
+        excludeTestsMatching("SqsBatchFailureTest")
         excludeTestsMatching("SqsProcessMetricsIsolationTest")
       }
     }

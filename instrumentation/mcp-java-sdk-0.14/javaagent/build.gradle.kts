@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -34,14 +33,6 @@ testing.suites {
     dependencies {
       implementation(project(":instrumentation-api"))
       implementation("io.modelcontextprotocol.sdk:mcp-core:0.14.1")
-    }
-  }
-}
-
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      systemProperty("collectMetadata", otelProps.collectMetadata)
     }
   }
 }

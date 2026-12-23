@@ -58,16 +58,14 @@ testing.suites {
   }
 }
 
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      // Exercise channel propagation independently of executor instrumentation.
-      jvmArgs("-Dotel.instrumentation.executors.enabled=false")
-      jvmArgs("-Dotel.instrumentation.rabbitmq.enabled=false")
-      jvmArgs("-Dotel.instrumentation.spring-rabbit.enabled=true")
-    }
-  }
+tasks.test {
+  // Exercise channel propagation independently of executor instrumentation.
+  jvmArgs("-Dotel.instrumentation.executors.enabled=false")
+  jvmArgs("-Dotel.instrumentation.rabbitmq.enabled=false")
+  jvmArgs("-Dotel.instrumentation.spring-rabbit.enabled=true")
+}
 
+testing.executions {
   suite("springCloudStreamTest") {
     execution("AmqpHandoffWithRabbitInstrumentation") {
       filter {

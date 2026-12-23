@@ -120,7 +120,7 @@ targets:
       target: ':instrumentation:finagle-http-23.11:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:finatra-2.9:javaagent'
+      target: ':instrumentation:finatra-18.9:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:geode-1.4:javaagent'
@@ -198,10 +198,10 @@ targets:
       target: ':instrumentation:jfinal-3.2:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jmx-metrics:javaagent'
+      target: ':instrumentation:jmx:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jmx-metrics:library'
+      target: ':instrumentation:jmx:library'
     - type: gradle
       path: ./
       target: ':instrumentation:jodd-http-4.2:javaagent'

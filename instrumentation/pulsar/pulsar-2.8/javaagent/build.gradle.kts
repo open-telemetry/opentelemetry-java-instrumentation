@@ -37,12 +37,10 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
-      implementation(project(":instrumentation:spring:spring-pulsar-1.0:javaagent"))
       implementation(project(":instrumentation-api"))
       implementation(project(":instrumentation-api-incubator"))
       implementation(project(":javaagent-bootstrap"))
       implementation(project(":javaagent-extension-api"))
-      implementation("io.opentelemetry:opentelemetry-sdk-testing")
       implementation("org.apache.pulsar:pulsar-client:2.8.0")
     }
   }

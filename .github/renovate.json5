@@ -539,7 +539,7 @@
       datasourceTemplate: 'maven',
       depNameTemplate: 'io.opentelemetry.semconv:opentelemetry-semconv',
       managerFilePatterns: [
-        'instrumentation/jmx-metrics/model/manifest.yaml',
+        'instrumentation/jmx/model/manifest.yaml',
       ],
       matchStrings: [
         'registry_path: https://github\\.com/open-telemetry/semantic-conventions@v(?<currentValue>[^\\[]+)\\[model\\]',
