@@ -8,10 +8,10 @@ Apply these rules to Java code. The hot-path allocation rules also apply to Kotl
 
 ## Hot-path iteration
 
-- On a hot path, avoid letting one enhanced `for` loop iterate over different collection classes,
-  such as an `ArrayList` on some calls and a `LinkedHashSet` or `emptyList()` on others, whether the
-  loop gets them from a field, a variable, a parameter, or a helper. HotSpot can fail to eliminate
-  the iterator allocation when a loop sees more than one class. This covers sets and map views too.
+- On a hot path, do not let one enhanced `for` loop iterate over different collection classes, such as
+  an `ArrayList` on some calls and a `LinkedHashSet` or `emptyList()` on others, whether the loop gets
+  them from a field, a variable, a parameter, or a helper. HotSpot can fail to eliminate the iterator
+  allocation when a loop sees more than one class. This covers sets and map views too.
 
   If the loop iterates a list field initialized off the hot path, copy the list where the
   constructor stores it:
@@ -23,10 +23,9 @@ Apply these rules to Java code. The hot-path allocation rules also apply to Kotl
   - Leave helpers, builders, getters, and accessors unchanged, including their `emptyList()`,
     `singletonList()`, and `collect(toList())` calls.
 
-  When a constructor copy does not apply, use indexed loops only with lists known to support
-  fast indexed access. For known collection classes, another fix is to give each its own loop
-  and share the per-element work in a method. Keep iterator traversal when no cheaper equivalent
-  is known.
+  When a constructor copy does not apply, use an indexed loop if every list the loop can see
+  implements `RandomAccess`, or give each known collection class its own loop and share the
+  per-element work in a method. Otherwise, keep the enhanced `for` loop.
 
 ## Lambdas and method references
 
