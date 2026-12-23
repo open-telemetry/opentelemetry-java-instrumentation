@@ -80,7 +80,7 @@ class MessagingAttributesExtractorTest {
     request.put("batchMessageCount", "2");
 
     AttributesExtractor<Map<String, String>, String> underTest =
-        MessagingAttributesExtractor.create(new TestGetter(), operationType, operationName);
+        MessagingAttributesExtractor.create(TestGetter.INSTANCE, operationType, operationName);
 
     Context context = Context.root();
 
@@ -159,7 +159,7 @@ class MessagingAttributesExtractorTest {
   void shouldReturnSpanKey(MessagingOperationType operationType, SpanKey spanKey) {
     MessagingAttributesExtractor<Map<String, String>, String> underTest =
         new MessagingAttributesExtractor<>(
-            new TestGetter(), operationType, operationType.value(), null);
+            TestGetter.INSTANCE, operationType, operationType.value(), null);
 
     assertThat(underTest.internalGetSpanKey()).isSameAs(spanKey);
   }
@@ -175,7 +175,7 @@ class MessagingAttributesExtractorTest {
 
   @Test
   void shouldRequireOperationType() {
-    assertThatThrownBy(() -> MessagingAttributesExtractor.builder(new TestGetter(), null, "ack"))
+    assertThatThrownBy(() -> MessagingAttributesExtractor.builder(TestGetter.INSTANCE, null, "ack"))
         .isInstanceOf(NullPointerException.class)
         .hasMessage("operationType");
   }
@@ -184,7 +184,7 @@ class MessagingAttributesExtractorTest {
   void shouldRequireOperationName() {
     assertThatThrownBy(() ->
             MessagingAttributesExtractor.builder(
-                new TestGetter(), MessagingOperationType.SEND, null))
+                TestGetter.INSTANCE, MessagingOperationType.SEND, null))
         .isInstanceOf(NullPointerException.class)
         .hasMessage("operationName");
   }
@@ -193,7 +193,7 @@ class MessagingAttributesExtractorTest {
   void shouldExtractErrorTypeFromResponse() {
     AttributesExtractor<Map<String, String>, String> underTest =
         MessagingAttributesExtractor.create(
-            new TestGetter(), MessagingOperationType.RECEIVE, "receive");
+            TestGetter.INSTANCE, MessagingOperationType.RECEIVE, "receive");
 
     AttributesBuilder attributes = Attributes.builder();
     underTest.onEnd(attributes, Context.root(), emptyMap(), "failure", new IllegalStateException());
@@ -238,10 +238,10 @@ class MessagingAttributesExtractorTest {
     // given
     AttributesExtractor<Map<String, String>, String> underTest =
         MessagingAttributesExtractor.create(
-            new TestGetter(), MessagingOperationType.SEND, "send");
+            TestGetter.INSTANCE, MessagingOperationType.SEND, "send");
     AttributesExtractor<Map<String, String>, String> builtUnderTest =
         MessagingAttributesExtractor.builder(
-                new TestGetter(), MessagingOperationType.SEND, "send")
+                TestGetter.INSTANCE, MessagingOperationType.SEND, "send")
             .build();
 
     Context context = Context.root();
@@ -263,8 +263,8 @@ class MessagingAttributesExtractorTest {
     assertThat(endAttributes.build()).isEmpty();
   }
 
-  private static final class TestGetter
-      implements MessagingAttributesGetter<Map<String, String>, String> {
+  enum TestGetter implements MessagingAttributesGetter<Map<String, String>, String> {
+    INSTANCE;
 
     @Override
     public String getSystem(Map<String, String> request) {
