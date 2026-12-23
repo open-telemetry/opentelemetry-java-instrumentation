@@ -6,10 +6,12 @@
 package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
 import static java.util.Collections.singletonList;
+import static java.util.Collections.unmodifiableList;
 
 import com.rabbitmq.client.Channel;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
+import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
 import org.springframework.amqp.core.Message;
@@ -27,13 +29,13 @@ public class SpringRabbitRequest {
 
   public SpringRabbitRequest(Channel channel, Message message) {
     this.channel = channel;
-    this.messages = singletonList(message);
+    this.messages = unmodifiableList(new ArrayList<>(singletonList(message)));
     this.batchMessageCount = 0;
   }
 
   public SpringRabbitRequest(Channel channel, List<Message> messages) {
     this.channel = channel;
-    this.messages = messages;
+    this.messages = unmodifiableList(new ArrayList<>(messages));
     this.batchMessageCount = messages.size();
   }
 

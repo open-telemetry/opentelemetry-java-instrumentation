@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.api.semconv.http;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 import javax.annotation.Nullable;
@@ -21,7 +22,9 @@ final class ForwardedUrlSchemeProvider<REQUEST> implements Function<REQUEST, Str
   @Nullable
   public String apply(REQUEST request) {
     // try Forwarded
-    for (String forwarded : getter.getHttpRequestHeader(request, "forwarded")) {
+    List<String> forwardedHeaders = getter.getHttpRequestHeader(request, "forwarded");
+    for (int i = 0; i < forwardedHeaders.size(); i++) {
+      String forwarded = forwardedHeaders.get(i);
       String proto = extractProtoFromForwardedHeader(forwarded);
       if (proto != null) {
         return proto;
@@ -29,7 +32,9 @@ final class ForwardedUrlSchemeProvider<REQUEST> implements Function<REQUEST, Str
     }
 
     // try X-Forwarded-Proto
-    for (String forwardedProto : getter.getHttpRequestHeader(request, "x-forwarded-proto")) {
+    List<String> forwardedProtoHeaders = getter.getHttpRequestHeader(request, "x-forwarded-proto");
+    for (int i = 0; i < forwardedProtoHeaders.size(); i++) {
+      String forwardedProto = forwardedProtoHeaders.get(i);
       String proto = extractProtoFromForwardedProtoHeader(forwardedProto);
       if (proto != null) {
         return proto;

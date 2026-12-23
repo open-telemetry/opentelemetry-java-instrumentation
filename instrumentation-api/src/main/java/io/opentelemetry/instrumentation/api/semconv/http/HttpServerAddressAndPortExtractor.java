@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.api.semconv.http;
 import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.notFound;
 
 import io.opentelemetry.instrumentation.api.semconv.network.internal.AddressAndPortExtractor;
+import java.util.List;
 import java.util.Locale;
 
 final class HttpServerAddressAndPortExtractor<REQUEST> implements AddressAndPortExtractor<REQUEST> {
@@ -21,14 +22,18 @@ final class HttpServerAddressAndPortExtractor<REQUEST> implements AddressAndPort
   @Override
   public void extract(AddressPortSink sink, REQUEST request) {
     // try Forwarded
-    for (String forwarded : getter.getHttpRequestHeader(request, "forwarded")) {
+    List<String> forwardedHeaders = getter.getHttpRequestHeader(request, "forwarded");
+    for (int i = 0; i < forwardedHeaders.size(); i++) {
+      String forwarded = forwardedHeaders.get(i);
       if (extractFromForwardedHeader(sink, forwarded)) {
         return;
       }
     }
 
     // try X-Forwarded-For
-    for (String forwardedFor : getter.getHttpRequestHeader(request, "x-forwarded-for")) {
+    List<String> forwardedForHeaders = getter.getHttpRequestHeader(request, "x-forwarded-for");
+    for (int i = 0; i < forwardedForHeaders.size(); i++) {
+      String forwardedFor = forwardedForHeaders.get(i);
       if (extractFromForwardedForHeader(sink, forwardedFor)) {
         return;
       }
