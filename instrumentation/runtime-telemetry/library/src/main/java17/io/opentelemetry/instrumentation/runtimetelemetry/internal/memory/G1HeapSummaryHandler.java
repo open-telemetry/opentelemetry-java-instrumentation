@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getLongOrPrevious;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -46,11 +47,8 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
 
-  private volatile long usageEden = 0;
-  private volatile long usageEdenAfter = 0;
-  private volatile long usageSurvivor = 0;
-  private volatile long usageSurvivorAfter = 0;
-  private volatile long committedEden = 0;
+  // Only the recording stream updates the snapshot.
+  private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0);
 
   @Nullable
   public static G1HeapSummaryHandler create(Meter meter, Predicate<String> metricNamePredicate) {
@@ -72,8 +70,9 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(usageEden, ATTR_MEMORY_EDEN);
-                measurement.record(usageSurvivor, ATTR_MEMORY_SURVIVOR);
+                Snapshot current = snapshot;
+                measurement.record(current.usageEden, ATTR_MEMORY_EDEN);
+                measurement.record(current.usageSurvivor, ATTR_MEMORY_SURVIVOR);
               }));
     }
     if (metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER)) {
@@ -83,8 +82,9 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY_AFTER)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(usageEdenAfter, ATTR_MEMORY_EDEN);
-                measurement.record(usageSurvivorAfter, ATTR_MEMORY_SURVIVOR);
+                Snapshot current = snapshot;
+                measurement.record(current.usageEdenAfter, ATTR_MEMORY_EDEN);
+                measurement.record(current.usageSurvivorAfter, ATTR_MEMORY_SURVIVOR);
               }));
     }
     if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
@@ -94,7 +94,7 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_COMMITTED)
               .setUnit(Constants.BYTES)
               .buildWithCallback(
-                  measurement -> measurement.record(committedEden, ATTR_MEMORY_EDEN)));
+                  measurement -> measurement.record(snapshot.committedEden, ATTR_MEMORY_EDEN)));
     }
   }
 
@@ -130,29 +130,33 @@ public final class G1HeapSummaryHandler implements RecordedEventHandler {
   }
 
   private void recordValues(RecordedEvent event, boolean before) {
-    if (event.hasField(EDEN_USED_SIZE)) {
-      if (before) {
-        usageEden = event.getLong(EDEN_USED_SIZE);
-      } else {
-        usageEdenAfter = event.getLong(EDEN_USED_SIZE);
-      }
-    }
-
-    if (event.hasField(SURVIVOR_USED_SIZE)) {
-      if (before) {
-        usageSurvivor = event.getLong(SURVIVOR_USED_SIZE);
-      } else {
-        usageSurvivorAfter = event.getLong(SURVIVOR_USED_SIZE);
-      }
-    }
-
-    if (event.hasField(EDEN_TOTAL_SIZE)) {
-      committedEden = event.getLong(EDEN_TOTAL_SIZE);
-    }
+    Snapshot previous = snapshot;
+    long eden =
+        getLongOrPrevious(
+            event, EDEN_USED_SIZE, before ? previous.usageEden : previous.usageEdenAfter);
+    long survivor =
+        getLongOrPrevious(
+            event,
+            SURVIVOR_USED_SIZE,
+            before ? previous.usageSurvivor : previous.usageSurvivorAfter);
+    snapshot =
+        new Snapshot(
+            before ? eden : previous.usageEden,
+            before ? previous.usageEdenAfter : eden,
+            before ? survivor : previous.usageSurvivor,
+            before ? previous.usageSurvivorAfter : survivor,
+            getLongOrPrevious(event, EDEN_TOTAL_SIZE, previous.committedEden));
   }
 
   @Override
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
+
+  private record Snapshot(
+      long usageEden,
+      long usageEdenAfter,
+      long usageSurvivor,
+      long usageSurvivorAfter,
+      long committedEden) {}
 }

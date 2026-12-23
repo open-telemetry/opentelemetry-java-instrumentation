@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.runtimetelemetry.internal.memory;
 
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getLongOrPrevious;
+import static io.opentelemetry.instrumentation.runtimetelemetry.internal.memory.JfrFields.getRecordedObject;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_POOL_NAME;
 import static io.opentelemetry.semconv.JvmAttributes.JVM_MEMORY_TYPE;
 
@@ -15,7 +17,6 @@ import io.opentelemetry.instrumentation.runtimetelemetry.internal.RecordedEventH
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import jdk.jfr.consumer.RecordedEvent;
@@ -39,12 +40,8 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
 
-  private volatile long classUsage = 0;
-  private volatile long classCommitted = 0;
-  private volatile long totalUsage = 0;
-  private volatile long totalCommitted = 0;
-  private volatile long classLimit = 0;
-  private volatile long totalLimit = 0;
+  // Only the recording stream updates the snapshot.
+  private volatile Snapshot snapshot = new Snapshot(0, 0, 0, 0, 0, 0);
 
   @Nullable
   public static MetaspaceSummaryHandler create(Meter meter, Predicate<String> metricNamePredicate) {
@@ -66,8 +63,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(classUsage, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(totalUsage, ATTR_MEMORY_METASPACE);
+                Snapshot current = snapshot;
+                measurement.record(current.classUsage, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(current.totalUsage, ATTR_MEMORY_METASPACE);
               }));
     }
     if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
@@ -77,8 +75,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_COMMITTED)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(classCommitted, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(totalCommitted, ATTR_MEMORY_METASPACE);
+                Snapshot current = snapshot;
+                measurement.record(current.classCommitted, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(current.totalCommitted, ATTR_MEMORY_METASPACE);
               }));
     }
     if (metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT)) {
@@ -88,8 +87,9 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
               .setDescription(Constants.METRIC_DESCRIPTION_MEMORY_LIMIT)
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> {
-                measurement.record(classLimit, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
-                measurement.record(totalLimit, ATTR_MEMORY_METASPACE);
+                Snapshot current = snapshot;
+                measurement.record(current.classLimit, ATTR_MEMORY_COMPRESSED_CLASS_SPACE);
+                measurement.record(current.totalLimit, ATTR_MEMORY_METASPACE);
               }));
     }
   }
@@ -106,50 +106,29 @@ public final class MetaspaceSummaryHandler implements RecordedEventHandler {
 
   @Override
   public void accept(RecordedEvent event) {
-    doIfAvailable(
-        event,
-        "classSpace",
-        classSpace -> {
-          if (classSpace.hasField(Constants.COMMITTED)) {
-            classCommitted = classSpace.getLong(Constants.COMMITTED);
-          }
-          if (classSpace.hasField(Constants.USED)) {
-            classUsage = classSpace.getLong(Constants.USED);
-          }
-          if (classSpace.hasField(Constants.RESERVED)) {
-            classLimit = classSpace.getLong(Constants.RESERVED);
-          }
-        });
-
-    doIfAvailable(
-        event,
-        "metaspace",
-        metaspace -> {
-          if (metaspace.hasField(Constants.COMMITTED)) {
-            totalCommitted = metaspace.getLong(Constants.COMMITTED);
-          }
-          if (metaspace.hasField(Constants.USED)) {
-            totalUsage = metaspace.getLong(Constants.USED);
-          }
-          if (metaspace.hasField(Constants.RESERVED)) {
-            totalLimit = metaspace.getLong(Constants.RESERVED);
-          }
-        });
-  }
-
-  private static void doIfAvailable(
-      RecordedEvent event, String field, Consumer<RecordedObject> closure) {
-    if (!event.hasField(field)) {
-      return;
-    }
-    Object value = event.getValue(field);
-    if (value instanceof RecordedObject recordedObject) {
-      closure.accept(recordedObject);
-    }
+    Snapshot previous = snapshot;
+    RecordedObject classSpace = getRecordedObject(event, "classSpace");
+    RecordedObject metaspace = getRecordedObject(event, "metaspace");
+    snapshot =
+        new Snapshot(
+            getLongOrPrevious(classSpace, Constants.USED, previous.classUsage),
+            getLongOrPrevious(classSpace, Constants.COMMITTED, previous.classCommitted),
+            getLongOrPrevious(metaspace, Constants.USED, previous.totalUsage),
+            getLongOrPrevious(metaspace, Constants.COMMITTED, previous.totalCommitted),
+            getLongOrPrevious(classSpace, Constants.RESERVED, previous.classLimit),
+            getLongOrPrevious(metaspace, Constants.RESERVED, previous.totalLimit));
   }
 
   @Override
   public void close() {
     RecordedEventHandler.closeObservables(observables);
   }
+
+  private record Snapshot(
+      long classUsage,
+      long classCommitted,
+      long totalUsage,
+      long totalCommitted,
+      long classLimit,
+      long totalLimit) {}
 }
