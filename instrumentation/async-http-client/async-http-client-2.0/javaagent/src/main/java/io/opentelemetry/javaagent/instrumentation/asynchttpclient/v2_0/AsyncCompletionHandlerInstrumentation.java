@@ -6,7 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.hasSuperClass;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -55,11 +55,11 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
+      RequestContext requestContext = state == null ? null : state.take();
       if (requestContext == null) {
         return null;
       }
-      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, null);
       instrumenter().end(requestContext.getContext(), requestContext, response, null);
       return requestContext.getParentContext().makeCurrent();
     }
@@ -80,11 +80,11 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
+      RequestContext requestContext = state == null ? null : state.take();
       if (requestContext == null) {
         return null;
       }
-      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, null);
       instrumenter().end(requestContext.getContext(), requestContext, null, throwable);
       return requestContext.getParentContext().makeCurrent();
     }

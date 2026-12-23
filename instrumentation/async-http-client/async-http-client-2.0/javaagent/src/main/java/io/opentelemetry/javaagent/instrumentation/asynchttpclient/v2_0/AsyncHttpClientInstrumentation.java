@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -51,7 +51,7 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Scope onEnter(
+    public static AdviceScope onEnter(
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
       Context parentContext = Context.current();
       RequestContext requestContext = new RequestContext(parentContext, request);
@@ -75,16 +75,37 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
       // 2.1, so the instrumentation module will need to be essentially duplicated (or a common
       // module introduced)
 
-      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, requestContext);
-      return context.makeCurrent();
+      AsyncHandlerRequestState state = new AsyncHandlerRequestState(requestContext);
+      ASYNC_HANDLER_REQUEST_STATE.set(handler, state);
+      return new AdviceScope(state, context);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable Scope scope) {
+    public static void onExit(
+        @Advice.Enter @Nullable AdviceScope scope, @Advice.Thrown @Nullable Throwable throwable) {
       if (scope != null) {
-        scope.close();
+        scope.end(throwable);
       }
-      // span ended in ResponseAdvice or ResponseFailureAdvice
+    }
+
+    public static class AdviceScope {
+      private final AsyncHandlerRequestState state;
+      private final Scope scope;
+
+      private AdviceScope(AsyncHandlerRequestState state, Context context) {
+        this.state = state;
+        this.scope = context.makeCurrent();
+      }
+
+      private void end(@Nullable Throwable throwable) {
+        scope.close();
+        if (throwable != null) {
+          RequestContext requestContext = state.take();
+          if (requestContext != null) {
+            instrumenter().end(requestContext.getContext(), requestContext, null, throwable);
+          }
+        }
+      }
     }
   }
 }

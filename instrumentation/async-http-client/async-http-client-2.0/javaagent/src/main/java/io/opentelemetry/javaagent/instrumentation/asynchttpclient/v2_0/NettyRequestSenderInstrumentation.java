@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.REQUEST_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -60,7 +60,8 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void attachContext(
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
+      RequestContext requestContext = state == null ? null : state.get();
       Context context = requestContext != null ? requestContext.getContext() : Context.current();
       REQUEST_CONTEXT.set(request, context);
     }
@@ -90,8 +91,9 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void rememberNettyRequest(@Advice.Return NettyResponseFuture<?> responseFuture) {
-      RequestContext requestContext =
-          ASYNC_HANDLER_REQUEST_CONTEXT.get(responseFuture.getAsyncHandler());
+      AsyncHandlerRequestState state =
+          ASYNC_HANDLER_REQUEST_STATE.get(responseFuture.getAsyncHandler());
+      RequestContext requestContext = state == null ? null : state.get();
       if (requestContext != null) {
         requestContext.setNettyRequest(responseFuture.getNettyRequest());
       }

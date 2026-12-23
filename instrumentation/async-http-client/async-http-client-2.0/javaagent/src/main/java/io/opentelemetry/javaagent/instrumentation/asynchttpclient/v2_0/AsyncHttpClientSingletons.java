@@ -17,7 +17,8 @@ public class AsyncHttpClientSingletons {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.async-http-client-2.0";
 
   private static final Instrumenter<RequestContext, Response> instrumenter;
-  public static final VirtualField<AsyncHandler<?>, RequestContext> ASYNC_HANDLER_REQUEST_CONTEXT;
+  public static final VirtualField<AsyncHandler<?>, AsyncHandlerRequestState>
+      ASYNC_HANDLER_REQUEST_STATE;
   public static final VirtualField<Request, Context> REQUEST_CONTEXT;
 
   static {
@@ -27,7 +28,8 @@ public class AsyncHttpClientSingletons {
             new AsyncHttpClientHttpAttributesGetter(),
             new HttpHeaderSetter());
 
-    ASYNC_HANDLER_REQUEST_CONTEXT = VirtualField.find(AsyncHandler.class, RequestContext.class);
+    ASYNC_HANDLER_REQUEST_STATE =
+        VirtualField.find(AsyncHandler.class, AsyncHandlerRequestState.class);
     REQUEST_CONTEXT = VirtualField.find(Request.class, Context.class);
   }
 
