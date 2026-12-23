@@ -14,7 +14,7 @@ muzzle {
 dependencies {
   compileOnly("org.apache.tomcat:tomcat-jdbc:8.5.0")
 
-  implementation(project(":instrumentation:jdbc:javaagent-common"))
+  implementation(project(":instrumentation:jdbc:jdbc-common:javaagent"))
   bootstrap(project(":instrumentation:jdbc:bootstrap"))
 
   testImplementation("org.apache.tomcat:tomcat-jdbc:8.5.0")
