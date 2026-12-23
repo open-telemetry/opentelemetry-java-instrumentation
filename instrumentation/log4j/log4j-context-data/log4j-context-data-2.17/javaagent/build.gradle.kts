@@ -31,15 +31,17 @@ testing.suites {
       implementation("org.apache.logging.log4j:log4j-layout-template-json:2.17.0")
     }
   }
+}
 
-  executions("structuredLayoutTest") {
-    configureEach {
+testing.executions {
+  suite("structuredLayoutTest") {
+    allExecutions {
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
     }
   }
 
-  executions("test") {
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
@@ -50,7 +52,7 @@ testing.suites {
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
 
-    register("PatternInjection") {
+    execution("PatternInjection") {
       filter { includeTestsMatching("*LogPatternTest") }
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
       systemProperty("otel.service.name", "pattern-service")
@@ -58,7 +60,7 @@ testing.suites {
 
     // Very different codepaths when threadlocals are enabled or not so we check both.
     // Regression test for https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/2403
-    register("DisableThreadLocals") {
+    execution("DisableThreadLocals") {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
@@ -67,7 +69,7 @@ testing.suites {
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
 
-    register("AddBaggage") {
+    execution("AddBaggage") {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
@@ -77,7 +79,7 @@ testing.suites {
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
 
-    register("AddBaggageDisableThreadLocals") {
+    execution("AddBaggageDisableThreadLocals") {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
@@ -87,7 +89,7 @@ testing.suites {
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
 
-    register("AddBaggageGarbageFree") {
+    execution("AddBaggageGarbageFree") {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
@@ -98,7 +100,7 @@ testing.suites {
       jvmArgs("-Dlog4j2.garbagefreeThreadContextMap=true")
     }
 
-    register("LoggingKeys") {
+    execution("LoggingKeys") {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jLoggingKeysTest")

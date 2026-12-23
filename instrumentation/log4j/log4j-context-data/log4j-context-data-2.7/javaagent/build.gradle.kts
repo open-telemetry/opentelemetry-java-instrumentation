@@ -31,15 +31,17 @@ testing.suites {
       implementation("org.apache.logging.log4j:log4j-layout-template-json:2.14.0")
     }
   }
+}
 
-  executions("structuredLayoutTest") {
-    configureEach {
+testing.executions {
+  suite("structuredLayoutTest") {
+    allExecutions {
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
     }
   }
 
-  executions("test") {
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("Log4j27BaggageTest")
         excludeTestsMatching("Log4j27LoggingKeysTest")
@@ -48,19 +50,19 @@ testing.suites {
       jvmArgs("-Dotel.resource.attributes=log4j.test.unselected=resource-value")
     }
     listOf("ResourceCollisions", "ResourceCollisionsPatternInjection").forEach { variant ->
-      register(variant) {
+      execution(variant) {
         filter { includeTestsMatching("*ResourceCollisionTest") }
         systemProperty("otel.instrumentation.logging.pattern-injection.enabled", variant.endsWith("PatternInjection").toString())
         systemProperty("otel.instrumentation.common.mdc.resource-attributes", "trace_id,span_id,trace_flags,service.name")
         systemProperty("otel.resource.attributes", "trace_id=resource-trace,span_id=resource-span,trace_flags=resource-flags,service.name=resource-service")
       }
     }
-    register("PatternInjection") {
+    execution("PatternInjection") {
       filter { includeTestsMatching("*LogPatternTest") }
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
       systemProperty("otel.service.name", "pattern-service")
     }
-    register("AddBaggage") {
+    execution("AddBaggage") {
       filter {
         includeTestsMatching("Log4j27BaggageTest")
       }
@@ -68,7 +70,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
-    register("LoggingKeys") {
+    execution("LoggingKeys") {
       filter {
         includeTestsMatching("Log4j27LoggingKeysTest")
       }

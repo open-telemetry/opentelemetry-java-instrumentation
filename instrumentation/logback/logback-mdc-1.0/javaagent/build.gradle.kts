@@ -47,20 +47,22 @@ testing.suites {
       implementation(project(":instrumentation:logback:logback-mdc-1.0:javaagent"))
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
-    configureDefault {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
-    register("PatternInjection") {
+    execution("PatternInjection") {
       filter { includeTestsMatching("*LogPatternTest") }
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
       systemProperty("otel.service.name", "pattern-service")
     }
-    register("PatternInjectionMixedKeys") {
+    execution("PatternInjectionMixedKeys") {
       filter { includeTestsMatching("*LogPatternTest.preservesExplicitConverterForNonPortableKey") }
       environment("OTEL_INSTRUMENTATION_LOGGING_PATTERN_INJECTION_ENABLED", "true")
       systemProperty("otel.instrumentation.common.logging.trace-id-key", "custom,trace")
@@ -68,14 +70,12 @@ testing.suites {
     }
   }
 
-  executions("structuredLayoutTest") {
-    configureEach {
+  suite("structuredLayoutTest") {
+    allExecutions {
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
     }
   }
-}
 
-testing.executions {
   suite("addBaggageTest") {
     allExecutions {
       jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
