@@ -101,9 +101,11 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
             ? SqliteErrorCode.get(sqlException)
             : sqlException.getErrorCode();
     // Some Db2 JDBC drivers use -99999 as a placeholder for driver-generated errors.
-    // Use SQLSTATE instead when available.
+    // PolarDB's Oracle-compatible JDBC driver exposes the unsupported SQLCODE -99999 as 99999.
     String vendorCode =
-        errorCode == 0 || (IBM_DB2.equals(dbSystemName) && errorCode == -99999)
+        errorCode == 0
+                || (IBM_DB2.equals(dbSystemName) && errorCode == -99999)
+                || (POLARDB.equals(dbSystemName) && errorCode == 99999)
             ? null
             : Integer.toString(errorCode);
     // HyperSQL uses -1 in 2.0.0 and 5800 in 2.7.4 for unmapped SIGNAL SQLSTATEs.
