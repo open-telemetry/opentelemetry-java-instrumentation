@@ -153,7 +153,7 @@ include(":instrumentation-api-incubator")
 include(":instrumentation-api-incubator:javaagent-testing")
 include(":instrumentation-annotations")
 include(":instrumentation-annotations-support")
-include(":instrumentation-annotations-support-testing")
+include(":instrumentation-annotations-support:testing")
 
 // misc
 include(":dependencyManagement")

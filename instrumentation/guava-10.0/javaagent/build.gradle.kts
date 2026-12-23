@@ -24,7 +24,7 @@ dependencies {
 
   testInstrumentation(project(":instrumentation:opentelemetry-extension-annotations-1.0:javaagent"))
 
-  testImplementation(project(":instrumentation-annotations-support-testing"))
+  testImplementation(project(":instrumentation-annotations-support:testing"))
   testImplementation(project(":instrumentation-annotations"))
   testImplementation("io.opentelemetry:opentelemetry-extension-annotations")
 }
