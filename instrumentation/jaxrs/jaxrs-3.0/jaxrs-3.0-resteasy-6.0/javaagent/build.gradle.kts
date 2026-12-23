@@ -41,18 +41,18 @@ dependencies {
   testLibrary("org.jboss.resteasy:resteasy-servlet-initializer:6.0.0.Final")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.jaxrs.experimental-span-attributes", "true")
     }
-    register("ControllerTelemetry") {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }

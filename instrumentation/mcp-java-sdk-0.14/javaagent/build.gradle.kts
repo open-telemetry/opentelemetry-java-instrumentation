@@ -36,9 +36,11 @@ testing.suites {
       implementation("io.modelcontextprotocol.sdk:mcp-core:0.14.1")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       systemProperty("collectMetadata", otelProps.collectMetadata)
     }
   }

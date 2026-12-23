@@ -79,19 +79,21 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.lettuce.experimental-span-attributes", "true")
     }
 
-    register("ConnectionTelemetryEnabled") {
+    execution("ConnectionTelemetryEnabled") {
       telemetryConfig("otel.instrumentation.lettuce.connection-telemetry.enabled", "true")
     }
   }
 
-  executions("lettuce65Test") {
-    register("ConnectionTelemetryEnabled") {
+  suite("lettuce65Test") {
+    execution("ConnectionTelemetryEnabled") {
       filter {
         excludeTestsMatching("LettuceNativeTracingReactiveTest")
       }
@@ -99,8 +101,8 @@ testing.suites {
     }
   }
 
-  executions("lettuce51Test") {
-    configureDefault {
+  suite("lettuce51Test") {
+    defaultExecution {
       if (otelProps.denyUnsafe) {
         // Lettuce 5.1.0 pulls in Reactor 3.2.0, whose RingBuffer accesses sun.misc.Unsafe directly.
         enabled = false

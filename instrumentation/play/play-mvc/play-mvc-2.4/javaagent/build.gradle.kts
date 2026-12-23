@@ -62,9 +62,11 @@ testing.suites {
       implementation("com.typesafe.play:play-test_2.11:$version")
     }
   }
+}
 
-  executions {
-    configureEach {
+testing.executions {
+  allSuites {
+    allExecutions {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }

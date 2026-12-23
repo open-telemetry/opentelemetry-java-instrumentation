@@ -580,7 +580,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
               logRecord
                   .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                   .hasSeverity(Severity.WARN)
-                  .hasEventName("gen_ai.client.operation.exception")
+                  .hasEventName(INFERENCE_EXCEPTION_EVENT)
                   .hasException(thrown)
                   .hasTotalAttributeCount(3));
     }
@@ -626,7 +626,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL)))));
 
-    getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
+    getTesting()
+        .waitAndAssertLogRecords(genAiClientExceptionLogs(thrown, INFERENCE_EXCEPTION_EVENT));
   }
 
   @Test
@@ -670,7 +671,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true)))));
 
-    getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
+    getTesting()
+        .waitAndAssertLogRecords(genAiClientExceptionLogs(thrown, INFERENCE_EXCEPTION_EVENT));
   }
 
   private static Stream<Arguments> requestOptionsCases() {
@@ -867,7 +869,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT)))));
 
-    getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
+    getTesting()
+        .waitAndAssertLogRecords(genAiClientExceptionLogs(thrown, INFERENCE_EXCEPTION_EVENT));
   }
 
   @ParameterizedTest
@@ -919,7 +922,8 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
                             equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT),
                             equalTo(GEN_AI_REQUEST_STREAM, true)))));
 
-    getTesting().waitAndAssertLogRecords(genAiClientExceptionLogs(thrown));
+    getTesting()
+        .waitAndAssertLogRecords(genAiClientExceptionLogs(thrown, INFERENCE_EXCEPTION_EVENT));
   }
 
   private static SpanDataAssert assertResponsesSpan(SpanDataAssert span) {

@@ -181,6 +181,10 @@
   `otel.instrumentation.lettuce-5.0.enabled` takes precedence over
   `otel.instrumentation.lettuce.enabled`.
 
+- Remove `otel.instrumentation.rmi-context-propagation.enabled` and its declarative equivalent.
+  There is no propagation-only switch. `otel.instrumentation.rmi.enabled=false` disables
+  Java RMI instrumentation, including context propagation and client and server telemetry.
+
 - Remove legacy Java agent selectors and implementation-only aliases from
   `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
   selector is listed, there is no implementation-only replacement; the shared selector controls
@@ -505,6 +509,15 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
+  `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
+  log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock
+  embedding models, Cohere Rerank 3.5 on Bedrock, and Bedrock `InvokeModel` and
+  `InvokeModelWithResponseStream` requests that hide the model ID, such as provisioned model ARNs,
+  still use `gen_ai.client.operation.exception`.
+- For recognized AWS Bedrock embedding models, span names now start with `embeddings` and metrics use
+  `gen_ai.operation.name=embeddings`, even when exception logging is off. Update trace and metric
+  filters that matched `text_completion` for Titan Embed or `chat` for other embedding models.
 - Move `DeclarativeConfigBridge` and `DeclarativeConfigDurationUtil` from
   `io.opentelemetry.instrumentation.config.bridge` to
   `io.opentelemetry.instrumentation.declarativeconfig.bridge`.

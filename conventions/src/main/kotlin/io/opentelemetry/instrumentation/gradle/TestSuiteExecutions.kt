@@ -27,6 +27,7 @@ class TestSuiteExecutionsPlugin : Plugin<Project> {
         (this as ExtensionAware).extensions.add("executions", TestSuiteExecutions(project, this))
       }
   }
+
   fun suiteFor(task: Test): JvmTestSuite? =
     task.project.extensions.getByType(TestingExtension::class.java).suites
       .findByName(task.name) as? JvmTestSuite ?: variantSuites[task.name]
@@ -38,6 +39,125 @@ class TestSuiteExecutionsPlugin : Plugin<Project> {
 
   internal fun registerVariant(suite: JvmTestSuite, taskName: String) {
     variantSuites[taskName] = suite
+  }
+}
+
+/** Configure test executions separately from the declarations in `testing.suites`. */
+fun TestingExtension.executions(action: Action<ProjectTestExecutions>) {
+  val extensions = (this as ExtensionAware).extensions
+  check(extensions.findByType(ProjectTestExecutions::class.java) == null) {
+    "Declare one testing.executions block per project"
+  }
+  val executions = ProjectTestExecutions()
+  extensions.add("testExecutionSelectors", executions)
+  action.execute(executions)
+  executions.configure(suites)
+}
+
+@DslMarker
+annotation class TestExecutionsDsl
+
+@TestExecutionsDsl
+class ProjectTestExecutions internal constructor() {
+  private val selectors = mutableListOf<Pair<Set<String>?, SuiteTestExecutions>>()
+
+  fun allSuites(action: Action<SuiteTestExecutions>) = select(null, action)
+
+  fun suite(name: String, action: Action<SuiteTestExecutions>) = suites(name, action = action)
+
+  fun suites(vararg names: String, action: Action<SuiteTestExecutions>) {
+    require(names.isNotEmpty()) { "Specify at least one test suite or use allSuites" }
+    select(names.toSet(), action)
+  }
+
+  private fun select(names: Set<String>?, action: Action<SuiteTestExecutions>) {
+    selectors.add(names to SuiteTestExecutions().also { action.execute(it) })
+  }
+
+  internal fun configure(suites: PolymorphicDomainObjectContainer<TestSuite>) {
+    val jvmSuites = suites.withType(JvmTestSuite::class.java)
+    val namedPlans = selectors.flatMap { it.first.orEmpty() }.distinct().associateWith { name ->
+      require(name in suites.names) { "Test suite '$name' does not exist" }
+      require(name in jvmSuites.names) { "Test suite '$name' is not a JVM test suite" }
+      planFor(name)
+    }
+    // Unnamed suites, including future registrations, match only the allSuites selectors.
+    val allSuitesPlan = if (selectors.any { it.first == null }) planFor(null) else null
+    jvmSuites.configureEach {
+      val plan = namedPlans[name] ?: allSuitesPlan
+      if (plan != null) {
+        executions { plan.applyTo(this) }
+      }
+    }
+  }
+
+  private fun planFor(name: String?): ExecutionPlan {
+    val plan = ExecutionPlan(name?.let { "test suite '$it'" } ?: "allSuites")
+    selectors.forEach { (names, selector) ->
+      if (names == null || name in names) {
+        selector.collectInto(plan)
+      }
+    }
+    return plan
+  }
+}
+
+@TestExecutionsDsl
+class SuiteTestExecutions internal constructor() {
+  private val declarations = mutableListOf<ExecutionPlan.() -> Unit>()
+
+  /** Maximum Java version for the selected suites' default executions and variants. */
+  var maxJavaVersion: JavaVersion? = null
+    set(value) {
+      field = value
+      declarations.add { maxJavaVersion = value }
+    }
+
+  fun allExecutions(action: Action<Test>) {
+    declarations.add { addCommon(action) }
+  }
+
+  fun defaultExecution(action: Action<Test>) {
+    declarations.add { addDefault(action) }
+  }
+
+  fun execution(suffix: String, action: Action<Test>) {
+    declarations.add { addVariant(suffix, action) }
+  }
+
+  internal fun collectInto(plan: ExecutionPlan) {
+    declarations.forEach { it(plan) }
+  }
+}
+
+internal class ExecutionPlan(private val selection: String) {
+  var maxJavaVersion: JavaVersion? = null
+  private val common = mutableListOf<Action<Test>>()
+  private val defaultOnly = mutableListOf<Action<Test>>()
+  private val variants = linkedMapOf<String, Action<Test>>()
+
+  fun addCommon(action: Action<Test>) {
+    check(defaultOnly.isEmpty() && variants.isEmpty()) {
+      "Declare allExecutions before defaultExecution or execution for $selection"
+    }
+    common.add(action)
+  }
+
+  fun addDefault(action: Action<Test>) {
+    defaultOnly.add(action)
+  }
+
+  fun addVariant(suffix: String, action: Action<Test>) {
+    require(suffix.isNotBlank()) { "An execution variant needs a non-empty suffix" }
+    require(suffix !in variants) { "Execution variant '$suffix' is already registered for $selection" }
+    variants[suffix] = action
+  }
+
+  fun applyTo(suite: TestSuiteExecutions) {
+    suite.maxJavaVersion = maxJavaVersion
+    common.forEach(suite::configureEach)
+    defaultOnly.forEach(suite::configureDefault)
+    variants.forEach(suite::register)
   }
 }
 
@@ -136,7 +256,7 @@ class TestSuiteExecutions internal constructor(
     configured = true
     action.execute(this)
 
-    // Collect the whole block first so common configuration always precedes variant configuration.
+    val plugin = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
     includeInCheck()
     suite.targets.configureEach {
       testTask.configure {
@@ -146,7 +266,7 @@ class TestSuiteExecutions internal constructor(
     }
     variants.forEach { (suffix, variant) ->
       val taskName = suite.name + suffix
-      project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java).registerVariant(suite, taskName)
+      plugin.registerVariant(suite, taskName)
       val task = project.tasks.register(taskName, Test::class.java) {
         testClassesDirs = suite.sources.output.classesDirs
         classpath = suite.sources.runtimeClasspath

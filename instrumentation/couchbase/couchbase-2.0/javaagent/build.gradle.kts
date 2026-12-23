@@ -93,29 +93,27 @@ testing.suites {
       implementation("com.couchbase.client:encryption:${baseVersion("1.0.0").orLatest("1.+")}")
     }
   }
+}
 
-  val integrationTestConfig = Action<Test> {
-    // required on jdk17
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
-    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-    if (otelProps.denyUnsafe) {
-      enabled = false
+testing.executions {
+  suites("test", "version25Test", "version26Test") {
+    allExecutions {
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
     }
-  }
 
-  executions("test", "version26Test") {
-    configureEach(integrationTestConfig)
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
   }
-  executions("version25Test") {
-    configureEach(integrationTestConfig)
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
-    }
-    register("QuerySanitizationDisabled") {
+
+  suite("version25Test") {
+    execution("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("CouchbaseQuerySanitizationTest")
       }
