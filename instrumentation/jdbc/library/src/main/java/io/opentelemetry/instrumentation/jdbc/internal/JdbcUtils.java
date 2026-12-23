@@ -63,8 +63,8 @@ public final class JdbcUtils {
         }
       } catch (Exception | AbstractMethodError ignored) {
         if (connection != null) {
-          // Attempt to work around c3p0 delegating to a connection that doesn't support
-          // unwrapping.
+          // Legacy c3p0 delegates unwrapping to its inner connection. Cache only the field lookup:
+          // whether unwrapping works can differ between instances of the same proxy class.
           Class<? extends Connection> connectionClass = connection.getClass();
           if (connectionClass.getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
             Field inner = c3p0Fields.get(connectionClass);
