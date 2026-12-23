@@ -156,6 +156,10 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: python3 -m unittest discover -s .github/scripts/draft-release-notes -p 'test_*.py'
 
+      - name: Test backports
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 -m unittest discover -s .github/scripts/backport -p 'test_*.py'
+
   # every check runs even if an earlier one fails so all failures are visible
   repo-checks:
     runs-on: ubuntu-slim
