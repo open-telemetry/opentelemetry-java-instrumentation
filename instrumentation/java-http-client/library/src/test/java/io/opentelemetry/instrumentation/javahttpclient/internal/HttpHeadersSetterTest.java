@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.javahttpclient.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.baggage.Baggage;
@@ -63,12 +64,10 @@ class HttpHeadersSetterTest {
     HttpHeaders injected = setter.inject(original, context);
 
     assertThat(injected.map())
-        .containsEntry("traceparent", List.of(EXPECTED_TRACEPARENT))
-        .containsEntry("baggage", List.of("user=alice"))
-        .containsEntry("X-Custom", List.of("custom-value"))
-        .hasSize(3);
-    assertThat(List.copyOf(injected.map().keySet()))
-        .containsExactlyInAnyOrder("traceparent", "baggage", "X-Custom");
+        .containsOnly(
+            entry("traceparent", List.of(EXPECTED_TRACEPARENT)),
+            entry("baggage", List.of("user=alice")),
+            entry("X-Custom", List.of("custom-value")));
   }
 
   private static Stream<Arguments> existingHeaderNames() {
