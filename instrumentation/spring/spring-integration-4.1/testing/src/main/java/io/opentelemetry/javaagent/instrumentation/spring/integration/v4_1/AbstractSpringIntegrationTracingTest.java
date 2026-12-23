@@ -57,7 +57,7 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.messaging.support.NativeMessageHeaderAccessor;
 import org.springframework.util.LinkedMultiValueMap;
 
-abstract class AbstractSpringIntegrationTracingTest {
+public abstract class AbstractSpringIntegrationTracingTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
@@ -67,7 +67,7 @@ abstract class AbstractSpringIntegrationTracingTest {
 
   private ConfigurableApplicationContext applicationContext;
 
-  AbstractSpringIntegrationTracingTest(
+  protected AbstractSpringIntegrationTracingTest(
       InstrumentationExtension testing, Class<?> additionalContextClass) {
     this.testing = testing;
     this.additionalContextClass = additionalContextClass;
@@ -618,7 +618,8 @@ abstract class AbstractSpringIntegrationTracingTest {
     assertProcessMetrics(testing, "nativeHeadersChannel", false, 2);
   }
 
-  static void verifyCorrectSpanWasPropagated(Message<?> capturedMessage, SpanData parentSpan) {
+  public static void verifyCorrectSpanWasPropagated(
+      Message<?> capturedMessage, SpanData parentSpan) {
     String propagatedSpan = (String) capturedMessage.getHeaders().get("traceparent");
     assertThat(propagatedSpan).contains(parentSpan.getTraceId());
     assertThat(propagatedSpan).contains(parentSpan.getSpanId());
