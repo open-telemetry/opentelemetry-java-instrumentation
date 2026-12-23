@@ -23,19 +23,19 @@ dependencies {
   latestDepTestLibrary("io.github.resilience4j:resilience4j-circuitbreaker:latest.release")
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       systemProperty("otel.instrumentation.resilience4j-circuitbreaker.enabled", "true")
     }
 
-    register("Disabled") {
+    execution("Disabled") {
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       systemProperty("otel.instrumentation.resilience4j-circuitbreaker.enabled", "true")
       telemetryConfig("otel.instrumentation.resilience4j-circuitbreaker.experimental-span-attributes", "true")
     }
