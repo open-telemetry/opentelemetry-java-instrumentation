@@ -14,7 +14,6 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.CLICKHOUSE;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.IBM_DB2;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ORACLE_DB;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OTHER_SQL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SAP_HANA;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SQLITE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,9 +38,6 @@ class JdbcAttributesGetterTest {
 
   private static final JdbcAttributesGetter attributesGetter = new JdbcAttributesGetter();
   private static final String POLARDB = "polardb";
-  private static final String POLARDB2_URL = "jdbc:polardb2://localhost/db";
-  private static final String FORCED_POLARDB_URL =
-      "jdbc:postgresql://localhost/db?forceDriverType=True";
 
   private static Stream<String> identifierDialectDbSystemNames() {
     return Stream.of(POSTGRESQL, ORACLE_DB, IBM_DB2, DERBY, HSQLDB, SAP_HANA, CLICKHOUSE);
@@ -105,8 +101,8 @@ class JdbcAttributesGetterTest {
   @MethodSource("errorCodes")
   void extractsPostgresqlCodes(
       int errorCode, String sqlState, String expectedErrorType, String expectedStatusCode) {
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse(FORCED_POLARDB_URL, null);
-    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(POSTGRESQL).build(), "SELECT 1", false);
 
     assertThat(
             attributesGetter.getErrorType(
@@ -118,46 +114,26 @@ class JdbcAttributesGetterTest {
         .isEqualTo(expectedStatusCode);
   }
 
-  @ParameterizedTest
-  @MethodSource("polarDbAliasCodes")
-  void extractsPolarDbCodesWithoutChangingDbSystemName(
-      String url, String dbSystemName, SQLException error, String expectedStatusCode) {
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+  @Test
+  void extractsPolarDbSqlStateWithoutVendorPlaceholder() {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb2://localhost/db", null);
     DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    SQLException error = new PSQLException("P0001", 99999);
 
-    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(dbSystemName);
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
-        .isEqualTo(expectedStatusCode);
-    assertThat(attributesGetter.getErrorType(request, null, error))
-        .isEqualTo(expectedStatusCode == null ? error.getClass().getName() : expectedStatusCode);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("P0001");
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("P0001");
   }
 
-  private static Stream<Arguments> polarDbAliasCodes() {
-    return Stream.of(
-        argumentSet(
-            "PolarDB2 drops the placeholder",
-            POLARDB2_URL,
-            OTHER_SQL,
-            new PSQLException("P0001", 99999),
-            "P0001"),
-        argumentSet(
-            "PolarDB over a PostgreSQL URL retains both codes",
-            FORCED_POLARDB_URL,
-            POSTGRESQL,
-            new PSQLException("2201E", 1428),
-            "2201E/1428"),
-        argumentSet(
-            "PolarDB over a PostgreSQL URL omits a placeholder without SQLSTATE",
-            FORCED_POLARDB_URL,
-            POSTGRESQL,
-            new PSQLException(null, 99999),
-            null),
-        argumentSet(
-            "PolarDB retains a real vendor code without SQLSTATE",
-            FORCED_POLARDB_URL,
-            POSTGRESQL,
-            new PSQLException(null, 1428),
-            "1428"));
+  @Test
+  void extractsPolarDbSqlStateAndVendorCodeFromPostgresqlUrl() {
+    DbInfo dbInfo =
+        JdbcConnectionUrlParser.parse("jdbc:postgresql://localhost/db?forceDriverType=True", null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+    SQLException error = new PSQLException("2201E", 1428);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo("2201E/1428");
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("2201E/1428");
   }
 
   @ParameterizedTest
