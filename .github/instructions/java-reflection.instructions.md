@@ -48,10 +48,6 @@ Apply these rules to reflection-based compatibility code.
 
 ### Choose the lookup scope
 
-- For compatibility code that needs a method handle, use `findStatic` or `findVirtual` when
-  the supported signatures are known. Enumerate known version-specific alternatives rather than using
-  reflection to remove compatibility branches.
-
 - Limit optional lookups to the feature that needs the result, including its setup. For example,
   a WebFlux client that does not use Reactor Netty must not trigger a Reactor Netty probe.
 
