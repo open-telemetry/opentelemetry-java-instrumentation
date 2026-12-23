@@ -31,13 +31,15 @@ testing.suites {
       implementation("io.micrometer:micrometer-core:1.5.0")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("*TimerMillisecondsTest")
         excludeTestsMatching("*PrometheusModeTest")
@@ -48,7 +50,7 @@ testing.suites {
       }
     }
 
-    register("JvmMetricsDeduplicationDefault") {
+    execution("JvmMetricsDeduplicationDefault") {
       filter {
         includeTestsMatching("*JvmMetricsDeduplicationDefaultTest")
       }
@@ -58,7 +60,7 @@ testing.suites {
       )
     }
 
-    register("JvmMetricsDeduplicationDisabled") {
+    execution("JvmMetricsDeduplicationDisabled") {
       filter {
         includeTestsMatching("*JvmMetricsDeduplicationDisabledTest")
       }
@@ -66,7 +68,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.micrometer.experimental.jvm-metrics-deduplication.enabled=false")
     }
 
-    register("JvmMetricsDeduplicationExperimental") {
+    execution("JvmMetricsDeduplicationExperimental") {
       filter {
         includeTestsMatching("*JvmMetricsDeduplicationExperimentalTest")
       }
@@ -74,7 +76,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.runtime-telemetry.emit-experimental-metrics=true")
     }
 
-    register("PrometheusMode") {
+    execution("PrometheusMode") {
       filter {
         includeTestsMatching("*PrometheusModeTest")
       }
@@ -82,7 +84,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.micrometer.prometheus-mode.enabled=true")
     }
 
-    register("BaseTimeUnit") {
+    execution("BaseTimeUnit") {
       filter {
         includeTestsMatching("*TimerMillisecondsTest")
       }
@@ -90,7 +92,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.micrometer.base-time-unit=milliseconds")
     }
 
-    register("HistogramGauges") {
+    execution("HistogramGauges") {
       filter {
         includeTestsMatching("*HistogramGaugesTest")
       }
