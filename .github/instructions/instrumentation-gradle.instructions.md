@@ -118,11 +118,10 @@ to shared infrastructure and other projects using the same conventions.
   Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
   standalone single-test-task projects.
 
-- Declare suites, source selection, and suite dependencies in `testing.suites { ... }`.
+- Declare suites and test source selection in `testing.suites { ... }`.
 
-- Keep compilation setup for custom suites with their declarations. Configure existing compiler
-  tasks for the built-in `test` suite directly when simpler; don't add suite nesting solely for
-  those settings.
+- Keep dependencies and compilation setup for custom suites with their declarations. For the
+  built-in `test` suite, prefer direct dependency and compiler task configuration when simpler.
 
 - Put JVM settings, filters, and variants in a separate `testing.executions { ... }` block. Use
   `suite("test")` to select only the built-in suite.
