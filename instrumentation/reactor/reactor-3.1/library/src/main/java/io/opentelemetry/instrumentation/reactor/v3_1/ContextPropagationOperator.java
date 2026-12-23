@@ -27,7 +27,7 @@ import static java.util.logging.Level.WARNING;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategies;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategies;
 import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -46,7 +46,8 @@ import reactor.core.publisher.Operators;
 import reactor.core.scheduler.Schedulers;
 import reactor.util.context.ContextView;
 
-/** Based on Spring Sleuth's Reactor instrumentation. */
+// Based on Spring Cloud Sleuth's Reactor instrumentation. Comparison source:
+// https://github.com/spring-attic/spring-cloud-sleuth/blob/v2.2.0.RELEASE/spring-cloud-sleuth-core/src/main/java/org/springframework/cloud/sleuth/instrument/reactor/ReactorSleuth.java
 public final class ContextPropagationOperator {
   private static final Logger logger = Logger.getLogger(ContextPropagationOperator.class.getName());
 

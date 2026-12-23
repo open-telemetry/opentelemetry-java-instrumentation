@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.reactornetty.v0_9;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
@@ -18,6 +17,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TRANSPORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
@@ -37,7 +37,10 @@ import reactor.netty.http.client.HttpClient;
 class ReactorNettyConnectionSpanTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   static HttpClientTestServer server;
 
@@ -75,7 +78,7 @@ class ReactorNettyConnectionSpanTest {
     assertThat(responseCode).isEqualTo(200);
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
             span ->
                 span.hasName("RESOLVE")
@@ -84,7 +87,7 @@ class ReactorNettyConnectionSpanTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("CONNECT")
                     .hasKind(INTERNAL)
@@ -96,7 +99,7 @@ class ReactorNettyConnectionSpanTest {
                         equalTo(SERVER_PORT, server.httpPort()),
                         equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                         satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span -> span.hasName("GET").hasKind(CLIENT).hasParent(trace.getSpan(0)),
             span -> span.hasName("test-http-server").hasKind(SERVER).hasParent(trace.getSpan(3))));
   }
@@ -126,7 +129,7 @@ class ReactorNettyConnectionSpanTest {
     Throwable connectException = thrown.getCause();
 
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactlyInAnyOrder(
+        trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasName("parent")
                     .hasKind(INTERNAL)
@@ -140,7 +143,7 @@ class ReactorNettyConnectionSpanTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, PortUtils.UNUSABLE_PORT),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName())),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName())),
             span ->
                 span.hasName("CONNECT")
                     .hasKind(INTERNAL)
@@ -156,6 +159,6 @@ class ReactorNettyConnectionSpanTest {
                         satisfies(
                             NETWORK_PEER_PORT,
                             val -> val.isIn(null, (long) PortUtils.UNUSABLE_PORT)),
-                        equalTo(stringKey("server.service.name"), expectedMappedServiceName()))));
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()))));
   }
 }

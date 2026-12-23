@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractLogbackTest {
@@ -124,6 +125,89 @@ public abstract class AbstractLogbackTest {
     assertThat(events.get(2).getMDCPropertyMap().get("baggage.baggage_key"))
         .isEqualTo(expectBaggage() ? "baggage_value" : null);
     assertThat(events.get(2).getCallerData()).isNotNull();
+  }
+
+  @Test
+  void spanReplacesOrphanedCorrelationFields() {
+    MDC.put(getLoggingKey("span_id"), "stale-span");
+    MDC.put(getLoggingKey("trace_flags"), null);
+    Span span;
+    try {
+      span = runWithSpanAndBaggage("test", baggage, () -> logger.info("partial correlation"));
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getMDCPropertyMap())
+                .containsEntry(getLoggingKey("trace_id"), span.getSpanContext().getTraceId())
+                .containsEntry(getLoggingKey("span_id"), span.getSpanContext().getSpanId())
+                .containsEntry(
+                    getLoggingKey("trace_flags"), span.getSpanContext().getTraceFlags().asHex()));
+  }
+
+  @Test
+  void baggageEnrichmentWithExistingTraceId() {
+    MDC.put(getLoggingKey("trace_id"), "application-trace");
+    MDC.put(getLoggingKey("span_id"), "application-span");
+    MDC.put("application-key", "application-value");
+    try {
+      runWithBaggage(baggage, () -> logger.info("without span"));
+      runWithSpanAndBaggage("test", baggage, () -> logger.info("with span"));
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+      assertThat(MDC.get("application-key")).isEqualTo("application-value");
+      assertThat(MDC.get("baggage.baggage_key")).isNull();
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .extracting(ILoggingEvent::getMessage)
+        .containsExactly("without span", "with span");
+    assertThat(listAppender.list)
+        .allSatisfy(event -> {
+          assertThat(event.getMDCPropertyMap())
+              .containsEntry(getLoggingKey("trace_id"), "application-trace")
+              .containsEntry(getLoggingKey("span_id"), "application-span")
+              .containsEntry("application-key", "application-value")
+              .doesNotContainKey(getLoggingKey("trace_flags"));
+          assertThat(event.getMDCPropertyMap().get("baggage.baggage_key"))
+              .isEqualTo(expectBaggage() ? "baggage_value" : null);
+        });
+  }
+
+  @Test
+  void baggageEnrichmentWithoutExistingTraceId() {
+    MDC.put("application-key", "application-value");
+    MDC.put(getLoggingKey("span_id"), "application-span");
+    MDC.put(getLoggingKey("trace_flags"), null);
+    try {
+      runWithBaggage(baggage, () -> logger.info("message"));
+      listAppender.list.forEach(ILoggingEvent::prepareForDeferredProcessing);
+      assertThat(MDC.get("application-key")).isEqualTo("application-value");
+    } finally {
+      MDC.clear();
+    }
+
+    assertThat(listAppender.list)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getMDCPropertyMap())
+              .containsEntry("application-key", "application-value")
+              .containsEntry(getLoggingKey("span_id"), "application-span")
+              .containsEntry(getLoggingKey("trace_flags"), null)
+              .doesNotContainKey(getLoggingKey("trace_id"))
+              .satisfies(mdc -> {
+                if (expectBaggage()) {
+                  assertThat(mdc).containsEntry("baggage.baggage_key", "baggage_value");
+                } else {
+                  assertThat(mdc).doesNotContainKey("baggage.baggage_key");
+                }
+              });
+        });
   }
 
   void runWithBaggage(Baggage baggage, Runnable runnable) {

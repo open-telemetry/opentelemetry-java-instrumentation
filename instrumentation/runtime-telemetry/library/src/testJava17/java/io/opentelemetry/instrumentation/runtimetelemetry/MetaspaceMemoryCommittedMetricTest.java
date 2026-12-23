@@ -16,7 +16,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class MetaspaceMemoryCommittedMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.memory.committed");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.memory.committed");
 
   @Test
   void shouldHaveMemoryCommittedMetrics() {

@@ -45,7 +45,7 @@ public class SpymemcachedSingletons {
   static {
     SpymemcachedAttributesGetter dbAttributesGetter = new SpymemcachedAttributesGetter();
     InstrumenterBuilder<SpymemcachedRequest, Object> builder =
-        Instrumenter.<SpymemcachedRequest, Object>builder(
+        Instrumenter.builder(
                 GlobalOpenTelemetry.get(),
                 INSTRUMENTATION_NAME,
                 DbClientSpanNameExtractor.create(dbAttributesGetter))

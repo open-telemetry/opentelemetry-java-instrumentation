@@ -67,24 +67,18 @@ testing.suites {
       implementation("org.springframework.data:spring-data-jpa:${baseVersion("2.3.0.RELEASE").orLatest("(2.4.0,3)")}")
     }
   }
+}
 
-  executions("version5Test") {
-    configureDefault {
+testing.executions {
+  suite("version5Test") {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
   }
 
-  executions("test") {
-    register("Experimental") {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
-    }
-
-    register("Disabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-
-      jvmArgs("-Dotel.instrumentation.jdbc.enabled=false")
     }
   }
 }
@@ -96,9 +90,7 @@ tasks {
     jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
     jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
-    if (name != "testDisabled") {
-      jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
-    }
+    jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
   }
 
   check {

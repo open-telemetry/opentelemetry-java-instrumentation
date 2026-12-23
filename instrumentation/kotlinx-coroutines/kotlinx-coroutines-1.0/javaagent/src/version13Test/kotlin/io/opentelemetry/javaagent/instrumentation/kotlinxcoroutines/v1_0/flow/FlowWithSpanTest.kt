@@ -27,8 +27,13 @@ import java.util.function.Consumer
 @ExperimentalCoroutinesApi
 class FlowWithSpanTest {
 
-  @RegisterExtension
-  val testing = AgentInstrumentationExtension.create()
+  companion object {
+    @JvmField
+    @RegisterExtension
+    val testing = AgentInstrumentationExtension.builder()
+      .allowAdditionalSpanScopes("io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+      .build()
+  }
 
   @Test
   fun `test method returning Flow with WithSpan annotation`() {

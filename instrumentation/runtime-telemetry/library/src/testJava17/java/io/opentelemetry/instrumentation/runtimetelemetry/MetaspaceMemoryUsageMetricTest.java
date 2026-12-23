@@ -16,7 +16,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class MetaspaceMemoryUsageMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.memory.used");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.memory.used");
 
   /** This is a basic test for jvm.memory.used. */
   @Test

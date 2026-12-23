@@ -5,11 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v4_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -99,11 +100,11 @@ class JedisSentinel40ClientTest {
           .untilAsserted(() ->
               assertThat(testing.spans())
                   .filteredOn(span -> span.getName().startsWith("SET"))
-                  .anySatisfy(span -> {
-                    assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                        .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                    assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                  }));
+                  .anySatisfy(span ->
+                      assertThat(span)
+                          .hasAttributesSatisfying(
+                              equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                              equalTo(SERVER_PORT, null))));
       testing.clearData();
 
       Container.ExecResult failover =
@@ -143,20 +144,20 @@ class JedisSentinel40ClientTest {
           assertThat(testing.spans())
               .filteredOn(span -> span.getName().startsWith("SET"))
               .isNotEmpty()
-              .allSatisfy(span -> {
-                assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                    .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-              });
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
           assertThat(testing.spans())
               .filteredOn(span ->
                   span.getName().startsWith("SENTINEL") || span.getName().startsWith("SUBSCRIBE"))
               .isNotEmpty()
-              .allSatisfy(span -> {
-                assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                    .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-              });
+              .allSatisfy(span ->
+                  assertThat(span)
+                      .hasAttributesSatisfying(
+                          equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                          equalTo(SERVER_PORT, null)));
         });
   }
 
@@ -189,11 +190,11 @@ class JedisSentinel40ClientTest {
             assertThat(testing.spans())
                 .filteredOn(span -> span.getName().startsWith("SET"))
                 .isNotEmpty()
-                .allSatisfy(span -> {
-                  assertThat(span.getAttributes().get(SERVER_ADDRESS))
-                      .isEqualTo(sentinelEndpoint + "/" + MASTER_NAME);
-                  assertThat(span.getAttributes().get(SERVER_PORT)).isNull();
-                }));
+                .allSatisfy(span ->
+                    assertThat(span)
+                        .hasAttributesSatisfying(
+                            equalTo(SERVER_ADDRESS, sentinelEndpoint + "/" + MASTER_NAME),
+                            equalTo(SERVER_PORT, null))));
   }
 
   private static void set(JedisSentinelPool pool, String key) {

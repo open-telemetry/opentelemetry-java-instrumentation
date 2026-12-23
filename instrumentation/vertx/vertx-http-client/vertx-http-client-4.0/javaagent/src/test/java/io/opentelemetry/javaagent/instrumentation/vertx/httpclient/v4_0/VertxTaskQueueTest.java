@@ -44,7 +44,7 @@ class VertxTaskQueueTest {
                   // wait for the second task to be submitted
                   try {
                     start2.await(10, SECONDS);
-                  } catch (InterruptedException e) {
+                  } catch (InterruptedException ignored) {
                     Thread.currentThread().interrupt();
                   }
                   testing.runWithSpan("span1", () -> {});

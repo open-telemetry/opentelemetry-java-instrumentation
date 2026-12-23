@@ -5,7 +5,35 @@ plugins {
   id("otel.scala-conventions")
 }
 
+// PekkoHttp2ParsingErrorInstrumentationModule applies only to pekko-http 2.x, which has no scala
+// 2.12 artifacts, so it is checked in passes of its own
 muzzle {
+  pass {
+    // instrumentation-docs:ignore - verification only, the directives below are the ranges we document
+    group.set("org.apache.pekko")
+    module.set("pekko-http_2.13")
+    name.set("pekko-http 2.x parsing error request context")
+    versions.set("[2.0,)")
+    assertInverse.set(true)
+    extraDependency("org.apache.pekko:pekko-stream_2.13:2.0.0")
+    excludeInstrumentationName("pekko-http-client")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttpServerInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route.PekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.tapir.TapirPekkoHttpServerRouteInstrumentationModule")
+  }
+  pass {
+    // instrumentation-docs:ignore - verification only, the directives below are the ranges we document
+    group.set("org.apache.pekko")
+    module.set("pekko-http_3")
+    name.set("pekko-http 2.x parsing error request context")
+    versions.set("[2.0,)")
+    assertInverse.set(true)
+    extraDependency("org.apache.pekko:pekko-stream_3:2.0.0")
+    excludeInstrumentationName("pekko-http-client")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttpServerInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route.PekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.tapir.TapirPekkoHttpServerRouteInstrumentationModule")
+  }
   pass {
     group.set("org.apache.pekko")
     module.set("pekko-http_2.12")
@@ -13,6 +41,7 @@ muzzle {
     assertInverse.set(true)
     extraDependency("org.apache.pekko:pekko-stream_2.12:1.0.1")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.tapir.TapirPekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttp2ParsingErrorInstrumentationModule")
   }
   pass {
     group.set("org.apache.pekko")
@@ -21,6 +50,7 @@ muzzle {
     assertInverse.set(true)
     extraDependency("org.apache.pekko:pekko-stream_2.13:1.0.1")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.tapir.TapirPekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttp2ParsingErrorInstrumentationModule")
   }
   pass {
     group.set("org.apache.pekko")
@@ -29,33 +59,37 @@ muzzle {
     assertInverse.set(true)
     extraDependency("org.apache.pekko:pekko-stream_3:1.0.1")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.tapir.TapirPekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttp2ParsingErrorInstrumentationModule")
   }
   pass {
     group.set("com.softwaremill.sttp.tapir")
     module.set("tapir-pekko-http-server_2.12")
     versions.set("[1.7,)")
     assertInverse.set(true)
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.client.PekkoHttpClientInstrumentationModule")
+    excludeInstrumentationName("pekko-http-client")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttpServerInstrumentationModule")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route.PekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttp2ParsingErrorInstrumentationModule")
   }
   pass {
     group.set("com.softwaremill.sttp.tapir")
     module.set("tapir-pekko-http-server_2.13")
     versions.set("[1.7,)")
     assertInverse.set(true)
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.client.PekkoHttpClientInstrumentationModule")
+    excludeInstrumentationName("pekko-http-client")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttpServerInstrumentationModule")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route.PekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttp2ParsingErrorInstrumentationModule")
   }
   pass {
     group.set("com.softwaremill.sttp.tapir")
     module.set("tapir-pekko-http-server_3")
     versions.set("[1.7,)")
     assertInverse.set(true)
-    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.client.PekkoHttpClientInstrumentationModule")
+    excludeInstrumentationName("pekko-http-client")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttpServerInstrumentationModule")
     excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.route.PekkoHttpServerRouteInstrumentationModule")
+    excludeInstrumentationModule("io.opentelemetry.javaagent.instrumentation.pekkohttp.v1_0.server.PekkoHttp2ParsingErrorInstrumentationModule")
   }
 }
 
@@ -63,6 +97,7 @@ dependencies {
   library("org.apache.pekko:pekko-http_2.12:1.0.0")
   library("org.apache.pekko:pekko-stream_2.12:1.0.1")
   compileOnly("com.softwaremill.sttp.tapir:tapir-pekko-http-server_2.12:1.7.0")
+  compileOnly(project(":instrumentation:pekko:pekko-http-1.0:compile-stub"))
 
   testInstrumentation(project(":instrumentation:pekko:pekko-actor-1.0:javaagent"))
   testInstrumentation(project(":instrumentation:executors:javaagent"))
@@ -127,6 +162,8 @@ testing.suites {
       resources.srcDir("src/test/resources")
       extensions.getByType(ScalaSourceDirectorySet::class.java).srcDir("src/test/scala")
       extensions.getByType(ScalaSourceDirectorySet::class.java).srcDir("src/pekko2TestShim/scala")
+      // tests of what only pekko-http 2.x has
+      extensions.getByType(ScalaSourceDirectorySet::class.java).srcDir("src/pekko2OnlyTest/scala")
     }
 
     dependencies {
@@ -141,6 +178,8 @@ testing.suites {
       resources.srcDir("src/test/resources")
       extensions.getByType(ScalaSourceDirectorySet::class.java).srcDir("src/test/scala")
       extensions.getByType(ScalaSourceDirectorySet::class.java).srcDir("src/pekko2TestShim/scala")
+      // tests of what only pekko-http 2.x has
+      extensions.getByType(ScalaSourceDirectorySet::class.java).srcDir("src/pekko2OnlyTest/scala")
     }
 
     dependencies {
@@ -168,24 +207,38 @@ testing.suites {
       }
     }
   }
+}
 
+testing.executions {
   val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
-  executions("pekko2Test", "pekko2Scala3Test") {
-    configureEach {
+  suites("pekko2Test", "pekko2Scala3Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
   }
 
-  executions("test") {
-    register("NewServerAt") {
+  suite("pekko2Test") {
+    execution("NoSpanSuppression") {
+      jvmArgs("-Dotel.instrumentation.common.span-suppression-strategy=none")
+
+      // a rejection passes through both instrumented handler overloads, check that it still gets
+      // a single span when nested server spans are not suppressed
+      filter {
+        includeTestsMatching("*PekkoHttpServerParsingErrorHandlerTest")
+      }
+    }
+  }
+
+  suite("test") {
+    execution("NewServerAt") {
       systemProperty("testNewServerAt", true)
     }
   }
 
-  executions("pekko11Test") {
-    register("NoSpanSuppression") {
+  suite("pekko11Test") {
+    execution("NoSpanSuppression") {
       jvmArgs("-Dotel.instrumentation.common.span-suppression-strategy=none")
 
       filter {

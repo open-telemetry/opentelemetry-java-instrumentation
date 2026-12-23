@@ -34,7 +34,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Document>> {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.mongo-3.1")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
@@ -69,7 +72,7 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
   @Override
   protected void createCollectionNoDescription(String dbName, String collectionName) {
     MongoClient mongoClient = MongoClients.create("mongodb://" + host + ":" + port);
-    cleanup.deferAfterAll(mongoClient);
+    cleanup.deferCleanup(mongoClient);
     mongoClient.getDatabase(dbName).createCollection(collectionName, toCallback(result -> {}));
   }
 
@@ -79,7 +82,7 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
     MongoClientSettings clientSettings = client.getSettings();
     MongoClientSettings newClientSettings = MongoClientSettings.builder(clientSettings).build();
     MongoClient mongoClient = MongoClients.create(newClientSettings);
-    cleanup.deferAfterAll(mongoClient);
+    cleanup.deferCleanup(mongoClient);
     mongoClient.getDatabase(dbName).createCollection(collectionName, toCallback(result -> {}));
   }
 
@@ -94,7 +97,7 @@ class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Docum
                     .build());
     settings.build();
     MongoClient mongoClient = MongoClients.create(settings.build());
-    cleanup.deferAfterAll(mongoClient);
+    cleanup.deferCleanup(mongoClient);
     mongoClient.getDatabase(dbName).createCollection(collectionName, toCallback(result -> {}));
   }
 

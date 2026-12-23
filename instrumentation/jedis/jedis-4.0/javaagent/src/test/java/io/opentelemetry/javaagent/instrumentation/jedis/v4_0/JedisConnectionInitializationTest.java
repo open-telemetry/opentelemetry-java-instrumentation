@@ -12,7 +12,6 @@ import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.io.IOException;
@@ -41,7 +40,7 @@ class JedisConnectionInitializationTest {
             + "+OK\r\n"
             + (jedis51OrLater ? "-ERR unsupported SETINFO\r\n-ERR unsupported SETINFO\r\n" : "")
             + "+PONG\r\n";
-    try (ServerSocket server = new ServerSocket(PortUtils.findOpenPort());
+    try (ServerSocket server = new ServerSocket(0);
         Socket socket = new Socket(InetAddress.getLoopbackAddress(), server.getLocalPort());
         Socket peer = server.accept()) {
       peer.getOutputStream().write(replies.getBytes(UTF_8));

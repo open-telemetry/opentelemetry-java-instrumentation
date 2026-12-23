@@ -17,7 +17,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class BufferMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.buffer.*");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.buffer.*");
 
   /**
    * This is a basic test that allocates some buffers and tests to make sure the resulting JFR event

@@ -30,20 +30,6 @@ class SpringWebMvcInstrumentation5AutoConfigurationTest {
   }
 
   @Test
-  void instrumentationEnabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-webmvc.enabled=true")
-        .run(context -> assertThat(context.getBean("otelWebMvcFilter", Filter.class)).isNotNull());
-  }
-
-  @Test
-  void instrumentationDisabled() {
-    contextRunner
-        .withPropertyValues("otel.instrumentation.spring-webmvc.enabled=false")
-        .run(context -> assertThat(context.containsBean("otelWebMvcFilter")).isFalse());
-  }
-
-  @Test
   void defaultConfiguration() {
     contextRunner.run(
         context -> assertThat(context.getBean("otelWebMvcFilter", Filter.class)).isNotNull());

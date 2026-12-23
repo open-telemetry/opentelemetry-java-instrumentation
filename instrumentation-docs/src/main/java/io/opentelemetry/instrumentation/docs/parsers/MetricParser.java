@@ -105,7 +105,7 @@ public class MetricParser {
      * @return a map of aggregated metrics by 'when' and metric name
      */
     // visible for testing
-    public static Map<String, Map<String, AggregatedMetricInfo>> aggregateMetrics(
+    static Map<String, Map<String, AggregatedMetricInfo>> aggregateMetrics(
         String when, EmittedMetrics metrics, String targetScopeName) {
       Map<String, Map<String, AggregatedMetricInfo>> aggregatedMetrics = new HashMap<>();
       Map<String, AggregatedMetricInfo> metricKindMap =
@@ -142,7 +142,7 @@ public class MetricParser {
      * @return a map where the key is the 'when' condition and the value is a list of metrics
      */
     // visible for testing
-    public static Map<String, List<EmittedMetrics.Metric>> buildFilteredMetrics(
+    static Map<String, List<EmittedMetrics.Metric>> buildFilteredMetrics(
         Map<String, Map<String, AggregatedMetricInfo>> aggregatedMetrics) {
       Map<String, List<EmittedMetrics.Metric>> result = new HashMap<>();
       for (Map.Entry<String, Map<String, AggregatedMetricInfo>> entry :

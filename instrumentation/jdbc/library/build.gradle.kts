@@ -68,14 +68,13 @@ tasks {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.jdbc.experimental.transaction.enabled=true")
     }
 
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
   }

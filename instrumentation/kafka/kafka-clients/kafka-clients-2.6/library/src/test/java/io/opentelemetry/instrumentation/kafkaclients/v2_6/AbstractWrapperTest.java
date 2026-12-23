@@ -26,7 +26,7 @@ abstract class AbstractWrapperTest extends KafkaClientBaseTest {
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
-  static final String greeting = "Hello Kafka!";
+  static final String GREETING = "Hello Kafka!";
 
   protected static final boolean MESSAGING_RECEIVE_TELEMETRY_ENABLED =
       Boolean.getBoolean("test.messagingReceiveTelemetryEnabled");
@@ -45,7 +45,7 @@ abstract class AbstractWrapperTest extends KafkaClientBaseTest {
         "parent",
         () -> {
           ProducerRecord<Integer, String> producerRecord =
-              new ProducerRecord<>(SHARED_TOPIC, greeting);
+              new ProducerRecord<>(SHARED_TOPIC, GREETING);
           producerRecord.headers().add("Test-Message-Header", "test".getBytes(UTF_8));
           producerRecord.headers().add("Uncaptured-Header", "password".getBytes(UTF_8));
           wrappedProducer.send(
@@ -64,7 +64,7 @@ abstract class AbstractWrapperTest extends KafkaClientBaseTest {
     ConsumerRecords<?, ?> records = wrappedConsumer.poll(Duration.ofSeconds(10));
     assertThat(records.count()).isEqualTo(1);
     for (ConsumerRecord<?, ?> record : records) {
-      assertThat(record.value()).isEqualTo(greeting);
+      assertThat(record.value()).isEqualTo(GREETING);
       assertThat(record.key()).isNull();
       consumedOffset = record.offset();
       testing.runWithSpan("process child", () -> {});

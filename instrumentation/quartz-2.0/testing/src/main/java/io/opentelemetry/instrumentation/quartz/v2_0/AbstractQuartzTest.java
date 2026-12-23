@@ -14,6 +14,7 @@ import static org.quartz.TriggerBuilder.newTrigger;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.ByteArrayOutputStream;
@@ -42,7 +43,9 @@ public abstract class AbstractQuartzTest {
   private Scheduler scheduler;
 
   protected boolean captureExperimentalSpanAttributes() {
-    return EXPERIMENTAL_ATTRIBUTES;
+    return getTesting() instanceof AgentInstrumentationExtension
+        ? EXPERIMENTAL_ATTRIBUTES
+        : Boolean.getBoolean("test.captureExperimentalSpanAttributes");
   }
 
   protected abstract void configureScheduler(Scheduler scheduler);

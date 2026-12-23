@@ -23,7 +23,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 
 /**
  * Instrumenting
- * https://github.com/OpenLiberty/open-liberty/blob/master/dev/com.ibm.ws.transport.http/src/com/ibm/ws/http/dispatcher/internal/channel/HttpDispatcherLink.java
+ * https://github.com/OpenLiberty/open-liberty/blob/gm-20.0.0.1/dev/com.ibm.ws.transport.http/src/com/ibm/ws/http/dispatcher/internal/channel/HttpDispatcherLink.java
  * We instrument sendResponse method that is called when no application has been deployed under
  * requested context root or something goes horribly wrong and server responds with Internal Server
  * Error
@@ -37,7 +37,7 @@ class LibertyDispatcherLinkInstrumentation implements TypeInstrumentation {
 
   @Override
   public void transform(TypeTransformer transformer) {
-    // https://github.com/OpenLiberty/open-liberty/blob/master/dev/com.ibm.ws.transport.http/src/com/ibm/ws/http/dispatcher/internal/channel/HttpDispatcherLink.java
+    // https://github.com/OpenLiberty/open-liberty/blob/gm-20.0.0.1/dev/com.ibm.ws.transport.http/src/com/ibm/ws/http/dispatcher/internal/channel/HttpDispatcherLink.java
     transformer.applyAdviceToMethod(
         named("sendResponse")
             .and(takesArgument(0, named("com.ibm.wsspi.http.channel.values.StatusCodes")))

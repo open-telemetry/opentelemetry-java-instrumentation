@@ -6,7 +6,7 @@
 package io.opentelemetry.instrumentation.servlet.v5_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.incubating.UserIncubatingAttributes.USER_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.enumeration;
 import static java.util.Collections.singletonList;
@@ -154,8 +154,7 @@ class ServletHeaderSelectorTest {
     filter.doFilter(request, response, (req, res) -> {});
 
     List<List<SpanData>> traces = testing.waitForTraces(1);
-    assertThat(traces.get(0).get(0).getAttributes().get(stringKey("user.name")))
-        .isEqualTo("test-user");
+    assertThat(traces.get(0).get(0).getAttributes().get(USER_NAME)).isEqualTo("test-user");
   }
 
   @Test
@@ -172,6 +171,6 @@ class ServletHeaderSelectorTest {
     filter.doFilter(request, response, (req, res) -> {});
 
     List<List<SpanData>> traces = testing.waitForTraces(1);
-    assertThat(traces.get(0).get(0).getAttributes().get(stringKey("user.name"))).isNull();
+    assertThat(traces.get(0).get(0).getAttributes().get(USER_NAME)).isNull();
   }
 }

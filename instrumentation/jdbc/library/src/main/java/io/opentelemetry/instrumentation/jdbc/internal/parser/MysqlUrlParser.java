@@ -16,7 +16,6 @@ import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.Hos
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
-import java.util.Locale;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -46,8 +45,8 @@ public final class MysqlUrlParser implements JdbcUrlParser {
 
   // copied from DbAttributes.DbSystemNameValues
   private static final String MYSQL = "mysql";
-  // copied from DbAttributes.DbSystemNameValues
   private static final String MARIADB = "mariadb";
+
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String OTHER_SQL = "other_sql";
 
@@ -72,7 +71,7 @@ public final class MysqlUrlParser implements JdbcUrlParser {
     if (jdbcUrl.indexOf("://") > 0) {
       parseUrl(jdbcUrl, ctx, system.equals(MYSQL));
     } else {
-      parseNonStandardUrl(jdbcUrl.toLowerCase(Locale.ROOT), ctx);
+      parseNonStandardUrl(jdbcUrl, ctx);
     }
   }
 
@@ -87,9 +86,7 @@ public final class MysqlUrlParser implements JdbcUrlParser {
     resolveHostGroup(hosts, ctx);
     int fragmentStart = mysql ? jdbcUrl.indexOf('#', hostsEnd) : -1;
     String pathAndQuery =
-        jdbcUrl
-            .substring(hostsEnd, fragmentStart < 0 ? jdbcUrl.length() : fragmentStart)
-            .toLowerCase(Locale.ROOT);
+        jdbcUrl.substring(hostsEnd, fragmentStart < 0 ? jdbcUrl.length() : fragmentStart);
     boolean parsedUrlFields = parseDatabasePath(pathAndQuery, extractSubtype(jdbcUrl) != null, ctx);
     if (parsedUrlFields && hostProperties) {
       // Explicit host properties take precedence over common URL parameters.

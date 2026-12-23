@@ -18,7 +18,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class JwsAnnotationsTest {
   @RegisterExtension
-  static InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   @Test
   @DisplayName("WebService on a class generates spans only for public methods")

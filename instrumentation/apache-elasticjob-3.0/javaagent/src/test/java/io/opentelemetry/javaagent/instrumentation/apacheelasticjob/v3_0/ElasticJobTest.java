@@ -72,6 +72,7 @@ class ElasticJobTest {
     regCenter = setUpRegistryCenter();
     cleanup.deferAfterAll(regCenter::close);
     httpServer = HttpServer.create(new InetSocketAddress(0), 0);
+    cleanup.deferAfterAll(() -> httpServer.stop(0));
     httpServer.createContext(
         "/hello",
         exchange -> {
@@ -81,7 +82,6 @@ class ElasticJobTest {
           exchange.close();
         });
     httpServer.start();
-    cleanup.deferAfterAll(() -> httpServer.stop(0));
   }
 
   @Test
@@ -91,7 +91,7 @@ class ElasticJobTest {
     bootstrap.schedule();
 
     testing.waitAndAssertSortedTraces(
-        comparingRootSpanAttribute(longKey("scheduling.apache-elasticjob.sharding.item.index")),
+        comparingRootSpanAttribute(longKey("elasticjob.sharding.item.index")),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasKind(SpanKind.INTERNAL)
@@ -149,7 +149,7 @@ class ElasticJobTest {
     bootstrap.schedule();
 
     testing.waitAndAssertSortedTraces(
-        comparingRootSpanAttribute(longKey("scheduling.apache-elasticjob.sharding.item.index")),
+        comparingRootSpanAttribute(longKey("elasticjob.sharding.item.index")),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasKind(SpanKind.INTERNAL)
@@ -194,7 +194,7 @@ class ElasticJobTest {
     bootstrap.schedule();
 
     testing.waitAndAssertSortedTraces(
-        comparingRootSpanAttribute(longKey("scheduling.apache-elasticjob.sharding.item.index")),
+        comparingRootSpanAttribute(longKey("elasticjob.sharding.item.index")),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->
                 span.hasKind(SpanKind.INTERNAL)
@@ -351,23 +351,15 @@ class ElasticJobTest {
     assertions.add(equalTo(CODE_FUNCTION_NAME, codeNamespace + "." + codeFunction));
 
     assertions.add(equalTo(stringKey("job.system"), experimental("elasticjob")));
+    assertions.add(equalTo(stringKey("elasticjob.job.name"), experimental(jobName)));
+    assertions.add(equalTo(stringKey("elasticjob.job.type"), experimental(jobType)));
+    assertions.add(equalTo(longKey("elasticjob.sharding.item.index"), experimental(item)));
+    assertions.add(equalTo(longKey("elasticjob.sharding.total.count"), experimental(totalCount)));
     assertions.add(
-        equalTo(stringKey("scheduling.apache-elasticjob.job.name"), experimental(jobName)));
-    assertions.add(
-        equalTo(stringKey("scheduling.apache-elasticjob.job.type"), experimental(jobType)));
-    assertions.add(
-        equalTo(longKey("scheduling.apache-elasticjob.sharding.item.index"), experimental(item)));
-    assertions.add(
-        equalTo(
-            longKey("scheduling.apache-elasticjob.sharding.total.count"),
-            experimental(totalCount)));
-    assertions.add(
-        equalTo(
-            stringKey("scheduling.apache-elasticjob.sharding.item.parameter"),
-            experimental(parameter)));
+        equalTo(stringKey("elasticjob.sharding.item.parameter"), experimental(parameter)));
     assertions.add(
         satisfies(
-            stringKey("scheduling.apache-elasticjob.task.id"),
+            stringKey("elasticjob.task.id"),
             val -> {
               if (EXPERIMENTAL_ATTRIBUTES) {
                 val.contains(jobName);

@@ -67,8 +67,8 @@ public abstract class AbstractLettuceClientTest {
     long serverPort = server.getMappedPort(6379);
 
     RedisClient client = createClient("redis://" + host + ":" + serverPort + "/" + DB_INDEX);
-    client.setOptions(LettuceTestUtil.CLIENT_OPTIONS);
     cleanup.deferCleanup(client::shutdown);
+    client.setOptions(LettuceTestUtil.CLIENT_OPTIONS);
 
     StatefulRedisConnection<String, String> statefulConnection = client.connect();
     cleanup.deferCleanup(statefulConnection);

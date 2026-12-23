@@ -77,9 +77,9 @@ class SpringAiStreamTracing {
     Flux<ChatResponse> traced =
         source
             .doOnNext(state::add)
-            .doOnError(error -> end(chatInstrumenter, context, request, state, error, ended))
-            .doOnComplete(() -> end(chatInstrumenter, context, request, state, null, ended))
-            .doOnCancel(() -> end(chatInstrumenter, context, request, state, null, ended));
+            .doOnError(error -> end(chatInstrumenter, context, request, state, error, false, ended))
+            .doOnComplete(() -> end(chatInstrumenter, context, request, state, null, false, ended))
+            .doOnCancel(() -> end(chatInstrumenter, context, request, state, null, true, ended));
     return new StreamTracingFlux(traced, context, parentContext);
   }
 
@@ -89,6 +89,7 @@ class SpringAiStreamTracing {
       SpringAiRequest request,
       StreamState state,
       @Nullable Throwable error,
+      boolean cancelled,
       AtomicBoolean ended) {
     if (!ended.compareAndSet(false, true)) {
       return;
@@ -96,9 +97,9 @@ class SpringAiStreamTracing {
 
     SpringAiResponse response = null;
     try {
-      response = state.snapshot();
-    } catch (Throwable ignored) {
-      // Telemetry state must not affect the instrumented publisher.
+      response = state.snapshot(error != null || cancelled);
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to snapshot Spring AI stream response", t);
     }
 
     try {
@@ -107,8 +108,8 @@ class SpringAiStreamTracing {
           request,
           response == null ? null : response.response(),
           response == null ? null : response.streamedContents());
-    } catch (Throwable ignored) {
-      // best effort
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to emit Spring AI response events", t);
     }
     try {
       instrumenter.end(context, request, response, error);
@@ -215,11 +216,13 @@ class SpringAiStreamTracing {
       streamedContents = captureMessageContent ? new TreeMap<>() : null;
     }
 
-    private synchronized void add(ChatResponse response) {
+    private void add(ChatResponse response) {
       try {
-        addInternal(response);
-      } catch (Throwable ignored) {
-        // Telemetry state must not affect the instrumented publisher.
+        synchronized (this) {
+          addInternal(response);
+        }
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to update Spring AI stream state", t);
       }
     }
 
@@ -264,7 +267,7 @@ class SpringAiStreamTracing {
     }
 
     @Nullable
-    private synchronized SpringAiResponse snapshot() {
+    private synchronized SpringAiResponse snapshot(boolean interrupted) {
       if (!hasResponse) {
         return null;
       }
@@ -294,7 +297,7 @@ class SpringAiStreamTracing {
       }
       ChatResponse response = new ChatResponse(responseGenerations, metadata.build());
 
-      return new SpringAiResponse(response, contents);
+      return new SpringAiResponse(response, contents, interrupted);
     }
   }
 
@@ -461,7 +464,7 @@ class SpringAiStreamTracing {
           messageConstructor =
               AssistantMessage.class.getConstructor(
                   String.class, Map.class, List.class, List.class);
-        } catch (ReflectiveOperationException ignoredConstructor) {
+        } catch (ReflectiveOperationException ignore) {
           // No supported reconstruction API is available.
         }
       }

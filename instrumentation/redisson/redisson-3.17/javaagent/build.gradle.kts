@@ -61,12 +61,19 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  executions("redisson324Test") {
-    configureEach {
+testing.executions {
+  suites("test", "redisson324Test", "redisson344Test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
+    }
+  }
+
+  suite("redisson324Test") {
+    allExecutions {
       filter {
         includeTestsMatching("*RedissonClientTest.configuredMasterSlaveServerTarget")
         includeTestsMatching("*RedissonClientTest.configuredSingleServerTarget")
@@ -74,30 +81,16 @@ testing.suites {
     }
   }
 
-  executions("redisson344Test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
+  suite("redisson344Test") {
+    allExecutions {
       filter {
         includeTestsMatching("*RedissonUnixSocketTest.*")
-      }
-    }
-  }
-
-  executions("test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
       }
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

@@ -29,7 +29,10 @@ import reactor.test.StepVerifier;
 class ContextPropagationOperatorInstrumentationTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.opentelemetry-extension-annotations-1.0")
+          .build();
 
   private static final MethodHandle MONO_CONTEXT_WRITE_METHOD = getContextWriteMethod(Mono.class);
 
@@ -37,12 +40,12 @@ class ContextPropagationOperatorInstrumentationTest {
     MethodHandles.Lookup lookup = MethodHandles.publicLookup();
     try {
       return lookup.findVirtual(type, "contextWrite", methodType(type, Function.class));
-    } catch (NoSuchMethodException | IllegalAccessException ignored) {
+    } catch (ReflectiveOperationException ignored) {
       // ignore
     }
     try {
       return lookup.findVirtual(type, "subscriberContext", methodType(type, Function.class));
-    } catch (NoSuchMethodException | IllegalAccessException ignored) {
+    } catch (ReflectiveOperationException ignored) {
       // ignore
     }
     return null;

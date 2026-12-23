@@ -7,11 +7,12 @@ package io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitCommandInstrumentation.SpanHolder.CURRENT_RABBIT_CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitCommandContext.currentRabbitSpan;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitInstrumenterHelper.helper;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.PROCESSING_OWNED_OUTSIDE_RABBIT_CLIENT;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.channelInstrumenter;
 import static io.opentelemetry.javaagent.instrumentation.rabbitmq.v2_7.RabbitSingletons.receiveInstrumenter;
+import static java.util.logging.Level.FINE;
 import static net.bytebuddy.matcher.ElementMatchers.canThrow;
 import static net.bytebuddy.matcher.ElementMatchers.isGetter;
 import static net.bytebuddy.matcher.ElementMatchers.isMethod;
@@ -41,6 +42,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -127,22 +129,25 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
       @Nullable private final Context context;
       @Nullable private final Scope scope;
       @Nullable private final ChannelAndMethod request;
+      @Nullable private final Span previousSpan;
 
       private ChannelMethodAdviceScope(
           CallDepth callDepth,
           @Nullable Context context,
           @Nullable Scope scope,
-          @Nullable ChannelAndMethod request) {
+          @Nullable ChannelAndMethod request,
+          @Nullable Span previousSpan) {
         this.callDepth = callDepth;
         this.context = context;
         this.scope = scope;
         this.request = request;
+        this.previousSpan = previousSpan;
       }
 
       public static ChannelMethodAdviceScope start(
           CallDepth callDepth, Channel channel, String method, @Nullable Long deliveryTag) {
         if (callDepth.getAndIncrement() > 0) {
-          return new ChannelMethodAdviceScope(callDepth, null, null, null);
+          return new ChannelMethodAdviceScope(callDepth, null, null, null, null);
         }
 
         Context parentContext = Context.current();
@@ -152,14 +157,15 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
                 : ChannelAndMethod.createSettle(channel, method, deliveryTag);
 
         if (!channelInstrumenter(request).shouldStart(parentContext, request)) {
-          return new ChannelMethodAdviceScope(callDepth, null, null, null);
+          return new ChannelMethodAdviceScope(callDepth, null, null, null, null);
         }
 
         Context context = channelInstrumenter(request).start(parentContext, request);
-        CURRENT_RABBIT_CONTEXT.set(context);
+        Span previousSpan = currentRabbitSpan().set(Span.fromContext(context));
         helper().setChannelAndMethod(context, request);
 
-        return new ChannelMethodAdviceScope(callDepth, context, context.makeCurrent(), request);
+        return new ChannelMethodAdviceScope(
+            callDepth, context, context.makeCurrent(), request, previousSpan);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -172,7 +178,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
 
         scope.close();
 
-        CURRENT_RABBIT_CONTEXT.remove();
+        currentRabbitSpan().restore(previousSpan);
         channelInstrumenter(request).end(context, request, null, throwable);
       }
     }
@@ -215,21 +221,26 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishAdvice {
 
+    private static final Logger logger = Logger.getLogger(ChannelPublishAdvice.class.getName());
+
     public static class ChannelPublishAdviceScope {
       private final CallDepth callDepth;
       @Nullable private final Context context;
       @Nullable private final Scope scope;
       @Nullable private final ChannelAndMethod request;
+      @Nullable private final Span previousSpan;
 
       private ChannelPublishAdviceScope(
           CallDepth callDepth,
           @Nullable Context context,
           @Nullable Scope scope,
-          @Nullable ChannelAndMethod request) {
+          @Nullable ChannelAndMethod request,
+          @Nullable Span previousSpan) {
         this.callDepth = callDepth;
         this.context = context;
         this.scope = scope;
         this.request = request;
+        this.previousSpan = previousSpan;
       }
 
       @Nullable
@@ -241,21 +252,22 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
           Channel channel, String exchange, String routingKey) {
         CallDepth callDepth = CallDepth.forClass(Channel.class);
         if (callDepth.getAndIncrement() > 0) {
-          return new ChannelPublishAdviceScope(callDepth, null, null, null);
+          return new ChannelPublishAdviceScope(callDepth, null, null, null, null);
         }
 
         Context parentContext = Context.current();
         ChannelAndMethod request = ChannelAndMethod.createPublish(channel, exchange, routingKey);
 
         if (!channelInstrumenter(request).shouldStart(parentContext, request)) {
-          return new ChannelPublishAdviceScope(callDepth, null, null, null);
+          return new ChannelPublishAdviceScope(callDepth, null, null, null, null);
         }
 
         Context context = channelInstrumenter(request).start(parentContext, request);
-        CURRENT_RABBIT_CONTEXT.set(context);
+        Span previousSpan = currentRabbitSpan().set(Span.fromContext(context));
         helper().setChannelAndMethod(context, request);
 
-        return new ChannelPublishAdviceScope(callDepth, context, context.makeCurrent(), request);
+        return new ChannelPublishAdviceScope(
+            callDepth, context, context.makeCurrent(), request, previousSpan);
       }
 
       public void end(@Nullable Throwable throwable) {
@@ -268,7 +280,7 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
 
         scope.close();
 
-        CURRENT_RABBIT_CONTEXT.remove();
+        currentRabbitSpan().restore(previousSpan);
         channelInstrumenter(request).end(context, request, null, throwable);
       }
     }
@@ -286,9 +298,10 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
 
       try {
         return new Object[] {adviceScope, addHeaders(adviceScope, originalProps)};
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
         // the advice suppresses throwables, so a failure here would leave the scope, the call depth
-        // and the current rabbit context behind; publish the message without headers instead
+        // and the current RabbitMQ span behind; publish the message without headers instead
         return new Object[] {adviceScope, originalProps};
       }
     }
@@ -357,6 +370,9 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class ChannelPublishByteBufferAdvice {
 
+    private static final Logger logger =
+        Logger.getLogger(ChannelPublishByteBufferAdvice.class.getName());
+
     @Advice.AssignReturned.ToArguments(
         @Advice.AssignReturned.ToArguments.ToArgument(value = 4, index = 1))
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
@@ -372,9 +388,10 @@ class RabbitChannelInstrumentation implements TypeInstrumentation {
         return new Object[] {
           adviceScope, ChannelPublishAdvice.addHeaders(adviceScope, originalProps)
         };
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to inject RabbitMQ message headers", t);
         // the advice suppresses throwables, so a failure here would leave the scope, the call depth
-        // and the current rabbit context behind; publish the message without headers instead
+        // and the current RabbitMQ span behind; publish the message without headers instead
         return new Object[] {adviceScope, originalProps};
       }
     }

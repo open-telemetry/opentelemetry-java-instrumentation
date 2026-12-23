@@ -24,7 +24,7 @@ package io.opentelemetry.instrumentation.rxjava.v2_0;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategies;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategies;
 import io.opentelemetry.instrumentation.api.internal.GuardedBy;
 import io.reactivex.Completable;
 import io.reactivex.CompletableObserver;
@@ -42,6 +42,9 @@ import io.reactivex.parallel.ParallelFlowable;
 import io.reactivex.plugins.RxJavaPlugins;
 import javax.annotation.Nullable;
 import org.reactivestreams.Subscriber;
+
+// Adapted from Armeria for OpenTelemetry context propagation. Comparison source (Armeria 1.5.0):
+// https://github.com/line/armeria/blob/armeria-1.5.0/rxjava2/src/main/java/com/linecorp/armeria/common/rxjava2/RequestContextAssembly.java
 
 /**
  * RxJava2 library instrumentation.

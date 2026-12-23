@@ -44,7 +44,7 @@ public class SimpleChunkProcessorInstrumentation implements TypeInstrumentation 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.FieldValue("itemProcessor") ItemProcessor<?, ?> itemProcessor) {
-      return AdviceScope.enter(ITEM_OPERATION_PROCESS);
+      return AdviceScope.start(ITEM_OPERATION_PROCESS);
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
@@ -52,7 +52,7 @@ public class SimpleChunkProcessorInstrumentation implements TypeInstrumentation 
         @Advice.Thrown @Nullable Throwable thrown,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.exit(thrown);
+        adviceScope.end(thrown);
       }
     }
   }
@@ -63,7 +63,7 @@ public class SimpleChunkProcessorInstrumentation implements TypeInstrumentation 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(@Advice.FieldValue("itemWriter") ItemWriter<?> itemWriter) {
-      return AdviceScope.enter(ITEM_OPERATION_WRITE);
+      return AdviceScope.start(ITEM_OPERATION_WRITE);
     }
 
     @Advice.OnMethodExit(suppress = Throwable.class, onThrowable = Throwable.class, inline = false)
@@ -72,7 +72,7 @@ public class SimpleChunkProcessorInstrumentation implements TypeInstrumentation 
         @Advice.Enter @Nullable AdviceScope adviceScope) {
 
       if (adviceScope != null) {
-        adviceScope.exit(thrown);
+        adviceScope.end(thrown);
       }
     }
   }

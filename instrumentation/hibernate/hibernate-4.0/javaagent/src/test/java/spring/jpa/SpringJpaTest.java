@@ -8,8 +8,8 @@ package spring.jpa;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimental;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -31,7 +31,10 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 class SpringJpaTest {
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
+          .build();
 
   private final AnnotationConfigApplicationContext context =
       new AnnotationConfigApplicationContext(PersistenceConfig.class);
@@ -87,13 +90,7 @@ class SpringJpaTest {
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id")))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
     testing.clearData();
 
     testing.runWithSpan(
@@ -135,14 +132,7 @@ class SpringJpaTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id"))))));
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))));
       } else {
         trace.hasSpansSatisfyingExactly(
             span ->
@@ -168,14 +158,7 @@ class SpringJpaTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id"))))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasName("insert Customer")
                     .hasKind(CLIENT)
@@ -234,14 +217,7 @@ class SpringJpaTest {
                 span.hasName("Transaction.commit")
                     .hasKind(INTERNAL)
                     .hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(
-                            stringKey("hibernate.session_id"),
-                            experimental(
-                                trace
-                                    .getSpan(1)
-                                    .getAttributes()
-                                    .get(stringKey("hibernate.session_id"))))),
+                    .hasAttributesSatisfyingExactly(sameExperimentalSessionIdAs(trace.getSpan(1))),
             span ->
                 span.hasName("update Customer")
                     .hasKind(CLIENT)

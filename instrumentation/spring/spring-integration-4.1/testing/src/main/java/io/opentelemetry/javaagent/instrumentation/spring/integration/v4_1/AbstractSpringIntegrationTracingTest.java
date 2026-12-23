@@ -5,8 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1;
 
+import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
-import static io.opentelemetry.instrumentation.testing.junit.message.MessageHeaderUtil.headerAttributeKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1.SpringIntegrationTestHelper.assertProcessMetrics;
 import static io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1.SpringIntegrationTestHelper.messagingAttributes;
@@ -538,7 +538,8 @@ abstract class AbstractSpringIntegrationTracingTest {
                           "process",
                           "application.directChannel",
                           equalTo(
-                              headerAttributeKey("Test-Message-Header"), singletonList("test"))));
+                              stringArrayKey("messaging.header.Test-Message-Header"),
+                              singletonList("test"))));
               verifyCorrectSpanWasPropagated(capturedMessage, trace.getSpan(0));
             },
             span -> span.hasName("handler").hasParent(trace.getSpan(0))));

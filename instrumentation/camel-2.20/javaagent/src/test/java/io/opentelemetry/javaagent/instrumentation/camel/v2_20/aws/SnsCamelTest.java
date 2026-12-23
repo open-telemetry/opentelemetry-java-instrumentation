@@ -21,7 +21,10 @@ import org.slf4j.LoggerFactory;
 class SnsCamelTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-sdk-1.11")
+          .build();
 
   private static final Logger logger = LoggerFactory.getLogger(SnsCamelTest.class);
 
@@ -78,7 +81,7 @@ class SnsCamelTest {
 
     try {
       awsConnector.purgeQueue(metaData.queueUrl);
-    } catch (PurgeQueueInProgressException e) {
+    } catch (PurgeQueueInProgressException ignored) {
       logger.warn("Throttled by AWS trying to purge queue, try doing it manually.");
     }
     camelApp.stop();
@@ -129,7 +132,7 @@ class SnsCamelTest {
 
     try {
       awsConnector.purgeQueue(queueUrl);
-    } catch (PurgeQueueInProgressException e) {
+    } catch (PurgeQueueInProgressException ignored) {
       logger.warn("Throttled by AWS trying to purge queue, try doing it manually.");
     }
     camelApp.stop();

@@ -50,7 +50,7 @@ final class JacksonElasticsearchQuerySanitizer implements UnaryOperator<String> 
   // held in a nested class so that applications that never send an Elasticsearch search query do
   // not pay for initializing Jackson
   private static class JsonFactoryHolder {
-    static final JsonFactory jsonFactory =
+    private static final JsonFactory jsonFactory =
         JsonFactory.builder()
             .streamReadConstraints(
                 StreamReadConstraints.builder().maxNestingDepth(MAX_NESTING_DEPTH).build())
@@ -136,7 +136,7 @@ final class JacksonElasticsearchQuerySanitizer implements UnaryOperator<String> 
   }
 
   private static class TruncatingWriter extends StringWriter {
-    TruncatingWriter(int initialSize) {
+    private TruncatingWriter(int initialSize) {
       super(initialSize);
     }
 

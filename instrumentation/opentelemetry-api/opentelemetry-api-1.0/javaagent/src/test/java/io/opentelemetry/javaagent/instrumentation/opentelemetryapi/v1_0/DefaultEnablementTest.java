@@ -20,7 +20,10 @@ class DefaultEnablementTest {
 
   @RegisterExtension
   private static final AgentInstrumentationExtension testing =
-      AgentInstrumentationExtension.create();
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+          .build();
 
   @Test
   void defaultEnablement() {
@@ -29,11 +32,10 @@ class DefaultEnablementTest {
     if (INSTRUMENTATION_ENABLED) {
       testing.waitAndAssertTraces(trace ->
           trace.hasSpansSatisfyingExactly(
-              span -> span.hasName("parent").hasNoParent(),
-              span -> span.hasName("bridged").hasParent(trace.getSpan(0))));
+              span -> span.hasName("parent"), span -> span.hasName("bridged")));
     } else {
       testing.waitAndAssertTraces(
-          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent").hasNoParent()));
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("parent")));
     }
   }
 

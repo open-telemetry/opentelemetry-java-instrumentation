@@ -5,10 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.armeria.grpc.v1_14;
 
-import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -37,7 +37,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ArmeriaGrpcTest {
 
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.grpc-1.6")
+          .build();
 
   @RegisterExtension
   static final ServerExtension server =
@@ -100,7 +103,7 @@ class ArmeriaGrpcTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(RPC_SYSTEM_NAME, "grpc"),
                         equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                        equalTo(stringKey("rpc.status_code"), "OK"),
+                        equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
                     .hasEventsSatisfyingExactly(
@@ -124,7 +127,7 @@ class ArmeriaGrpcTest {
                     .hasAttributesSatisfyingExactly(
                         equalTo(RPC_SYSTEM_NAME, "grpc"),
                         equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                        equalTo(stringKey("rpc.status_code"), "OK"),
+                        equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
                     .hasEventsSatisfyingExactly(
@@ -166,7 +169,7 @@ class ArmeriaGrpcTest {
                 .hasAttributesSatisfyingExactly(
                     equalTo(RPC_SYSTEM_NAME, "grpc"),
                     equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                    equalTo(stringKey("rpc.status_code"), "UNIMPLEMENTED"),
+                    equalTo(RPC_STATUS_CODE, "UNIMPLEMENTED"),
                     equalTo(SERVER_ADDRESS, "127.0.0.1"),
                     equalTo(SERVER_PORT, serverWithoutGreeter.httpPort()),
                     equalTo(ERROR_TYPE, "UNIMPLEMENTED"))

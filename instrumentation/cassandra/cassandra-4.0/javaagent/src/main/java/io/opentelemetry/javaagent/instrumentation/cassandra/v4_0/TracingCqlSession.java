@@ -116,14 +116,15 @@ final class TracingCqlSession {
       CassandraRequest request, Supplier<CompletionStage<AsyncResultSet>> query) {
     Context parentContext = Context.current();
     Context context = instrumenter().start(parentContext, request);
+    CompletionStage<AsyncResultSet> stage;
     try (Scope ignored = context.makeCurrent()) {
-      CompletionStage<AsyncResultSet> stage = query.get();
-      return wrap(
-          stage.whenComplete((asyncResultSet, throwable) ->
-              instrumenter()
-                  .end(context, request, getExecutionInfo(asyncResultSet, throwable), throwable)),
-          parentContext);
+      stage = query.get();
     }
+    return wrap(
+        stage.whenComplete((asyncResultSet, throwable) ->
+            instrumenter()
+                .end(context, request, getExecutionInfo(asyncResultSet, throwable), throwable)),
+        parentContext);
   }
 
   private static <T> CompletableFuture<T> wrap(CompletionStage<T> future, Context context) {

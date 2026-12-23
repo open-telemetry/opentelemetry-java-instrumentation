@@ -11,13 +11,13 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DbSystemNameValues.POSTGRESQL;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_QUERY_SUMMARY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -43,7 +43,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
-@SuppressWarnings("deprecation") // using deprecated semconv
 class JdbcTelemetryTest {
 
   @RegisterExtension
@@ -52,7 +51,9 @@ class JdbcTelemetryTest {
   @Test
   void buildWithDefaults() throws SQLException {
     JdbcTelemetry telemetry = JdbcTelemetry.builder(testing.getOpenTelemetry()).build();
-    DataSource dataSource = telemetry.instrument(new TestDataSource());
+    DataSource dataSource =
+        telemetry.instrument(
+            new TestDataSource("jdbc:postgresql://Db.Example/SalesDb?currentSchema=Reporting"));
 
     testing.runWithSpan(
         "parent", () -> dataSource.getConnection().createStatement().execute("SELECT 1;"));
@@ -63,6 +64,8 @@ class JdbcTelemetryTest {
             span ->
                 span.hasName("SELECT")
                     .hasAttribute(equalTo(DB_QUERY_TEXT, "SELECT ?;"))
+                    .hasAttribute(equalTo(DB_NAMESPACE, "SalesDb|Reporting"))
+                    .hasAttribute(equalTo(SERVER_ADDRESS, "Db.Example"))
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))));
 
     assertDurationMetric(
@@ -77,6 +80,10 @@ class JdbcTelemetryTest {
         metric ->
             metric
                 .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasAttribute(DB_NAMESPACE, "SalesDb|Reporting")
+                        .hasAttribute(SERVER_ADDRESS, "Db.Example"))
                 .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0)));
   }
 

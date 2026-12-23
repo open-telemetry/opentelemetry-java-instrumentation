@@ -38,7 +38,7 @@ class RestSpanDecorator extends HttpSpanDecorator {
 
   @Nullable
   @Override
-  protected String getPath(Exchange exchange, Endpoint endpoint) {
+  protected String getRoute(Exchange exchange, Endpoint endpoint) {
     String endpointUri = endpoint.getEndpointUri();
     // Obtain the 'path' part of the URI format: rest://method:path[:uriTemplate]?[options]
     String path = null;
@@ -51,7 +51,7 @@ class RestSpanDecorator extends HttpSpanDecorator {
         if (index != -1) {
           path = path.substring(0, index);
         }
-        path = path.replaceAll(":", "");
+        path = path.replace(":", "");
         try {
           path = URLDecoder.decode(path, "UTF-8");
         } catch (UnsupportedEncodingException e) {

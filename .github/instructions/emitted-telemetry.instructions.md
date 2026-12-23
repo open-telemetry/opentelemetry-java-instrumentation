@@ -5,7 +5,9 @@ applyTo: "**/*.java,**/*.kt,**/*.scala,**/*.groovy"
 # Emitted telemetry
 
 Apply these rules when production code emits or modifies telemetry, including instrumentation,
-SDK support, agent support, and extension modules.
+SDK support, agent support, and extension modules. See
+[Logging instrumentation](logging-instrumentation.instructions.md) for log event context and
+OpenTelemetry log export.
 
 ## Applicable convention and effective mode
 
@@ -23,6 +25,17 @@ SDK support, agent support, and extension modules.
   type, and meaning match; otherwise use the general attribute-naming guidance and the repository's
   experimental telemetry conventions.
 
+## Attribute and metric naming
+
+- For new system-specific attributes and metrics defined by the instrumentation that semantic
+  conventions do not already define, start the name with the
+  [system name](https://opentelemetry.io/docs/specs/semconv/general/naming/#system-specific-naming).
+  For example, use `elasticjob.job.name`. If semantic conventions already use that system
+  namespace, propose the attribute or metric upstream instead of adding a new local definition in
+  that namespace.
+- This rule does not require changes to existing experimental telemetry or application-supplied
+  names, such as `@SpanAttribute` names and MDC keys.
+
 ## Complete telemetry contract
 
 - Compare observable output end to end:
@@ -30,7 +43,8 @@ SDK support, agent support, and extension modules.
   - emission boundary and recording point;
   - span, metric, event, and operation names;
   - span kind and status;
-  - metric instrument kind, unit, aggregation meaning, and point attributes;
+  - metric instrument kind, unit, aggregation meaning, point attributes, and each histogram's
+    bucket boundary advice where the adopted convention recommends boundaries;
   - attribute key, type, meaning, source, attachment point, and inclusion level;
   - value construction, normalization, formatting, fallback, omissions, and well-known values;
   - error classification, redaction, privacy, and cardinality constraints.
@@ -41,20 +55,32 @@ SDK support, agent support, and extension modules.
 
 ## Error origin and operation ownership
 
-- When attributing span or metric errors, keep a nested operation's server-error response and
-  protocol code with that operation. Handle escaping callback exceptions under the outer client's
-  failure and span-lifecycle policy, separately from its own response classification. Do not relay
-  nested server-error confirmation just to classify the callback exception. For example, Redis
-  `PING` receives `PONG`, then an application response builder issues an independent `GET` that
-  receives `WRONGTYPE`. If the builder catches the exception, that failure alone does not fail
-  `PING`. If it escapes, the outer call may fail during callback processing. Either way,
-  `WRONGTYPE` belongs to `GET`, not to `PING`'s successful server response.
+- Determine whether the instrumented operation failed when it completes, following the applicable
+  semantic conventions for that operation and role. An exception that escapes the operation can
+  establish failure without establishing a protocol or response status.
 
-- Unless the applicable semantic convention says otherwise, prefer an available protocol failure code
-  over a generic exception reporting that failure. Prefer useful typed exception classes for timeout,
-  connection, and local-processing failures. Apply these choices consistently by failure category,
-  not through per-code specificity checks. Fall back to the exception class when no applicable code is
-  available. Record `db.response.status_code` independently.
+- Record a status code from an exception only when the library's behavior establishes that it's a
+  status of the instrumented operation.
+
+  For example, Redis `PING` receives `PONG`, then an application response builder issues a `GET`
+  that receives `WRONGTYPE`. If the builder catches the exception, that failure alone does not fail
+  `PING`. If it escapes, `PING` may fail during callback processing. Either way, `WRONGTYPE` is
+  the response to `GET`, not `PING`.
+
+- Record status code attributes according to the applicable convention for the system, role, and
+  signal, including client-generated statuses when permitted. Determine their inclusion
+  independently of `error.type`. A status can be meaningful even when the operation succeeded or
+  when its value matches `error.type`.
+
+- Set `error.type` only for failed operations.
+
+- Use the same classification on spans and corresponding metrics when both record `error.type`.
+
+- For database operations, when the applicable semantic convention allows either source, use the
+  instrumented operation's failure code for `error.type`, including a defined code supplied by the
+  client library. Use the relevant exception class when no applicable failure code is available
+  or the value is only a placeholder, such as a JDBC vendor code of `0` or MongoDB's negative
+  client-side defaults.
 
 ## Requirement levels
 
@@ -74,6 +100,23 @@ SDK support, agent support, and extension modules.
 
 ## Stability and safety
 
+- Spans an instrumentation defines outside semantic conventions are experimental. Require an
+  experimental opt-in for those spans. For example, a setting such as
+  `otel.instrumentation.graphql.emit-experimental-telemetry` can enable GraphQL data-fetcher spans
+  without affecting the GraphQL operation span.
+
+- Attributes an instrumentation defines outside semantic conventions are experimental. Require
+  opt-in through an experimental setting such as
+  `otel.instrumentation.<name>.experimental-span-attributes`. If an experimental setting already
+  gates the telemetry carrying those attributes, no separate opt-in is needed. This rule does not
+  apply to application-supplied keys, such as those passed through `@SpanAttribute`.
+
+- On telemetry that is already enabled, do not use generic switches such as
+  `experimental-span-attributes`, `experimental-log-attributes`, or `emit-experimental-telemetry`
+  to control capture of attributes defined by a semantic convention, including those marked
+  `Development`. Follow the convention's opt-in guidance. If capture needs a separate switch, use a
+  dedicated [`capture-*` setting](configuration.instructions.md#names-and-stability).
+
 - Stable instrumentation does not emit unstable convention fields by default where opt-in is
   required. Check both convention-group and individual-field stability. Do not force migration to
   newer conventions or remove deprecated telemetry without checking supported compatibility modes
@@ -91,7 +134,8 @@ SDK support, agent support, and extension modules.
   matching stable constants. Copy incubating constants locally without adding an incubating dependency
   to the published artifact.
 
-  The javaagent bundles its own dependencies, and test dependencies do not affect library consumers.
+  The javaagent must bundle the incubating semconv classes it uses without relying on a transitive
+  dependency through a published library. Test dependencies do not affect library consumers.
 
   For example, library production code copies an incubating key locally:
 

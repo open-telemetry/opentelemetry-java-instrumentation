@@ -13,6 +13,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ClientAttributes.CLIENT_ADDRESS;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
@@ -27,7 +28,6 @@ import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
 import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static io.opentelemetry.semconv.UserAgentAttributes.USER_AGENT_ORIGINAL;
-import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.HSQLDB;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -61,7 +61,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class VertxReactivePropagationTest {
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1", "io.opentelemetry.jdbc")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
@@ -79,7 +82,6 @@ class VertxReactivePropagationTest {
 
   // Verifies that context is correctly propagated and sql query span has correct parent.
   // Tests io.opentelemetry.javaagent.instrumentation.vertx.rx.v3_5.VertxRxInstrumentation
-  @SuppressWarnings("deprecation") // uses deprecated db semconv
   @Test
   void contextPropagation() {
     AggregatedHttpResponse response = client.get("/listProducts").aggregate().join();
@@ -121,7 +123,6 @@ class VertxReactivePropagationTest {
                         equalTo(DB_QUERY_SUMMARY, "SELECT products"))));
   }
 
-  @SuppressWarnings("deprecation") // uses deprecated db semconv
   @Test
   void highConcurrency() {
     int count = 100;

@@ -8,5 +8,5 @@ dependencies {
   javaagentLibs(project(":custom"))
   javaagentLibs(project(":instrumentation:servlet-3"))
 
-  upstreamAgent("io.opentelemetry.javaagent:opentelemetry-javaagent:$opentelemetryJavaagentVersion")
+  upstreamAgent("io.opentelemetry.javaagent:opentelemetry-javaagent:$OPENTELEMETRY_JAVAAGENT_VERSION")
 }

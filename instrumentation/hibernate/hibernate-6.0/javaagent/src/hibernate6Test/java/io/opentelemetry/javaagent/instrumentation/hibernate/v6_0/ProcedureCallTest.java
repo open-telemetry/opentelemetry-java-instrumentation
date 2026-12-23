@@ -5,8 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.hibernate.v6_0;
 
-import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.HIBERNATE_SESSION_ID;
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.experimentalSatisfies;
+import static io.opentelemetry.javaagent.instrumentation.hibernate.ExperimentalTestHelper.sameExperimentalSessionIdAs;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
@@ -46,7 +47,11 @@ class ProcedureCallTest {
   private static List<Value> prepopulated;
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.hibernate-procedure-call-4.3", "io.opentelemetry.jdbc")
+          .build();
 
   @BeforeAll
   static void setup() throws SQLException {
@@ -103,7 +108,7 @@ class ProcedureCallTest {
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("call TEST_PROC")
@@ -120,15 +125,7 @@ class ProcedureCallTest {
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
-                            val ->
-                                assertThat(val)
-                                    .isEqualTo(
-                                        trace
-                                            .getSpan(1)
-                                            .getAttributes()
-                                            .get(HIBERNATE_SESSION_ID))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 
   @Test
@@ -172,21 +169,13 @@ class ProcedureCallTest {
                                 satisfies(EXCEPTION_STACKTRACE, val -> val.isNotNull())))
                     .hasAttributesSatisfyingExactly(
                         experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
+                            stringKey("hibernate.session_id"),
                             val -> assertThat(val).isInstanceOf(String.class))),
             span ->
                 span.hasName("Transaction.commit")
                     .hasKind(SpanKind.INTERNAL)
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
-                        experimentalSatisfies(
-                            HIBERNATE_SESSION_ID,
-                            val ->
-                                assertThat(val)
-                                    .isEqualTo(
-                                        trace
-                                            .getSpan(1)
-                                            .getAttributes()
-                                            .get(HIBERNATE_SESSION_ID))))));
+                        sameExperimentalSessionIdAs(trace.getSpan(1)))));
   }
 }

@@ -3,6 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+// Includes work from:
+/*
+ * Copyright (C) 2011-2021 Thomas Akehurst
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package io.opentelemetry.instrumentation.testing.recording;
 
 import static com.github.tomakehurst.wiremock.common.AbstractFileSource.byFileExtension;
@@ -42,17 +59,17 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
-// Mostly the same as
-// https://github.com/wiremock/wiremock/blob/master/src/main/java/com/github/tomakehurst/wiremock/standalone/JsonFileMappingsSource.java
-// replacing Json with Yaml.
+// Adapted from WireMock's JsonFileMappingsSource for YAML documents and test-derived filenames.
+// Comparison source (WireMock 2.35.2):
+// https://github.com/wiremock/wiremock/blob/2.35.2/src/main/java/com/github/tomakehurst/wiremock/standalone/JsonFileMappingsSource.java
 class YamlFileMappingsSource implements MappingsSource {
 
   private static final ObjectMapper yamlMapper =
       new YAMLMapper()
           .enable(YAMLGenerator.Feature.MINIMIZE_QUOTES)
           .enable(YAMLGenerator.Feature.ALWAYS_QUOTE_NUMBERS_AS_STRINGS)
-          // For non-YAML, follow
-          // https://github.com/wiremock/wiremock/blob/master/src/main/java/com/github/tomakehurst/wiremock/common/Json.java#L41
+          // Non-YAML mapper settings are adapted from WireMock's Json:
+          // https://github.com/wiremock/wiremock/blob/2.35.2/src/main/java/com/github/tomakehurst/wiremock/common/Json.java#L41-L51
           .setDefaultPropertyInclusion(Include.NON_NULL)
           .configure(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES, false)
           .configure(JsonParser.Feature.ALLOW_COMMENTS, true)
@@ -109,8 +126,8 @@ class YamlFileMappingsSource implements MappingsSource {
       ObjectWriter objectWriter =
           yamlMapper.writerWithDefaultPrettyPrinter().withView(Json.PrivateView.class);
       yaml = objectWriter.writeValueAsString(stubMapping);
-    } catch (IOException ioe) {
-      throwUnchecked(ioe, String.class);
+    } catch (IOException e) {
+      throwUnchecked(e, String.class);
     }
     TextFile outFile = mappingsFileSource.getTextFileNamed(fileMetadata.path);
     // For multiple requests from the same test, we append as a multi-file yaml.

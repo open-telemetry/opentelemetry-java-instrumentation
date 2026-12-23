@@ -52,22 +52,25 @@ testing.suites {
       implementation("io.projectreactor.netty:reactor-netty-http:1.0.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("ReactorNettyConnectionSpanTest")
         excludeTestsMatching("ReactorNettyClientSslTest")
       }
     }
-    register("ConnectionSpan") {
+    execution("ConnectionSpan") {
       filter {
         includeTestsMatching("ReactorNettyConnectionSpanTest")
         includeTestsMatching("ReactorNettyClientSslTest")
       }
       include("**/ReactorNettyConnectionSpanTest.*", "**/ReactorNettyClientSslTest.*")
-      telemetryConfig("otel.instrumentation.netty.ssl-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.reactor-netty.connection-telemetry.enabled", "true")
+      // Enable SSL spans without adding this Netty-only setting to Reactor Netty's metadata profile.
+      systemProperty("otel.instrumentation.netty.ssl-telemetry.enabled", "true")
     }
   }
 }

@@ -39,16 +39,4 @@ configurations:
     default: ""
     examples:
       - "password,*-token"
-  - name: otel.instrumentation.servlet.experimental.capture-request-parameters
-    declarative_name: java.servlet.capture_request_parameters/development
-    description: >
-      Deprecated include-only alias for
-      `otel.instrumentation.servlet.experimental.request-parameters.included`. It does not support
-      glob patterns: an entry containing `*` or `?` is ignored with a warning, and every other
-      entry is matched as a literal request parameter name. It may be removed in the next minor
-      release.
-    type: list
-    default: ""
-    deprecated: true
-    replaced_by: otel.instrumentation.servlet.experimental.request-parameters.included
-  - ref: common.user.name.enabled
+  - ref: common.capture-user-name

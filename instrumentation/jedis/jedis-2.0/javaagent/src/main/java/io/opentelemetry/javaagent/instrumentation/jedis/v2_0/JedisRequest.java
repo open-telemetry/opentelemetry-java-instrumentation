@@ -5,8 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
-import static java.util.Collections.emptyList;
-
 import com.google.auto.value.AutoValue;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DbConfig;
@@ -31,13 +29,12 @@ public abstract class JedisRequest implements JedisServerErrorRequest {
   @Nullable private SocketAddress peerAddress;
   @Nullable private JedisServerErrorContext serverErrorContext;
 
-  public static JedisRequest create(Connection connection, Protocol.Command command) {
-    return create(connection, command, emptyList());
-  }
-
-  public static JedisRequest create(
-      Connection connection, Protocol.Command command, List<byte[]> args) {
-    String operationName = command.name();
+  @Nullable
+  static JedisRequest create(Connection connection, Object command, List<byte[]> args) {
+    if (!(command instanceof Protocol.Command)) {
+      return null;
+    }
+    String operationName = ((Protocol.Command) command).name();
     return new AutoValue_JedisRequest(
         connection, operationName, sanitizer.sanitize(operationName, args), null);
   }

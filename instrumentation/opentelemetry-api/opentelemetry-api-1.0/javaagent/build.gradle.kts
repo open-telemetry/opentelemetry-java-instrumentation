@@ -54,9 +54,11 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("test") {
-    register("CommonDefaultDisabled") {
+testing.executions {
+  suite("test") {
+    execution("CommonDefaultDisabled") {
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }
@@ -66,7 +68,8 @@ testing.suites {
       )
     }
 
-    register("Disabled") {
+    execution("Disabled") {
+      systemProperty("collectMetadata", false)
       filter {
         includeTestsMatching("*DefaultEnablementTest")
       }

@@ -29,13 +29,24 @@ dependencies {
   latestDepTestLibrary("com.graphql-java:graphql-java:19.+") // see graphql-java-20.0 module
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      jvmArgs("-Dotel.instrumentation.graphql.operation-name-in-span-name.enabled=true")
-    }
-    register("ExceptionLogs") {
+testing.executions {
+  suite("test") {
+    execution("OperationNameInSpanName") {
       telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+      }
+    }
+    execution("CaptureDocument") {
+      telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
+      filter {
+        includeTestsMatching("*.GraphqlTest.successfulQuery")
+        includeTestsMatching("*.GraphqlTest.successfulQueryWithoutName")
+        includeTestsMatching("*.GraphqlTest.successfulMutation")
+        includeTestsMatching("*.GraphqlTest.dataFetcherError")
+      }
+    }
+    execution("ExceptionLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

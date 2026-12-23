@@ -27,7 +27,8 @@ configurations:
       Maps server addresses or configured targets to logical server service identities. Flat mappings
       use `target=service_name`; the target can be a hostname, IP address, or target including a port
       or path. Flat mappings cannot express service namespaces or targets containing commas or equals
-      signs; use declarative `server_service_mapping` for those cases.
+      signs; use declarative `server_service_mapping` for those cases. Each declarative mapping
+      requires `service_name`, `service_namespace`, or both.
     type: map
     default: ""
     declarative_type: structured_list
@@ -152,17 +153,17 @@ configurations:
     type: string
     default: trace_id
 
-  common.user.name.enabled:
-    name: otel.instrumentation.common.user.name.enabled
-    declarative_name: java.common.user.name.enabled
-    description: "Enables capturing the `user.name` identity attribute. Identity attributes are not captured by default."
+  common.capture-user-name:
+    name: otel.instrumentation.common.capture-user-name
+    declarative_name: java.common.capture_user_name
+    description: "Capture the authenticated user name as `user.name`."
     type: boolean
     default: false
 
-  common.user.roles.enabled:
-    name: otel.instrumentation.common.user.roles.enabled
-    declarative_name: java.common.user.roles.enabled
-    description: "Enables capturing the `user.roles` identity attribute. Identity attributes are not captured by default."
+  common.capture-user-roles:
+    name: otel.instrumentation.common.capture-user-roles
+    declarative_name: java.common.capture_user_roles
+    description: "Capture the authenticated user's roles as `user.roles`."
     type: boolean
     default: false
 

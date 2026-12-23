@@ -43,6 +43,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -63,7 +64,10 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
       Boolean.getBoolean("otel.instrumentation.kafka.experimental-span-attributes");
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.kafka-clients-0.11")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {
@@ -249,7 +253,7 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
 
   @Test
   void shouldCreateSpansForBatchReceiveAndProcess() throws InterruptedException {
-    Map<String, String> batchMessages = new HashMap<>();
+    Map<String, String> batchMessages = new LinkedHashMap<>();
     batchMessages.put("10", "testSpan1");
     batchMessages.put("20", "testSpan2");
     sendBatchMessages(batchMessages);
@@ -260,7 +264,7 @@ class SpringKafkaTest extends AbstractSpringKafkaTest {
     testing.waitAndAssertSortedTraces(
         orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CONSUMER, SpanKind.CLIENT),
         trace -> {
-          trace.hasSpansSatisfyingExactlyInAnyOrder(
+          trace.hasSpansSatisfyingExactly(
               span -> span.hasName("producer"),
               span ->
                   span.hasName("send testBatchTopic")

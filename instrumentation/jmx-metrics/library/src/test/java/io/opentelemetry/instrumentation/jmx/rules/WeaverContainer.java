@@ -34,7 +34,7 @@ import org.testcontainers.utility.MountableFile;
 
 public class WeaverContainer extends GenericContainer<WeaverContainer> {
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final ObjectMapper objectMapper = new ObjectMapper();
 
   private static final Logger logger = LoggerFactory.getLogger(WeaverContainer.class);
   private static final int ADMIN_PORT = 4320;
@@ -44,7 +44,7 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
 
   WeaverContainer(Path registryRoot, String... registryFiles) {
     super(
-        "otel/weaver:v0.28.0@sha256:5857bb81d8cc7ed608cdcae37c4b459eb020f21dd4acade35f7933cd6762fbcc");
+        "otel/weaver:v0.30.0@sha256:1a9837faa7794f8a69f2bfe1f79be5cf5bd0055a07d4b38b8b4ec4cb961070e2");
 
     super.withExposedPorts(OTLP_PORT, ADMIN_PORT);
     super.waitingFor(Wait.forListeningPorts(OTLP_PORT, ADMIN_PORT));
@@ -90,7 +90,7 @@ public class WeaverContainer extends GenericContainer<WeaverContainer> {
     try {
       client.post("/stop", new byte[0]).aggregate().join();
       try (HttpData result = client.get("/report").aggregate().join().content()) {
-        this.result = OBJECT_MAPPER.readTree(result.toInputStream());
+        this.result = objectMapper.readTree(result.toInputStream());
       }
       client.post("/shutdown", new byte[0]).aggregate().join();
     } catch (IOException e) {

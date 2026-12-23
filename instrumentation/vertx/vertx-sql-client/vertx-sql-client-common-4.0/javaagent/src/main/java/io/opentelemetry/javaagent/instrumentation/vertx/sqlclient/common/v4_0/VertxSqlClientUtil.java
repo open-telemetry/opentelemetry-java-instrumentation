@@ -79,15 +79,7 @@ public class VertxSqlClientUtil {
     REQUEST_DATA.set(promise, new RequestData(request, context, parentContext));
   }
 
-  @Nullable
-  public static Scope endQuerySpan(
-      Instrumenter<VertxSqlClientRequest, Void> instrumenter,
-      Promise<?> promise,
-      @Nullable Throwable throwable) {
-    Context parentContext = endQuerySpanAndGetParentContext(instrumenter, promise, throwable);
-    return parentContext != null ? parentContext.makeCurrent() : null;
-  }
-
+  /** Ends the pending query once and returns its parent context without making it current. */
   @Nullable
   public static Context endQuerySpanAndGetParentContext(
       Instrumenter<VertxSqlClientRequest, Void> instrumenter,

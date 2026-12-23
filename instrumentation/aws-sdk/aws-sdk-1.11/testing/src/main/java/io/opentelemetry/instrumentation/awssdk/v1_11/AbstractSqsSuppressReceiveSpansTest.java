@@ -36,10 +36,9 @@ import com.amazonaws.services.sqs.model.Message;
 import com.amazonaws.services.sqs.model.ReceiveMessageRequest;
 import com.amazonaws.services.sqs.model.ReceiveMessageResult;
 import com.amazonaws.services.sqs.model.SendMessageRequest;
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.context.Context;
 import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -157,36 +156,47 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     String queueUrl = "http://localhost:" + sqsPort + "/000000000000/testSdkSqs";
     sqsClient.createQueue("testSdkSqs");
     sqsClient.sendMessage(new SendMessageRequest(queueUrl, "message"));
-    testing().waitForTraces(2);
-    testing().clearData();
-
     List<Message> messages = sqsClient.receiveMessage(queueUrl).getMessages();
-    Context previous = Context.current();
     boolean iteratorTraversal = !traversal.equals("spliterator");
+    List<Consumer<TraceAssert>> assertions = new ArrayList<>();
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(AbstractSqsSuppressReceiveSpansTest::createQueueRootSpan));
+    if (!iteratorTraversal) {
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(AbstractSqsSuppressReceiveSpansTest::publishRootSpan));
+    }
     for (int attempt = 0; attempt < 2; attempt++) {
-      boolean traced = iteratorTraversal && attempt == 0;
+      String callbackName = "traversal " + attempt;
+      String afterTraversalName = "after traversal " + attempt;
       switch (traversal) {
         case "iterator":
           for (Message ignored : messages) {
-            assertThat(Span.current().getSpanContext().isValid()).isEqualTo(traced);
+            testing().runWithSpan(callbackName, () -> {});
           }
           break;
         case "spliterator":
           messages
               .spliterator()
-              .forEachRemaining(message ->
-                  assertThat(Span.current().getSpanContext().isValid()).isEqualTo(traced));
+              .forEachRemaining(message -> testing().runWithSpan(callbackName, () -> {}));
           break;
         default:
-          messages.forEach(
-              message -> assertThat(Span.current().getSpanContext().isValid()).isEqualTo(traced));
+          messages.forEach(message -> testing().runWithSpan(callbackName, () -> {}));
       }
-      assertThat(Span.current().getSpanContext())
-          .isEqualTo(Span.fromContext(previous).getSpanContext());
+      testing().runWithSpan(afterTraversalName, () -> {});
+      if (iteratorTraversal && attempt == 0) {
+        assertions.add(trace ->
+            trace.hasSpansSatisfyingExactly(
+                AbstractSqsSuppressReceiveSpansTest::publishRootSpan,
+                span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
+                span -> span.hasName(callbackName).hasParent(trace.getSpan(1))));
+      } else {
+        assertions.add(trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName(callbackName).hasNoParent()));
+      }
+      assertions.add(trace ->
+          trace.hasSpansSatisfyingExactly(span -> span.hasName(afterTraversalName).hasNoParent()));
     }
-    assertThat(testing().spans())
-        .filteredOn(span -> span.getName().equals("process testSdkSqs"))
-        .hasSize(iteratorTraversal ? 1 : 0);
+    testing().waitAndAssertTraces(assertions);
     if (iteratorTraversal) {
       SqsMetricsAssertions.assertProcessMetrics(testing(), sqsPort, 1);
     }
@@ -197,16 +207,20 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     String queueUrl = "http://localhost:" + sqsPort + "/000000000000/testSdkSqs";
     sqsClient.createQueue("testSdkSqs");
     sqsClient.sendMessage(new SendMessageRequest(queueUrl, "message"));
-    testing().waitForTraces(2);
-    testing().clearData();
-
     List<Message> messages = sqsClient.receiveMessage(queueUrl).getMessages();
     Iterator<Message> unused = messages.iterator();
     assertThat(unused).isNotNull();
-    messages.forEach(message -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
-    assertThat(testing().spans())
-        .filteredOn(span -> span.getName().equals("process testSdkSqs"))
-        .isEmpty();
+    messages.forEach(message -> testing().runWithSpan("callback", () -> {}));
+    testing()
+        .waitAndAssertTraces(
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::createQueueRootSpan),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::publishRootSpan),
+            trace ->
+                trace.hasSpansSatisfyingExactly(span -> span.hasName("callback").hasNoParent()));
   }
 
   @Test
@@ -214,19 +228,30 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     String queueUrl = "http://localhost:" + sqsPort + "/000000000000/testSdkSqs";
     sqsClient.createQueue("testSdkSqs");
     sqsClient.sendMessage(new SendMessageRequest(queueUrl, "message"));
-    testing().waitForTraces(2);
-    testing().clearData();
-
     List<Message> messages = sqsClient.receiveMessage(queueUrl).getMessages();
-    messages
-        .subList(0, 1)
-        .forEach(message -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
+    messages.subList(0, 1).forEach(message -> testing().runWithSpan("sublist callback", () -> {}));
     messages
         .subList(0, 1)
         .spliterator()
         .forEachRemaining(
-            message -> assertThat(Span.current().getSpanContext().isValid()).isFalse());
-    messages.forEach(message -> assertThat(Span.current().getSpanContext().isValid()).isTrue());
+            message -> testing().runWithSpan("sublist spliterator callback", () -> {}));
+    messages.forEach(message -> testing().runWithSpan("response callback", () -> {}));
+    testing()
+        .waitAndAssertTraces(
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::createQueueRootSpan),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::publishRootSpan,
+                    span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
+                    span -> span.hasName("response callback").hasParent(trace.getSpan(1))),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("sublist callback").hasNoParent()),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("sublist spliterator callback").hasNoParent()));
     SqsMetricsAssertions.assertProcessMetrics(testing(), sqsPort, 1);
   }
 
@@ -238,22 +263,31 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
     ReceiveMessageResult outer = sqsClient.receiveMessage(queueUrl);
     sqsClient.sendMessage(new SendMessageRequest(queueUrl, "inner"));
     ReceiveMessageResult inner = sqsClient.receiveMessage(queueUrl);
-    testing().waitForTraces(3);
-    testing().clearData();
-
     outer
         .getMessages()
         .forEach(message -> {
-          Context outerContext = Context.current();
-          inner
-              .getMessages()
-              .forEach(nested ->
-                  assertThat(Span.current().getSpanContext())
-                      .isNotEqualTo(Span.fromContext(outerContext).getSpanContext()));
-          assertThat(Span.current().getSpanContext())
-              .isEqualTo(Span.fromContext(outerContext).getSpanContext());
+          inner.getMessages().forEach(nested -> testing().runWithSpan("nested callback", () -> {}));
+          testing().runWithSpan("after nested traversal", () -> {});
         });
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
+    testing().runWithSpan("after traversal", () -> {});
+    testing()
+        .waitAndAssertTraces(
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::createQueueRootSpan),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::publishRootSpan,
+                    span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
+                    span -> span.hasName("after nested traversal").hasParent(trace.getSpan(1))),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    AbstractSqsSuppressReceiveSpansTest::publishRootSpan,
+                    span -> span.hasName("process testSdkSqs").hasParent(trace.getSpan(0)),
+                    span -> span.hasName("nested callback").hasParent(trace.getSpan(1))),
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("after traversal").hasNoParent()));
     SqsMetricsAssertions.assertProcessMetrics(testing(), sqsPort, 2);
   }
 
@@ -316,9 +350,8 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
   }
 
   private void createQueueSpan(SpanDataAssert span) {
-    span.hasName("SQS.CreateQueue")
-        .hasKind(SpanKind.CLIENT)
-        .hasNoParent()
+    createQueueRootSpan(span);
+    span.hasKind(SpanKind.CLIENT)
         .hasAttributesSatisfyingExactly(
             equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
             equalTo(stringKey("aws.queue.name"), experimental("testSdkSqs")),
@@ -334,10 +367,13 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
             equalTo(NETWORK_PROTOCOL_VERSION, "1.1"));
   }
 
+  private static void createQueueRootSpan(SpanDataAssert span) {
+    span.hasName("SQS.CreateQueue").hasNoParent();
+  }
+
   private void publishSpan(SpanDataAssert span) {
-    span.hasName("send testSdkSqs")
-        .hasKind(SpanKind.PRODUCER)
-        .hasNoParent()
+    publishRootSpan(span);
+    span.hasKind(SpanKind.PRODUCER)
         .hasAttributesSatisfyingExactly(
             equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
             equalTo(AWS_SQS_QUEUE_URL, "http://localhost:" + sqsPort + "/000000000000/testSdkSqs"),
@@ -356,6 +392,10 @@ public abstract class AbstractSqsSuppressReceiveSpansTest extends AbstractAwsSdk
             equalTo(MESSAGING_OPERATION_TYPE, "send"),
             satisfies(MESSAGING_MESSAGE_ID, val -> val.isInstanceOf(String.class)),
             equalTo(NETWORK_PROTOCOL_VERSION, "1.1"));
+  }
+
+  private static void publishRootSpan(SpanDataAssert span) {
+    span.hasName("send testSdkSqs").hasNoParent();
   }
 
   private void processSpan(SpanDataAssert span, SpanData parent, SpanData creationContext) {

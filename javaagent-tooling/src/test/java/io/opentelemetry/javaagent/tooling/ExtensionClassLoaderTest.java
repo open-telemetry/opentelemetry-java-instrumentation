@@ -10,6 +10,7 @@ import static java.util.logging.Level.WARNING;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
+import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,38 +41,38 @@ class ExtensionClassLoaderTest {
     Files.createFile(outputDir.resolve("test.txt"));
     {
       List<URL> result = ExtensionClassLoader.parseLocation(jarPath1, AGENT_FILE);
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
     }
     {
       // empty paths are ignored
       List<URL> result = ExtensionClassLoader.parseLocation("," + jarPath1 + ",,,", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation(jarPath1 + "," + jarPath2, AGENT_FILE);
-      assertThat(result.size()).isEqualTo(2);
+      assertThat(result).hasSize(2);
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation(outputDir.toString(), AGENT_FILE);
-      assertThat(result.size()).isEqualTo(2);
+      assertThat(result).hasSize(2);
     }
     {
       List<URL> result =
           ExtensionClassLoader.parseLocation(
               outputDir + "," + jarPath1 + "," + jarPath2, AGENT_FILE);
-      assertThat(result.size()).isEqualTo(4);
+      assertThat(result).hasSize(4);
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation("/anydir", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(0);
+      assertThat(result).isEmpty();
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation("/anyfile.jar", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(0);
+      assertThat(result).isEmpty();
     }
     {
       List<URL> result = ExtensionClassLoader.parseLocation(jarPath1 + ",/anyfile.jar", AGENT_FILE);
-      assertThat(result.size()).isEqualTo(1);
+      assertThat(result).hasSize(1);
     }
   }
 
@@ -133,7 +134,8 @@ class ExtensionClassLoaderTest {
   private static void createJar(Path path) throws Exception {
     Manifest manifest = new Manifest();
     manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-    try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(path), manifest)) {
+    try (OutputStream output = Files.newOutputStream(path);
+        JarOutputStream jar = new JarOutputStream(output, manifest)) {
       // empty jar
     }
   }

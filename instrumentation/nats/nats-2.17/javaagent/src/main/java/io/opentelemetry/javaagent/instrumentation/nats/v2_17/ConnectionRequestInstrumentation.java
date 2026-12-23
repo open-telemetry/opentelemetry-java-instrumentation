@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.nats.v2_17;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
 import static io.opentelemetry.javaagent.instrumentation.nats.v2_17.NatsSingletons.instrumenterFor;
@@ -21,6 +22,7 @@ import io.nats.client.impl.Headers;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import io.opentelemetry.instrumentation.nats.v2_17.internal.NatsMessageWritableHeaders;
 import io.opentelemetry.instrumentation.nats.v2_17.internal.NatsRequest;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -35,6 +37,11 @@ import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 
 class ConnectionRequestInstrumentation implements TypeInstrumentation {
+
+  @Override
+  public ElementMatcher<ClassLoader> classLoaderOptimization() {
+    return hasClassesNamed("io.nats.client.Connection");
+  }
 
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
@@ -149,9 +156,10 @@ class ConnectionRequestInstrumentation implements TypeInstrumentation {
         return messageFuture;
       }
 
-      messageFuture =
-          messageFuture.whenComplete(new SpanFinisher(instrumenter, context, connection, request));
-      return CompletableFutureWrapper.wrap(messageFuture, parentContext);
+      return CompletableFutureBridge.wrap(
+          messageFuture,
+          parentContext,
+          new SpanFinisher(instrumenter, context, connection, request));
     }
   }
 

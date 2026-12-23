@@ -70,7 +70,10 @@ public abstract class AbstractSpringWebfluxTest {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-webflux-5.0";
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(INSTRUMENTATION_NAME, "io.opentelemetry.netty-4.1")
+          .build();
 
   private static final String INNER_HANDLER_FUNCTION_CLASS_TAG_PREFIX =
       SpringWebFluxTestApplication.class.getName() + "$";
@@ -446,29 +449,26 @@ public abstract class AbstractSpringWebfluxTest {
   }
 
   private static void resource404Exception(EventDataAssert event) {
-    if (testLatestDeps()) {
-      event
-          .hasName("exception")
-          .hasAttributesSatisfyingExactly(
-              equalTo(
-                  EXCEPTION_TYPE,
-                  "org.springframework.web.reactive.resource.NoResourceFoundException"),
-              satisfies(EXCEPTION_MESSAGE, val -> val.isInstanceOf(String.class)),
-              satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
-    } else {
-      event
-          .hasName("exception")
-          .hasAttributesSatisfyingExactly(
-              satisfies(
-                  EXCEPTION_TYPE,
-                  val ->
-                      val.isIn(
-                          "org.springframework.web.server.ResponseStatusException",
-                          // Changed in spring 7+
-                          "org.springframework.web.reactive.resource.NoResourceFoundException")),
-              satisfies(EXCEPTION_MESSAGE, val -> val.contains("404")),
-              satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
-    }
+    event
+        .hasName("exception")
+        .hasAttributesSatisfyingExactly(
+            satisfies(
+                EXCEPTION_TYPE,
+                testLatestDeps()
+                    ? val ->
+                        val.isEqualTo(
+                            "org.springframework.web.reactive.resource.NoResourceFoundException")
+                    : val ->
+                        val.isIn(
+                            "org.springframework.web.server.ResponseStatusException",
+                            // Changed in spring 7+
+                            "org.springframework.web.reactive.resource.NoResourceFoundException")),
+            satisfies(
+                EXCEPTION_MESSAGE,
+                testLatestDeps()
+                    ? val -> val.isInstanceOf(String.class)
+                    : val -> val.contains("404")),
+            satisfies(EXCEPTION_STACKTRACE, val -> val.isInstanceOf(String.class)));
   }
 
   private static void assertResource404ExceptionLog() {

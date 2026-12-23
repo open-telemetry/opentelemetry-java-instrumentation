@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.testing;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.awaitility.Awaitility.await;
@@ -66,15 +67,15 @@ public abstract class InstrumentationTestRunner {
   // in the OpenTelemetry API bridging tests where some of the newer OpenTelemetry APIs used by
   // Instrumenter are absent.
   @Nullable private TestInstrumenters testInstrumenters;
-  protected Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope =
+  protected final Map<InstrumentationScopeInfo, Map<String, CollectedMetric>> metricsByScope =
       new HashMap<>();
-  protected Set<InstrumentationScopeInfo> instrumentationScopes = new HashSet<>();
+  protected final Set<InstrumentationScopeInfo> instrumentationScopes = new HashSet<>();
 
   /**
    * Stores traces by scope, where each scope contains a map of span kinds to a map of attribute
    * keys to their types. This is used to collect metadata about the spans emitted during tests.
    */
-  protected Map<
+  protected final Map<
           InstrumentationScopeInfo, Map<SpanKind, Map<InternalAttributeKeyImpl<?>, AttributeType>>>
       tracesByScope = new HashMap<>();
 
@@ -83,8 +84,8 @@ public abstract class InstrumentationTestRunner {
    * to the accumulated shape of that event. This is used to collect metadata about the events
    * emitted during tests.
    */
-  protected Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>> eventsByScope =
-      new HashMap<>();
+  protected final Map<InstrumentationScopeInfo, Map<CollectedEvent.Key, CollectedEvent>>
+      eventsByScope = new HashMap<>();
 
   protected InstrumentationTestRunner(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -154,23 +155,53 @@ public abstract class InstrumentationTestRunner {
     waitAndAssertTraces(null, assertions, true);
   }
 
-  private <T extends Consumer<TraceAssert>> void waitAndAssertTraces(
+  // TODO: Migrate the remaining HTTP fixtures, smoke tests, and direct runner callers to
+  // scope-name validation and remove this unchecked path.
+  public void waitAndAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
-      Iterable<T> assertions,
+      Iterable<? extends Consumer<TraceAssert>> assertions,
       boolean verifyScopeVersion) {
-    List<T> assertionsList = new ArrayList<>();
-    assertions.forEach(assertionsList::add);
-
-    awaitUntilAsserted(() -> doAssertTraces(traceComparator, assertionsList, verifyScopeVersion));
+    waitAndAssertTraces(traceComparator, assertions, verifyScopeVersion, false, emptySet());
   }
 
-  private <T extends Consumer<TraceAssert>> void doAssertTraces(
+  public void waitAndAssertTraces(
       @Nullable Comparator<List<SpanData>> traceComparator,
-      List<T> assertionsList,
-      boolean verifyScopeVersion) {
+      Iterable<? extends Consumer<TraceAssert>> assertions,
+      boolean verifyScopeVersion,
+      Set<String> allowedSpanScopes) {
+    waitAndAssertTraces(traceComparator, assertions, verifyScopeVersion, true, allowedSpanScopes);
+  }
+
+  private void waitAndAssertTraces(
+      @Nullable Comparator<List<SpanData>> traceComparator,
+      Iterable<? extends Consumer<TraceAssert>> assertions,
+      boolean verifyScopeVersion,
+      boolean verifyScopeNames,
+      Set<String> allowedSpanScopes) {
+    List<Consumer<TraceAssert>> assertionsList = new ArrayList<>();
+    assertions.forEach(assertionsList::add);
+
+    awaitUntilAsserted(() ->
+        doAssertTraces(
+            traceComparator,
+            assertionsList,
+            verifyScopeVersion,
+            verifyScopeNames,
+            allowedSpanScopes));
+  }
+
+  private void doAssertTraces(
+      @Nullable Comparator<List<SpanData>> traceComparator,
+      List<Consumer<TraceAssert>> assertionsList,
+      boolean verifyScopeVersion,
+      boolean verifyScopeNames,
+      Set<String> allowedSpanScopes) {
     List<List<SpanData>> traces = waitForTraces(assertionsList.size());
     if (verifyScopeVersion) {
       TelemetryDataUtil.assertScopeVersion(traces);
+    }
+    if (verifyScopeNames) {
+      assertSpanScopeNames(traces, allowedSpanScopes);
     }
     if (traceComparator != null) {
       traces.sort(traceComparator);
@@ -179,6 +210,19 @@ public abstract class InstrumentationTestRunner {
 
     if (Boolean.getBoolean("collectMetadata")) {
       collectEmittedSpans(traces);
+    }
+  }
+
+  static void assertSpanScopeNames(List<List<SpanData>> traces, Set<String> allowedSpanScopes) {
+    for (List<SpanData> trace : traces) {
+      for (SpanData span : trace) {
+        String scopeName = span.getInstrumentationScopeInfo().getName();
+        if (!scopeName.equals(TestInstrumenters.SCOPE_NAME)) {
+          assertThat(scopeName)
+              .as("Instrumentation scope of span '%s'", span.getName())
+              .isIn(allowedSpanScopes);
+        }
+      }
     }
   }
 
@@ -351,7 +395,7 @@ public abstract class InstrumentationTestRunner {
 
   public List<LogRecordData> waitForLogRecords(int numberOfLogRecords) {
     awaitUntilAsserted(
-        () -> assertThat(getExportedLogRecords().size()).isEqualTo(numberOfLogRecords),
+        () -> assertThat(getExportedLogRecords()).hasSize(numberOfLogRecords),
         await().timeout(Duration.ofSeconds(20)));
     return getExportedLogRecords();
   }

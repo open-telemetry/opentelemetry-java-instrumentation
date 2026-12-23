@@ -20,7 +20,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SerialGcMemoryMetricTest {
 
-  @RegisterExtension JfrExtension jfrExtension = new JfrExtension("jvm.gc.duration");
+  @RegisterExtension final JfrExtension jfrExtension = new JfrExtension("jvm.gc.duration");
 
   @Test
   void shouldHaveMemoryMetrics() {
