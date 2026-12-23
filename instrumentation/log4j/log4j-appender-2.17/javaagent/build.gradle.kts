@@ -42,6 +42,16 @@ dependencies {
   testLibrary("com.lmax:disruptor:3.4.2")
 }
 
+testing.suites {
+  register<JvmTestSuite>("testLog4j20") {
+    dependencies {
+      // The shared tests and SLF4J bridge pull in newer versions of Log4j.
+      implementation("org.apache.logging.log4j:log4j-api:2.0")
+      implementation("org.apache.logging.log4j:log4j-core:2.0")
+    }
+  }
+}
+
 testing.executions {
   suite("test") {
     allExecutions {
@@ -90,6 +100,10 @@ testing.executions {
       systemProperty("testMapMessageConfiguration", "none")
     }
   }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
 
 configurations {

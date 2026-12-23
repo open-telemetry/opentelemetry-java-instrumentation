@@ -36,7 +36,6 @@ testing.suites {
       implementation(project(":instrumentation-api-incubator"))
       implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-common-0.11:library"))
       implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:bootstrap"))
-      implementation(project(":instrumentation:kafka:kafka-streams-0.11:javaagent"))
       implementation(project(":javaagent-bootstrap"))
       implementation(project(":javaagent-extension-api"))
       implementation("io.opentelemetry:opentelemetry-api")

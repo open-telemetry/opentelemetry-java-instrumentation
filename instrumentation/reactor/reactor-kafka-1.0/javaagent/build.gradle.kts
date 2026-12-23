@@ -90,12 +90,10 @@ testing.executions {
     execution("Experimental") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
-      enabled = tasks.named<Test>("test").get().enabled
     }
 
     execution("ReceiveSpansDisabled") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "false")
-      enabled = tasks.named<Test>("test").get().enabled
     }
   }
 
@@ -106,12 +104,10 @@ testing.executions {
 
     execution("Experimental") {
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
-      enabled = tasks.named<Test>(name.removeSuffix("Experimental")).get().enabled
     }
 
     execution("ReceiveTelemetry") {
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
-      enabled = tasks.named<Test>(name.removeSuffix("ReceiveTelemetry")).get().enabled
     }
   }
 }

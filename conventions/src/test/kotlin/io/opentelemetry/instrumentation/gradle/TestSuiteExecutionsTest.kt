@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.gradle
 
+import java.nio.file.Path
+import kotlin.io.path.writeText
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.gradle.api.Action
@@ -13,7 +15,6 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ProjectDependency
-import org.gradle.api.internal.project.ProjectInternal
 import org.gradle.api.plugins.jvm.JvmTestSuite
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
@@ -25,10 +26,12 @@ import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JavaToolchainSpec
 import org.gradle.kotlin.dsl.invoke
 import org.gradle.testfixtures.ProjectBuilder
+import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testing.base.TestingExtension
 import org.gradle.testing.base.TestSuite
 import org.gradle.testing.base.TestSuiteTarget
 import org.gradle.process.CommandLineArgumentProvider
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.Test as JunitTest
 
 class TestSuiteExecutionsTest {
@@ -77,7 +80,9 @@ class TestSuiteExecutionsTest {
     }
     val named = suites().unitTests("customUNITTESTS") {
       dependencies { implementation.add("example:library:2.0") }
-      executions { register("Variant") {} }
+    }
+    testing().executions {
+      suite(named.name) { execution("Variant") {} }
     }
     assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null).map { it.name })
       .contains("unitTests", "customUNITTESTS", "customUNITTESTSVariant")
@@ -99,20 +104,46 @@ class TestSuiteExecutionsTest {
   }
 
   @JunitTest
-  fun `named unit tests and variants run without the agent`() {
-    project.pluginManager.apply("io.opentelemetry.instrumentation.javaagent-testing")
-    val named = suites().unitTests("customUNITTESTS")
-    testing().executions {
-      suite(named.name) { execution("Variant") {} }
-    }
-    (project as ProjectInternal).evaluate()
+  fun `unit tests and their variants keep the project classpath and run without the agent`(@TempDir dir: Path) {
+    dir.resolve("settings.gradle.kts").writeText("rootProject.name = \"unit-tests-fixture\"")
+    dir.resolve("build.gradle.kts").writeText(
+      """
+      import io.opentelemetry.instrumentation.gradle.TestSuiteExecutionsPlugin
+      import io.opentelemetry.instrumentation.gradle.executions
+      import io.opentelemetry.instrumentation.gradle.unitTests
 
-    for (taskName in listOf("customUNITTESTS", "customUNITTESTSVariant")) {
-      val task = test(taskName)
-      assertBinding(task, named)
-      assertThat(task.jvmArgumentProviders).isEmpty()
-      assertThat(task.jvmArgs).noneMatch { it.startsWith("-javaagent:") }
-    }
+      plugins {
+        id("io.opentelemetry.instrumentation.javaagent-testing")
+      }
+
+      apply<TestSuiteExecutionsPlugin>()
+
+      val baseline = testing.suites.unitTests()
+      val named = testing.suites.unitTests("customUNITTESTS")
+      testing.executions {
+        suites(baseline.name, named.name) { execution("Variant") {} }
+      }
+
+      tasks.register("verifyUnitTests") {
+        doLast {
+          for (suite in listOf(baseline, named)) {
+            for (name in listOf(suite.name, suite.name + "Variant")) {
+              val task = tasks.named<Test>(name).get()
+              check(task.testClassesDirs.files == suite.sources.output.classesDirs.files)
+              check(task.classpath === suite.sources.runtimeClasspath)
+              check(task.jvmArgumentProviders.isEmpty())
+              check(task.jvmArgs.none { it.startsWith("-javaagent:") })
+            }
+          }
+        }
+      }
+      """.trimIndent()
+    )
+    GradleRunner.create()
+      .withProjectDir(dir.toFile())
+      .withPluginClasspath()
+      .withArguments("verifyUnitTests", "--max-workers=1")
+      .build()
   }
 
   @JunitTest
@@ -174,39 +205,17 @@ class TestSuiteExecutionsTest {
   }
 
   @JunitTest
-  fun `unit tests and their variants keep the project classpath and run without the agent`() {
-    project.pluginManager.apply("io.opentelemetry.instrumentation.javaagent-testing")
-    val unitTests = suites().unitTests {
-      executions {
-        register("Variant") {}
-      }
-    }
-    (project as ProjectInternal).evaluate()
-
-    for (taskName in listOf("unitTests", "unitTestsVariant")) {
-      val task = test(taskName)
-      assertBinding(task, unitTests)
-      assertThat(task.jvmArgumentProviders).isEmpty()
-      assertThat(task.jvmArgs).noneMatch { it.startsWith("-javaagent:") }
-    }
-  }
-
-  @JunitTest
   fun `suite lookup identifies owners without guessing from task names`() {
     project.pluginManager.apply("io.opentelemetry.instrumentation.javaagent-testing")
     val owners = mutableMapOf<String, String?>()
     project.tasks.withType(Test::class.java).configureEach {
       owners[name] = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java).suiteFor(this)?.name
     }
-    suite("test").executions {
-      register("UnitTests") {}
-      register("Experimental") {}
-    }
-    suites().unitTests().executions {
-      register("Experimental") {}
-    }
-    suites().register("legacyUNITTESTS", JvmTestSuite::class.java).get().executions {
-      register("Experimental") {}
+    suites().unitTests()
+    suites().register("plainUNITTESTS", JvmTestSuite::class.java).get()
+    testing().executions {
+      suite("test") { execution("UnitTests") {} }
+      suites("test", "unitTests", "plainUNITTESTS") { execution("Experimental") {} }
     }
     project.tasks.register("standaloneUnitTests", Test::class.java)
     project.tasks.register("unitTestsStandalone", Test::class.java)
@@ -217,8 +226,8 @@ class TestSuiteExecutionsTest {
       "testExperimental",
       "unitTests",
       "unitTestsExperimental",
-      "legacyUNITTESTS",
-      "legacyUNITTESTSExperimental",
+      "plainUNITTESTS",
+      "plainUNITTESTSExperimental",
       "standaloneUnitTests",
       "unitTestsStandalone"
     ).forEach { test(it) }
@@ -230,8 +239,8 @@ class TestSuiteExecutionsTest {
         "testExperimental" to "test",
         "unitTests" to "unitTests",
         "unitTestsExperimental" to "unitTests",
-        "legacyUNITTESTS" to "legacyUNITTESTS",
-        "legacyUNITTESTSExperimental" to "legacyUNITTESTS",
+        "plainUNITTESTS" to "plainUNITTESTS",
+        "plainUNITTESTSExperimental" to "plainUNITTESTS",
         "standaloneUnitTests" to null,
         "unitTestsStandalone" to null
       )
@@ -245,8 +254,9 @@ class TestSuiteExecutionsTest {
     project.tasks.withType(Test::class.java).all {
       owners[name] = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java).suiteFor(this)?.name
     }
-    suites().unitTests().executions {
-      register("Variant") {}
+    val unitTests = suites().unitTests()
+    testing().executions {
+      suite(unitTests.name) { execution("Variant") {} }
     }
 
     assertThat(owners).containsEntry("unitTests", "unitTests").containsEntry("unitTestsVariant", "unitTests")
@@ -290,7 +300,6 @@ class TestSuiteExecutionsTest {
     project.tasks.withType(Test::class.java).configureEach {
       javaLauncher.convention(defaultLauncher)
     }
-    project.configureTestJavaVersions(JavaVersion.VERSION_25, toolchains)
     suites().register("uncappedTest", JvmTestSuite::class.java)
     test("test") // Realize the default before declaring the cap, leaving the variant lazy.
     testing().executions {
@@ -299,7 +308,7 @@ class TestSuiteExecutionsTest {
         execution("Variant") {}
       }
     }
-    (project as ProjectInternal).evaluate()
+    project.configureTestJavaVersions(JavaVersion.VERSION_25, toolchains)
   }
 
   // Report the requested language version without requiring a local JDK for each selection.
@@ -329,11 +338,11 @@ class TestSuiteExecutionsTest {
 
   @JunitTest
   fun `Java test version selection combines suite and project limits`() {
-    val suite = suites().register("limitedTest", JvmTestSuite::class.java).get()
-    suite.executions {
-      maxJavaVersion = JavaVersion.VERSION_23
+    val limited = suites().register("limitedTest", JvmTestSuite::class.java).get()
+    testing().executions {
+      suite(limited.name) { maxJavaVersion = JavaVersion.VERSION_23 }
     }
-    val task = test(suite.name)
+    val task = test(limited.name)
     val executionsPlugin = project.plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
     assertThat(executionsPlugin.maxJavaVersionFor(task, JavaVersion.VERSION_21))
       .isEqualTo(JavaVersion.VERSION_21)
@@ -349,11 +358,9 @@ class TestSuiteExecutionsTest {
     val named = suites().register("integrationTest", JvmTestSuite::class.java).get()
     val sources = project.extensions.getByType(SourceSetContainer::class.java).names.toSet()
 
-    default.executions {
-      register("Experimental") {}
-    }
-    named.executions {
-      register("PreviewSemconv") {}
+    testing().executions {
+      suite(default.name) { execution("Experimental") {} }
+      suite(named.name) { execution("PreviewSemconv") {} }
     }
 
     assertThat(test("test")).isSameAs(defaultTask)
@@ -448,8 +455,14 @@ class TestSuiteExecutionsTest {
         }
       }
       suite("test") {
-        defaultExecution { jvmArgs("-XX:+ExitOnOutOfMemoryError") }
-        execution("Disabled") { telemetryConfig("otel.common", "disabled") }
+        defaultExecution {
+          jvmArgs("-XX:+ExitOnOutOfMemoryError")
+          filter.excludeTestsMatching("baseline.*")
+        }
+        execution("Disabled") {
+          enabled = false
+          telemetryConfig("otel.common", "disabled")
+        }
       }
     }
     val earlyVariant = test("testExperimental")
@@ -457,15 +470,20 @@ class TestSuiteExecutionsTest {
     assertThat(default.jvmArgs)
       .containsExactly("-Xss2m", "-XX:-OmitStackTraceInFastThrow", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError")
     assertThat(default.systemProperties).containsEntry("metadataConfig", "otel.common=shared")
+    assertThat(default.filter.excludePatterns).containsExactly("baseline.*")
+    assertThat(default.enabled).isTrue()
     assertThat(earlyVariant.jvmArgs)
       .containsExactly("-Xss2m", "-XX:-OmitStackTraceInFastThrow", "-XX:+HeapDumpOnOutOfMemoryError")
     assertThat(earlyVariant.systemProperties).containsEntry("metadataConfig", "otel.common=experimental")
     assertThat(earlyVariant.filter.includePatterns).containsExactly("example.*")
+    assertThat(earlyVariant.filter.excludePatterns).isEmpty()
     assertThat(test("testDisabled").jvmArgs).containsExactly("-Xss2m", "-XX:-OmitStackTraceInFastThrow")
     assertThat(test("testDisabled").systemProperties).containsEntry("metadataConfig", "otel.common=disabled")
+    assertThat(test("testDisabled").enabled).isFalse()
 
     val integrationSuite = integration.get()
     assertThat(test(integration.name).jvmArgs).containsExactly("-Xss2m", "-XX:+UseSerialGC")
+    assertThat(test(integration.name).filter.excludePatterns).isEmpty()
     assertThat(test("integrationTestExperimental").jvmArgs).containsExactly("-Xss2m", "-XX:+HeapDumpOnOutOfMemoryError")
     assertBinding(test("integrationTestExperimental"), integrationSuite)
     untouched.get()
@@ -530,131 +548,21 @@ class TestSuiteExecutionsTest {
   }
 
   @JunitTest
-  fun `common configuration precedes variants regardless of declaration order`() {
-    for (commonFirst in listOf(true, false)) {
-      val suite = suites().register("suite$commonFirst", JvmTestSuite::class.java).get()
-      suite.executions {
-        if (commonFirst) {
-          configureEach {
-            jvmArgs("-Xss2m")
-            systemProperty("setting", "common")
-          }
-        }
-        register("Variant") {
-          jvmArgs("-XX:+HeapDumpOnOutOfMemoryError")
-          systemProperty("setting", "variant")
-          filter.includeTestsMatching("example.*")
-          enabled = false
-        }
-        if (!commonFirst) {
-          configureEach {
-            jvmArgs("-Xss2m")
-            systemProperty("setting", "common")
-          }
-        }
-      }
-    }
-    (project as ProjectInternal).evaluate()
-    for (commonFirst in listOf(true, false)) {
-      val default = test("suite$commonFirst")
-      val variant = test("suite${commonFirst}Variant")
-      assertThat(default.jvmArgs).containsExactly("-Xss2m")
-      assertThat(default.systemProperties).containsEntry("setting", "common")
-      assertThat(default.enabled).isTrue()
-      assertThat(variant.jvmArgs).containsExactly("-Xss2m", "-XX:+HeapDumpOnOutOfMemoryError")
-      assertThat(variant.systemProperties).containsEntry("setting", "variant")
-      assertThat(variant.filter.includePatterns).containsExactly("example.*")
-      assertThat(variant.enabled).isFalse()
-    }
-  }
-
-  @JunitTest
-  fun `default configuration follows common configuration and stays off variants`() {
-    for (defaultFirst in listOf(true, false)) {
-      val suiteName = if (defaultFirst) "defaultFirst" else "commonFirst"
-      val testSuite = suites().register(suiteName, JvmTestSuite::class.java).get()
-      testSuite.executions {
-        if (defaultFirst) {
-          configureDefault {
-            systemProperty("setting", "default")
-            systemProperty("default.only", "true")
-            jvmArgs("-XX:+UseSerialGC")
-            filter.excludeTestsMatching("baseline.*")
-          }
-        }
-        configureEach {
-          systemProperty("setting", "common")
-          jvmArgs("-Xss2m")
-        }
-        if (!defaultFirst) {
-          configureDefault {
-            systemProperty("setting", "default")
-            systemProperty("default.only", "true")
-            jvmArgs("-XX:+UseSerialGC")
-            filter.excludeTestsMatching("baseline.*")
-          }
-        }
-        register("Variant") {}
-      }
-    }
-    (project as ProjectInternal).evaluate()
-    for (suiteName in listOf("defaultFirst", "commonFirst")) {
-      val default = test(suiteName)
-      val variant = test(suiteName + "Variant")
-      assertThat(default.systemProperties)
-        .containsEntry("setting", "default")
-        .containsEntry("default.only", "true")
-      assertThat(default.jvmArgs).containsExactly("-Xss2m", "-XX:+UseSerialGC")
-      assertThat(default.filter.excludePatterns).containsExactly("baseline.*")
-      assertThat(variant.systemProperties)
-        .containsEntry("setting", "common")
-        .doesNotContainKey("default.only")
-      assertThat(variant.jvmArgs).containsExactly("-Xss2m")
-      assertThat(variant.filter.excludePatterns).isEmpty()
-      assertThat(project.tasks.getByName("check").taskDependencies.getDependencies(null).map { it.name })
-        .contains(suiteName, suiteName + "Variant")
-        .doesNotContain(suiteName + "Baseline")
-    }
-  }
-
-  @JunitTest
-  fun `default configuration is isolated to its named suite`() {
-    suite("test").executions {
-      configureDefault {
-        systemProperty("suite.default", "test")
-      }
-      register("Variant") {}
-    }
-    val integrationSuite = suites().register("integrationTest", JvmTestSuite::class.java).get()
-    integrationSuite.executions {
-      configureDefault {
-        systemProperty("suite.default", "integration")
-      }
-      register("Variant") {}
-    }
-    (project as ProjectInternal).evaluate()
-
-    assertThat(test("test").systemProperties).containsEntry("suite.default", "test")
-    assertThat(test("testVariant").systemProperties).doesNotContainKey("suite.default")
-    assertThat(test("integrationTest").systemProperties).containsEntry("suite.default", "integration")
-    assertThat(test("integrationTestVariant").systemProperties).doesNotContainKey("suite.default")
-  }
-
-  @JunitTest
   fun `telemetry settings compose and override without labeling ordinary properties`() {
-    suite("test").executions {
-      register("Variant") {
-        telemetryConfig("otel.common", "override")
-        telemetryConfig("otel.variant", "true")
-      }
-      configureEach {
-        systemProperty("testLatestDeps", true)
-        jvmArgs("-Djava.net.preferIPv4Stack=true")
-        telemetryConfig("otel.common", "base")
-        telemetryConfig("otel.shared", "true")
+    testing().executions {
+      suite("test") {
+        allExecutions {
+          systemProperty("testLatestDeps", true)
+          jvmArgs("-Djava.net.preferIPv4Stack=true")
+          telemetryConfig("otel.common", "base")
+          telemetryConfig("otel.shared", "true")
+        }
+        execution("Variant") {
+          telemetryConfig("otel.common", "override")
+          telemetryConfig("otel.variant", "true")
+        }
       }
     }
-    (project as ProjectInternal).evaluate()
 
     assertThat(test("test").systemProperties)
       .containsEntry("metadataConfig", "otel.common=base,otel.shared=true")
@@ -674,12 +582,14 @@ class TestSuiteExecutionsTest {
   @JunitTest
   fun `default metadata stays unset and unconfigured suites stay untouched`() {
     val untouched = suites().register("untouched", JvmTestSuite::class.java).get()
-    suite("test").executions {
-      configureEach {
-        systemProperty("ordinary", "true")
-      }
-      register("Variant") {
-        telemetryConfig("otel.variant", "true")
+    testing().executions {
+      suite("test") {
+        allExecutions {
+          systemProperty("ordinary", "true")
+        }
+        execution("Variant") {
+          telemetryConfig("otel.variant", "true")
+        }
       }
     }
 
@@ -700,14 +610,14 @@ class TestSuiteExecutionsTest {
         listOf("-javaagent:agent.jar")
       })
     }
-    val default = suite("test")
-    default.executions {
-      configureEach {
-        jvmArgs("-Xss2m")
+    testing().executions {
+      suite("test") {
+        allExecutions {
+          jvmArgs("-Xss2m")
+        }
+        execution("Variant") {}
       }
-      register("Variant") {}
     }
-    (project as ProjectInternal).evaluate()
     assertThat(configuredTasks).isZero()
     assertThat(providerReads).isZero()
 
@@ -724,35 +634,17 @@ class TestSuiteExecutionsTest {
   }
 
   @JunitTest
-  fun `common configuration also applies to an already realized default`() {
-    val default = test("test")
-    suite("test").executions {
-      register("Variant") {}
-      configureEach {
-        systemProperty("common", "true")
-      }
-      configureDefault {
-        systemProperty("default", "true")
-      }
-    }
-    (project as ProjectInternal).evaluate()
-    assertThat(default.systemProperties).containsEntry("common", "true")
-    assertThat(default.systemProperties).containsEntry("default", "true")
-    assertThat(test("testVariant").systemProperties).containsEntry("common", "true")
-    assertThat(test("testVariant").systemProperties).doesNotContainKey("default")
-  }
-
-  @JunitTest
   fun `default configuration remains lazy until its task is realized`() {
     var configurationCount = 0
-    suite("test").executions {
-      configureDefault {
-        configurationCount++
-        systemProperty("default", "true")
+    testing().executions {
+      suite("test") {
+        defaultExecution {
+          configurationCount++
+          systemProperty("default", "true")
+        }
+        execution("Variant") {}
       }
-      register("Variant") {}
     }
-    (project as ProjectInternal).evaluate()
 
     assertThat(configurationCount).isZero()
     assertThat(test("testVariant").systemProperties).doesNotContainKey("default")
@@ -780,13 +672,6 @@ class TestSuiteExecutionsTest {
       }
     }.isInstanceOf(IllegalArgumentException::class.java)
       .hasMessageContaining("Execution variant 'Variant' is already registered for test suite 'test'")
-  }
-
-  @JunitTest
-  fun `reject multiple legacy execution blocks per suite`() {
-    suites().executions("test") { register("Variant") {} }
-    assertThatThrownBy { suites().executions("test") { register("Other") {} } }
-      .hasMessageContaining("Declare one executions block per suite")
   }
 
   @JunitTest

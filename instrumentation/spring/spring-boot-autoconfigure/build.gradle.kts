@@ -327,7 +327,9 @@ testing.suites {
 testing.executions {
   suites("testSpring2", "testSpring3", "testSpring4") {
     allExecutions {
-      enabled = testSpring3
+      if (!testSpring3) {
+        enabled = false
+      }
     }
   }
 }

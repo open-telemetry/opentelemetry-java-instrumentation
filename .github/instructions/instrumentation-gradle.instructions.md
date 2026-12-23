@@ -112,15 +112,20 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Layout and configuration
 
-- Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
-  suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
-  manually copying a suite into another `Test` task, unless the task must remain outside `check`.
-  Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
-  standalone single-test-task projects.
+- Use `JvmTestSuite` for distinct sources or compile dependencies of tests run by Gradle `Test`
+  tasks, and execution variants to run a suite's compiled tests with different flags, filters, or
+  runtime classpaths. Prefer variants over manually copying a suite into another `Test` task,
+  unless the task must remain outside `check`. Variants add no default task, compilation, or
+  source set.
 
-- Declare suites, sources, dependencies, and compilation setup in `testing.suites { ... }`. Put JVM
-  settings, filters, and variants in a separate `testing.executions { ... }` block. Use
-  `suite("test")` to select only the built-in suite.
+- Prefer grouping test sources, dependencies, and compilation setup by suite in
+  `testing.suites { ... }`. For the built-in `test` suite, use direct configuration when a suite
+  block would only add nesting or separate related configuration.
+
+- Prefer grouping JVM settings, filters, and variants in a separate `testing.executions { ... }`
+  block. Use `suite("test")` to select only the built-in suite. For the built-in `test` task,
+  use `tasks.test` directly when an execution block would only add nesting or separate related
+  configuration, even if the project has other suites.
 
 - Use `allSuites` when settings or variants should apply to every JVM suite, including later
   registrations. Use named selectors such as `suites("suiteA", "suiteB")` for
@@ -178,11 +183,14 @@ to shared infrastructure and other projects using the same conventions.
   Wire standalone `Test` tasks separately.
 
 - Keep conditional selectors or executions under their compatibility, JDK, and resource gates:
-  an unconditional selector can add otherwise unselected suites to `check`. Apply JDK gates to
-  every execution requiring them. Check run/skip decisions against the default test JVM in both
-  dependency modes and the CI JDK matrix for baseline dependencies. Account for project and suite
-  version caps. Do not add gates solely to support explicit `testJavaVersion` overrides with
-  `testLatestDeps=true`.
+  an unconditional selector can add otherwise unselected suites to `check`. Check run/skip decisions
+  against the default test JVM in both dependency modes and the CI JDK matrix for baseline
+  dependencies. Account for project and suite version caps. Do not add gates solely to support
+  explicit `testJavaVersion` overrides with `testLatestDeps=true`.
+
+- Test gates must preserve prior disablement (for example, from `-PskipTests=true`). Apply each
+  shared condition to every test execution and test-specific prerequisite that needs it instead of
+  copying another task's `enabled` value.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
@@ -208,7 +216,7 @@ to shared infrastructure and other projects using the same conventions.
   the test requires a different version. Use `baseVersion(...).orLatest(...)` only when the
   latest-dependency run exercises a specific library compatibility path.
 
-- Prefer suite-local dependencies and compilation setup. When configuration/task names are needed,
+- Within a suite declaration, when configuration or task names are needed,
   use `sources.implementationConfigurationName`, `sources.runtimeOnlyConfigurationName`, and
   `sources.compileJavaTaskName`.
 

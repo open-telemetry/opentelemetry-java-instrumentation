@@ -15,7 +15,7 @@ dependencies {
   library("com.zaxxer:HikariCP:3.0.0")
 
   implementation(project(":instrumentation:hikaricp-3.0:library"))
-  implementation(project(":instrumentation:jdbc:javaagent-common"))
+  implementation(project(":instrumentation:jdbc:jdbc-common:javaagent"))
 
   bootstrap(project(":instrumentation:jdbc:bootstrap"))
 

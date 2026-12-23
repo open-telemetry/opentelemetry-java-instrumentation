@@ -89,7 +89,9 @@ testing.executions {
   }
   suite("latestDepTest") {
     allExecutions {
-      enabled = otelProps.testLatestDeps
+      if (!otelProps.testLatestDeps) {
+        enabled = false
+      }
     }
   }
   suite("play3Test") {
