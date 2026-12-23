@@ -130,9 +130,11 @@ testing.suites {
       implementation(project(":instrumentation-annotations"))
     }
   }
+}
 
-  executions("suspendWithSpanTest") {
-    configureEach {
+testing.executions {
+  suite("suspendWithSpanTest") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.kotlinx-coroutines-annotations.enabled=true")
     }
   }
