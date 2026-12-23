@@ -304,18 +304,19 @@ public final class LogEventMapper<T> {
     if (value instanceof Collection) {
       Collection<?> collection = (Collection<?>) value;
       List<Value<?>> values = new ArrayList<>(collection.size());
-      collection.forEach(element -> values.add(toValue(element, ancestors)));
+      for (Object element : collection) {
+        values.add(toValue(element, ancestors));
+      }
       return Value.of(values);
     }
     if (value instanceof Map) {
       Map<String, Value<?>> values = new LinkedHashMap<>();
-      ((Map<?, ?>) value)
-          .forEach(
-              (entryKey, entryValue) -> {
-                if (entryKey != null) {
-                  values.put(entryKey.toString(), toValue(entryValue, ancestors));
-                }
-              });
+      for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+        Object entryKey = entry.getKey();
+        if (entryKey != null) {
+          values.put(entryKey.toString(), toValue(entry.getValue(), ancestors));
+        }
+      }
       return Value.of(values);
     }
     int length = Array.getLength(value);

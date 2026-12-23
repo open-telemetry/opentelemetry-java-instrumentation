@@ -182,14 +182,11 @@ public final class MessagingAttributesExtractor<REQUEST, RESPONSE>
 
   private Set<String> matchingHeaderNames(REQUEST request, IncludeExclude headers) {
     Set<String> names = new LinkedHashSet<>(exactHeaderNames);
-    getter
-        .getMessageHeaderNames(request)
-        .forEach(
-            name -> {
-              if (headers.matches(name)) {
-                names.add(name);
-              }
-            });
+    for (String name : getter.getMessageHeaderNames(request)) {
+      if (headers.matches(name)) {
+        names.add(name);
+      }
+    }
     return names;
   }
 

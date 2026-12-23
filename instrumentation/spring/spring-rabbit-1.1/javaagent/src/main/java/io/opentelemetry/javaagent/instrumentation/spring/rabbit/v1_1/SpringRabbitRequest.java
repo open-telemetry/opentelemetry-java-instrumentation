@@ -6,12 +6,10 @@
 package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
 import static java.util.Collections.singletonList;
-import static java.util.Collections.unmodifiableList;
 
 import com.rabbitmq.client.Channel;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
-import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
 import org.springframework.amqp.core.Message;
@@ -29,13 +27,14 @@ public class SpringRabbitRequest {
 
   public SpringRabbitRequest(Channel channel, Message message) {
     this.channel = channel;
-    this.messages = unmodifiableList(new ArrayList<>(singletonList(message)));
+    this.messages = singletonList(message);
     this.batchMessageCount = 0;
   }
 
-  public SpringRabbitRequest(Channel channel, List<Message> messages) {
+  // The caller transfers ownership of its validated ArrayList for indexed traversal.
+  SpringRabbitRequest(Channel channel, List<Message> messages) {
     this.channel = channel;
-    this.messages = unmodifiableList(new ArrayList<>(messages));
+    this.messages = messages;
     this.batchMessageCount = messages.size();
   }
 
@@ -44,11 +43,15 @@ public class SpringRabbitRequest {
   }
 
   Message getMessage() {
-    return messages.get(0);
+    return getMessage(0);
   }
 
-  List<Message> getMessages() {
-    return messages;
+  Message getMessage(int index) {
+    return messages.get(index);
+  }
+
+  int getMessageCount() {
+    return messages.size();
   }
 
   boolean isBatch() {
@@ -68,7 +71,8 @@ public class SpringRabbitRequest {
 
   void installProcessingContext(Context context) {
     ProcessingContextInstallation installation = null;
-    for (Message message : messages) {
+    for (int i = 0, size = messages.size(); i < size; i++) {
+      Message message = messages.get(i);
       installation =
           new ProcessingContextInstallation(message, PROCESSING_CONTEXT.get(message), installation);
       PROCESSING_CONTEXT.set(message, context);

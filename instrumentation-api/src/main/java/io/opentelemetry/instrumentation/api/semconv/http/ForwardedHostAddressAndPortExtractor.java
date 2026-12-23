@@ -9,7 +9,6 @@ import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHel
 import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.setPort;
 
 import io.opentelemetry.instrumentation.api.semconv.network.internal.AddressAndPortExtractor;
-import java.util.List;
 import java.util.Locale;
 
 final class ForwardedHostAddressAndPortExtractor<REQUEST>
@@ -24,36 +23,28 @@ final class ForwardedHostAddressAndPortExtractor<REQUEST>
   @Override
   public void extract(AddressPortSink sink, REQUEST request) {
     // try Forwarded
-    List<String> forwardedHeaders = getter.getHttpRequestHeader(request, "forwarded");
-    for (int i = 0; i < forwardedHeaders.size(); i++) {
-      String forwarded = forwardedHeaders.get(i);
+    for (String forwarded : getter.getHttpRequestHeader(request, "forwarded")) {
       if (extractFromForwardedHeader(sink, forwarded)) {
         return;
       }
     }
 
     // try X-Forwarded-Host
-    List<String> forwardedHostHeaders = getter.getHttpRequestHeader(request, "x-forwarded-host");
-    for (int i = 0; i < forwardedHostHeaders.size(); i++) {
-      String forwardedHost = forwardedHostHeaders.get(i);
+    for (String forwardedHost : getter.getHttpRequestHeader(request, "x-forwarded-host")) {
       if (extractHost(sink, forwardedHost, 0, forwardedHost.length())) {
         return;
       }
     }
 
     // try :authority (HTTP 2.0 pseudo-header)
-    List<String> authorityHeaders = getter.getHttpRequestHeader(request, ":authority");
-    for (int i = 0; i < authorityHeaders.size(); i++) {
-      String host = authorityHeaders.get(i);
+    for (String host : getter.getHttpRequestHeader(request, ":authority")) {
       if (extractHost(sink, host, 0, host.length())) {
         return;
       }
     }
 
     // try Host
-    List<String> hostHeaders = getter.getHttpRequestHeader(request, "host");
-    for (int i = 0; i < hostHeaders.size(); i++) {
-      String host = hostHeaders.get(i);
+    for (String host : getter.getHttpRequestHeader(request, "host")) {
       if (extractHost(sink, host, 0, host.length())) {
         return;
       }
