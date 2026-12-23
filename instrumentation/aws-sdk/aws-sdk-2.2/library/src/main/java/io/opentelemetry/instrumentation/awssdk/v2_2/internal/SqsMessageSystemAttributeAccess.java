@@ -25,15 +25,11 @@ class SqsMessageSystemAttributeAccess {
               SendMessageBatchRequestEntry.class.getClassLoader());
       Method newValueBuilder = valueClass.getMethod("builder");
       Class<?> valueBuilderClass = newValueBuilder.getReturnType();
-      Class<?> entryBuilderClass =
-          Class.forName(
-              "software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry$Builder",
-              false,
-              SendMessageBatchRequestEntry.class.getClassLoader());
       localAccessors =
           new Accessors(
               SendMessageBatchRequestEntry.class.getMethod("messageSystemAttributesAsStrings"),
-              entryBuilderClass.getMethod("messageSystemAttributesWithStrings", Map.class),
+              SendMessageBatchRequestEntry.Builder.class.getMethod(
+                  "messageSystemAttributesWithStrings", Map.class),
               valueClass.getMethod("stringValue"),
               newValueBuilder,
               valueBuilderClass.getMethod("dataType", String.class),
