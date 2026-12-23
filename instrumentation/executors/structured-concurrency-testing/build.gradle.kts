@@ -18,12 +18,8 @@ otelJava {
   maxJavaVersionForTests.set(previewJavaVersion)
 }
 
-testing.suites {
-  named<JvmTestSuite>("test") {
-    project.tasks.named<JavaCompile>(sources.compileJavaTaskName) {
-      options.compilerArgs.add("--enable-preview")
-    }
-  }
+tasks.named<JavaCompile>("compileTestJava") {
+  options.compilerArgs.add("--enable-preview")
 }
 
 tasks.test {

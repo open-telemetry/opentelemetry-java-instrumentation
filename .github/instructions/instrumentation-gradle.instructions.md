@@ -118,8 +118,13 @@ to shared infrastructure and other projects using the same conventions.
   Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
   standalone single-test-task projects.
 
-- Declare suites, sources, dependencies, and compilation setup in `testing.suites { ... }`. Put JVM
-  settings, filters, and variants in a separate `testing.executions { ... }` block. Use
+- Declare suites, source selection, and suite dependencies in `testing.suites { ... }`.
+
+- Keep compilation setup for custom suites with their declarations. Configure existing compiler
+  tasks for the built-in `test` suite directly when simpler; don't add suite nesting solely for
+  those settings.
+
+- Put JVM settings, filters, and variants in a separate `testing.executions { ... }` block. Use
   `suite("test")` to select only the built-in suite.
 
 - Use `allSuites` when settings or variants should apply to every JVM suite, including later
@@ -208,7 +213,7 @@ to shared infrastructure and other projects using the same conventions.
   the test requires a different version. Use `baseVersion(...).orLatest(...)` only when the
   latest-dependency run exercises a specific library compatibility path.
 
-- Prefer suite-local dependencies and compilation setup. When configuration/task names are needed,
+- Within a suite declaration, when configuration or task names are needed,
   use `sources.implementationConfigurationName`, `sources.runtimeOnlyConfigurationName`, and
   `sources.compileJavaTaskName`.
 

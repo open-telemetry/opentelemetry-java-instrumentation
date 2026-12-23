@@ -64,18 +64,14 @@ spotless {
   }
 }
 
-testing.suites {
-  named<JvmTestSuite>("test") {
-    // Grails 3 uses a Groovy compiler that cannot run on JDK 25.
-    project.tasks.named<GroovyCompile>(sources.getCompileTaskName("groovy")) {
-      javaLauncher.set(project.javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(21))
-      })
-    }
-  }
-}
-
 tasks {
+  // Grails 3 uses a Groovy compiler that cannot run on JDK 25.
+  named<GroovyCompile>("compileTestGroovy") {
+    javaLauncher.set(project.javaToolchains.launcherFor {
+      languageVersion.set(JavaLanguageVersion.of(21))
+    })
+  }
+
   test {
 
     // required on jdk17
