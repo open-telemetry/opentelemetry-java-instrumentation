@@ -9,6 +9,7 @@ import static io.opentelemetry.javaagent.instrumentation.opensearch.v3_0.OpenSea
 
 import io.opentelemetry.context.Context;
 import java.util.function.BiConsumer;
+import javax.annotation.Nullable;
 
 class OpenSearchResponseHandler implements BiConsumer<Object, Throwable> {
   private final Context context;
@@ -20,8 +21,7 @@ class OpenSearchResponseHandler implements BiConsumer<Object, Throwable> {
   }
 
   @Override
-  public void accept(Object response, Throwable error) {
-    // OpenSearch responses don't provide response information, so the span is closed with null.
-    instrumenter().end(context, otelRequest, null, error);
+  public void accept(@Nullable Object response, @Nullable Throwable error) {
+    instrumenter().end(context, otelRequest, response, error);
   }
 }

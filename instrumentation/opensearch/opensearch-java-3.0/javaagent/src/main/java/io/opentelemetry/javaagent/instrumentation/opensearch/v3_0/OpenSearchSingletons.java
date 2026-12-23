@@ -18,20 +18,20 @@ import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 
 class OpenSearchSingletons {
-  private static final Instrumenter<OpenSearchRequest, Void> instrumenter = createInstrumenter();
+  private static final Instrumenter<OpenSearchRequest, Object> instrumenter = createInstrumenter();
 
   public static final boolean SANITIZE_SEARCH_QUERY =
       DbConfig.isQuerySanitizationEnabled(GlobalOpenTelemetry.get(), "opensearch");
 
-  public static Instrumenter<OpenSearchRequest, Void> instrumenter() {
+  public static Instrumenter<OpenSearchRequest, Object> instrumenter() {
     return instrumenter;
   }
 
-  private static Instrumenter<OpenSearchRequest, Void> createInstrumenter() {
+  private static Instrumenter<OpenSearchRequest, Object> createInstrumenter() {
     OpenSearchAttributesGetter dbClientAttributesGetter = new OpenSearchAttributesGetter();
 
-    InstrumenterBuilder<OpenSearchRequest, Void> builder =
-        Instrumenter.<OpenSearchRequest, Void>builder(
+    InstrumenterBuilder<OpenSearchRequest, Object> builder =
+        Instrumenter.<OpenSearchRequest, Object>builder(
                 GlobalOpenTelemetry.get(),
                 "io.opentelemetry.opensearch-java-3.0",
                 DbClientSpanNameExtractor.create(dbClientAttributesGetter))

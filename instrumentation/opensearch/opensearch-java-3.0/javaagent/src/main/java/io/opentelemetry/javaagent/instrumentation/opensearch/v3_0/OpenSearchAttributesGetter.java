@@ -11,9 +11,11 @@ import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIn
 import java.util.concurrent.CompletionException;
 import javax.annotation.Nullable;
 import org.opensearch.client.opensearch._types.OpenSearchException;
+import org.opensearch.client.opensearch.core.BulkResponse;
+import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
 
 final class OpenSearchAttributesGetter
-    implements DbClientAttributesGetter<OpenSearchRequest, Void> {
+    implements DbClientAttributesGetter<OpenSearchRequest, Object> {
 
   @Override
   public String getDbSystemName(OpenSearchRequest request) {
@@ -41,18 +43,29 @@ final class OpenSearchAttributesGetter
   @Override
   @Nullable
   public String getErrorType(
-      OpenSearchRequest request, @Nullable Void response, @Nullable Throwable error) {
+      OpenSearchRequest request, @Nullable Object response, @Nullable Throwable error) {
     Integer statusCode = getStatusCode(error);
     if (statusCode != null && (statusCode >= 400 || statusCode < 100)) {
       return statusCode.toString();
     }
-    return error == null ? null : error.getClass().getName();
+    if (error != null) {
+      return error.getClass().getName();
+    }
+    if (response instanceof BulkResponse && ((BulkResponse) response).errors()) {
+      for (BulkResponseItem item : ((BulkResponse) response).items()) {
+        if (item.error() != null && item.status() >= 400 && item.status() < 600) {
+          return Integer.toString(item.status());
+        }
+      }
+      return "_OTHER";
+    }
+    return null;
   }
 
   @Override
   @Nullable
   public String getDbResponseStatusCode(
-      OpenSearchRequest request, @Nullable Void response, @Nullable Throwable error) {
+      OpenSearchRequest request, @Nullable Object response, @Nullable Throwable error) {
     Integer statusCode = getStatusCode(error);
     return statusCode != null ? statusCode.toString() : null;
   }

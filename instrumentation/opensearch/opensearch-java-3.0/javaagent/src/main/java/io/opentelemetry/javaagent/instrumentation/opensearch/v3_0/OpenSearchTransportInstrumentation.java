@@ -101,9 +101,9 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
           future, parentContext, new OpenSearchResponseHandler(context, otelRequest));
     }
 
-    public void end(@Nullable Throwable throwable) {
+    public void end(@Nullable Object response, @Nullable Throwable throwable) {
       scope.close();
-      instrumenter().end(context, otelRequest, null, throwable);
+      instrumenter().end(context, otelRequest, response, throwable);
     }
 
     public void endAsync(@Nullable Throwable throwable) {
@@ -130,10 +130,11 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
+        @Advice.Return @Nullable Object response,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Enter @Nullable AdviceScope adviceScope) {
       if (adviceScope != null) {
-        adviceScope.end(throwable);
+        adviceScope.end(response, throwable);
       }
     }
   }

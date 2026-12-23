@@ -9,12 +9,17 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OPENSEARCH;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyMap;
 import static java.util.stream.Collectors.joining;
 
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.stream.Stream;
@@ -32,12 +37,17 @@ import org.apache.hc.core5.ssl.SSLContexts;
 import org.apache.hc.core5.ssl.TrustStrategy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.opensearch.client.Node;
 import org.opensearch.client.RestClient;
 import org.opensearch.client.json.jackson.JacksonJsonpMapper;
 import org.opensearch.client.opensearch.OpenSearchAsyncClient;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch.cluster.HealthResponse;
+import org.opensearch.client.opensearch.core.BulkRequest;
+import org.opensearch.client.opensearch.core.BulkResponse;
+import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
 import org.opensearch.client.transport.OpenSearchTransport;
 import org.opensearch.client.transport.rest_client.RestClientTransport;
 
@@ -64,6 +74,57 @@ class OpenSearchRestClientTransportTest extends AbstractOpenSearchTest {
   @Override
   protected OpenSearchAsyncClient buildOpenSearchAsyncClient() throws Exception {
     return new OpenSearchAsyncClient(buildTransport(configuredHost()));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+  void bulkItemFailures(boolean async, boolean failItem) throws Exception {
+    String index = "bulk-" + async + "-" + failItem;
+    BulkRequest request =
+        BulkRequest.of(bulk ->
+            bulk.index(index)
+                .operations(op -> op.create(create -> create.id("1").document(emptyMap())))
+                .operations(op ->
+                    op.create(create -> create.id(failItem ? "1" : "2").document(emptyMap()))));
+
+    BulkResponse response =
+        async ? openSearchAsyncClient.bulk(request).get() : openSearchClient.bulk(request);
+
+    assertThat(response.errors()).isEqualTo(failItem);
+    assertThat(response.items())
+        .extracting(BulkResponseItem::status)
+        .containsExactly(201, failItem ? 409 : 201);
+
+    String errorType = failItem ? "409" : null;
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(DB_SYSTEM_NAME, OPENSEARCH),
+                        equalTo(DB_OPERATION_NAME, "POST"),
+                        equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                        equalTo(SERVER_PORT, httpHost.getPort()),
+                        equalTo(ERROR_TYPE, errorType)),
+            span ->
+                span.hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfying(equalTo(HTTP_RESPONSE_STATUS_CODE, 200))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.opensearch-java-3.0",
+        metric ->
+            metric
+                .hasName("db.client.operation.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributes(
+                            Attributes.builder()
+                                .put(DB_SYSTEM_NAME, OPENSEARCH)
+                                .put(DB_OPERATION_NAME, "POST")
+                                .put(SERVER_ADDRESS, httpHost.getHost())
+                                .put(SERVER_PORT, httpHost.getPort())
+                                .put(ERROR_TYPE, errorType)
+                                .build())));
   }
 
   @Test
