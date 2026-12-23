@@ -96,9 +96,7 @@ public class ContextPayload {
 
   @Nullable
   Context extractParentContext(Context base, TextMapPropagator propagator) {
-    // Keep server-local values, but do not mistake the ambient span for a propagated parent.
-    Context extracted =
-        propagator.extract(base.with(Span.getInvalid()), this, ContextPayloadGetter.INSTANCE);
+    Context extracted = propagator.extract(base, this, ContextPayloadGetter.INSTANCE);
     return Span.fromContext(extracted).getSpanContext().isValid() ? extracted : null;
   }
 

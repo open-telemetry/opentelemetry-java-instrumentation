@@ -218,7 +218,7 @@ class RmiTest {
     autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
     assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
 
-    if (selection == ParentSelection.NOT_PROPAGATED) {
+    if (selection == ParentSelection.NO_PAYLOAD) {
       suppressInstrumentation(() ->
           assertThatCode(() -> assertThat(client.echo("argument")).isEqualTo("local"))
               .doesNotThrowAnyException());
@@ -244,7 +244,7 @@ class RmiTest {
 
   enum ParentSelection {
     PROPAGATED,
-    NOT_PROPAGATED,
+    NO_PAYLOAD,
     SUPPRESSED_SERVER
   }
 

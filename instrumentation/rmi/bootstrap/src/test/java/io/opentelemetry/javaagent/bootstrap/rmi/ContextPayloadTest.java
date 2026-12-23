@@ -26,27 +26,27 @@ class ContextPayloadTest {
 
   @ParameterizedTest
   @CsvSource({"traceparent,invalid", "baggage,key=value"})
-  void payloadWithoutValidParentDoesNotUseAmbientSpan(String key, String value) throws IOException {
+  void payloadWithoutValidParentUsesAmbientSpanIfPresent(String key, String value)
+      throws IOException {
     ObjectInput input = mock(ObjectInput.class);
     when(input.readInt()).thenReturn(1);
     when(input.readUTF()).thenReturn(key, value);
     ContextPayload payload = ContextPayload.read(input);
     assertThat(payload).isNotNull();
-    Context base =
-        Context.root()
-            .with(
-                Span.wrap(
-                    SpanContext.create(
-                        "12345678901234567890123456789012",
-                        "1234567890123456",
-                        TraceFlags.getSampled(),
-                        TraceState.getDefault())));
+    Span ambientSpan =
+        Span.wrap(
+            SpanContext.create(
+                "12345678901234567890123456789012",
+                "1234567890123456",
+                TraceFlags.getSampled(),
+                TraceState.getDefault()));
+    TextMapPropagator propagator =
+        TextMapPropagator.composite(
+            W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance());
 
-    assertThat(
-            payload.extractParentContext(
-                base,
-                TextMapPropagator.composite(
-                    W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance())))
-        .isNull();
+    assertThat(payload.extractParentContext(Context.root().with(ambientSpan), propagator))
+        .extracting(Span::fromContext)
+        .isSameAs(ambientSpan);
+    assertThat(payload.extractParentContext(Context.root(), propagator)).isNull();
   }
 }
