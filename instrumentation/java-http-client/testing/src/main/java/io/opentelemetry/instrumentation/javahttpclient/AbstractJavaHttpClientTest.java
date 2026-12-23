@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.javahttpclient;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
@@ -99,7 +100,7 @@ public abstract class AbstractJavaHttpClientTest extends AbstractHttpClientTest<
 
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
-    optionsBuilder.disableTestCircularRedirects();
+    optionsBuilder.setMaxRedirects(5);
     // TODO nested client span is not created, but context is still injected
     //  which is not what the test expects
     optionsBuilder.disableTestWithClientParent();
@@ -173,5 +174,23 @@ public abstract class AbstractJavaHttpClientTest extends AbstractHttpClientTest<
                     .hasParent(trace.getSpan(0))
                     .hasAttributesSatisfyingExactly(
                         equalTo(stringKey("throwable"), CancellationException.class.getName()))));
+  }
+
+  @Test
+  void requestWithMixedCaseExistingTracingHeaders() throws IOException, InterruptedException {
+    String method = "GET";
+    URI uri = resolveAddress("/success");
+    Map<String, String> headers =
+        Map.of("Traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+
+    HttpRequest request = buildRequest(method, uri, headers);
+    int responseCode = sendRequest(request, method, uri, headers);
+
+    assertThat(responseCode).isEqualTo(200);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
   }
 }

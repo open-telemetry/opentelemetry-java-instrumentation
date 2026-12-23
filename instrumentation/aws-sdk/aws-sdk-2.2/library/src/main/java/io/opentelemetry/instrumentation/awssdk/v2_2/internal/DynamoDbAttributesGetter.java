@@ -21,7 +21,7 @@ class DynamoDbAttributesGetter implements DbClientAttributesGetter<ExecutionAttr
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String AWS_DYNAMODB = "aws.dynamodb";
 
-  private final MethodHandleFactory methodHandleFactory = new MethodHandleFactory();
+  private final GetterMethodFactory getterMethodFactory = new GetterMethodFactory();
   private final AwsSdkHttpAttributesGetter httpAttributesGetter = new AwsSdkHttpAttributesGetter();
 
   @Override
@@ -216,7 +216,7 @@ class DynamoDbAttributesGetter implements DbClientAttributesGetter<ExecutionAttr
   @Nullable
   private Object next(Object current, String fieldName) {
     try {
-      return methodHandleFactory.forField(current.getClass(), fieldName).invoke(current);
+      return getterMethodFactory.forField(current.getClass(), fieldName).invoke(current);
     } catch (Throwable ignored) {
       return null;
     }

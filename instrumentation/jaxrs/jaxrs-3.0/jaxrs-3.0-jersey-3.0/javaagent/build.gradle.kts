@@ -41,16 +41,13 @@ dependencies {
   testImplementation("org.eclipse.jetty:jetty-webapp:11.0.0")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.instrumentation.jaxrs.experimental-span-attributes", "true")
     }
-    register("ControllerTelemetry") {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }

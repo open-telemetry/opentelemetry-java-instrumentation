@@ -5,15 +5,22 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OUTPUT_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_CHOICE_COUNT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_FREQUENCY_PENALTY;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MAX_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
@@ -35,6 +42,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.OPENAI;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.OUTPUT;
+import static io.opentelemetry.semconv.incubating.OpenaiIncubatingAttributes.OPENAI_API_TYPE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -57,11 +65,14 @@ import com.openai.core.http.StreamResponse;
 import com.openai.errors.OpenAIIoException;
 import com.openai.models.FunctionDefinition;
 import com.openai.models.FunctionParameters;
+import com.openai.models.ResponseFormatJsonObject;
+import com.openai.models.ResponseFormatJsonSchema;
 import com.openai.models.ResponseFormatText;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionAssistantMessageParam;
 import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
+import com.openai.models.chat.completions.ChatCompletionCreateParams.ResponseFormat;
 import com.openai.models.chat.completions.ChatCompletionDeveloperMessageParam;
 import com.openai.models.chat.completions.ChatCompletionMessageParam;
 import com.openai.models.chat.completions.ChatCompletionMessageToolCall;
@@ -114,6 +125,48 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     return span.hasName("chat " + TEST_CHAT_MODEL)
         .hasKind(SpanKind.CLIENT)
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0));
+  }
+
+  protected static List<ChatCompletion.Choice> choices(ChatCompletion completion) {
+    return completion._choices().asKnown().orElse(emptyList());
+  }
+
+  protected static List<ChatCompletionChunk.Choice> choices(ChatCompletionChunk chunk) {
+    return chunk._choices().asKnown().orElse(emptyList());
+  }
+
+  protected static Optional<String> messageContent(ChatCompletion.Choice choice) {
+    return choice._message().asKnown().flatMap(message -> message._content().asKnown());
+  }
+
+  protected static List<ChatCompletionMessageToolCall> messageToolCalls(
+      ChatCompletion.Choice choice) {
+    return choice
+        ._message()
+        .asKnown()
+        .flatMap(message -> message._toolCalls().asKnown())
+        .orElse(emptyList());
+  }
+
+  protected static Optional<String> chunkContent(ChatCompletionChunk.Choice.Delta delta) {
+    return delta._content().asKnown();
+  }
+
+  protected static Optional<String> chunkContent(ChatCompletionChunk.Choice choice) {
+    return choice._delta().asKnown().flatMap(AbstractChatTest::chunkContent);
+  }
+
+  protected static Optional<String> chunkContent(ChatCompletionChunk chunk) {
+    return choices(chunk).stream().findFirst().flatMap(AbstractChatTest::chunkContent);
+  }
+
+  private static List<ChatCompletionChunk.Choice.Delta.ToolCall> deltaToolCalls(
+      ChatCompletionChunk chunk) {
+    return choices(chunk).stream()
+        .findFirst()
+        .flatMap(choice -> choice._delta().asKnown())
+        .flatMap(delta -> delta._toolCalls().asKnown())
+        .orElse(emptyList());
   }
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
@@ -200,7 +253,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content = "Atlantic Ocean";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -208,8 +261,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
@@ -230,6 +286,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))),
             metric ->
@@ -243,6 +301,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -252,6 +312,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
@@ -305,10 +367,15 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
-                            equalTo(GEN_AI_RESPONSE_ID, response.id()),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                             equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
@@ -337,6 +404,83 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 client -> testHelper.withoutRetries(client.chat().completions())));
   }
 
+  @ParameterizedTest
+  @MethodSource("withOptionsBaseUrlCases")
+  void withOptionsBaseUrl(
+      Function<OpenAIClient, ChatCompletionService> sync,
+      Function<OpenAIClientAsync, ChatCompletionServiceAsync> async) {
+    // withOptions was added in SDK 2.x
+    assumeTrue(testLatestDeps());
+    ChatCompletionCreateParams params =
+        ChatCompletionCreateParams.builder()
+            .messages(singletonList(createUserMessage(TEST_CHAT_INPUT)))
+            .model(TEST_CHAT_MODEL)
+            .build();
+
+    ChatCompletion response =
+        call(
+            client -> sync.apply(client).create(params),
+            client -> async.apply(client).create(params));
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    assertChatSpan(span)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
+                            equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                            equalTo(SERVER_PORT, recording.getPort()),
+                            equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                            equalTo(
+                                GEN_AI_RESPONSE_ID,
+                                response._id().asKnown().orElseThrow(AssertionError::new)),
+                            equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                            equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
+                            equalTo(GEN_AI_USAGE_INPUT_TOKENS, 22L),
+                            equalTo(GEN_AI_USAGE_OUTPUT_TOKENS, 2L)))));
+
+    getTesting()
+        .waitAndAssertMetrics(
+            INSTRUMENTATION_NAME,
+            metric ->
+                metric
+                    .hasName("gen_ai.client.operation.duration")
+                    .hasHistogramPointsSatisfying(point ->
+                        point
+                            .hasSumGreaterThan(0.0)
+                            .hasAttributesSatisfyingExactly(
+                                equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                                equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                                equalTo(SERVER_PORT, recording.getPort()),
+                                equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                                equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))));
+  }
+
+  private static Stream<Arguments> withOptionsBaseUrlCases() {
+    // same server as the default base URL, reached through a different address
+    return Stream.of(
+        argumentSet(
+            "client",
+            (Function<OpenAIClient, ChatCompletionService>)
+                client -> testHelper.withBaseUrl(client, loopbackBaseUrl()).chat().completions(),
+            (Function<OpenAIClientAsync, ChatCompletionServiceAsync>)
+                client -> testHelper.withBaseUrl(client, loopbackBaseUrl()).chat().completions()),
+        argumentSet(
+            "chat completion service",
+            (Function<OpenAIClient, ChatCompletionService>)
+                client -> testHelper.withBaseUrl(client.chat().completions(), loopbackBaseUrl()),
+            (Function<OpenAIClientAsync, ChatCompletionServiceAsync>)
+                client -> testHelper.withBaseUrl(client.chat().completions(), loopbackBaseUrl())));
+  }
+
+  private static String loopbackBaseUrl() {
+    return "http://127.0.0.1:" + recording.getPort();
+  }
+
   @Test
   void testDeveloperMessage() {
     ChatCompletionCreateParams params =
@@ -351,7 +495,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content = "Tomato.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
 
@@ -406,7 +550,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content = "Southern Ocean.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -414,10 +558,14 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_SEED, 100L),
+                            equalTo(GEN_AI_OUTPUT_TYPE, "text"),
                             equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.0),
                             equalTo(GEN_AI_REQUEST_MAX_TOKENS, 100L),
                             equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.0),
@@ -444,6 +592,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))),
             metric ->
@@ -456,6 +606,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -465,6 +617,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
@@ -503,9 +657,9 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
     String content1 = "South Atlantic Ocean.";
-    assertThat(response.choices().get(0).message().content()).hasValue(content1);
+    assertThat(messageContent(choices(response).get(0))).hasValue(content1);
     String content2 = "Atlantic Ocean.";
-    assertThat(response.choices().get(1).message().content()).hasValue(content2);
+    assertThat(messageContent(choices(response).get(1))).hasValue(content2);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -513,9 +667,13 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                            equalTo(GEN_AI_REQUEST_CHOICE_COUNT, 2L),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "stop")),
@@ -536,6 +694,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))),
             metric ->
@@ -548,6 +708,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -557,6 +719,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
@@ -593,6 +757,76 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 "message", Value.of(KeyValue.of("content", Value.of(content2)))))));
   }
 
+  @ParameterizedTest
+  @MethodSource("jsonResponseFormats")
+  void jsonResponseFormat(ResponseFormat format, boolean streaming) {
+    String response =
+        "{\"id\":\"chat-1\",\"object\":\"chat.completion"
+            + (streaming ? ".chunk" : "")
+            + "\",\"created\":0,\"model\":\""
+            + TEST_CHAT_MODEL
+            + "\",\"choices\":[]}";
+    recording.stubFor(
+        post(urlEqualTo("/chat/completions"))
+            .willReturn(
+                aResponse()
+                    .withHeader(
+                        "Content-Type", streaming ? "text/event-stream" : "application/json")
+                    .withBody(
+                        streaming ? "data: " + response + "\n\ndata: [DONE]\n\n" : response)));
+
+    ChatCompletionCreateParams params =
+        ChatCompletionCreateParams.builder()
+            .messages(singletonList(createUserMessage("Return an empty JSON object.")))
+            .model(TEST_CHAT_MODEL)
+            .responseFormat(format)
+            .n(1)
+            .build();
+    if (streaming) {
+      doCompletionsStreaming(params);
+    } else {
+      doCompletions(params);
+    }
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    assertChatSpan(span)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
+                            equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                            equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
+                            equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                            equalTo(GEN_AI_OUTPUT_TYPE, "json"),
+                            equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                            equalTo(GEN_AI_RESPONSE_ID, "chat-1"),
+                            equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_MODEL)))));
+  }
+
+  private static Stream<Arguments> jsonResponseFormats() {
+    ResponseFormatJsonSchema.JsonSchema schema =
+        ResponseFormatJsonSchema.JsonSchema.builder()
+            .name("result")
+            .schema(
+                ResponseFormatJsonSchema.JsonSchema.Schema.builder()
+                    .putAdditionalProperty("type", JsonValue.from("object"))
+                    .build())
+            .build();
+    return Stream.of(
+        argumentSet(
+            "JSON object",
+            ResponseFormat.ofJsonObject(ResponseFormatJsonObject.builder().build()),
+            false),
+        argumentSet(
+            "JSON schema",
+            ResponseFormat.ofJsonSchema(
+                ResponseFormatJsonSchema.builder().jsonSchema(schema).build()),
+            true));
+  }
+
   @Test
   void toolCalls() {
     List<ChatCompletionMessageParam> chatMessages = new ArrayList<>();
@@ -608,10 +842,9 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     ChatCompletion response = doCompletions(params);
 
-    assertThat(response.choices().get(0).message().content()).isEmpty();
+    assertThat(messageContent(choices(response).get(0))).isEmpty();
 
-    List<ChatCompletionMessageToolCall> toolCalls =
-        response.choices().get(0).message().toolCalls().get();
+    List<ChatCompletionMessageToolCall> toolCalls = messageToolCalls(choices(response).get(0));
     assertThat(toolCalls).hasSize(2);
     String newYorkCallId =
         toolCalls.stream()
@@ -635,8 +868,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
@@ -658,6 +894,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))),
             metric ->
@@ -670,6 +908,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -679,73 +919,30 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
+    Value<?> systemBody =
+        Value.of(
+            KeyValue.of(
+                "content", Value.of("You are a helpful assistant providing weather updates.")));
+    Value<?> userBody =
+        Value.of(
+            KeyValue.of("content", Value.of("What is the weather in New York City and London?")));
+    Value<?> toolCallsBody =
+        weatherToolCallsBody(
+            weatherToolCall(newYorkCallId, "{\"location\": \"New York City\"}"),
+            weatherToolCall(londonCallId, "{\"location\": \"London\"}"));
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.system.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "You are a helpful assistant providing weather updates.")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of("What is the weather in New York City and London?")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("tool_calls")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "message",
-                                Value.of(
-                                    KeyValue.of(
-                                        "tool_calls",
-                                        Value.of(
-                                            Value.of(
-                                                KeyValue.of(
-                                                    "function",
-                                                    Value.of(
-                                                        KeyValue.of(
-                                                            "name", Value.of("get_weather")),
-                                                        KeyValue.of(
-                                                            "arguments",
-                                                            Value.of(
-                                                                "{\"location\": \"New York City\"}")))),
-                                                KeyValue.of("id", Value.of(newYorkCallId)),
-                                                KeyValue.of("type", Value.of("function"))),
-                                            Value.of(
-                                                KeyValue.of(
-                                                    "function",
-                                                    Value.of(
-                                                        KeyValue.of(
-                                                            "name", Value.of("get_weather")),
-                                                        KeyValue.of(
-                                                            "arguments",
-                                                            Value.of(
-                                                                "{\"location\": \"London\"}")))),
-                                                KeyValue.of("id", Value.of(londonCallId)),
-                                                KeyValue.of("type", Value.of("function"))))))))));
+            chatEvent(spanCtx, "gen_ai.system.message", systemBody),
+            chatEvent(spanCtx, "gen_ai.user.message", userBody),
+            choiceEvent(spanCtx, "tool_calls", 0, toolCallsBody));
 
     getTesting().clearData();
 
@@ -765,8 +962,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                     .model(TEST_CHAT_MODEL)
                     .build());
 
-    ChatCompletion.Choice finalChoice = fullCompletion.choices().get(0);
-    String finalAnswer = finalChoice.message().content().get();
+    ChatCompletion.Choice finalChoice = choices(fullCompletion).get(0);
+    String finalAnswer = messageContent(finalChoice).orElse(null);
 
     getTesting()
         .waitAndAssertTraces(trace ->
@@ -774,8 +971,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
@@ -797,6 +997,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))),
             metric ->
@@ -809,6 +1011,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -818,6 +1022,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
@@ -826,87 +1032,59 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.system.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of(
-                                    "You are a helpful assistant providing weather updates.")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "content",
-                                Value.of("What is the weather in New York City and London?")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "tool_calls",
-                                Value.of(
-                                    Value.of(
-                                        KeyValue.of(
-                                            "function",
-                                            Value.of(
-                                                KeyValue.of("name", Value.of("get_weather")),
-                                                KeyValue.of(
-                                                    "arguments",
-                                                    Value.of(
-                                                        "{\"location\": \"New York City\"}")))),
-                                        KeyValue.of("id", Value.of(newYorkCallId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
-                                        KeyValue.of(
-                                            "function",
-                                            Value.of(
-                                                KeyValue.of("name", Value.of("get_weather")),
-                                                KeyValue.of(
-                                                    "arguments",
-                                                    Value.of("{\"location\": \"London\"}")))),
-                                        KeyValue.of("id", Value.of(londonCallId)),
-                                        KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(newYorkCallId)),
-                            KeyValue.of("content", Value.of("25 degrees and sunny")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("id", Value.of(londonCallId)),
-                            KeyValue.of("content", Value.of("15 degrees and raining")))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("stop")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "message",
-                                Value.of(KeyValue.of("content", Value.of(finalAnswer)))))));
+            chatEvent(spanCtx1, "gen_ai.system.message", systemBody),
+            chatEvent(spanCtx1, "gen_ai.user.message", userBody),
+            chatEvent(spanCtx1, "gen_ai.assistant.message", toolCallsBody),
+            chatEvent(
+                spanCtx1,
+                "gen_ai.tool.message",
+                Value.of(
+                    KeyValue.of("id", Value.of(newYorkCallId)),
+                    KeyValue.of("content", Value.of("25 degrees and sunny")))),
+            chatEvent(
+                spanCtx1,
+                "gen_ai.tool.message",
+                Value.of(
+                    KeyValue.of("id", Value.of(londonCallId)),
+                    KeyValue.of("content", Value.of("15 degrees and raining")))),
+            choiceEvent(
+                spanCtx1, "stop", 0, Value.of(KeyValue.of("content", Value.of(finalAnswer)))));
+  }
+
+  protected static Consumer<LogRecordDataAssert> chatEvent(
+      SpanContext spanContext, String eventName, Value<?> body) {
+    return log ->
+        log.hasAttributesSatisfyingExactly(
+                equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, eventName))
+            .hasSpanContext(spanContext)
+            .hasBody(body);
+  }
+
+  protected static Consumer<LogRecordDataAssert> choiceEvent(
+      SpanContext spanContext, String finishReason, int index, Value<?> message) {
+    return chatEvent(
+        spanContext,
+        "gen_ai.choice",
+        Value.of(
+            KeyValue.of("finish_reason", Value.of(finishReason)),
+            KeyValue.of("index", Value.of(index)),
+            KeyValue.of("message", message)));
+  }
+
+  static Value<?> weatherToolCallsBody(Value<?> firstToolCall, Value<?> secondToolCall) {
+    return Value.of(KeyValue.of("tool_calls", Value.of(firstToolCall, secondToolCall)));
+  }
+
+  static Value<?> weatherToolCall(String id, String arguments) {
+    KeyValue name = KeyValue.of("name", Value.of("get_weather"));
+    Value<?> function =
+        arguments == null
+            ? Value.of(name)
+            : Value.of(name, KeyValue.of("arguments", Value.of(arguments)));
+    return Value.of(
+        KeyValue.of("function", function),
+        KeyValue.of("id", Value.of(id)),
+        KeyValue.of("type", Value.of("function")));
   }
 
   @Test
@@ -944,9 +1122,12 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                     assertChatSpan(span)
                         .hasException(emitExceptionAsSpanEvents() ? thrown : null)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 9999),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL)))));
 
     getTesting()
@@ -962,6 +1143,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, 9999),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
@@ -981,12 +1164,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     String fullMessage =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());
@@ -1000,8 +1178,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
@@ -1020,6 +1201,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))));
 
@@ -1101,8 +1284,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             equalTo(GEN_AI_REQUEST_SEED, 20725),
@@ -1123,21 +1309,55 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     List<ChatCompletionChunk> chunks = doCompletionsStreaming(params);
 
     assertThat(chunks).hasSize(2);
-    assertThat(chunks.get(0).choices().get(0).index()).isEqualTo(-1);
-    assertThat(chunks.get(0).choices().get(0).delta().content()).hasValue("Atlantic Ocean.");
+    assertThat(choices(chunks.get(0)).get(0)._index().asKnown().orElse(-1L)).isEqualTo(-1);
+    assertThat(chunkContent(choices(chunks.get(0)).get(0))).hasValue("Atlantic Ocean.");
 
     getTesting()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 maybeWithTransportSpan(span ->
                     span.hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, recording.getPort()),
                         equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                         equalTo(GEN_AI_REQUEST_STREAM, true),
                         equalTo(GEN_AI_REQUEST_SEED, 19746),
                         satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                         equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
+                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop"))))));
+  }
+
+  @Test
+  void streamWithoutResponseIdentity() {
+    ChatCompletionCreateParams params =
+        ChatCompletionCreateParams.builder()
+            .messages(singletonList(createUserMessage(TEST_CHAT_INPUT)))
+            .model(TEST_CHAT_MODEL)
+            .seed(19747)
+            .build();
+
+    List<ChatCompletionChunk> chunks = doCompletionsStreaming(params);
+
+    assertThat(chunks)
+        .singleElement()
+        .satisfies(chunk -> assertThat(chunkContent(chunk)).hasValue("Atlantic Ocean."));
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                maybeWithTransportSpan(span ->
+                    span.hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
+                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
+                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, recording.getPort()),
+                        equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                        equalTo(GEN_AI_REQUEST_STREAM, true),
+                        equalTo(GEN_AI_REQUEST_SEED, 19747),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop"))))));
   }
 
@@ -1154,12 +1374,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     String fullMessage =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());
@@ -1173,8 +1388,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
@@ -1197,6 +1415,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))),
             metric ->
@@ -1209,6 +1429,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, INPUT)),
@@ -1218,6 +1440,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                     equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, recording.getPort()),
                                     equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                     equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
@@ -1259,16 +1483,16 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     StringBuilder content1Builder = new StringBuilder();
     StringBuilder content2Builder = new StringBuilder();
     for (ChatCompletionChunk chunk : chunks) {
-      if (chunk.choices().isEmpty()) {
+      if (choices(chunk).isEmpty()) {
         continue;
       }
-      ChatCompletionChunk.Choice choice = chunk.choices().get(0);
-      switch ((int) choice.index()) {
+      ChatCompletionChunk.Choice choice = choices(chunk).get(0);
+      switch (choice._index().asKnown().orElse(-1L).intValue()) {
         case 0:
-          content1Builder.append(choice.delta().content().orElse(""));
+          content1Builder.append(chunkContent(choice).orElse(""));
           break;
         case 1:
-          content2Builder.append(choice.delta().content().orElse(""));
+          content2Builder.append(chunkContent(choice).orElse(""));
           break;
         default:
           // fallthrough
@@ -1286,10 +1510,14 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
+                            equalTo(GEN_AI_REQUEST_CHOICE_COUNT, 2L),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "stop"))))));
@@ -1306,6 +1534,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))));
 
@@ -1349,13 +1579,13 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
     StringBuilder currentArgs = null;
 
     for (ChatCompletionChunk chunk : chunks) {
-      List<ChatCompletionChunk.Choice.Delta.ToolCall> calls =
-          chunk.choices().get(0).delta().toolCalls().orElse(emptyList());
+      List<ChatCompletionChunk.Choice.Delta.ToolCall> calls = deltaToolCalls(chunk);
       if (calls.isEmpty()) {
         continue;
       }
       for (ChatCompletionChunk.Choice.Delta.ToolCall call : calls) {
-        if (call.id().isPresent()) {
+        String id = call._id().asKnown().orElse(null);
+        if (id != null) {
           if (currentToolCall != null) {
             if (currentFunction != null && currentArgs != null) {
               currentFunction.arguments(currentArgs.toString());
@@ -1363,21 +1593,17 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
             }
             toolCalls.add(currentToolCall.build());
           }
-          currentToolCall = testHelper.messageToolCallBuilder().id(call.id().get());
+          currentToolCall = testHelper.messageToolCallBuilder().id(id);
           currentFunction = testHelper.messageToolCallFunctionBuilder();
           currentArgs = new StringBuilder();
         }
-        if (call.function().isPresent()) {
-          if (call.function().get().name().isPresent()) {
-            if (currentFunction != null) {
-              currentFunction.name(call.function().get().name().get());
-            }
-          }
-          if (call.function().get().arguments().isPresent()) {
-            if (currentArgs != null) {
-              currentArgs.append(call.function().get().arguments().get());
-            }
-          }
+        ChatCompletionChunk.Choice.Delta.ToolCall.Function function =
+            call._function().asKnown().orElse(null);
+        if (function != null && currentFunction != null) {
+          function._name().asKnown().ifPresent(currentFunction::name);
+        }
+        if (function != null && currentArgs != null) {
+          function._arguments().asKnown().ifPresent(currentArgs::append);
         }
       }
     }
@@ -1431,8 +1657,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
@@ -1452,6 +1681,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))));
 
@@ -1538,12 +1769,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
 
     String finalAnswer =
         chunks.stream()
-            .map(cc -> {
-              if (cc.choices().isEmpty()) {
-                return Optional.<String>empty();
-              }
-              return cc.choices().get(0).delta().content();
-            })
+            .map(AbstractChatTest::chunkContent)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .collect(joining());
@@ -1554,8 +1780,11 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
@@ -1574,6 +1803,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                             .hasAttributesSatisfyingExactly(
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, recording.getPort()),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                                 equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL))));
 
@@ -1699,9 +1930,12 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                     assertChatSpan(span)
                         .hasException(emitExceptionAsSpanEvents() ? thrown : null)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 9999),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true)))));
 
@@ -1718,6 +1952,8 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                                 equalTo(ERROR_TYPE, OpenAIIoException.class.getName()),
                                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                                 equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                                equalTo(SERVER_ADDRESS, "localhost"),
+                                equalTo(SERVER_PORT, 9999),
                                 equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
@@ -1733,7 +1969,7 @@ public abstract class AbstractChatTest extends AbstractOpenAiTest {
                 equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.user.message"))
             .hasSpanContext(spanCtx)
             .hasBody(Value.of(KeyValue.of("content", Value.of(TEST_CHAT_INPUT)))));
-    assertions.addAll(genAiClientExceptionLogs(thrown));
+    assertions.addAll(genAiClientExceptionLogs(thrown, INFERENCE_EXCEPTION_EVENT));
     return assertions;
   }
 

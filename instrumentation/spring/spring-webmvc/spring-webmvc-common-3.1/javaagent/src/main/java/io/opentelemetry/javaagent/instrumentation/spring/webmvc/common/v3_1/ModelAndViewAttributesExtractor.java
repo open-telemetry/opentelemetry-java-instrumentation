@@ -24,10 +24,10 @@ class ModelAndViewAttributesExtractor implements AttributesExtractor<ModelAndVie
   public void onStart(
       AttributesBuilder attributes, Context parentContext, ModelAndView modelAndView) {
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
-      attributes.put("spring-webmvc.view.name", modelAndView.getViewName());
+      attributes.put("spring.webmvc.view.name", modelAndView.getViewName());
       View view = modelAndView.getView();
       if (view != null) {
-        attributes.put("spring-webmvc.view.type", view.getClass().getName());
+        attributes.put("spring.webmvc.view.type", view.getClass().getName());
       }
     }
   }

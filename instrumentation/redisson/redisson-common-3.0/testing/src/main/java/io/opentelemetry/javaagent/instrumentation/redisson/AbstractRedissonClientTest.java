@@ -18,6 +18,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -29,6 +30,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.nCopies;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -36,6 +38,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
+import io.opentelemetry.sdk.testing.assertj.TracesAssert;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -278,6 +281,7 @@ public abstract class AbstractRedissonClientTest {
                   equalTo(DB_NAMESPACE, dbNamespace("0")),
                   equalTo(DB_QUERY_TEXT, "GET wrong-type"),
                   equalTo(DB_OPERATION_NAME, "GET"),
+                  equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"),
                   equalTo(ERROR_TYPE, "WRONGTYPE")));
     });
 
@@ -287,8 +291,9 @@ public abstract class AbstractRedissonClientTest {
             metrics
                 .hasName("db.client.operation.duration")
                 .hasHistogramPointsSatisfying(point ->
-                    point.hasAttributesSatisfying(attributes ->
-                        assertThat(attributes.asMap()).containsEntry(ERROR_TYPE, "WRONGTYPE"))));
+                    point.hasAttributesSatisfying(
+                        equalTo(ERROR_TYPE, "WRONGTYPE"),
+                        equalTo(DB_RESPONSE_STATUS_CODE, "WRONGTYPE"))));
   }
 
   @Test
@@ -773,22 +778,30 @@ public abstract class AbstractRedissonClientTest {
       String expectedSpanName,
       String expectedServerAddress,
       Long expectedServerPort) {
-    testing.clearData();
-    client.getBucket("configured-target").set("value");
+    testing.runWithSpan(
+        "configured-target", () -> client.getBucket("configured-target").set("value"));
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(expectedSpanName)
-                .hasKind(CLIENT)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(NETWORK_PEER_ADDRESS, ip),
-                    equalTo(NETWORK_PEER_PORT, port),
-                    equalTo(SERVER_ADDRESS, expectedServerAddress),
-                    equalTo(SERVER_PORT, expectedServerPort),
-                    equalTo(DB_SYSTEM_NAME, REDIS),
-                    equalTo(DB_NAMESPACE, dbNamespace("0")),
-                    equalTo(DB_QUERY_TEXT, "SET configured-target ?"),
-                    equalTo(DB_OPERATION_NAME, "SET"))));
+    // Startup connection cleanup can export QUIT spans after the client has been created.
+    await()
+        .untilAsserted(() ->
+            TracesAssert.assertThat(testing.spans())
+                .filteredOn(trace -> trace.get(0).getName().equals("configured-target"))
+                .hasTracesSatisfyingExactly(trace ->
+                    trace.hasSpansSatisfyingExactly(
+                        span -> span.hasName("configured-target").hasKind(INTERNAL).hasNoParent(),
+                        span ->
+                            span.hasName(expectedSpanName)
+                                .hasKind(CLIENT)
+                                .hasParent(trace.getSpan(0))
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(NETWORK_PEER_ADDRESS, ip),
+                                    equalTo(NETWORK_PEER_PORT, port),
+                                    equalTo(SERVER_ADDRESS, expectedServerAddress),
+                                    equalTo(SERVER_PORT, expectedServerPort),
+                                    equalTo(DB_SYSTEM_NAME, REDIS),
+                                    equalTo(DB_NAMESPACE, dbNamespace("0")),
+                                    equalTo(DB_QUERY_TEXT, "SET configured-target ?"),
+                                    equalTo(DB_OPERATION_NAME, "SET")))));
   }
 
   @Test
@@ -1031,8 +1044,6 @@ public abstract class AbstractRedissonClientTest {
     map.put("key1", "value1");
     map.get("key1");
 
-    String script =
-        "local v = redis.call('hget', KEYS[1], ARGV[1]); redis.call('hset', KEYS[1], ARGV[1], ARGV[2]); return v";
     testing.waitAndAssertSortedTraces(
         orderByRootSpanKind(SpanKind.INTERNAL, SpanKind.CLIENT),
         trace ->
@@ -1046,7 +1057,7 @@ public abstract class AbstractRedissonClientTest {
                         equalTo(SERVER_PORT, port),
                         equalTo(DB_SYSTEM_NAME, REDIS),
                         equalTo(DB_NAMESPACE, dbNamespace("0")),
-                        equalTo(DB_QUERY_TEXT, String.format("EVAL %s 1 map1 ? ?", script)),
+                        equalTo(DB_QUERY_TEXT, "EVAL ? 1 map1 ? ?"),
                         equalTo(DB_OPERATION_NAME, "EVAL"))),
         trace ->
             trace.hasSpansSatisfyingExactly(span ->

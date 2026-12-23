@@ -115,7 +115,7 @@ final class KafkaMetricRegistry {
 
   private static Attributes toAttributes(Map<String, String> tags) {
     AttributesBuilder attributesBuilder = Attributes.builder();
-    tags.forEach(attributesBuilder::put);
+    tags.forEach((key, value) -> attributesBuilder.put(key.replace('-', '_'), value));
     return attributesBuilder.build();
   }
 

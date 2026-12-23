@@ -30,9 +30,6 @@ check_source_set() {
     module_path=${dir%%/$source_set/src/main/java*}
     module_name=${module_path##*/}
 
-    if [[ "$module_name" == "jmx-metrics" ]]; then
-      continue
-    fi
     if [[ "$source_set" == "library" ]]; then
       if [[ "$dir" == "instrumentation/grpc-1.6/library/src/main/java/io/grpc/override" ]]; then
         continue
@@ -41,9 +38,6 @@ check_source_set() {
         continue
       fi
       if [[ "$dir" == "instrumentation/nats/nats-2.17/library/src/main/java/io/nats/client/impl" ]]; then
-        continue
-      fi
-      if [[ "$dir" == "instrumentation/rxjava/rxjava-1.0/library/src/main/java/rx" ]]; then
         continue
       fi
       if [[ "$dir" == "instrumentation/thrift-0.13/library/src/main/java/org/apache/thrift" ]]; then
@@ -68,6 +62,7 @@ check_source_set() {
         instrumentation/redisson/redisson-3.0/javaagent/src/main/java/org/redisson/config) continue ;;
         instrumentation/redisson/redisson-3.17/javaagent/src/main/java/org/redisson/config) continue ;;
         instrumentation/rocketmq/rocketmq-client-4.8/javaagent/src/main/java/io/opentelemetry/instrumentation/rocketmqclient/v4_8) continue ;;
+        instrumentation/rxjava/rxjava-common-1.0/javaagent/src/main/java/rx) continue ;;
         instrumentation/tomcat/tomcat-dbcp-8.0/javaagent/src/main/java/org/apache/tomcat/dbcp/dbcp2) continue ;;
         instrumentation/vertx/vertx-redis-client/vertx-redis-client-4.0/javaagent/src/main/java/io/vertx/redis/client/impl | instrumentation/vertx/vertx-redis-client/vertx-redis-client-4.0/javaagent/src/main/java/io/vertx/redis/client/impl/*) continue ;;
         instrumentation/vertx/vertx-sql-client/vertx-sql-client-common-4.0/javaagent/src/main/java/io/vertx/sqlclient/impl | instrumentation/vertx/vertx-sql-client/vertx-sql-client-common-4.0/javaagent/src/main/java/io/vertx/sqlclient/impl/*) continue ;;
@@ -98,6 +93,7 @@ check_source_set() {
         library:java-http-client) ;;
         library:java-http-server) ;;
         library:jdbc) ;;
+        library:jmx) ;;
         library:resources) ;;
         library:runtime-telemetry) ;;
         # javaagent:
@@ -112,6 +108,7 @@ check_source_set() {
         javaagent:java-http-client) ;;
         javaagent:java-http-server) ;;
         javaagent:jdbc) ;;
+        javaagent:jmx) ;;
         javaagent:methods) ;;
         javaagent:rmi) ;;
         javaagent:runtime-telemetry) ;;

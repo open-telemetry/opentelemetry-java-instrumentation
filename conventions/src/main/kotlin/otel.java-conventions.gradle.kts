@@ -1,6 +1,7 @@
 import io.opentelemetry.instrumentation.gradle.OtelJavaExtension
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
 import io.opentelemetry.instrumentation.gradle.TestSuiteExecutionsPlugin
+import io.opentelemetry.instrumentation.gradle.configureTestJavaVersions
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.time.Duration
 
@@ -30,13 +31,15 @@ afterEvaluate {
 }
 
 // Default Java toolchain version for compilation and tests.
-val repositoryDefaultJavaToolchainVersion = JavaVersion.VERSION_25
+val repositoryDefaultJavaToolchainVersion = JavaVersion.toVersion(
+  providers.fileContents(rootProject.layout.projectDirectory.file(".java-version")).asText.get().trim()
+)
 
 java {
   toolchain {
     languageVersion.set(
       otelJava.minJavaVersionSupported.map {
-        val defaultJavaVersion = otelJava.javaToolchainVersion.getOrElse(repositoryDefaultJavaToolchainVersion).majorVersion.toInt()
+        val defaultJavaVersion = repositoryDefaultJavaToolchainVersion.majorVersion.toInt()
         JavaLanguageVersion.of(Math.max(it.majorVersion.toInt(), defaultJavaVersion))
       }
     )
@@ -163,7 +166,7 @@ abstract class NettyAlignmentRule : ComponentMetadataRule {
     with(ctx.details) {
       if (id.group == "io.netty" && id.name != "netty") {
         if (id.version.startsWith("4.1.")) {
-          belongsTo("io.netty:netty-bom:4.1.141.Final", false)
+          belongsTo("io.netty:netty-bom:4.1.142.Final", false)
         } else if (id.version.startsWith("4.0.")) {
           belongsTo("io.netty:netty-bom:4.0.56.Final", false)
         }
@@ -307,16 +310,6 @@ normalization {
   }
 }
 
-fun isJavaVersionAllowed(version: JavaVersion): Boolean {
-  if (otelJava.minJavaVersionSupported.get().compareTo(version) > 0) {
-    return false
-  }
-  if (otelJava.maxJavaVersionForTests.isPresent && otelJava.maxJavaVersionForTests.get().compareTo(version) < 0) {
-    return false
-  }
-  return true
-}
-
 val resourceNames = listOf("Host", "Os", "Process", "ProcessRuntime")
 val resourceClassesCsv = resourceNames.joinToString(",") { "io.opentelemetry.sdk.extension.resources.${it}ResourceProvider" }
 
@@ -324,6 +317,7 @@ tasks.withType<Test>().configureEach {
   useJUnitPlatform()
 
   systemProperty("collectMetadata", otelProps.collectMetadata)
+  systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
   // work around jvm crash on openJ9 8 after updating armeria to 1.33.1
   val testJavaVersion = otelProps.testJavaVersion
@@ -395,30 +389,7 @@ class KeystoreArgumentsProvider(
 }
 
 afterEvaluate {
-  val testJavaVersion = otelProps.testJavaVersion
-  val useJ9 = otelProps.testJavaVM == "openj9"
-  tasks.withType<Test>().configureEach {
-    if (testJavaVersion != null) {
-      javaLauncher.set(
-        javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(testJavaVersion.majorVersion))
-          implementation.set(if (useJ9) JvmImplementation.J9 else JvmImplementation.VENDOR_SPECIFIC)
-        }
-      )
-      isEnabled = isEnabled && isJavaVersionAllowed(testJavaVersion)
-    } else if (
-      otelJava.maxJavaVersionForTests.isPresent &&
-      otelJava.maxJavaVersionForTests.get().compareTo(repositoryDefaultJavaToolchainVersion) < 0
-    ) {
-      // Tests capped below the repository default use their maximum supported test version,
-      // so commands like `./gradlew check` can cover all projects.
-      javaLauncher.set(
-        javaToolchains.launcherFor {
-          languageVersion.set(JavaLanguageVersion.of(otelJava.maxJavaVersionForTests.get().majorVersion))
-        }
-      )
-    }
-  }
+  configureTestJavaVersions(repositoryDefaultJavaToolchainVersion, javaToolchains)
 }
 
 checkstyle {

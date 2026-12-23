@@ -596,6 +596,11 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     return attributes.getAttribute(PARENT_CONTEXT_ATTRIBUTE);
   }
 
+  static boolean isDatabaseRequest(ExecutionAttributes attributes) {
+    AwsSdkRequest request = attributes.getAttribute(AWS_SDK_REQUEST_ATTRIBUTE);
+    return request != null && (request.type() == DYNAMODB || request.type() == RDS_DATA);
+  }
+
   private Instrumenter<ExecutionAttributes, Response> getInstrumenter(
       io.opentelemetry.context.Context otelContext,
       SdkRequest request,

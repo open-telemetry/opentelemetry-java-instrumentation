@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.spring.webmvc.v5_3;
 
-import static java.util.Objects.requireNonNull;
 import static org.springframework.web.util.ServletRequestPathUtils.PATH_ATTRIBUTE;
 
 import io.opentelemetry.context.Context;
@@ -30,8 +29,7 @@ final class HttpRouteSupport {
 
   private final AtomicBoolean contextRefreshTriggered = new AtomicBoolean();
   @Nullable private volatile DispatcherServlet dispatcherServlet;
-  @Nullable private volatile List<HandlerMapping> handlerMappings;
-  private volatile boolean parseRequestPath;
+  @Nullable private volatile HandlerMappings handlerMappings;
 
   void onFilterInit(FilterConfig filterConfig) {
     WebApplicationContext context =
@@ -49,7 +47,8 @@ final class HttpRouteSupport {
     }
   }
 
-  boolean hasMappings() {
+  @Nullable
+  private HandlerMappings getHandlerMappings() {
     if (contextRefreshTriggered.compareAndSet(true, false)) {
       // reload the handler mappings only if the web app context was recently refreshed
       DispatcherServlet dispatcherServlet = this.dispatcherServlet;
@@ -60,11 +59,12 @@ final class HttpRouteSupport {
         }
       }
     }
-    return handlerMappings != null;
+    return handlerMappings;
   }
 
   private void setHandlerMappings(List<HandlerMapping> mappings) {
     List<HandlerMapping> handlerMappings = new ArrayList<>();
+    boolean parseRequestPath = false;
     for (HandlerMapping mapping : mappings) {
       // Originally we ran findMapping at the very beginning of the request. This turned out to have
       // application-crashing side-effects with grails. That is why we don't add all HandlerMapping
@@ -76,12 +76,12 @@ final class HttpRouteSupport {
       if (mapping instanceof RequestMappingInfoHandlerMapping) {
         handlerMappings.add(mapping);
         if (mapping.usesPathPatterns()) {
-          this.parseRequestPath = true;
+          parseRequestPath = true;
         }
       }
     }
     if (!handlerMappings.isEmpty()) {
-      this.handlerMappings = handlerMappings;
+      this.handlerMappings = new HandlerMappings(handlerMappings, parseRequestPath);
     }
   }
 
@@ -90,7 +90,11 @@ final class HttpRouteSupport {
     if (request == null) {
       return null;
     }
-    boolean parsePath = this.parseRequestPath;
+    HandlerMappings current = getHandlerMappings();
+    if (current == null) {
+      return null;
+    }
+    boolean parsePath = current.parseRequestPath;
     Object previousValue = null;
     if (parsePath) {
       previousValue = request.getAttribute(PATH_ATTRIBUTE);
@@ -98,7 +102,7 @@ final class HttpRouteSupport {
       ServletRequestPathUtils.parseAndCache(request);
     }
     try {
-      if (findMapping(request)) {
+      if (findMapping(request, current.mappings)) {
         // Name the parent span based on the matching pattern
         // Let the parent span resource name be set with the attribute set in findMapping.
         Object bestMatchingPattern =
@@ -124,10 +128,9 @@ final class HttpRouteSupport {
    * When a HandlerMapping matches a request, it sets HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE
    * as an attribute on the request. This attribute set as the HTTP route.
    */
-  private boolean findMapping(HttpServletRequest request) {
+  private static boolean findMapping(HttpServletRequest request, List<HandlerMapping> mappings) {
     try {
-      // handlerMapping already null-checked above
-      for (HandlerMapping mapping : requireNonNull(handlerMappings)) {
+      for (HandlerMapping mapping : mappings) {
         HandlerExecutionChain handler = mapping.getHandler(request);
         if (handler != null) {
           return true;
@@ -139,12 +142,22 @@ final class HttpRouteSupport {
     return false;
   }
 
-  private static String prependContextPath(HttpServletRequest request, String route) {
+  static String prependContextPath(HttpServletRequest request, String route) {
     String contextPath = request.getContextPath();
     if (contextPath == null) {
       return route;
     }
     return contextPath + (route.startsWith("/") ? route : ("/" + route));
+  }
+
+  private static final class HandlerMappings {
+    private final List<HandlerMapping> mappings;
+    private final boolean parseRequestPath;
+
+    private HandlerMappings(List<HandlerMapping> mappings, boolean parseRequestPath) {
+      this.mappings = mappings;
+      this.parseRequestPath = parseRequestPath;
+    }
   }
 
   // we can't retrieve the handler mappings from the DispatcherServlet in the onRefresh listener,

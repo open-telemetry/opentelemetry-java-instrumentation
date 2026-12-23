@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -36,11 +34,10 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-api-incubator:1.50.0-alpha")
     }
   }
-  executions("test") {
-    configureDefault {
-      jvmArgs("-Dotel.instrumentation.opentelemetry-api-incubator.enabled=false")
-    }
-  }
+}
+
+tasks.test {
+  jvmArgs("-Dotel.instrumentation.opentelemetry-api-incubator.enabled=false")
 }
 
 tasks.check {

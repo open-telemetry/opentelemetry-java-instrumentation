@@ -39,7 +39,9 @@ class HelidonAttributesGetter implements HttpServerAttributesGetter<ServerReques
   @Nullable
   @Override
   public String getUrlQuery(ServerRequest req) {
-    return req.query().rawValue();
+    // Helidon represents both an absent and an explicitly empty query as UriQuery.empty().
+    String query = req.query().rawValue();
+    return query.isEmpty() ? null : query;
   }
 
   @Override

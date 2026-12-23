@@ -5,9 +5,12 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
+import static java.util.Collections.emptyList;
+
+import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientExperimentalAttributesGetter;
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
-import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
+import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.WebClientTracingFilter.ProtocolVersionGetter;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
@@ -15,12 +18,36 @@ import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
-/**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
- */
-public class WebClientHttpAttributesGetter
-    implements HttpClientAttributesGetter<ClientRequest, ClientResponse> {
+final class WebClientHttpAttributesGetter
+    implements HttpClientExperimentalAttributesGetter<ClientRequest, WebClientResponse> {
+  private final ProtocolVersionGetter protocolVersion;
+
+  WebClientHttpAttributesGetter(ProtocolVersionGetter protocolVersion) {
+    this.protocolVersion = protocolVersion;
+  }
+
+  @Nullable
+  @Override
+  public String getNetworkProtocolVersion(
+      ClientRequest request, @Nullable WebClientResponse response) {
+    ClientResponse clientResponse = response == null ? null : response.getResponse();
+    return clientResponse == null ? null : protocolVersion.get(clientResponse);
+  }
+
+  @Nullable
+  @Override
+  public String getUrlTemplate(ClientRequest request) {
+    // Populated by Spring's string-template URI overloads since 5.0.5.
+    Object template =
+        request
+            .attributes()
+            .get("org.springframework.web.reactive.function.client.WebClient.uriTemplate");
+    if (!(template instanceof String)) {
+      return null;
+    }
+    return WebClientUriTemplateParser.extractPathTemplate((String) template);
+  }
+
   @Override
   public String getUrlFull(ClientRequest request) {
     return request.url().toString();
@@ -44,20 +71,25 @@ public class WebClientHttpAttributesGetter
   @Override
   @Nullable
   public Integer getHttpResponseStatusCode(
-      ClientRequest request, ClientResponse response, @Nullable Throwable error) {
-    return StatusCodes.get(response);
+      ClientRequest request, WebClientResponse response, @Nullable Throwable error) {
+    ClientResponse clientResponse = response.getResponse();
+    return clientResponse == null ? null : StatusCodes.get(clientResponse);
   }
 
   @Override
   public List<String> getHttpResponseHeader(
-      ClientRequest request, ClientResponse response, String name) {
-    return response.headers().header(name);
+      ClientRequest request, WebClientResponse response, String name) {
+    ClientResponse clientResponse = response.getResponse();
+    return clientResponse == null ? emptyList() : clientResponse.headers().header(name);
   }
 
   @Override
   public Collection<String> getHttpResponseHeaderNames(
-      ClientRequest request, ClientResponse response) {
-    return HeaderUtil.getKeys(response.headers().asHttpHeaders());
+      ClientRequest request, WebClientResponse response) {
+    ClientResponse clientResponse = response.getResponse();
+    return clientResponse == null
+        ? emptyList()
+        : HeaderUtil.getKeys(clientResponse.headers().asHttpHeaders());
   }
 
   @Nullable
@@ -76,10 +108,8 @@ public class WebClientHttpAttributesGetter
   @Nullable
   @Override
   public String getErrorType(
-      ClientRequest request, @Nullable ClientResponse response, @Nullable Throwable error) {
-    // if both response and error are null it means the request has been cancelled -- see the
-    // WebClientTracingFilter class
-    if (response == null && error == null) {
+      ClientRequest request, @Nullable WebClientResponse response, @Nullable Throwable error) {
+    if (response == WebClientResponse.cancelled() && error == null) {
       return "cancelled";
     }
     return HttpErrorType.forClient(this, request, response, error);

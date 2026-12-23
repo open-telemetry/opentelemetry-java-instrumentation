@@ -24,7 +24,7 @@ dependencies {
 
   testInstrumentation(project(":instrumentation:opentelemetry-extension-annotations-1.0:javaagent"))
 
-  testImplementation(project(":instrumentation-annotations-support-testing"))
+  testImplementation(project(":instrumentation-annotations-support:testing"))
   testImplementation(project(":instrumentation-annotations"))
   testImplementation("io.opentelemetry:opentelemetry-extension-annotations")
 }
@@ -42,9 +42,11 @@ testing.suites {
       implementation("com.google.guava:guava:${baseVersion("19.0").orLatest()}")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.guava.experimental-span-attributes=true")
     }
   }

@@ -54,6 +54,8 @@ user-facing instrumentation configuration.
 
 - Instrumentation code reads both flat properties and native YAML through the declarative API.
   `ConfigPropertiesBackedDeclarativeConfigProperties` exposes flat values through that API.
+  For reads that must happen before a `ConfigProvider` exists, adapt the available source to the
+  same API.
 - In javaagent instrumentation, read ordinary settings through `DeclarativeConfigUtil`, supplying
   a default for unavailable YAML. Nullable reads are intentional when probing for replacement or
   deprecated names before choosing a default.

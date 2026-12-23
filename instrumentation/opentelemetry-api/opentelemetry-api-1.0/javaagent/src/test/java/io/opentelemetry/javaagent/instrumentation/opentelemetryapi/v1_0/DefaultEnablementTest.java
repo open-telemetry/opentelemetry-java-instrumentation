@@ -20,7 +20,10 @@ class DefaultEnablementTest {
 
   @RegisterExtension
   private static final AgentInstrumentationExtension testing =
-      AgentInstrumentationExtension.create();
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+          .build();
 
   @Test
   void defaultEnablement() {

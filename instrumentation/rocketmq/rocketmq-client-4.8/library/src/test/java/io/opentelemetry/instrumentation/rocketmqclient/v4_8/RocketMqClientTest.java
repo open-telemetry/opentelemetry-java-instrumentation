@@ -20,12 +20,12 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   private static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Override
-  InstrumentationExtension testing() {
+  protected InstrumentationExtension testing() {
     return testing;
   }
 
   @Override
-  MQProducer configureMqProducer(DefaultMQProducer producer) {
+  protected MQProducer configureMqProducer(DefaultMQProducer producer) {
     return RocketMqTelemetry.builder(testing.getOpenTelemetry())
         .setHeaders(
             IncludeExclude.builder()
@@ -38,7 +38,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   }
 
   @Override
-  void configureMqPushConsumer(DefaultMQPushConsumer consumer) {
+  protected void configureMqPushConsumer(DefaultMQPushConsumer consumer) {
     consumer
         .getDefaultMQPushConsumerImpl()
         .registerConsumeMessageHook(
@@ -54,7 +54,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   }
 
   @Override
-  boolean hasBatchCreateSpans() {
+  protected boolean hasBatchCreateSpans() {
     return false;
   }
 }

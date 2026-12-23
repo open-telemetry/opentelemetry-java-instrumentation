@@ -27,10 +27,11 @@ audits of existing code, and pull request reviews.
   alpha artifacts may remove deprecated symbols in a later minor release. Determine stability from
   the publishing module, not a class name or a memorized artifact list. Do not mistake a 3.0
   behavior migration for an alpha API that should be removed immediately. A replacement must be
-  at least as stable as the old API. Deprecated methods delegate to their replacements unless
-  a replacement default needs to call the deprecated hook to preserve dispatch to existing
-  overrides. Include the replacement and removal timing in `@deprecated` Javadoc. Use plain
-  `@Deprecated` for Java-8-compatible APIs, without `since` or `forRemoval`.
+  at least as stable as the old API. Deprecated methods delegate to replacements that preserve
+  their behavior unless a replacement default needs to call the deprecated hook to preserve
+  dispatch to existing overrides. Do not add public API only to enable delegation. Include the
+  replacement and removal timing in `@deprecated` Javadoc. For APIs that support Java 8, use plain
+  `@Deprecated` without `since` or `forRemoval` when the compiler allows newer JDK APIs.
 
   For example, an alpha API deprecation delegates to its replacement:
 
@@ -59,10 +60,11 @@ audits of existing code, and pull request reviews.
 - Instrumentation configuration metadata, including each module's `metadata.yaml` and shared
   configuration definitions, matches supported setting names, types, and defaults in the actual
   readers, including readers in dependent common modules. General module enablement
-  (`otel.instrumentation.<name>.enabled`) is not an ordinary configuration entry; record a
-  default-off module with `disabled_by_default: true`. A documented setting remains in metadata
-  while it has a supported reader. Before removing a setting from metadata, look for remaining
-  readers in the module and its dependent common modules.
+  (`otel.instrumentation.<name>.enabled`) is not an ordinary configuration entry. Set
+  `disabled_by_default: true` for metadata entries that cover only default-off instrumentation;
+  for an entry with mixed defaults, name the default-off modules in its description. A documented
+  setting remains in metadata while it has a supported reader. Before removing a setting from
+  metadata, look for remaining readers in the module and its dependent common modules.
 
 ## Documentation
 
@@ -72,8 +74,6 @@ audits of existing code, and pull request reviews.
 - Deprecations and breaking changes, including deprecations of settings and instrumentation
   enablement aliases, need an entry in the `Unreleased` section of `CHANGELOG.md`. Use the
   [changelog instructions](instructions/changelog.instructions.md) to check those entries.
-- When a change is breaking, add the `breaking change` label to its pull request, as described in
-  CONTRIBUTING.md.
 - README and usage documentation should meet a concrete reader need: setup,
   configuration, API usage, or a non-obvious user-visible limitation or privacy constraint.
   A code change alone does not require a README addition. Do not add prose merely to inventory
@@ -86,10 +86,10 @@ audits of existing code, and pull request reviews.
   metadata and generated catalogs for telemetry inventories when they already cover the detail.
   Targeted source comments and contributor documentation remain appropriate for non-obvious
   implementation rationale or development workflows.
-- Keep migration notes in CHANGELOG.md, not READMEs or other documentation.
-  READMEs and usage documentation should describe current supported behavior without migration
-  sections or historical comparisons. PR descriptions may include migration guidance, old/new
-  examples, and removed properties or APIs.
+- Put migration notes in `CHANGELOG.md` only for changes that qualify for an entry, not in
+  READMEs or other documentation. In READMEs and usage documentation, mention older behavior
+  only when readers need it to use current features or interpret current output. PR descriptions
+  may include migration guidance, old/new examples, and removed properties or APIs.
 
 ## When auditing existing code
 
@@ -108,6 +108,7 @@ audits of existing code, and pull request reviews.
   convention and an actionable fix. If the evidence or an exception is unclear, do not comment.
 - Do not report pre-existing issues, speculative risks, or failures CI surfaces directly:
   compilation, Spotless formatting, Checkstyle, ErrorProne, NullAway, or failing tests.
-  Missing coverage for behavior CI does not exercise can still matter. Do not ask the author
-  to run a formatter.
+  Do not ask the author to run a formatter.
+- Apply the same [behavior coverage criteria](instructions/java-tests.instructions.md#behavior-coverage)
+  when requesting tests in review as when adding them.
 - For unchanged metadata, report only demonstrable mismatches introduced by the change.

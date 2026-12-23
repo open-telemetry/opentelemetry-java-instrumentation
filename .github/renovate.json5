@@ -72,27 +72,6 @@
       groupName: 'Quarkus plugin and BOM',
     },
     {
-      // gh-aw updates need a dedicated branch so CI can regenerate their workflow lockfiles
-      matchPackageNames: [
-        'github/gh-aw',
-      ],
-      schedule: [
-        '* 0-7 * * 2', // weekly, before 8am on Tuesday
-      ],
-      groupName: 'gh-aw',
-    },
-    {
-      // do not update these workflow lockfiles
-      matchManagers: [
-        'github-actions',
-      ],
-      matchFileNames: [
-        '.github/workflows/module-cleanup.lock.yml',
-        '.github/workflows/pr-review.lock.yml',
-      ],
-      enabled: false,
-    },
-    {
       // keep Kotlin Gradle plugin updates out of the catch-all patch PR because CodeQL often
       // fails on them, which blocks unrelated patch updates
       matchDepNames: [
@@ -485,18 +464,6 @@
   },
   customManagers: [
     {
-      customType: 'regex',
-      datasourceTemplate: 'github-releases',
-      depNameTemplate: 'github/gh-aw',
-      versioningTemplate: 'semver-coerced',
-      managerFilePatterns: [
-        '.github/scripts/compile-gh-aw-workflows.sh',
-      ],
-      matchStrings: [
-        'gh extension install github/gh-aw --pin (?<currentValue>v\\d+\\.\\d+\\.\\d+)',
-      ],
-    },
-    {
       // Build JDK updates are LTS-only; explicit java-version markers below track every major.
       customType: 'regex',
       datasourceTemplate: 'java-version',
@@ -572,7 +539,7 @@
       datasourceTemplate: 'maven',
       depNameTemplate: 'io.opentelemetry.semconv:opentelemetry-semconv',
       managerFilePatterns: [
-        'instrumentation/jmx-metrics/model/manifest.yaml',
+        'instrumentation/jmx/model/manifest.yaml',
       ],
       matchStrings: [
         'registry_path: https://github\\.com/open-telemetry/semantic-conventions@v(?<currentValue>[^\\[]+)\\[model\\]',

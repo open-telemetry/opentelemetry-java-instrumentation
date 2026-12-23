@@ -24,7 +24,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class AzureSdkTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("Azure-OpenTelemetry")
+          .build();
 
   @Test
   void testHelperClassesInjected() {

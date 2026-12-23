@@ -6,11 +6,16 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v3_0;
 
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import com.sun.net.httpserver.HttpServer;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
@@ -24,12 +29,15 @@ import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpMethod;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class VertxHttpClientTest extends AbstractHttpClientTest<HttpClientRequest> {
@@ -84,6 +92,70 @@ class VertxHttpClientTest extends AbstractHttpClientTest<HttpClientRequest> {
       HttpClientResult httpClientResult) {
     sendRequest(request)
         .whenComplete((status, throwable) -> httpClientResult.complete(() -> status, throwable));
+  }
+
+  @Test
+  void expectContinue() throws Exception {
+    // Vert.x 3.0 dispatches 100 through handleResponse; 3.9 calls the handler from the connection.
+    assumeFalse(testLatestDeps());
+
+    HttpServer server =
+        HttpServer.create(
+            new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0), 0);
+    try {
+      // HttpServer sends 100 Continue for the Expect header before dispatching to this handler.
+      server.createContext(
+          "/",
+          exchange -> {
+            try {
+              exchange.getRequestBody().read();
+              exchange.sendResponseHeaders(204, -1);
+            } finally {
+              exchange.close();
+            }
+          });
+      server.start();
+      URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+      CompletableFuture<Integer> status = new CompletableFuture<>();
+      HttpClientRequest request = httpClient.requestAbs(HttpMethod.POST, uri.toString());
+      request
+          .putHeader("Expect", "100-continue")
+          .putHeader("Content-Length", "1")
+          .continueHandler(ignored -> {
+            testing.runWithSpan("continue callback", () -> {});
+            request.end("x");
+          })
+          .handler(response -> {
+            testing.runWithSpan("response callback", () -> {});
+            status.complete(response.statusCode());
+          })
+          .exceptionHandler(status::completeExceptionally);
+
+      testing.runWithSpan(
+          "parent",
+          () -> {
+            request.sendHead();
+            assertThat(status.get(30, SECONDS)).isEqualTo(204);
+          });
+
+      testing.waitAndAssertTraces(trace ->
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasName("parent").hasNoParent(),
+              span -> assertClientSpan(span, uri, "POST", 204, null).hasParent(trace.getSpan(0)),
+              span -> span.hasName("continue callback").hasParent(trace.getSpan(0)),
+              span -> span.hasName("response callback").hasParent(trace.getSpan(0))));
+      testing.waitAndAssertMetrics(
+          "io.opentelemetry.vertx-http-client-3.0",
+          metric ->
+              metric
+                  .hasName("http.client.request.duration")
+                  .hasHistogramPointsSatisfying(point ->
+                      point
+                          .hasCount(1)
+                          .hasAttributesSatisfying(equalTo(HTTP_RESPONSE_STATUS_CODE, 204))));
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Override

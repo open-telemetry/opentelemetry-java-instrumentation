@@ -33,3 +33,15 @@ dependencies {
   latestDepTestLibrary("org.eclipse.jetty:jetty-server:7.+") // see servlet-3.0 module
   latestDepTestLibrary("org.eclipse.jetty:jetty-servlet:7.+") // see servlet-3.0 module
 }
+
+testing.suites {
+  register<JvmTestSuite>("servlet22Test") {
+    dependencies {
+      implementation("javax.servlet:servlet-api:2.2")
+    }
+  }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
+}

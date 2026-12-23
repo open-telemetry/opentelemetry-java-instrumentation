@@ -5,6 +5,12 @@
 
 package io.opentelemetry.instrumentation.testing.junit;
 
+import static java.util.Arrays.asList;
+import static java.util.Collections.emptySet;
+import static java.util.Collections.unmodifiableSet;
+import static java.util.Objects.requireNonNull;
+
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.context.ContextStorage;
 import io.opentelemetry.instrumentation.testing.InstrumentationTestRunner;
@@ -20,8 +26,12 @@ import io.opentelemetry.sdk.testing.assertj.MetricAssert;
 import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import javax.annotation.Nullable;
 import org.assertj.core.api.ListAssert;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -32,10 +42,33 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 public abstract class InstrumentationExtension
     implements BeforeAllCallback, BeforeEachCallback, AfterAllCallback, AfterEachCallback {
 
+  private static final String MODULE_SCOPE_PROPERTY = "test.expectedInstrumentationScopeName";
+
   private final InstrumentationTestRunner testRunner;
+  private final Set<String> allowedSpanScopes;
+  private final boolean verifyScopeNames;
 
   protected InstrumentationExtension(InstrumentationTestRunner testRunner) {
+    this(testRunner, emptySet(), false);
+  }
+
+  InstrumentationExtension(InstrumentationTestRunner testRunner, Set<String> allowedSpanScopes) {
+    this(testRunner, allowedSpanScopes, true);
+  }
+
+  private InstrumentationExtension(
+      InstrumentationTestRunner testRunner,
+      Set<String> allowedSpanScopes,
+      boolean verifyScopeNames) {
     this.testRunner = testRunner;
+    this.allowedSpanScopes = allowedSpanScopes;
+    this.verifyScopeNames = verifyScopeNames;
+  }
+
+  @Nullable
+  private static String readOptionalModuleScopeName() {
+    String name = System.getProperty(MODULE_SCOPE_PROPERTY);
+    return name == null || name.trim().isEmpty() ? null : name;
   }
 
   @Override
@@ -131,30 +164,42 @@ public abstract class InstrumentationExtension
   @SuppressWarnings("varargs")
   public final void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator, Consumer<TraceAssert>... assertions) {
-    testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
+    waitAndAssertTraces(traceComparator, asList(assertions), true);
   }
 
   public void waitAndAssertSortedTraces(
       Comparator<List<SpanData>> traceComparator,
       Iterable<? extends Consumer<TraceAssert>> assertions) {
-    testRunner.waitAndAssertSortedTraces(traceComparator, assertions);
+    waitAndAssertTraces(traceComparator, assertions, true);
   }
 
   @SafeVarargs
   @SuppressWarnings("varargs")
   public final void waitAndAssertTracesWithoutScopeVersionVerification(
       Consumer<TraceAssert>... assertions) {
-    testRunner.waitAndAssertTracesWithoutScopeVersionVerification(assertions);
+    waitAndAssertTraces(null, asList(assertions), false);
   }
 
   @SafeVarargs
   @SuppressWarnings("varargs")
   public final void waitAndAssertTraces(Consumer<TraceAssert>... assertions) {
-    testRunner.waitAndAssertTraces(assertions);
+    waitAndAssertTraces(null, asList(assertions), true);
   }
 
   public void waitAndAssertTraces(Iterable<? extends Consumer<TraceAssert>> assertions) {
-    testRunner.waitAndAssertTraces(assertions);
+    waitAndAssertTraces(null, assertions, true);
+  }
+
+  private void waitAndAssertTraces(
+      @Nullable Comparator<List<SpanData>> traceComparator,
+      Iterable<? extends Consumer<TraceAssert>> assertions,
+      boolean verifyScopeVersion) {
+    if (verifyScopeNames) {
+      testRunner.waitAndAssertTraces(
+          traceComparator, assertions, verifyScopeVersion, allowedSpanScopes);
+    } else {
+      testRunner.waitAndAssertTraces(traceComparator, assertions, verifyScopeVersion);
+    }
   }
 
   public void waitAndAssertLogRecords(
@@ -236,5 +281,36 @@ public abstract class InstrumentationExtension
 
   protected InstrumentationTestRunner getTestRunner() {
     return testRunner;
+  }
+
+  public static final class Builder<T extends InstrumentationExtension> {
+    private final Function<Set<String>, T> factory;
+    private final Set<String> additionalSpanScopes = new LinkedHashSet<>();
+
+    Builder(Function<Set<String>, T> factory) {
+      this.factory = factory;
+    }
+
+    /**
+     * Permits, but does not require, spans with the given exact scope names. If Gradle provides a
+     * module scope, that scope is also allowed.
+     */
+    @CanIgnoreReturnValue
+    public Builder<T> allowAdditionalSpanScopes(String... scopeNames) {
+      for (String scopeName : scopeNames) {
+        additionalSpanScopes.add(requireNonNull(scopeName, "scopeName"));
+      }
+      return this;
+    }
+
+    public T build() {
+      Set<String> allowedSpanScopes = new LinkedHashSet<>();
+      String moduleScopeName = readOptionalModuleScopeName();
+      if (moduleScopeName != null) {
+        allowedSpanScopes.add(moduleScopeName);
+      }
+      allowedSpanScopes.addAll(additionalSpanScopes);
+      return factory.apply(unmodifiableSet(allowedSpanScopes));
+    }
   }
 }
