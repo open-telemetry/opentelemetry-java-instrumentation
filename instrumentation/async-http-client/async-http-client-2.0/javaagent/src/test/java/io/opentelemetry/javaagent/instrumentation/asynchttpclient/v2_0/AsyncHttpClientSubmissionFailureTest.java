@@ -5,9 +5,15 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -70,7 +76,12 @@ class AsyncHttpClientSubmissionFailureTest {
                 span.hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
                     .hasStatus(StatusData.error())
-                    .hasAttributesSatisfying(
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(URL_FULL, "http://localhost:12345/"),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, 12345),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
                         equalTo(ERROR_TYPE, RejectedExecutionException.class.getName())),
             span -> span.hasName("after").hasParent(trace.getSpan(0))));
     testing.waitAndAssertMetrics(
@@ -81,7 +92,10 @@ class AsyncHttpClientSubmissionFailureTest {
                 .hasHistogramPointsSatisfying(point ->
                     point
                         .hasCount(1)
-                        .hasAttributesSatisfying(
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(HTTP_REQUEST_METHOD, "GET"),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, 12345),
                             equalTo(ERROR_TYPE, RejectedExecutionException.class.getName()))));
   }
 
