@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
+package io.opentelemetry.instrumentation.log4j.contextdata.v2_17.autoconfigure;
 
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.unmodifiableMap;
@@ -18,7 +18,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
-import io.opentelemetry.instrumentation.log4j.contextdata.v2_17.internal.ContextDataKeys;
+import io.opentelemetry.instrumentation.log4j.contextdata.v2_17.autoconfigure.internal.ContextDataKeys;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
 import java.util.HashMap;
 import java.util.Map;

@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
+package io.opentelemetry.instrumentation.log4j.contextdata.v2_17.autoconfigure;
 
-import io.opentelemetry.instrumentation.log4j.contextdata.Log4j2Test;
+import io.opentelemetry.instrumentation.log4j.contextdata.Log4j2LoggingKeysTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class LibraryLog4j2Test extends Log4j2Test {
+class LibraryLog4j2LoggingKeysTest extends Log4j2LoggingKeysTest {
   @RegisterExtension
   private static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 

@@ -33,7 +33,7 @@ public class Log4j2InstrumentationModule extends InstrumentationModule {
   @Override
   public List<String> exposedClassNames() {
     return singletonList(
-        "io.opentelemetry.instrumentation.log4j.contextdata.v2_17.OpenTelemetryContextDataProvider");
+        "io.opentelemetry.instrumentation.log4j.contextdata.v2_17.autoconfigure.OpenTelemetryContextDataProvider");
   }
 
   @Override

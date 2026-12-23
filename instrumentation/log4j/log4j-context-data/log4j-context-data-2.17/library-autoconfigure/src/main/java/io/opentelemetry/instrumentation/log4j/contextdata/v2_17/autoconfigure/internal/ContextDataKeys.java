@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.log4j.contextdata.v2_17.internal;
+package io.opentelemetry.instrumentation.log4j.contextdata.v2_17.autoconfigure.internal;
 
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.config.DeclarativeConfigProperties;
