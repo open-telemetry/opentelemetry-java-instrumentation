@@ -513,8 +513,7 @@
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
 - `opentelemetry-apache-dubbo-2.7` no longer activates tracing filters automatically. Use
-  `opentelemetry-apache-dubbo-2.7-autoconfigure` for automatic activation. Named Java modules using
-  the plain artifact must require `io.opentelemetry.instrumentation.apache_dubbo_2_7`.
+  `opentelemetry-apache-dubbo-2.7-autoconfigure` for automatic activation.
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
   respectively. The Maven group IDs and Java packages are unchanged.
