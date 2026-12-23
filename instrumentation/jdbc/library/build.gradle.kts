@@ -15,7 +15,6 @@ dependencies {
   annotationProcessor("com.google.auto.value:auto-value")
 
   testImplementation(project(":instrumentation:jdbc:testing"))
-  testImplementation("net.bytebuddy:byte-buddy")
 
   testLibrary("com.h2database:h2:1.3.169")
   testLibrary("org.apache.derby:derby:10.6.1.0")
