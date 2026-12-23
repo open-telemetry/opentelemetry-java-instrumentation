@@ -11,6 +11,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 
 /** Container used to carry state between enter and exit advices */
@@ -57,8 +58,7 @@ public class ClickHouseScope {
 
   public void endOnCompletion(CompletableFuture<?> future) {
     scope.close();
-    future.whenComplete(
-        (result, throwable) -> instrumenter.end(context, clickHouseDbRequest, null, throwable));
+    future.whenComplete((result, throwable) -> endOperation(throwable));
   }
 
   public void endOnCompletion(CompletableFuture<?> future, Runnable beforeEnd) {
@@ -67,7 +67,7 @@ public class ClickHouseScope {
       try {
         beforeEnd.run();
       } finally {
-        instrumenter.end(context, clickHouseDbRequest, null, throwable);
+        endOperation(throwable);
       }
     });
   }
@@ -78,6 +78,15 @@ public class ClickHouseScope {
 
   public void end(@Nullable Throwable throwable) {
     scope.close();
+    endOperation(throwable);
+  }
+
+  public Consumer<Throwable> deferEnd() {
+    scope.close();
+    return this::endOperation;
+  }
+
+  private void endOperation(@Nullable Throwable throwable) {
     instrumenter.end(context, clickHouseDbRequest, null, throwable);
   }
 }

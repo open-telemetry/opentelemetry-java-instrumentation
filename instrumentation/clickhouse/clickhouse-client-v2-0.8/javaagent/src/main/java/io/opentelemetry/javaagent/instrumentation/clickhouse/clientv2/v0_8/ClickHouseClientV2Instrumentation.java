@@ -14,16 +14,21 @@ import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import com.clickhouse.client.api.Client;
+import com.clickhouse.client.api.ClientException;
+import com.clickhouse.client.api.ServerException;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.clickhouse.client.common.v0_5.ClickHouseDbRequest;
 import io.opentelemetry.javaagent.instrumentation.clickhouse.client.common.v0_5.ClickHouseScope;
 import io.opentelemetry.javaagent.instrumentation.clickhouse.clientv2.v0_8.ClickHouseClientV2Singletons.CurrentServerInfo;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -46,6 +51,12 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
             .and(takesArgument(2, named("com.clickhouse.client.api.query.QuerySettings")))
             .and(returns(isSubTypeOf(CompletableFuture.class))),
         getClass().getName() + "$QueryAdvice");
+    transformer.applyAdviceToMethod(
+        isPublic()
+            .and(named("queryAll"))
+            .and(takesArgument(0, String.class))
+            .and(returns(List.class)),
+        getClass().getName() + "$QueryAllAdvice");
   }
 
   @SuppressWarnings("unused")
@@ -80,11 +91,14 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
+        @Advice.This Client client,
         @Advice.Thrown @Nullable Throwable throwable,
         @Advice.Return @Nullable CompletableFuture<?> future,
         @Advice.Enter @Nullable ClickHouseScope scope) {
       CallDepth callDepth = CallDepth.forClass(Client.class);
-      if (callDepth.decrementAndGet() > 0 || scope == null) {
+      if (callDepth.decrementAndGet() > 0
+          || QueryAllAdvice.tryDeferCompletion(client, scope, future)
+          || scope == null) {
         return;
       }
 
@@ -93,6 +107,70 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
       } else {
         scope.endOnCompletion(future);
       }
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class QueryAllAdvice {
+    private static final ScopedThreadValue<QueryAllOperation> currentOperation =
+        new ScopedThreadValue<>();
+
+    @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    public static QueryAllOperation onEnter(@Advice.This Client client) {
+      QueryAllOperation operation = new QueryAllOperation(client);
+      operation.previous = currentOperation.set(operation);
+      return operation;
+    }
+
+    static boolean tryDeferCompletion(
+        Client client, @Nullable ClickHouseScope scope, @Nullable CompletableFuture<?> future) {
+      QueryAllOperation operation = currentOperation.get();
+      if (operation == null || operation.client != client || operation.claimed) {
+        return false;
+      }
+
+      // Only the query that supplies the response belongs to queryAll, not queries made by a
+      // caller-supplied record allocator while reading that response.
+      operation.claimed = true;
+      if (scope != null) {
+        operation.future = future;
+        operation.completion = scope.deferEnd();
+      }
+      return true;
+    }
+
+    @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
+    public static void onExit(
+        @Advice.Enter @Nullable QueryAllOperation operation,
+        @Advice.Thrown @Nullable Throwable throwable) {
+      if (operation == null) {
+        return;
+      }
+      currentOperation.restore(operation.previous);
+      Consumer<Throwable> completion = operation.completion;
+      if (completion != null) {
+        // queryAll wraps both failed futures and response read failures in ClientException.
+        Throwable cause = throwable instanceof ClientException ? throwable.getCause() : null;
+        // A server error from response processing is not a status of the underlying query.
+        if (cause instanceof ServerException
+            && operation.future != null
+            && !operation.future.isCompletedExceptionally()) {
+          cause = null;
+        }
+        completion.accept(cause == null ? throwable : cause);
+      }
+    }
+  }
+
+  public static class QueryAllOperation {
+    private final Client client;
+    @Nullable private QueryAllOperation previous;
+    @Nullable private CompletableFuture<?> future;
+    @Nullable private Consumer<Throwable> completion;
+    private boolean claimed;
+
+    private QueryAllOperation(Client client) {
+      this.client = client;
     }
   }
 }
