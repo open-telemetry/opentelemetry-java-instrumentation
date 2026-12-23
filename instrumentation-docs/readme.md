@@ -86,8 +86,10 @@ Prefer javaagent tests when they cover the same telemetry under a condition that
 the plain library. Collect from a plain-library suite when it covers otherwise undocumented
 telemetry or when it documents a library configuration that the javaagent profile does not cover.
 
-In a collected plain-library task, every test using `LibraryInstrumentationExtension` contributes to
-that task's profile. Move tests that enable other builder options to a separate labeled task, or, for
+In a collected plain-library task, tests using `LibraryInstrumentationExtension` contribute to that
+task's profile: the spans and metrics that `waitAndAssertTraces(...)` and `waitAndAssertMetrics(...)`
+collect, and the events emitted during any test. Registering the extension alone collects nothing.
+Move tests that enable other builder options to a separate labeled task, or, for
 regression-only tests, use the SDK's `OpenTelemetryExtension` in a separate test class to keep their
 telemetry out of the catalog. Pass that extension's `OpenTelemetry` to the library and to any
 fixtures that emit spans, metrics, or events. Resetting `GlobalOpenTelemetry` does not update
