@@ -5,8 +5,16 @@
 
 package io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.PRODUCER;
+import static io.opentelemetry.instrumentation.testing.junit.MessagingMetricsAssertions.assertCounter;
+import static io.opentelemetry.instrumentation.testing.junit.MessagingMetricsAssertions.assertHistogram;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -15,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
@@ -29,11 +38,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.exception.MQClientException;
@@ -44,9 +55,15 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageBatch;
+import org.apache.rocketmq.common.protocol.RequestCode;
+import org.apache.rocketmq.common.protocol.ResponseCode;
+import org.apache.rocketmq.remoting.RPCHook;
 import org.apache.rocketmq.remoting.exception.RemotingTooMuchRequestException;
+import org.apache.rocketmq.remoting.protocol.RemotingCommand;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RocketMqClientTest extends AbstractRocketMqClientTest {
 
@@ -127,6 +144,81 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     MessageBatch.generateFromList(messages).encode();
     assertThat(messages)
         .allSatisfy(message -> assertThat(message.getProperty("traceparent")).isNull());
+  }
+
+  @SuppressWarnings("deprecation") // Assertions use incubating messaging attributes.
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testBatchSendReportsTerminalStatus(boolean retry) throws Exception {
+    String topic = BaseConf.initTopic();
+    String instanceName = UUID.randomUUID().toString();
+    AtomicInteger attempts = new AtomicInteger();
+    DefaultMQProducer producer =
+        new DefaultMQProducer(
+            instanceName,
+            new RPCHook() {
+              @Override
+              public void doBeforeRequest(String remoteAddr, RemotingCommand request) {}
+
+              @Override
+              public void doAfterResponse(
+                  String remoteAddr, RemotingCommand request, RemotingCommand response) {
+                if (request.getCode() == RequestCode.SEND_BATCH_MESSAGE
+                    && attempts.incrementAndGet() == 1
+                    && response.getCode() == ResponseCode.SUCCESS) {
+                  response.setCode(ResponseCode.FLUSH_DISK_TIMEOUT);
+                }
+              }
+            });
+    producer.setInstanceName(instanceName);
+    producer.setNamesrvAddr(BaseConf.NS_ADDR);
+    producer.setNamespace(BaseConf.NAMESPACE);
+    producer.setRetryAnotherBrokerWhenNotStoreOK(retry);
+    producer.setRetryTimesWhenSendFailed(1);
+    SendStatus expectedStatus = retry ? SendStatus.SEND_OK : SendStatus.FLUSH_DISK_TIMEOUT;
+    try {
+      producer.start();
+      SendResult result =
+          testing.runWithSpan(
+              "parent",
+              () ->
+                  producer.send(
+                      asList(
+                          new Message(topic, "one".getBytes(UTF_8)),
+                          new Message(topic, "two".getBytes(UTF_8)))));
+      assertThat(result.getSendStatus()).isEqualTo(expectedStatus);
+      assertThat(attempts.get()).isEqualTo(retry ? 2 : 1);
+    } finally {
+      producer.shutdown();
+    }
+
+    String errorType = retry ? null : "FLUSH_DISK_TIMEOUT";
+    testing.waitAndAssertTraces(trace -> {
+      List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+      assertions.add(span -> span.hasName("parent"));
+      if (hasBatchCreateSpans()) {
+        assertions.add(span -> span.hasName("create " + topic));
+        assertions.add(span -> span.hasName("create " + topic));
+      }
+      assertions.add(span ->
+          span.hasName("send " + topic).hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)));
+      trace.hasSpansSatisfyingExactly(assertions);
+    });
+
+    String instrumentationName = "io.opentelemetry.rocketmq-client-4.8";
+    Attributes attributes =
+        Attributes.builder()
+            .put(stringKey("messaging.system.name"), "rocketmq")
+            .put(MESSAGING_DESTINATION_NAME, topic)
+            .put(MESSAGING_OPERATION_NAME, "send")
+            .put(ERROR_TYPE, errorType)
+            .build();
+    assertCounter(testing, instrumentationName, "messaging.client.sent.messages", 2, attributes);
+    assertHistogram(
+        testing,
+        instrumentationName,
+        "messaging.client.operation.duration",
+        attributes.toBuilder().put(MESSAGING_OPERATION_TYPE, "send").build());
   }
 
   @Test

@@ -128,13 +128,12 @@ final class RocketMqProducerWrapper implements InvocationHandler {
       try (Scope ignored = context == null ? null : context.makeCurrent()) {
         Object result = invokeDelegate(method, delegateArgs);
         if (callbackIndex == -1) {
-          request.setSendResult((SendResult) result);
-          state.end(null);
+          state.end((SendResult) result, null);
         }
         return result;
       }
     } catch (Throwable t) {
-      state.end(t);
+      state.end(null, t);
       throw t;
     }
   }
@@ -232,16 +231,13 @@ final class RocketMqProducerWrapper implements InvocationHandler {
     void copyFrom(SendMessageContext context) {
       request.setBrokerAddr(context.getBrokerAddr());
       request.setCommunicationMode(context.getCommunicationMode());
-      request.setSendResult(context.getSendResult());
-      request.setException(context.getException());
     }
 
     private SendCallback wrap(@Nullable SendCallback delegate, Context parentContext) {
       return new SendCallback() {
         @Override
         public void onSuccess(SendResult sendResult) {
-          request.setSendResult(sendResult);
-          end(null);
+          end(sendResult, null);
           if (delegate != null) {
             try (Scope ignored = parentContext.makeCurrent()) {
               delegate.onSuccess(sendResult);
@@ -251,7 +247,7 @@ final class RocketMqProducerWrapper implements InvocationHandler {
 
         @Override
         public void onException(Throwable e) {
-          end(e);
+          end(null, e);
           if (delegate != null) {
             try (Scope ignored = parentContext.makeCurrent()) {
               delegate.onException(e);
@@ -261,7 +257,7 @@ final class RocketMqProducerWrapper implements InvocationHandler {
       };
     }
 
-    private void end(@Nullable Throwable error) {
+    private void end(@Nullable SendResult result, @Nullable Throwable error) {
       if (!ended.compareAndSet(false, true)) {
         return;
       }
@@ -269,8 +265,8 @@ final class RocketMqProducerWrapper implements InvocationHandler {
         message.state = null;
       }
       messages.clear();
-      request.setException(error instanceof Exception ? (Exception) error : null);
       if (context != null) {
+        request.setSendResult(result);
         instrumenter.end(context, request, null, error);
       }
     }

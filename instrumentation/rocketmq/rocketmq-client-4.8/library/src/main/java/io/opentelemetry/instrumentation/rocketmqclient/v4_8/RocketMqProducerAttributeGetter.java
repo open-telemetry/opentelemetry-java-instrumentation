@@ -16,6 +16,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 import org.apache.rocketmq.client.hook.SendMessageContext;
 import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageClientIDSetter;
 
@@ -93,6 +94,22 @@ final class RocketMqProducerAttributeGetter
 
   @Nullable
   @Override
+  public String getErrorType(
+      SendMessageContext request, @Nullable Void unused, @Nullable Throwable error) {
+    if (error != null) {
+      return error.getClass().getName();
+    }
+    SendResult result = request.getSendResult();
+    // The raw send hook can observe individual retry attempts.
+    if (result == null || !isManagedBatch(request)) {
+      return null;
+    }
+    SendStatus status = result.getSendStatus();
+    return status == null || status == SendStatus.SEND_OK ? null : status.name();
+  }
+
+  @Nullable
+  @Override
   public Long getBatchMessageCount(SendMessageContext request, @Nullable Void unused) {
     if (!isBatch(request)) {
       return null;
@@ -111,9 +128,12 @@ final class RocketMqProducerAttributeGetter
   }
 
   private static boolean isBatch(SendMessageContext request) {
+    return isManagedBatch(request) || RocketMqMessageUtil.isBatch(request.getMessage());
+  }
+
+  private static boolean isManagedBatch(SendMessageContext request) {
     return RocketMqBatchSendSpanLinksExtractor.isBatchRequest(request)
-        || request instanceof RocketMqProducerWrapper.BatchSendContext
-        || RocketMqMessageUtil.isBatch(request.getMessage());
+        || request instanceof RocketMqProducerWrapper.BatchSendContext;
   }
 
   @Override
