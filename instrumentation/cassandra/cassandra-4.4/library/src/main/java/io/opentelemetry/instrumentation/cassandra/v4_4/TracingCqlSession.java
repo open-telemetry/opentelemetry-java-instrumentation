@@ -6,9 +6,12 @@
 package io.opentelemetry.instrumentation.cassandra.v4_4;
 
 import static java.util.Arrays.asList;
+import static java.util.Objects.requireNonNull;
 
 import com.datastax.dse.driver.api.core.cql.reactive.ReactiveResultSet;
+import com.datastax.dse.driver.api.core.cql.reactive.ReactiveRow;
 import com.datastax.dse.driver.internal.core.cql.reactive.DefaultReactiveResultSet;
+import com.datastax.dse.driver.internal.core.cql.reactive.ReactiveResultSetSubscription;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.DriverException;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
@@ -30,6 +33,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
+import org.reactivestreams.Subscriber;
+import org.reactivestreams.Subscription;
 
 final class TracingCqlSession {
   private final Instrumenter<CassandraRequest, ExecutionInfo> instrumenter;
@@ -162,12 +167,18 @@ final class TracingCqlSession {
 
   private ReactiveResultSet executeReactive(
       CqlSession session, @Nullable ServerTarget serverTarget, String query) {
-    return new DefaultReactiveResultSet(() -> executeAsync(session, serverTarget, query));
+    return new TracingReactiveResultSet(
+        new ReactiveQuery(
+            () -> CassandraRequest.create(session, serverTarget, query),
+            () -> session.executeAsync(query)));
   }
 
   private ReactiveResultSet executeReactive(
       CqlSession session, @Nullable ServerTarget serverTarget, Statement<?> statement) {
-    return new DefaultReactiveResultSet(() -> executeAsync(session, serverTarget, statement));
+    return new TracingReactiveResultSet(
+        new ReactiveQuery(
+            () -> CassandraRequest.create(session, serverTarget, statement),
+            () -> session.executeAsync(statement)));
   }
 
   private static <T> CompletableFuture<T> wrap(CompletionStage<T> future, Context context) {
@@ -204,6 +215,156 @@ final class TracingCqlSession {
       return ((DriverException) throwable.getCause()).getExecutionInfo();
     } else {
       return null;
+    }
+  }
+
+  private static final class TracingReactiveResultSet extends DefaultReactiveResultSet {
+    private final ReactiveQuery query;
+
+    private TracingReactiveResultSet(ReactiveQuery query) {
+      super(query::fetchFirstPage);
+      this.query = query;
+    }
+
+    @Override
+    public void subscribe(Subscriber<? super ReactiveRow> subscriber) {
+      requireNonNull(subscriber, "Subscriber cannot be null");
+      super.subscribe(
+          new Subscriber<ReactiveRow>() {
+            private boolean accepted;
+
+            @Override
+            public void onSubscribe(Subscription subscription) {
+              // A rejected subscriber receives the driver's empty subscription and owns no query.
+              accepted = subscription instanceof ReactiveResultSetSubscription;
+              if (!accepted) {
+                subscriber.onSubscribe(subscription);
+                return;
+              }
+              subscriber.onSubscribe(
+                  new Subscription() {
+                    @Override
+                    public void request(long n) {
+                      subscription.request(n);
+                    }
+
+                    @Override
+                    public void cancel() {
+                      subscription.cancel();
+                      query.end(null);
+                    }
+                  });
+            }
+
+            @Override
+            public void onNext(ReactiveRow row) {
+              try (Scope ignored = query.makeParentCurrent()) {
+                subscriber.onNext(row);
+              }
+            }
+
+            @Override
+            public void onError(Throwable error) {
+              if (!accepted) {
+                subscriber.onError(error);
+                return;
+              }
+              try (Scope ignored = query.makeParentCurrent()) {
+                query.end(error);
+                subscriber.onError(error);
+              }
+            }
+
+            @Override
+            public void onComplete() {
+              try (Scope ignored = query.makeParentCurrent()) {
+                query.end(null);
+                subscriber.onComplete();
+              }
+            }
+          });
+    }
+  }
+
+  private final class ReactiveQuery {
+    private final Supplier<CassandraRequest> requestSupplier;
+    private final Supplier<CompletionStage<AsyncResultSet>> submit;
+    @Nullable private volatile ReactiveOperation operation;
+    private boolean ended;
+
+    private ReactiveQuery(
+        Supplier<CassandraRequest> requestSupplier,
+        Supplier<CompletionStage<AsyncResultSet>> submit) {
+      this.requestSupplier = requestSupplier;
+      this.submit = submit;
+    }
+
+    private CompletionStage<AsyncResultSet> fetchFirstPage() {
+      Context parent = Context.current();
+      CassandraRequest request = requestSupplier.get();
+      Context context = instrumenter.start(parent, request);
+      ReactiveOperation current = new ReactiveOperation(parent, context, request);
+      if (!setOperation(current)) {
+        // Cancellation can win before the driver invokes the first-page callback.
+        current.end(null);
+      }
+
+      CompletionStage<AsyncResultSet> stage;
+      try (Scope ignored = context.makeCurrent()) {
+        stage = submit.get();
+      } catch (Throwable t) {
+        end(t);
+        throw t;
+      }
+      return wrap(
+          stage.thenApply(result -> {
+            current.firstPage = result.getExecutionInfo();
+            return result;
+          }),
+          parent);
+    }
+
+    private synchronized boolean setOperation(ReactiveOperation current) {
+      if (ended) {
+        return false;
+      }
+      operation = current;
+      return true;
+    }
+
+    private void end(@Nullable Throwable error) {
+      ReactiveOperation current;
+      synchronized (this) {
+        ended = true;
+        current = operation;
+        operation = null;
+      }
+      if (current != null) {
+        current.end(error);
+      }
+    }
+
+    private Scope makeParentCurrent() {
+      ReactiveOperation current = operation;
+      return current == null ? Scope.noop() : current.parent.makeCurrent();
+    }
+  }
+
+  private final class ReactiveOperation {
+    private final Context parent;
+    private final Context context;
+    private final CassandraRequest request;
+    @Nullable private volatile ExecutionInfo firstPage;
+
+    private ReactiveOperation(Context parent, Context context, CassandraRequest request) {
+      this.parent = parent;
+      this.context = context;
+      this.request = request;
+    }
+
+    private void end(@Nullable Throwable error) {
+      ExecutionInfo failureInfo = getExecutionInfo(error);
+      instrumenter.end(context, request, failureInfo == null ? firstPage : failureInfo, error);
     }
   }
 }
