@@ -24,7 +24,21 @@ public final class JdbcUtils {
 
   private static final Logger logger = Logger.getLogger(JdbcUtils.class.getName());
 
-  @Nullable private static Field c3poField = null;
+  private static final ClassValue<Field> c3p0Fields =
+      new ClassValue<Field>() {
+        @Override
+        @Nullable
+        protected Field computeValue(Class<?> type) {
+          try {
+            Field inner = type.getDeclaredField("inner");
+            inner.setAccessible(true);
+            return inner;
+          } catch (ReflectiveOperationException | RuntimeException e) {
+            logger.log(FINE, "Could not access c3p0 inner connection", e);
+            return null;
+          }
+        }
+      };
 
   @Nullable
   public static Connection connectionFromStatement(Statement statement) {
@@ -41,12 +55,6 @@ public final class JdbcUtils {
   @Nullable
   public static Connection unwrapConnection(Connection connection) {
     try {
-      if (c3poField != null) {
-        if (connection.getClass().getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
-          return (Connection) c3poField.get(connection);
-        }
-      }
-
       try {
         // unwrap the connection to cache the underlying actual connection and to not cache proxy
         // objects
@@ -55,14 +63,12 @@ public final class JdbcUtils {
         }
       } catch (Exception | AbstractMethodError ignored) {
         if (connection != null) {
-          // Attempt to work around c3po delegating to an connection that doesn't support
+          // Attempt to work around c3p0 delegating to a connection that doesn't support
           // unwrapping.
           Class<? extends Connection> connectionClass = connection.getClass();
           if (connectionClass.getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
-            Field inner = connectionClass.getDeclaredField("inner");
-            inner.setAccessible(true);
-            c3poField = inner;
-            return (Connection) c3poField.get(connection);
+            Field inner = c3p0Fields.get(connectionClass);
+            return inner == null ? null : (Connection) inner.get(connection);
           }
         }
 
