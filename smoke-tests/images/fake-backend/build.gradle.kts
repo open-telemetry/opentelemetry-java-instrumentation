@@ -29,7 +29,7 @@ java {
 
 jib {
   from {
-    image = "eclipse-temurin:21-jre@sha256:efbdac94c75eb3fb454923e1e312e3b4756a737bc2fc195b5d4d49f288c498b3"
+    image = "eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b"
     platforms {
       platform {
         architecture = "amd64"

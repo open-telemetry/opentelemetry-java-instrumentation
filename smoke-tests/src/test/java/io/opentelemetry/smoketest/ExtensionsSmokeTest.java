@@ -42,7 +42,7 @@ class ExtensionsSmokeTest {
       System.getProperty("io.opentelemetry.smoketest.extension.testapp.path");
 
   private static final String IMAGE =
-      "eclipse-temurin:21@sha256:928e6025be4491872ec701d072bf7a0699a91555b7a346b02b54f3729d832bea";
+      "eclipse-temurin:21@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d";
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
