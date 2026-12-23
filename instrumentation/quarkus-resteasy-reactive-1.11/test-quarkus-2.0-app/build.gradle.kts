@@ -16,29 +16,24 @@ import kotlin.io.path.notExists
 plugins {
   id("otel.javaagent-testing")
 
-  id("io.opentelemetry.instrumentation.quarkus-3.9") apply false
+  id("io.opentelemetry.instrumentation.quarkus-2.0") apply false
 }
 
 otelJava {
-  minJavaVersionSupported.set(JavaVersion.VERSION_17)
-}
-
-var quarkusVersion = "3.9.1"
-if (otelProps.testLatestDeps) {
-  quarkusVersion = "3.9.+"
+  minJavaVersionSupported.set(JavaVersion.VERSION_11)
 }
 
 dependencies {
-  implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:$quarkusVersion"))
+  implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:2.16.7.Final"))
   // fails with junit 5.11.+
   implementation(enforcedPlatform("org.junit:junit-bom:5.10.3"))
-  implementation("io.quarkus:quarkus-rest")
+  implementation("io.quarkus:quarkus-resteasy-reactive")
 
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:quarkus-resteasy-reactive-1.11:javaagent"))
   testInstrumentation(project(":instrumentation:vertx:vertx-web-3.0:javaagent"))
 
-  testImplementation(project(":instrumentation:quarkus-resteasy-reactive-1.11:quarkus-common-testing"))
+  testImplementation(project(":instrumentation:quarkus-resteasy-reactive-1.11:testing"))
   testImplementation("io.quarkus:quarkus-junit5")
 }
 

@@ -23,7 +23,7 @@ dependencies {
   compileOnly("jakarta.xml.ws:jakarta.xml.ws-api:3.0.0")
 
   testImplementation("javax.servlet:javax.servlet-api:3.0.1")
-  testImplementation(project(":instrumentation:jaxws:jaxws-2.0-common-testing"))
+  testImplementation(project(":instrumentation:jaxws:jaxws-2.0:testing"))
 
   testInstrumentation(project(":instrumentation:jaxws:jaxws-2.0:javaagent"))
   testInstrumentation(project(":instrumentation:jaxws:jaxws-jws-api-1.1:javaagent"))

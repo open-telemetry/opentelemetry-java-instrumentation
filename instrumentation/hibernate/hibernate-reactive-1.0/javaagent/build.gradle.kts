@@ -40,7 +40,7 @@ testing.suites {
   register<JvmTestSuite>("hibernateReactive2Test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
-      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:hibernate-reactive-2.0-testing"))
+      implementation(project(":instrumentation:hibernate:hibernate-reactive-2.0:testing"))
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("2.0.0.Final").orLatest("3.+")}")
       implementation("io.vertx:vertx-pg-client:${baseVersion("4.4.2").orLatest("4.+")}")
       compileOnly("io.vertx:vertx-codegen:4.4.2")
@@ -53,7 +53,7 @@ testing.suites {
   register<JvmTestSuite>("hibernateReactive4Test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
-      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:hibernate-reactive-2.0-testing"))
+      implementation(project(":instrumentation:hibernate:hibernate-reactive-2.0:testing"))
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("4.0.0.Final").orLatest()}")
       implementation("io.vertx:vertx-pg-client:${baseVersion("5.0.0").orLatest()}")
       compileOnly("io.vertx:vertx-codegen:4.4.2")
