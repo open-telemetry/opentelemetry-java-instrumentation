@@ -13,6 +13,8 @@ import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.VirtualFieldHelper;
+import java.lang.ref.WeakReference;
+import java.nio.channels.ClosedChannelException;
 import java.util.concurrent.CancellationException;
 import javax.annotation.Nullable;
 import org.jboss.netty.channel.Channel;
@@ -37,8 +39,10 @@ abstract class NettyClientRequestAndContexts {
   }
 
   static NettyClientRequestAndContexts create(
-      Context parentContext, Context context, NettyRequest request) {
-    return new AutoValue_NettyClientRequestAndContexts(parentContext, context, request);
+      Context parentContext, Context context, NettyRequest request, ChannelFuture writeFuture) {
+    // The future holds the channel, which is the weak key in fallback virtual-field storage.
+    return new AutoValue_NettyClientRequestAndContexts(
+        parentContext, context, request, new WeakReference<>(writeFuture));
   }
 
   abstract Context parentContext();
@@ -47,11 +51,21 @@ abstract class NettyClientRequestAndContexts {
 
   abstract NettyRequest request();
 
+  abstract WeakReference<ChannelFuture> writeFuture();
+
   void writeComplete(ChannelFuture future) {
     if (!future.isSuccess()) {
       Throwable error = future.isCancelled() ? new CancellationException() : future.getCause();
       end(future.getChannel(), null, error);
     }
+  }
+
+  void endOnClose(Channel channel, @Nullable Throwable closeError) {
+    // An earlier write listener can close the channel before writeComplete runs.
+    ChannelFuture future = writeFuture().get();
+    Throwable writeError = future == null ? null : future.getCause();
+    Throwable error = writeError != null ? writeError : closeError;
+    end(channel, null, error != null ? error : new ClosedChannelException());
   }
 
   void end(Channel channel, @Nullable HttpResponse response, @Nullable Throwable error) {

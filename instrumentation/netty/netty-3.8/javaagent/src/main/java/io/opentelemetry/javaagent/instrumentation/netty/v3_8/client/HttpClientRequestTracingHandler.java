@@ -12,6 +12,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyConnectionContext;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
+import org.jboss.netty.channel.ChannelFuture;
 import org.jboss.netty.channel.ChannelHandlerContext;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelDownstreamHandler;
@@ -43,12 +44,13 @@ public class HttpClientRequestTracingHandler extends SimpleChannelDownstreamHand
     }
 
     Context context = instrumenter().start(parentContext, request);
+    ChannelFuture writeFuture = event.getFuture();
     NettyClientRequestAndContexts requestAndContexts =
-        NettyClientRequestAndContexts.create(parentContext, context, request);
+        NettyClientRequestAndContexts.create(parentContext, context, request, writeFuture);
     NettyClientRequestAndContexts.set(ctx.getChannel(), requestAndContexts);
 
     try (Scope ignored = context.makeCurrent()) {
-      event.getFuture().addListener(requestAndContexts::writeComplete);
+      writeFuture.addListener(requestAndContexts::writeComplete);
       super.writeRequested(ctx, event);
     } catch (Throwable t) {
       requestAndContexts.end(ctx.getChannel(), null, t);

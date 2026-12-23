@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.netty.v3_8.client;
 
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
-import java.nio.channels.ClosedChannelException;
 import javax.annotation.Nullable;
 import org.jboss.netty.channel.ChannelHandlerContext;
 import org.jboss.netty.channel.ChannelStateEvent;
@@ -46,7 +45,7 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
       return;
     }
     if (!CodecClose.isPending(event, requestAndContexts)) {
-      requestAndContexts.end(ctx.getChannel(), null, new ClosedChannelException());
+      requestAndContexts.endOnClose(ctx.getChannel(), null);
     }
     try (Scope ignored = requestAndContexts.parentContext().makeCurrent()) {
       super.channelClosed(ctx, event);
@@ -84,8 +83,7 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
 
     void end(@Nullable Throwable throwable) {
       current.restore(previous);
-      request.end(
-          event.getChannel(), null, throwable != null ? throwable : new ClosedChannelException());
+      request.endOnClose(event.getChannel(), throwable);
     }
   }
 }

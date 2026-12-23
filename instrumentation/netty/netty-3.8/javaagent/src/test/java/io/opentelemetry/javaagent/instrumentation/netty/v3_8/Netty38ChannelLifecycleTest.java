@@ -17,13 +17,17 @@ import io.opentelemetry.sdk.trace.data.StatusData;
 import java.nio.channels.ClosedChannelException;
 import org.jboss.netty.buffer.ChannelBuffer;
 import org.jboss.netty.buffer.ChannelBuffers;
+import org.jboss.netty.channel.Channel;
 import org.jboss.netty.channel.ChannelFuture;
+import org.jboss.netty.channel.ChannelFutureListener;
 import org.jboss.netty.channel.ChannelHandlerContext;
+import org.jboss.netty.channel.ChannelPipeline;
 import org.jboss.netty.channel.ChannelStateEvent;
 import org.jboss.netty.channel.Channels;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelDownstreamHandler;
 import org.jboss.netty.channel.SimpleChannelUpstreamHandler;
+import org.jboss.netty.channel.local.DefaultLocalClientChannelFactory;
 import org.jboss.netty.handler.codec.PrematureChannelClosureException;
 import org.jboss.netty.handler.codec.embedder.CodecEmbedderException;
 import org.jboss.netty.handler.codec.embedder.DecoderEmbedder;
@@ -32,7 +36,9 @@ import org.jboss.netty.handler.codec.http.DefaultHttpRequest;
 import org.jboss.netty.handler.codec.http.HttpClientCodec;
 import org.jboss.netty.handler.codec.http.HttpMethod;
 import org.jboss.netty.handler.codec.http.HttpRequest;
+import org.jboss.netty.handler.codec.http.HttpRequestEncoder;
 import org.jboss.netty.handler.codec.http.HttpResponse;
+import org.jboss.netty.handler.codec.http.HttpResponseDecoder;
 import org.jboss.netty.handler.codec.http.HttpServerCodec;
 import org.jboss.netty.handler.codec.http.HttpVersion;
 import org.jboss.netty.util.CharsetUtil;
@@ -125,6 +131,68 @@ class Netty38ChannelLifecycleTest {
                 .hasNoParent()
                 .hasStatus(StatusData.error())
                 .hasException(failure)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void recordsWriteFailureWhenEarlierListenerClosesChannel(boolean combinedCodec) {
+    ChannelPipeline pipeline = Channels.pipeline();
+    pipeline.addLast(
+        "deferWrite",
+        new SimpleChannelDownstreamHandler() {
+          @Override
+          public void writeRequested(ChannelHandlerContext ctx, MessageEvent event) {
+            // The test fails the encoded write without sending an exception event.
+          }
+        });
+    if (combinedCodec) {
+      pipeline.addLast("codec", new HttpClientCodec(4096, 8192, 8192, true));
+    } else {
+      pipeline.addLast("decoder", new HttpResponseDecoder());
+      pipeline.addLast("encoder", new HttpRequestEncoder());
+    }
+    pipeline.addLast(
+        "closeOnFailure",
+        new SimpleChannelDownstreamHandler() {
+          @Override
+          public void writeRequested(ChannelHandlerContext ctx, MessageEvent event)
+              throws Exception {
+            event.getFuture().addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
+            super.writeRequested(ctx, event);
+          }
+        });
+    pipeline.addLast(
+        "application",
+        new SimpleChannelUpstreamHandler() {
+          @Override
+          public void channelClosed(ChannelHandlerContext ctx, ChannelStateEvent event)
+              throws Exception {
+            testing.runWithSpan("close callback", () -> {});
+            super.channelClosed(ctx, event);
+          }
+        });
+
+    Channel channel = new DefaultLocalClientChannelFactory().newChannel(pipeline);
+    IllegalStateException failure = new IllegalStateException("write failed");
+    try {
+      ChannelFuture write = testing.runWithSpan("caller", () -> channel.write(newClientRequest()));
+      assertThat(write.isDone()).isFalse();
+      assertThat(write.setFailure(failure)).isTrue();
+      assertThat(channel.isOpen()).isFalse();
+    } finally {
+      channel.close().awaitUninterruptibly();
+    }
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("caller").hasNoParent(),
+            span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasException(failure),
+            span -> span.hasName("close callback").hasParent(trace.getSpan(0))));
   }
 
   @Test
