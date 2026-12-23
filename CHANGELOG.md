@@ -512,6 +512,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Remove `SpringKafkaTelemetryBuilder.setMessagingReceiveTelemetryEnabled(boolean)`. Drop the
+  builder call and remove `otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled`
+  from starter configuration if it was set only for Spring Kafka. Keep the property where the Java
+  agent uses it for Kafka consumer poll telemetry.
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
   respectively. The Maven group IDs and Java packages are unchanged.

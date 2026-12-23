@@ -23,8 +23,6 @@ public class SpringKafkaSingletons {
           .setCaptureExperimentalSpanAttributes(
               DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "kafka")
                   .getBoolean("experimental_span_attributes/development", false))
-          .setMessagingReceiveTelemetryEnabled(
-              ExperimentalConfig.get().messagingReceiveInstrumentationEnabled())
           .build();
   private static final Instrumenter<KafkaReceiveRequest, Void> batchProcessInstrumenter;
 
@@ -35,8 +33,6 @@ public class SpringKafkaSingletons {
             .setCaptureExperimentalSpanAttributes(
                 DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "kafka")
                     .getBoolean("experimental_span_attributes/development", false))
-            .setMessagingReceiveTelemetryEnabled(
-                ExperimentalConfig.get().messagingReceiveInstrumentationEnabled())
             .setErrorCauseExtractor(new SpringKafkaErrorCauseExtractor());
     batchProcessInstrumenter = factory.createBatchProcessInstrumenter();
   }

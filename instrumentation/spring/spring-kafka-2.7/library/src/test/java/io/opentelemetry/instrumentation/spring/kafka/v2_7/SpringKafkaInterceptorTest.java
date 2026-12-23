@@ -80,9 +80,7 @@ class SpringKafkaInterceptorTest {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   private final SpringKafkaTelemetry telemetry =
-      SpringKafkaTelemetry.builder(testing.getOpenTelemetry())
-          .setMessagingReceiveTelemetryEnabled(true)
-          .build();
+      SpringKafkaTelemetry.create(testing.getOpenTelemetry());
 
   @Test
   void batchScopeSuppressesNestedRawProcessing() {
@@ -97,7 +95,6 @@ class SpringKafkaInterceptorTest {
             singletonList(nested).iterator(),
             new KafkaInstrumenterFactory(
                     testing.getOpenTelemetry(), "io.opentelemetry.kafka-clients-2.6")
-                .setMessagingReceiveTelemetryEnabled(true)
                 .createConsumerProcessInstrumenter(),
             () -> true,
             KafkaConsumerContextUtil.create(null, null, null, null));
