@@ -31,7 +31,7 @@ class CassandraTest extends AbstractCassandra44Test {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Test
-  void asyncSubmissionFailure() {
+  void executeAsyncThrowsSynchronously() {
     CqlSession session = getSession(null);
     cleanup.deferCleanup(session);
     SimpleStatement statement =
@@ -68,7 +68,7 @@ class CassandraTest extends AbstractCassandra44Test {
   }
 
   @Test
-  void asyncStageFailure() {
+  void executeAsyncCompletesExceptionally() {
     CqlSession session = getSession(null);
     cleanup.deferCleanup(session);
 
