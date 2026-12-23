@@ -9,24 +9,22 @@ import static io.opentelemetry.javaagent.instrumentation.netty.v3_8.server.Netty
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.util.VirtualField;
+import io.opentelemetry.instrumentation.netty.common.internal.NettyErrorHolder;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
-import org.jboss.netty.channel.Channel;
 import org.jboss.netty.channel.ChannelHandlerContext;
+import org.jboss.netty.channel.ChannelStateEvent;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelUpstreamHandler;
 import org.jboss.netty.handler.codec.http.HttpRequest;
 
 public class HttpServerRequestTracingHandler extends SimpleChannelUpstreamHandler {
 
-  private static final VirtualField<Channel, NettyServerRequestAndContext> REQUEST_AND_CONTEXT =
-      VirtualField.find(Channel.class, NettyServerRequestAndContext.class);
-
   @Override
   public void messageReceived(ChannelHandlerContext ctx, MessageEvent event) throws Exception {
     Object message = event.getMessage();
     if (!(message instanceof HttpRequest)) {
-      NettyServerRequestAndContext requestAndContext = REQUEST_AND_CONTEXT.get(ctx.getChannel());
+      NettyServerRequestAndContext requestAndContext =
+          NettyServerRequestAndContext.get(ctx.getChannel());
       if (requestAndContext == null) {
         super.messageReceived(ctx, event);
       } else {
@@ -45,15 +43,33 @@ public class HttpServerRequestTracingHandler extends SimpleChannelUpstreamHandle
     }
 
     Context context = instrumenter().start(parentContext, request);
-    REQUEST_AND_CONTEXT.set(
-        ctx.getChannel(), NettyServerRequestAndContext.create(request, context));
+    NettyServerRequestAndContext requestAndContext =
+        NettyServerRequestAndContext.create(request, context);
+    NettyServerRequestAndContext.set(ctx.getChannel(), requestAndContext);
 
     try (Scope ignored = context.makeCurrent()) {
       super.messageReceived(ctx, event);
     } catch (Throwable t) {
-      instrumenter().end(context, request, null, t);
+      if (requestAndContext.remove(ctx.getChannel())) {
+        instrumenter().end(context, request, null, t);
+      }
       throw t;
     }
     // span is ended normally in HttpServerResponseTracingHandler
+  }
+
+  @Override
+  public void channelClosed(ChannelHandlerContext ctx, ChannelStateEvent event) throws Exception {
+    NettyServerRequestAndContext requestAndContext =
+        NettyServerRequestAndContext.get(ctx.getChannel());
+    if (requestAndContext != null && requestAndContext.remove(ctx.getChannel())) {
+      instrumenter()
+          .end(
+              requestAndContext.context(),
+              requestAndContext.request(),
+              null,
+              NettyErrorHolder.getOrDefault(requestAndContext.context(), null));
+    }
+    super.channelClosed(ctx, event);
   }
 }
