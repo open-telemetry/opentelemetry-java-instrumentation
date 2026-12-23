@@ -6,6 +6,7 @@
 package io.opentelemetry.cassandra.common.v4_0;
 
 import static io.opentelemetry.instrumentation.testing.junit.db.DbClientMetricsTestUtil.assertDurationMetric;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
@@ -15,6 +16,7 @@ import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
@@ -30,6 +32,8 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -37,19 +41,24 @@ import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.CqlSessionBuilder;
 import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.config.DriverConfigLoader;
+import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
 import com.datastax.oss.driver.api.core.cql.BatchStatement;
 import com.datastax.oss.driver.api.core.cql.DefaultBatchType;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
+import com.datastax.oss.driver.api.core.servererrors.InvalidQueryException;
 import com.datastax.oss.driver.internal.core.config.typesafe.DefaultDriverConfigLoader;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
@@ -222,6 +231,65 @@ public abstract class AbstractCassandraTest {
                         equalTo(CASSANDRA_PAGE_SIZE, 5000),
                         equalTo(CASSANDRA_SPECULATIVE_EXECUTION_COUNT, 0),
                         equalTo(DB_COLLECTION_NAME, "contact_points_test.users"))));
+  }
+
+  @Test
+  void executeAsyncThrowsSynchronously() {
+    CqlSession session = getSession(null);
+    cleanup.deferCleanup(session);
+    SimpleStatement statement =
+        SimpleStatement.newInstance("SELECT * FROM system.local")
+            .setExecutionProfileName("missing-profile");
+
+    testing()
+        .runWithSpan(
+            "parent",
+            () -> {
+              assertThatThrownBy(() -> session.executeAsync(statement))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessageContaining("missing-profile");
+              testing().runWithSpan("after failure", () -> {});
+            });
+
+    String errorType = IllegalArgumentException.class.getName();
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasNoParent(),
+                span ->
+                    span.hasName("SELECT system.local")
+                        .hasKind(SpanKind.CLIENT)
+                        .hasParent(trace.getSpan(0))
+                        .hasStatus(StatusData.error())
+                        .hasAttribute(ERROR_TYPE, errorType),
+                span -> span.hasName("after failure").hasParent(trace.getSpan(0))));
+    assertThat(testing().metrics())
+        .filteredOn(metric -> metric.getName().equals("db.client.operation.duration"))
+        .singleElement()
+        .satisfies(metric ->
+            assertThat(metric)
+                .hasHistogramPointsSatisfying(
+                    point -> point.hasCount(1).hasAttribute(ERROR_TYPE, errorType)));
+  }
+
+  @Test
+  void executeAsyncCompletesExceptionally() {
+    CqlSession session = getSession(null);
+    cleanup.deferCleanup(session);
+
+    CompletionStage<AsyncResultSet> stage =
+        session.executeAsync("SELECT * FROM system.otel_missing");
+    assertThatThrownBy(() -> stage.toCompletableFuture().join())
+        .isInstanceOf(CompletionException.class)
+        .hasCauseInstanceOf(InvalidQueryException.class);
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("SELECT system.otel_missing")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasAttribute(ERROR_TYPE, InvalidQueryException.class.getName())));
   }
 
   @ParameterizedTest

@@ -105,7 +105,7 @@ final class TracingCqlSession {
     CassandraRequest request = CassandraRequest.create(session, serverTarget, query);
     Context context = instrumenter.start(Context.current(), request);
     ResultSet resultSet;
-    try (Scope ignored = context.makeCurrent()) {
+    try {
       resultSet = session.execute(query);
     } catch (Throwable t) {
       instrumenter.end(context, request, getExecutionInfo(t), t);
@@ -147,7 +147,7 @@ final class TracingCqlSession {
     Context parentContext = Context.current();
     Context context = instrumenter.start(parentContext, request);
     CompletionStage<AsyncResultSet> stage;
-    try (Scope ignored = context.makeCurrent()) {
+    try {
       stage = query.get();
     } catch (Throwable t) {
       instrumenter.end(context, request, getExecutionInfo(t), t);
