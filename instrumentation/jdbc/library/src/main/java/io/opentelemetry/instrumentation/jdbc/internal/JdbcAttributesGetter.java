@@ -90,7 +90,11 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
 
   @Nullable
   private String getSqlResponseStatusCode(DbRequest request, SQLException sqlException) {
-    String dbSystemName = getDbSystemName(request);
+    // The PolarDB JDBC driver can also use the jdbc:postgresql: URL prefix.
+    String dbSystemName =
+        "com.aliyun.polardb2.util.PSQLException".equals(sqlException.getClass().getName())
+            ? POLARDB
+            : getDbSystemName(request);
     String sqlState = sqlException.getSQLState();
     // Derby's embedded driver reports severity in getErrorCode().
     if (DERBY.equals(dbSystemName) && sqlState != null && !sqlState.isEmpty()) {

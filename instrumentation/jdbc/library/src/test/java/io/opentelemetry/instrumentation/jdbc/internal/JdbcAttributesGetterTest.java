@@ -14,17 +14,20 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.CLICKHOUSE;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.IBM_DB2;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.ORACLE_DB;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OTHER_SQL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SAP_HANA;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.SQLITE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import com.aliyun.polardb2.util.PSQLException;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -37,6 +40,9 @@ class JdbcAttributesGetterTest {
 
   private static final JdbcAttributesGetter attributesGetter = new JdbcAttributesGetter();
   private static final String POLARDB = "polardb";
+  private static final String POLARDB2_URL = "jdbc:polardb2://localhost/db";
+  private static final String FORCED_POLARDB_URL =
+      "jdbc:postgresql://localhost/db?forceDriverType=True";
 
   private static Stream<String> identifierDialectDbSystemNames() {
     return Stream.of(POSTGRESQL, ORACLE_DB, IBM_DB2, DERBY, HSQLDB, SAP_HANA, CLICKHOUSE);
@@ -100,8 +106,8 @@ class JdbcAttributesGetterTest {
   @MethodSource("errorCodes")
   void extractsPostgresqlCodes(
       int errorCode, String sqlState, String expectedErrorType, String expectedStatusCode) {
-    DbRequest request =
-        DbRequest.create(DbInfo.builder().dbSystemName(POSTGRESQL).build(), "SELECT 1", false);
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(FORCED_POLARDB_URL, null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
 
     assertThat(
             attributesGetter.getErrorType(
@@ -111,6 +117,48 @@ class JdbcAttributesGetterTest {
             attributesGetter.getDbResponseStatusCode(
                 request, null, new SQLException("test", sqlState, errorCode)))
         .isEqualTo(expectedStatusCode);
+  }
+
+  @ParameterizedTest
+  @MethodSource("polarDbAliasCodes")
+  void extractsPolarDbCodesWithoutChangingDbSystemName(
+      String url, String dbSystemName, SQLException error, @Nullable String expectedStatusCode) {
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
+
+    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(dbSystemName);
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+    assertThat(attributesGetter.getErrorType(request, null, error))
+        .isEqualTo(expectedStatusCode == null ? error.getClass().getName() : expectedStatusCode);
+  }
+
+  private static Stream<Arguments> polarDbAliasCodes() {
+    return Stream.of(
+        argumentSet(
+            "PolarDB2 drops the placeholder",
+            POLARDB2_URL,
+            OTHER_SQL,
+            new PSQLException("P0001", 99999),
+            "P0001"),
+        argumentSet(
+            "PolarDB over a PostgreSQL URL retains both codes",
+            FORCED_POLARDB_URL,
+            POSTGRESQL,
+            new PSQLException("2201E", 1428),
+            "2201E/1428"),
+        argumentSet(
+            "PolarDB over a PostgreSQL URL omits a placeholder without SQLSTATE",
+            FORCED_POLARDB_URL,
+            POSTGRESQL,
+            new PSQLException(null, 99999),
+            null),
+        argumentSet(
+            "PolarDB retains a real vendor code without SQLSTATE",
+            FORCED_POLARDB_URL,
+            POSTGRESQL,
+            new PSQLException(null, 1428),
+            "1428"));
   }
 
   @ParameterizedTest
