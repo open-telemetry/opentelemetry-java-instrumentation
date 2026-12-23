@@ -14,6 +14,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import com.ning.http.client.AsyncCompletionHandler;
 import com.ning.http.client.Response;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -55,7 +56,8 @@ public class ResponseInstrumentation implements TypeInstrumentation {
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
       AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      return data == null ? null : data.endCallback(handler, response, null);
+      Context parentContext = data == null ? null : data.endCallback(handler, response, null);
+      return parentContext == null ? null : parentContext.makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -75,7 +77,8 @@ public class ResponseInstrumentation implements TypeInstrumentation {
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
       AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      return data == null ? null : data.endCallback(handler, null, throwable);
+      Context parentContext = data == null ? null : data.endCallback(handler, null, throwable);
+      return parentContext == null ? null : parentContext.makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

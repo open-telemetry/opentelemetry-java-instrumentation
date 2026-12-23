@@ -36,9 +36,9 @@ public final class AsyncHandlerData {
   }
 
   @Nullable
-  Scope endCallback(
+  Context endCallback(
       AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
-    return end(handler, response, throwable) ? parentContext.makeCurrent() : null;
+    return end(handler, response, throwable) ? parentContext : null;
   }
 
   private boolean end(

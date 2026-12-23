@@ -6,10 +6,16 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v1_9;
 
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -142,7 +148,13 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
         trace.hasSpansSatisfyingExactly(span ->
             span.hasKind(SpanKind.CLIENT)
                 .hasStatus(StatusData.error())
-                .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))));
+                .hasAttributesSatisfyingExactly(
+                    equalTo(HTTP_REQUEST_METHOD, "GET"),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, 80L),
+                    equalTo(URL_FULL, "http://localhost/"),
+                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                    equalTo(ERROR_TYPE, errorType))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.async-http-client-1.9",
         "http.client.request.duration",
@@ -151,8 +163,14 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
                 .singleElement()
                 .satisfies(metric ->
                     assertThat(metric)
-                        .hasHistogramPointsSatisfying(
-                            point -> point.hasCount(1).hasAttribute(ERROR_TYPE, errorType))));
+                        .hasHistogramPointsSatisfying(point ->
+                            point
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(HTTP_REQUEST_METHOD, "GET"),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, 80L),
+                                    equalTo(ERROR_TYPE, errorType)))));
   }
 
   @Override
