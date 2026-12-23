@@ -13,19 +13,21 @@ import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.util.concurrent.EventExecutor;
 import io.opentelemetry.context.Scope;
+import java.lang.ref.WeakReference;
 import java.nio.channels.ClosedChannelException;
 import javax.annotation.Nullable;
 
 public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapter {
 
-  @Nullable private final HttpClientCodec codec;
+  // The enclosing tracing handler is stored as a virtual-field value keyed by the codec.
+  @Nullable private final WeakReference<HttpClientCodec> codec;
 
   public HttpClientResponseTracingHandler() {
     this(null);
   }
 
   HttpClientResponseTracingHandler(@Nullable HttpClientCodec codec) {
-    this.codec = codec;
+    this.codec = codec == null ? null : new WeakReference<>(codec);
   }
 
   @Override
@@ -59,7 +61,9 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
       return;
     }
 
-    ChannelHandlerContext codecContext = codec == null ? null : ctx.pipeline().context(codec);
+    HttpClientCodec currentCodec = codec == null ? null : codec.get();
+    ChannelHandlerContext codecContext =
+        currentCodec == null ? null : ctx.pipeline().context(currentCodec);
     try (Scope ignored = state.parentContext().makeCurrent()) {
       super.channelInactive(ctx);
     } finally {
