@@ -129,36 +129,12 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
       return;
     }
     GaugeRegistration registration = new GaugeRegistration(gauge);
-    GaugeRegistration previous;
-    boolean published;
-    // Read the holder before checking the native gauge so a delayed add cannot overwrite a
-    // registration published between the check and the update.
-    do {
-      previous = gaugeRegistrations.get(name);
-      if (registry.getMetrics().get(name) != gauge) {
-        return;
-      }
-      published =
-          previous == null
-              ? gaugeRegistrations.putIfAbsent(name, registration) == null
-              : gaugeRegistrations.replace(name, previous, registration);
-    } while (!published);
-
     boolean registered = false;
     try {
-      if (previous != null) {
-        previous.close();
-      }
-      // Removal may have completed before we published the registration.
-      if (registry.getMetrics().get(name) != gauge) {
+      if (!publishIfCurrent(name, registration)) {
         return;
       }
-      WeakRefConsumer<ObservableDoubleMeasurement> weakCallback =
-          new WeakRefConsumer<>(new WeakReference<>(registration));
-      ObservableDoubleGauge handle =
-          otelMeter.gaugeBuilder(sanitizedName).buildWithCallback(weakCallback);
-      weakCallback.closeWhenCollected(handle);
-      registration.setHandle(handle);
+      registration.register(otelMeter, sanitizedName);
       registered = true;
     } finally {
       if (!registered) {
@@ -166,6 +142,29 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
         registration.close();
       }
     }
+  }
+
+  private boolean publishIfCurrent(String name, GaugeRegistration registration) {
+    GaugeRegistration previous;
+    boolean published;
+    // Read the holder before checking the native gauge so a delayed add cannot overwrite a
+    // registration published between the check and the update.
+    do {
+      previous = gaugeRegistrations.get(name);
+      if (registry.getMetrics().get(name) != registration.dropwizardGauge) {
+        return false;
+      }
+      published =
+          previous == null
+              ? gaugeRegistrations.putIfAbsent(name, registration) == null
+              : gaugeRegistrations.replace(name, previous, registration);
+    } while (!published);
+
+    if (previous != null) {
+      previous.close();
+    }
+    // Removal may have completed before we published the registration.
+    return registry.getMetrics().get(name) == registration.dropwizardGauge;
   }
 
   @Override
@@ -282,6 +281,15 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
       if (value instanceof Number) {
         measurement.record(((Number) value).doubleValue());
       }
+    }
+
+    private void register(io.opentelemetry.api.metrics.Meter otelMeter, String sanitizedName) {
+      WeakRefConsumer<ObservableDoubleMeasurement> weakCallback =
+          new WeakRefConsumer<>(new WeakReference<>(this));
+      ObservableDoubleGauge handle =
+          otelMeter.gaugeBuilder(sanitizedName).buildWithCallback(weakCallback);
+      weakCallback.closeWhenCollected(handle);
+      setHandle(handle);
     }
 
     private void setHandle(ObservableDoubleGauge handle) {
