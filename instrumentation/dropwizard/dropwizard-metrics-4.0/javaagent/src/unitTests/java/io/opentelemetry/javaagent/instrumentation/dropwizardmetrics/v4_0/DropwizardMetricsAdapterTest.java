@@ -74,14 +74,10 @@ class DropwizardMetricsAdapterTest {
           }
         });
     registry.addListener(adapter);
-    when(gaugeBuilder.buildWithCallback(any()))
-        .thenAnswer(invocation -> {
-          registry.remove(GAUGE_NAME);
-          return handle;
-        })
-        .thenReturn(replacement);
+    when(gaugeBuilder.buildWithCallback(any())).thenReturn(handle, replacement);
 
     registry.gauge(GAUGE_NAME, () -> () -> 42);
+    registry.remove(GAUGE_NAME);
 
     verify(handle).close();
     verify(replacement, never()).close();
