@@ -1,5 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.telemetryConfig
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -50,7 +51,7 @@ muzzle {
 
 dependencies {
   implementation(project(":instrumentation:couchbase:couchbase-common-2.0:javaagent"))
-  implementation(project(":instrumentation:rxjava:rxjava-1.0:library"))
+  implementation(project(":instrumentation:rxjava:rxjava-common-1.0:javaagent"))
 
   library("com.couchbase.client:java-client:2.0.0")
   compileOnly("com.couchbase.client:core-io:1.6.0")
@@ -65,6 +66,14 @@ dependencies {
 }
 
 testing.suites {
+  unitTests {
+    dependencies {
+      implementation(project(":instrumentation:couchbase:couchbase-common-2.0:javaagent"))
+      implementation(project(":javaagent-extension-api"))
+      implementation("com.couchbase.client:java-client:2.5.0")
+    }
+  }
+
   register<JvmTestSuite>("version25Test") {
     dependencies {
       implementation(project(":instrumentation:couchbase:couchbase-common:testing"))
@@ -84,33 +93,33 @@ testing.suites {
       implementation("com.couchbase.client:encryption:${baseVersion("1.0.0").orLatest("1.+")}")
     }
   }
+}
 
-  executions("test", "version26Test") {
-    register("Experimental") {
+testing.executions {
+  suites("test", "version25Test", "version26Test") {
+    allExecutions {
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
+    }
+
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
   }
-  executions("version25Test") {
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
-    }
-    register("QuerySanitizationDisabled") {
+
+  suite("version25Test") {
+    execution("QuerySanitizationDisabled") {
       filter {
         includeTestsMatching("CouchbaseQuerySanitizationTest")
       }
       jvmArgs("-Dotel.instrumentation.couchbase.query-sanitization.enabled=false")
       systemProperty("testQuerySanitizationEnabled", "false")
     }
-  }
-}
-
-tasks.withType<Test>().configureEach {
-  // required on jdk17
-  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-  jvmArgs("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED")
-  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-  if (otelProps.denyUnsafe) {
-    enabled = false
   }
 }
 

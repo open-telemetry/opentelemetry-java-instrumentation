@@ -10,6 +10,7 @@ import static java.util.Collections.singletonList;
 
 import com.openai.models.ResponsesModel;
 import com.openai.models.responses.Response;
+import com.openai.models.responses.ResponseFormatTextConfig;
 import com.openai.models.responses.ResponseUsage;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesGetter;
 import java.util.List;
@@ -57,6 +58,47 @@ final class ResponsesAttributesGetter
         ._model()
         .asKnown()
         .map(ResponsesAttributesGetter::modelName)
+        .orElse(null);
+  }
+
+  @Nullable
+  @Override
+  public String getOutputType(ResponseCreateRequest request) {
+    return request
+        .getRequest()
+        ._text()
+        .asKnown()
+        .flatMap(text -> text._format().asKnown())
+        .map(ResponsesAttributesGetter::outputType)
+        .orElse(null);
+  }
+
+  @Nullable
+  private static String outputType(ResponseFormatTextConfig format) {
+    if (format.isText()) {
+      return "text";
+    }
+    if (format.isJsonSchema() || format.isJsonObject()) {
+      return "json";
+    }
+    return null;
+  }
+
+  @Nullable
+  @Override
+  public String getRequestPreviousResponseId(ResponseCreateRequest request) {
+    return request.getRequest()._previousResponseId().asKnown().orElse(null);
+  }
+
+  @Nullable
+  @Override
+  public String getRequestReasoningLevel(ResponseCreateRequest request) {
+    return request
+        .getRequest()
+        ._reasoning()
+        .asKnown()
+        .flatMap(reasoning -> reasoning._effort().asKnown())
+        .flatMap(effort -> effort._value().asString())
         .orElse(null);
   }
 

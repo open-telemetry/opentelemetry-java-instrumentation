@@ -17,6 +17,7 @@ import io.opentelemetry.api.metrics.MeterBuilder;
 import io.opentelemetry.instrumentation.api.internal.EmbeddedInstrumentationProperties;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
+import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
@@ -38,6 +39,8 @@ public final class OpenTelemetryMeterRegistryBuilder {
     Internal.internalSetMetersHiddenFromSearch(
         (builder, hidden) -> builder.metersHiddenFromSearch = hidden);
     Internal.internalSetCloseDisabled((builder, disabled) -> builder.closeDisabled = disabled);
+    Internal.internalSetMetricCallbackRegistrar(
+        (builder, registrar) -> builder.metricCallbackRegistrar = registrar);
   }
 
   private final OpenTelemetry openTelemetry;
@@ -48,6 +51,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
   private boolean metersHiddenFromSearch = false;
   private Predicate<Meter.Id> suppressionPredicate = id -> false;
   private boolean closeDisabled = false;
+  private MetricCallbackRegistrar metricCallbackRegistrar = MetricCallbackRegistrar.direct();
 
   OpenTelemetryMeterRegistryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -87,6 +91,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
         metersHiddenFromSearch,
         suppressionPredicate,
         closeDisabled,
+        metricCallbackRegistrar,
         meterBuilder.build());
   }
 }

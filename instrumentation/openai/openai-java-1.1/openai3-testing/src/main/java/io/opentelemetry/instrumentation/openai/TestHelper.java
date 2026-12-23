@@ -90,6 +90,16 @@ public interface TestHelper {
 
   ResponseServiceAsync withoutRetries(ResponseServiceAsync service);
 
+  // The withBaseUrl methods return {@code withOptions(...)} with the given base URL.
+
+  OpenAIClient withBaseUrl(OpenAIClient client, String baseUrl);
+
+  OpenAIClientAsync withBaseUrl(OpenAIClientAsync client, String baseUrl);
+
+  ChatCompletionService withBaseUrl(ChatCompletionService service, String baseUrl);
+
+  ChatCompletionServiceAsync withBaseUrl(ChatCompletionServiceAsync service, String baseUrl);
+
   interface MessageToolCallBuilder {
     @CanIgnoreReturnValue
     MessageToolCallBuilder id(String id);

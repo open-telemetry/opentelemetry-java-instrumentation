@@ -34,7 +34,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MongoAsyncClientTest extends AbstractMongoClientTest<MongoCollection<Document>> {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.mongo-3.1")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

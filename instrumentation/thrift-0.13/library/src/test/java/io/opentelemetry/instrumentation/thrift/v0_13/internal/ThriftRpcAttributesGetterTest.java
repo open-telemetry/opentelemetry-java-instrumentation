@@ -23,25 +23,18 @@ class ThriftRpcAttributesGetterTest {
   private final ThriftRequest request = new ThriftRequest("method", "service", null);
 
   @ParameterizedTest
-  @ValueSource(
-      ints = {
-        TApplicationException.UNKNOWN,
-        TApplicationException.INTERNAL_ERROR,
-        TApplicationException.UNSUPPORTED_CLIENT_TYPE
-      })
-  void applicationExceptionStatus(int code) {
-    TApplicationException error = new TApplicationException(code);
+  @CsvSource({"0,0", "6,6", "10,10"})
+  void applicationExceptionStatus(int type, String status) {
+    TApplicationException error = new TApplicationException(type);
 
-    assertThat(getter.getRpcStatusCode(request, null, error)).isEqualTo(Integer.toString(code));
-    // Preserve exception-class fallback for error.type.
-    assertThat(getter.getErrorType(request, null, error))
-        .isEqualTo(TApplicationException.class.getName());
+    assertThat(getter.getRpcStatusCode(request, null, error)).isEqualTo(status);
+    assertThat(getter.getErrorType(request, null, error)).isEqualTo(status);
   }
 
   @ParameterizedTest
   @ValueSource(ints = {-1, 11, Integer.MAX_VALUE})
-  void undefinedApplicationExceptionCode(int code) {
-    TApplicationException error = new TApplicationException(code);
+  void undefinedApplicationExceptionStatus(int type) {
+    TApplicationException error = new TApplicationException(type);
 
     assertThat(getter.getRpcStatusCode(request, null, error)).isNull();
     assertThat(getter.getErrorType(request, null, error))

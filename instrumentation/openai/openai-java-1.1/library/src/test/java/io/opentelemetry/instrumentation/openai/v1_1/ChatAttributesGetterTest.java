@@ -17,7 +17,8 @@ class ChatAttributesGetterTest {
 
   private static final ChatCompletionRequest REQUEST =
       ChatCompletionRequest.create(
-          ChatCompletionCreateParams.builder().messages(emptyList()).model("test-model").build());
+          ChatCompletionCreateParams.builder().messages(emptyList()).model("test-model").build(),
+          OpenAiServerAddress.EMPTY);
 
   private final ChatAttributesGetter getter = new ChatAttributesGetter();
 

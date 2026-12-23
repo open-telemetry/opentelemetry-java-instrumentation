@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.rmi;
 
+import static io.opentelemetry.api.impl.InstrumentationUtil.suppressInstrumentation;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -15,6 +16,8 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
+import static java.util.Objects.requireNonNull;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
 
@@ -23,7 +26,9 @@ import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
+import java.io.Serializable;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
@@ -31,12 +36,15 @@ import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.Arrays;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import rmi.app.ChildValue;
 import rmi.app.Greeter;
 import rmi.app.NumericGreeter;
@@ -93,11 +101,74 @@ class RmiTest {
                 span.hasName("rmi.app.Greeter/hello")
                     .hasKind(SpanKind.SERVER)
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
+                    .hasParent(trace.getSpan(1))
                     .hasAttributesSatisfyingExactly(
                         equalTo(RPC_SYSTEM_NAME, "java_rmi"),
                         equalTo(RPC_METHOD, "rmi.app.Greeter/hello"))));
 
     assertDurationMetrics("rmi.app.Greeter/hello", "rmi.app.Greeter/hello", null);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+  void localCallDuringUnmarshallingDoesNotClaimParent(boolean legacy, boolean sameTarget)
+      throws RemoteException {
+    LegacyEchoService legacyService = legacy ? new LegacyEchoService() : null;
+    EchoService service = legacyService == null ? new EchoService() : legacyService;
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    LocalCallArgument.service = sameTarget ? service : new EchoService();
+    autoCleanup.deferCleanup(() -> LocalCallArgument.service = null);
+
+    if (legacyService == null) {
+      assertThat(Proxy.isProxyClass(client.getClass())).isTrue();
+    } else {
+      assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+    }
+    assertThat(client.echo(new LocalCallArgument())).isEqualTo("called during unmarshalling");
+    if (legacyService != null) {
+      assertThat(legacyService.dispatchedBySkeleton).isTrue();
+    }
+
+    String rpcMethod = Echo.class.getName() + "/echo";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0))));
+    assertDurationMetrics(rpcMethod, rpcMethod, null);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void failedDispatchDoesNotParentNextCall(boolean legacy) throws RemoteException {
+    LegacyEchoService legacyService = legacy ? new LegacyEchoService() : null;
+    EchoService service = legacyService == null ? new EchoService() : legacyService;
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+
+    if (legacyService == null) {
+      assertThat(Proxy.isProxyClass(client.getClass())).isTrue();
+    } else {
+      assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+    }
+
+    assertThat(
+            catchThrowableOfType(
+                IllegalStateException.class, () -> client.echo(new RejectedArgument())))
+        .hasMessage("argument rejected before dispatch");
+    if (legacyService != null) {
+      assertThat(legacyService.dispatchedBySkeleton).isTrue();
+    }
+
+    // The server returns the unmarshalling failure without closing the connection.
+    // Suppress the next client span so no new parent is sent on that connection.
+    suppressInstrumentation(() ->
+        assertThatCode(() -> assertThat(client.echo("next")).isEqualTo("next"))
+            .doesNotThrowAnyException());
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(Echo.class.getName() + "/echo").hasKind(SpanKind.CLIENT).hasNoParent()));
   }
 
   @Test
@@ -273,5 +344,37 @@ class RmiTest {
             Arguments.of(NumericGreeter.class.getMethod("number", int.class), 42, 42, null),
             Arguments.of(
                 Greeter.class.getMethod("shared", String.class), "you", "Hello you", null)));
+  }
+
+  public interface Echo extends Remote {
+    Object echo(Object argument) throws RemoteException;
+  }
+
+  static class EchoService implements Echo {
+    @Override
+    public Object echo(Object argument) {
+      return argument;
+    }
+
+    public String localCall() {
+      return "called during unmarshalling";
+    }
+  }
+
+  private static final class LocalCallArgument implements Serializable {
+    private static final long serialVersionUID = 1L;
+    @Nullable private static volatile EchoService service;
+
+    private Object readResolve() {
+      return requireNonNull(service).localCall();
+    }
+  }
+
+  private static final class RejectedArgument implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Object readResolve() {
+      throw new IllegalStateException("argument rejected before dispatch");
+    }
   }
 }

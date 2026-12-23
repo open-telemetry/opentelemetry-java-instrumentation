@@ -11,7 +11,7 @@ import static java.util.logging.Level.WARNING;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegistry;
 import io.opentelemetry.instrumentation.micrometer.v1_5.OpenTelemetryMeterRegistryBuilder;
@@ -40,6 +40,7 @@ public class MicrometerSingletons {
     // The agent exposes this shared registry as a Spring Boot bean.
     // Shutting down one Spring context must not close it for others.
     Internal.setCloseDisabled(builder, true);
+    Internal.setMetricCallbackRegistrar(builder, ClassLoaderScopedCallbackRegistrar.INSTANCE);
     Experimental.setPrometheusMode(
         builder, config.get("prometheus_mode").getBoolean("enabled", false));
     Experimental.setBaseTimeUnit(

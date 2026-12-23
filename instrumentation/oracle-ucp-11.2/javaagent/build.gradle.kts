@@ -22,9 +22,3 @@ dependencies {
 
   testImplementation(project(":instrumentation:oracle-ucp-11.2:testing"))
 }
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
-}

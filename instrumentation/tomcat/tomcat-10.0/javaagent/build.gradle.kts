@@ -29,13 +29,13 @@ dependencies {
   testImplementation("javax.servlet:javax.servlet-api:3.0.1")
 }
 
-testing.suites {
-  executions("test") {
-    register("RequestParameterCapture") {
+testing.executions {
+  suite("test") {
+    execution("RequestParameterCapture") {
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-*")
     }
 
-    register("UserNameCapture") {
+    execution("UserNameCapture") {
       filter {
         includeTestsMatching("*TomcatHandlerTest.capturesUserNameFromPrincipal")
       }
@@ -44,7 +44,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.common.capture-user-name", "true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
     }
   }
