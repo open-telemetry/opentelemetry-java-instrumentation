@@ -5,11 +5,23 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_SQS_QUEUE_URL;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 
 import io.opentelemetry.instrumentation.awssdk.v2_2.AwsSdkTelemetry;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
@@ -19,6 +31,7 @@ import io.opentelemetry.testing.internal.armeria.common.HttpResponse;
 import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
 import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.MockWebServerExtension;
+import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -71,7 +84,7 @@ class SqsBatchFailureTest {
           .containsExactly("InternalError");
     }
 
-    assertBatchError("send batch", "InternalError");
+    assertBatchError("SendMessageBatch", "send", "send", 2, "InternalError");
     testing.waitAndAssertMetrics(
         "io.opentelemetry.aws-sdk-2.2",
         "messaging.client.sent.messages",
@@ -108,7 +121,7 @@ class SqsBatchFailureTest {
           .containsExactly("ReceiptHandleIsInvalid");
     }
 
-    assertBatchError("delete batch", "ReceiptHandleIsInvalid");
+    assertBatchError("DeleteMessageBatch", "delete", "settle", 1, "ReceiptHandleIsInvalid");
   }
 
   @Test
@@ -135,13 +148,30 @@ class SqsBatchFailureTest {
     assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("_OTHER");
   }
 
-  private static void assertBatchError(String spanName, String errorType) {
+  private static void assertBatchError(
+      String rpcMethod, String operation, String operationType, int batchSize, String errorType) {
+    URI endpoint = server.httpUri();
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(spanName)
+            span.hasName(operation + " batch")
                 .hasStatus(StatusData.error())
-                .hasAttributesSatisfying(
-                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200), equalTo(ERROR_TYPE, errorType))));
+                .hasAttributesSatisfyingExactly(
+                    equalTo(AWS_SQS_QUEUE_URL, queueUrl()),
+                    equalTo(AWS_REQUEST_ID, "UNKNOWN"),
+                    equalTo(stringKey("rpc.system"), "aws-api"),
+                    equalTo(stringKey("rpc.service"), "Sqs"),
+                    equalTo(RPC_METHOD, rpcMethod),
+                    equalTo(HTTP_REQUEST_METHOD, "POST"),
+                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                    equalTo(URL_FULL, testLatestDeps() ? endpoint + "/" : endpoint.toString()),
+                    equalTo(SERVER_ADDRESS, endpoint.getHost()),
+                    equalTo(SERVER_PORT, endpoint.getPort()),
+                    equalTo(stringKey("messaging.system.name"), "aws.sqs"),
+                    equalTo(MESSAGING_DESTINATION_NAME, "batch"),
+                    equalTo(MESSAGING_OPERATION_NAME, operation),
+                    equalTo(MESSAGING_OPERATION_TYPE, operationType),
+                    equalTo(MESSAGING_BATCH_MESSAGE_COUNT, batchSize),
+                    equalTo(ERROR_TYPE, errorType))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.aws-sdk-2.2",
         "messaging.client.operation.duration",
