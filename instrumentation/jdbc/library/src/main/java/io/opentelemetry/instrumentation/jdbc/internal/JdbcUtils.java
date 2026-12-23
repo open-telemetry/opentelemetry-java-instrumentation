@@ -24,7 +24,13 @@ public final class JdbcUtils {
 
   private static final Logger logger = Logger.getLogger(JdbcUtils.class.getName());
 
-  @Nullable private static Field c3poField = null;
+  private static final ClassValue<C3p0ConnectionField> c3p0Fields =
+      new ClassValue<C3p0ConnectionField>() {
+        @Override
+        protected C3p0ConnectionField computeValue(Class<?> type) {
+          return new C3p0ConnectionField();
+        }
+      };
 
   @Nullable
   public static Connection connectionFromStatement(Statement statement) {
@@ -41,9 +47,12 @@ public final class JdbcUtils {
   @Nullable
   public static Connection unwrapConnection(Connection connection) {
     try {
-      if (c3poField != null) {
-        if (connection.getClass().getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
-          return (Connection) c3poField.get(connection);
+      C3p0ConnectionField c3p0Field = null;
+      if (connection.getClass().getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
+        c3p0Field = c3p0Fields.get(connection.getClass());
+        Field inner = c3p0Field.inner;
+        if (inner != null) {
+          return (Connection) inner.get(connection);
         }
       }
 
@@ -54,16 +63,13 @@ public final class JdbcUtils {
           connection = connection.unwrap(Connection.class);
         }
       } catch (Exception | AbstractMethodError ignored) {
-        if (connection != null) {
-          // Attempt to work around c3po delegating to an connection that doesn't support
+        if (connection != null && c3p0Field != null) {
+          // Attempt to work around c3p0 delegating to a connection that doesn't support
           // unwrapping.
-          Class<? extends Connection> connectionClass = connection.getClass();
-          if (connectionClass.getName().equals("com.mchange.v2.c3p0.impl.NewProxyConnection")) {
-            Field inner = connectionClass.getDeclaredField("inner");
-            inner.setAccessible(true);
-            c3poField = inner;
-            return (Connection) c3poField.get(connection);
-          }
+          Field inner = connection.getClass().getDeclaredField("inner");
+          inner.setAccessible(true);
+          c3p0Field.inner = inner;
+          return (Connection) inner.get(connection);
         }
 
         // perhaps wrapping isn't supported?
@@ -122,4 +128,8 @@ public final class JdbcUtils {
   }
 
   private JdbcUtils() {}
+
+  private static final class C3p0ConnectionField {
+    @Nullable private volatile Field inner;
+  }
 }
