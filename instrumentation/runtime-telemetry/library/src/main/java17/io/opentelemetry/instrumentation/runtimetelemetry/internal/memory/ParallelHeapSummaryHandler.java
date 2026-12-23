@@ -46,10 +46,6 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean usageAfterSelected;
-  private final boolean committedSelected;
-  private final boolean limitSelected;
 
   private volatile long usageEden = 0;
   private volatile long usageEdenAfter = 0;
@@ -78,11 +74,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
 
   private ParallelHeapSummaryHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY);
-    usageAfterSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER);
-    committedSelected = metricNames.contains(Constants.METRIC_NAME_COMMITTED);
-    limitSelected = metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT);
-    if (usageSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY)
@@ -94,7 +86,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(usageOld, ATTR_MEMORY_OLD);
               }));
     }
-    if (usageAfterSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_AFTER)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_AFTER)
@@ -106,7 +98,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(usageOldAfter, ATTR_MEMORY_OLD);
               }));
     }
-    if (committedSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_COMMITTED)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_COMMITTED)
@@ -118,7 +110,7 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
                 measurement.record(committedSurvivor, ATTR_MEMORY_SURVIVOR);
               }));
     }
-    if (limitSelected) {
+    if (metricNames.contains(Constants.METRIC_NAME_MEMORY_LIMIT)) {
       observables.add(
           meter
               .upDownCounterBuilder(Constants.METRIC_NAME_MEMORY_LIMIT)
@@ -177,81 +169,71 @@ public final class ParallelHeapSummaryHandler implements RecordedEventHandler {
   }
 
   private void recordValues(RecordedEvent event, boolean before) {
-    boolean recordUsage = before ? usageSelected : usageAfterSelected;
+    doIfAvailable(
+        event,
+        "edenSpace",
+        edenSpace -> {
+          if (edenSpace.hasField(Constants.USED)) {
+            if (before) {
+              usageEden = edenSpace.getLong(Constants.USED);
+            } else {
+              usageEdenAfter = edenSpace.getLong(Constants.USED);
+            }
+          }
+          if (edenSpace.hasField(SIZE)) {
+            committedEden = edenSpace.getLong(SIZE);
+          }
+        });
 
-    if (recordUsage || committedSelected) {
-      doIfAvailable(
-          event,
-          "edenSpace",
-          edenSpace -> {
-            if (recordUsage && edenSpace.hasField(Constants.USED)) {
-              if (before) {
-                usageEden = edenSpace.getLong(Constants.USED);
-              } else {
-                usageEdenAfter = edenSpace.getLong(Constants.USED);
-              }
+    doIfAvailable(
+        event,
+        "fromSpace",
+        fromSpace -> {
+          if (fromSpace.hasField(Constants.USED)) {
+            if (before) {
+              usageSurvivor = fromSpace.getLong(Constants.USED);
+            } else {
+              usageSurvivorAfter = fromSpace.getLong(Constants.USED);
             }
-            if (committedSelected && edenSpace.hasField(SIZE)) {
-              committedEden = edenSpace.getLong(SIZE);
-            }
-          });
+          }
+          if (fromSpace.hasField(SIZE)) {
+            committedSurvivor = fromSpace.getLong(SIZE);
+          }
+        });
 
-      doIfAvailable(
-          event,
-          "fromSpace",
-          fromSpace -> {
-            if (recordUsage && fromSpace.hasField(Constants.USED)) {
-              if (before) {
-                usageSurvivor = fromSpace.getLong(Constants.USED);
-              } else {
-                usageSurvivorAfter = fromSpace.getLong(Constants.USED);
-              }
+    doIfAvailable(
+        event,
+        "oldObjectSpace",
+        oldObjectSpace -> {
+          if (oldObjectSpace.hasField(Constants.USED)) {
+            if (before) {
+              usageOld = oldObjectSpace.getLong(Constants.USED);
+            } else {
+              usageOldAfter = oldObjectSpace.getLong(Constants.USED);
             }
-            if (committedSelected && fromSpace.hasField(SIZE)) {
-              committedSurvivor = fromSpace.getLong(SIZE);
-            }
-          });
-    }
+          }
+        });
 
-    if (recordUsage) {
-      doIfAvailable(
-          event,
-          "oldObjectSpace",
-          oldObjectSpace -> {
-            if (oldObjectSpace.hasField(Constants.USED)) {
-              if (before) {
-                usageOld = oldObjectSpace.getLong(Constants.USED);
-              } else {
-                usageOldAfter = oldObjectSpace.getLong(Constants.USED);
-              }
-            }
-          });
-    }
+    doIfAvailable(
+        event,
+        "oldSpace",
+        oldSpace -> {
+          if (oldSpace.hasField(Constants.COMMITTED_SIZE)) {
+            committedOld = oldSpace.getLong(Constants.COMMITTED_SIZE);
+          }
+          if (oldSpace.hasField(Constants.RESERVED_SIZE)) {
+            limitOld = oldSpace.getLong(Constants.RESERVED_SIZE);
+          }
+        });
 
-    if (committedSelected || limitSelected) {
-      doIfAvailable(
-          event,
-          "oldSpace",
-          oldSpace -> {
-            if (committedSelected && oldSpace.hasField(Constants.COMMITTED_SIZE)) {
-              committedOld = oldSpace.getLong(Constants.COMMITTED_SIZE);
-            }
-            if (limitSelected && oldSpace.hasField(Constants.RESERVED_SIZE)) {
-              limitOld = oldSpace.getLong(Constants.RESERVED_SIZE);
-            }
-          });
-    }
-
-    if (limitSelected) {
-      doIfAvailable(
-          event,
-          "youngSpace",
-          oldSpace -> {
-            if (oldSpace.hasField(Constants.RESERVED_SIZE)) {
-              limitYoung = oldSpace.getLong(Constants.RESERVED_SIZE);
-            }
-          });
-    }
+    doIfAvailable(
+        event,
+        "youngSpace",
+        youngSpace -> {
+          if (youngSpace.hasField(Constants.RESERVED_SIZE)) {
+            limitYoung = youngSpace.getLong(Constants.RESERVED_SIZE);
+          }
+        });
   }
 
   @Override
