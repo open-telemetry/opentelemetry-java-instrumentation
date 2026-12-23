@@ -6,7 +6,7 @@ plugins {
 }
 
 dependencies {
-  implementation(project(":instrumentation:jmx-metrics:library"))
+  implementation(project(":instrumentation:jmx:library"))
 
   compileOnly("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
 }
@@ -15,7 +15,7 @@ testing.suites {
   unitTests {
     dependencies {
       implementation(project(":javaagent-extension-api"))
-      implementation(project(":instrumentation:jmx-metrics:library"))
+      implementation(project(":instrumentation:jmx:library"))
       implementation(project(":declarative-config-bridge"))
       implementation("io.opentelemetry:opentelemetry-sdk-extension-autoconfigure")
       implementation("io.opentelemetry:opentelemetry-sdk-extension-declarative-config")

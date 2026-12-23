@@ -111,7 +111,7 @@ class UserFacingSourceTest(unittest.TestCase):
     def test_ignores_fixture_source(self):
         for path in (
             "instrumentation/runtime-telemetry/test-webapp/src/main/java/App.java",
-            "instrumentation/jmx-metrics/test-apps/test-camel-app/src/main/java/App.java",
+            "instrumentation/jmx/test-apps/test-camel-app/src/main/java/App.java",
             "instrumentation/internal/internal-class-loader/test-instrumentation/src/main/resources/test-resources/test-resource.txt",
         ):
             with self.subTest(path=path):

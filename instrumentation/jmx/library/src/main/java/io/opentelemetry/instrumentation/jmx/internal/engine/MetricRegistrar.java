@@ -53,14 +53,13 @@ class MetricRegistrar implements AutoCloseable {
   MetricRegistrar(
       OpenTelemetry openTelemetry,
       String instrumentationScope,
-      String versionLookupName,
       IncludeExclude metrics,
       IncludeExclude unstableMetrics) {
     this.metrics = metrics;
     this.unstableMetrics = unstableMetrics;
     this.openTelemetry = openTelemetry;
     this.instrumentationScope = instrumentationScope;
-    this.version = EmbeddedInstrumentationProperties.findVersion(versionLookupName);
+    this.version = EmbeddedInstrumentationProperties.findVersion(instrumentationScope);
   }
 
   /**

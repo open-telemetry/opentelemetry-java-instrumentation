@@ -512,6 +512,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
+  `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
+  respectively. The Maven group IDs and Java packages are unchanged.
 - OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
   `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
   log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock
