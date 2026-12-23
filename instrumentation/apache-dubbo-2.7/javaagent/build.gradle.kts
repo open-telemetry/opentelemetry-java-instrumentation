@@ -17,6 +17,10 @@ dependencies {
   library("org.apache.dubbo:dubbo:2.7.0")
 }
 
+testDependencyBaseline {
+  suite.set("testDubbo270")
+}
+
 testing.suites {
   // using a test suite to ensure that project(":instrumentation:apache-dubbo-2.7:library-autoconfigure")
   // is not available on test runtime class path, otherwise instrumentation from library-autoconfigure

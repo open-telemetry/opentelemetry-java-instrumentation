@@ -1,8 +1,12 @@
 // Common setup for manual instrumentation of libraries and javaagent instrumentation.
 
+import io.opentelemetry.instrumentation.gradle.BaselineDependencyReport
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
+import io.opentelemetry.instrumentation.gradle.TestDependencyBaseline
+import io.opentelemetry.instrumentation.gradle.fixedCoordinate
 import io.opentelemetry.javaagent.muzzle.AcceptableVersions
 import org.eclipse.aether.util.version.GenericVersionScheme
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
   `java-library`
@@ -10,6 +14,8 @@ plugins {
 }
 
 val otelProps = the<OtelPropsExtension>()
+val testDependencyBaseline = extensions.create<TestDependencyBaseline>("testDependencyBaseline")
+testDependencyBaseline.suite.convention("test")
 
 /**
  * We define three dependency configurations to use when adding dependencies to libraries being
@@ -278,6 +284,39 @@ if (otelProps.testLatestDeps) {
 val instrumentationName = computeInstrumentationName()
 
 tasks {
+  register<BaselineDependencyReport>("reportTestDependencyBaseline") {
+    group = "verification"
+    description = "Report drift between library dependencies and the baseline test suite's runtime artifacts"
+    instrumentationProject.set(project.path)
+    if (otelProps.testLatestDeps) {
+      onlyIf("baseline dependency mode is required (omit -PtestLatestDeps=true)") { false }
+      return@register
+    }
+
+    val expected = configurations.getByName("library").dependencies
+      .filterIsInstance<ExternalModuleDependency>()
+      .mapNotNull { it.fixedCoordinate() }
+      .toSortedSet()
+    expectedCoordinates.set(expected)
+    val suiteName = testDependencyBaseline.suite.get()
+    baselineSuite.set(suiteName)
+    if (expected.isNotEmpty()) {
+      val suite = testing.suites.withType<JvmTestSuite>().getByName(suiteName)
+      val expectedModules = expected.map { it.substringBeforeLast(':') }.toSet()
+      val runtime = configurations.getByName(suite.sources.runtimeClasspathConfigurationName)
+      selectedCoordinates.set(
+        runtime.incoming.artifactView {
+          componentFilter { it is ModuleComponentIdentifier && "${it.group}:${it.module}" in expectedModules }
+        }.artifacts.resolvedArtifacts.map { artifacts ->
+          artifacts.map { it.id.componentIdentifier }
+            .filterIsInstance<ModuleComponentIdentifier>()
+            .map { "${it.group}:${it.module}:${it.version}" }
+            .toSet()
+        }
+      )
+    }
+  }
+
   val generateInstrumentationVersionFile = register<DefaultTask>("generateInstrumentationVersionFile") {
     val name = instrumentationName
     val version = project.version as String
