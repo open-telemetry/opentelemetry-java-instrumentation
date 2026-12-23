@@ -26,7 +26,7 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  register<JvmTestSuite>("version3Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:vertx:vertx-web-3.0:testing"))
 
@@ -76,15 +76,11 @@ testing.suites {
       options.release.set(11)
     }
   }
+}
 
-  executions("version3Test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-  }
-
-  executions("version45Test") {
-    configureEach {
+testing.executions {
+  suite("version45Test") {
+    allExecutions {
       filter {
         includeTestsMatching("*.multiHandlerRoute")
         includeTestsMatching("*.subRouterRouteIncludesMountPath")
@@ -95,8 +91,8 @@ testing.suites {
     }
   }
 
-  executions("version5Test") {
-    configureEach {
+  suite("version5Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
         enabled = false
       }

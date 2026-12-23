@@ -45,18 +45,15 @@ dependencies {
   testCompileOnly("io.netty:netty-transport-native-kqueue:4.1.11.Final:osx-x86_64")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("Netty41ConnectionSpanTest")
         excludeTestsMatching("Netty41ClientSslTest")
       }
     }
-    register("ConnectionSpan") {
+    execution("ConnectionSpan") {
       filter {
         includeTestsMatching("Netty41ConnectionSpanTest")
         includeTestsMatching("Netty41ClientSslTest")

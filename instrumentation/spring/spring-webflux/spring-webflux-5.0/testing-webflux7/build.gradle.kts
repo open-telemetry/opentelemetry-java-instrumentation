@@ -24,12 +24,12 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       include("**/client/**")
       jvmArgs("-Dotel.instrumentation.http.client.emit-experimental-telemetry=true")
     }

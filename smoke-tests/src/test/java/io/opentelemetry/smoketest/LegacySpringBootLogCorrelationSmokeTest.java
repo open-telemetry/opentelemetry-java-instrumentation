@@ -30,7 +30,7 @@ class LegacySpringBootLogCorrelationSmokeTest {
     try (GenericContainer<?> target =
         new GenericContainer<>(
                 DockerImageName.parse(
-                    "eclipse-temurin:8@sha256:7b89c1ffc8dda7ddbff516ab62e9130261f3968b20443a930a3a11043e32f7b4"))
+                    "eclipse-temurin:8@sha256:79858ffa9e993df822562517e2503ad03efd1743288ebdeeb2ac198e17a522bc"))
             .withCopyFileToContainer(
                 MountableFile.forHostPath(
                     System.getProperty("io.opentelemetry.smoketest.agent.shadowJar.path")),

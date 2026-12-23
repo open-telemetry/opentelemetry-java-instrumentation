@@ -15,7 +15,9 @@ configurations:
   - declarative_name: java.jmx.rules
     description: >
       Inline JMX metric definitions, using the same rule syntax as JMX metric definition YAML
-      files. These rules are added to any rules loaded from files.
+      files. These rules are added to any rules loaded from files. Each rule requires at least one
+      MBean ObjectName or pattern in `bean` or `beans`, and a nonempty `mapping` or at least one
+      registered handler in `handler` or `handlers`. Mappings and handlers can be combined.
     type: list
     default: ""
     declarative_type: structured_list
@@ -25,21 +27,68 @@ configurations:
         bean:
           type: string
           description: MBean ObjectName or pattern to match.
-          example: java.lang:type=Threading
+          example: java.lang:type=Runtime
+        beans:
+          type: array
+          description: List of MBean ObjectNames or patterns to match, in addition to `bean` if set.
+        handler:
+          type: string
+          description: >-
+            Registered metric handler for the matched MBeans, such as `cassandra-compaction-progress`
+            for `org.apache.cassandra.db:type=CompactionManager`.
+        handlers:
+          type: array
+          description: List of registered metric handler names, in addition to `handler` if set.
+        prefix:
+          type: string
+          description: Nonempty prefix prepended to mapped metric names.
+          example: app.
         mapping:
           type: object
-          description: MBean attribute names mapped to metric definitions.
+          description: >-
+            MBean attribute names mapped to metric definitions. Each definition accepts `metric`
+            and `desc`, plus overrides for `type`, `metricAttribute`, `unit`, `sourceUnit`, and
+            `dropNegativeValues`.
           example:
-            ThreadCount:
-              metric: app.thread.count
-              type: updowncounter
-              desc: The current number of threads
-              unit: "1"
+            Uptime:
+              metric: jvm.uptime
+              desc: Time since JVM startup
+        type:
+          type: string
+          description: >-
+            Default metric type for mappings. Use `counter`, `updowncounter`, `gauge`, or `state`
+            (with a state mapping in `metricAttribute`).
+          default: gauge
+        metricAttribute:
+          type: object
+          description: >-
+            Default metric attributes for mappings. Values are `param(name)`, `beanattr(name)`, or
+            `const(value)` expressions, optionally wrapped in `lowercase(...)`, or a state mapping
+            object. Metric-level attributes override rule-level attributes with the same key.
+          example:
+            source: const(jmx)
+        unit:
+          type: string
+          description: >-
+            Default output unit for mappings. A metric definition that specifies neither a unit nor
+            a state mapping requires a rule-level unit.
+          example: s
+        sourceUnit:
+          type: string
+          description: >-
+            Default input unit for mappings. Use a supported conversion to the output unit, such as
+            `ms` to `s`.
+          example: ms
+        dropNegativeValues:
+          type: boolean
+          description: Default for discarding negative values in non-state mappings.
+          default: false
   - name: otel.jmx.discovery.delay
     declarative_name: java.jmx.discovery.delay
-    description: Time in milliseconds between JMX MBean detection attempts.
+    description: >
+      Time in milliseconds between JMX MBean detection attempts. If unset, flat configuration uses
+      otel.metric.export.interval when that is set; otherwise the delay is 60000 ms.
     type: int
-    default: 60000
   - name: otel.jmx.metrics.included
     declarative_name: java.jmx.metrics.included
     description: >
