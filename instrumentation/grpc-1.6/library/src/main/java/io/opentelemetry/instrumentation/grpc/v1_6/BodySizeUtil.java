@@ -9,16 +9,22 @@ import java.lang.reflect.Method;
 import javax.annotation.Nullable;
 
 final class BodySizeUtil {
-  @Nullable private static final Class<?> messageLiteClass = getMessageLiteClass();
+  private static final ClassValue<Method> serializedSizeMethods =
+      new ClassValue<Method>() {
+        @Nullable
+        @Override
+        protected Method computeValue(Class<?> type) {
+          Class<?> messageLiteClass = getMessageLiteClass(type);
+          return messageLiteClass != null && messageLiteClass.isAssignableFrom(type)
+              ? getSerializedSizeMethod(messageLiteClass)
+              : null;
+        }
+      };
 
   @Nullable
-  private static final Method serializedSizeMethod =
-      messageLiteClass != null ? getSerializedSizeMethod(messageLiteClass) : null;
-
-  @Nullable
-  private static Class<?> getMessageLiteClass() {
+  private static Class<?> getMessageLiteClass(Class<?> messageClass) {
     try {
-      return Class.forName("com.google.protobuf.MessageLite");
+      return Class.forName("com.google.protobuf.MessageLite", false, messageClass.getClassLoader());
     } catch (Exception ignored) {
       return null;
     }
@@ -33,11 +39,13 @@ final class BodySizeUtil {
     }
   }
 
-  static <T> Long getBodySize(T message) {
-    if (messageLiteClass == null || serializedSizeMethod == null) {
+  @Nullable
+  static <T> Long getBodySize(@Nullable T message) {
+    if (message == null) {
       return null;
     }
-    if (!messageLiteClass.isInstance(message)) {
+    Method serializedSizeMethod = serializedSizeMethods.get(message.getClass());
+    if (serializedSizeMethod == null) {
       return null;
     }
     try {
