@@ -40,7 +40,7 @@ jobs:
       - name: display changes
         run: git diff
 
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: otelbot-token
         with:
           client-id: ${{ vars.OTELBOT_JAVA_INSTRUMENTATION_CLIENT_ID }}
@@ -72,6 +72,6 @@ jobs:
     needs:
       - update-cloudfoundry-index-yml
     if: always()
-    uses: open-telemetry/shared-workflows/.github/workflows/workflow-failure-issue.yml@38321f3f264e820a68c4d8dc4bb207638626bc54 # v0.27.0
+    uses: open-telemetry/shared-workflows/.github/workflows/workflow-failure-issue.yml@14acabd41ff2ba88238274d864dfbfa77cc01db2 # v0.30.0
     with:
       success: ${{ needs.update-cloudfoundry-index-yml.result == 'success' }}

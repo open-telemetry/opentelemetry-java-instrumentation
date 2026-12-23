@@ -1,1 +1,1 @@
-io.opentelemetry.instrumentation.resources.internal.ResourceProviderPropertiesCustomizerTest$Provider
+io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal.ResourceProviderPropertiesCustomizerTest$Provider

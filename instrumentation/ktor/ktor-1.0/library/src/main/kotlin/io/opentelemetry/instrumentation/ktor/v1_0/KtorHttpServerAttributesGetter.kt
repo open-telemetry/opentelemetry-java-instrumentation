@@ -28,7 +28,11 @@ internal object KtorHttpServerAttributesGetter : HttpServerAttributesGetter<Appl
 
   override fun getUrlPath(request: ApplicationRequest): String = request.path()
 
-  override fun getUrlQuery(request: ApplicationRequest): String = request.queryString()
+  override fun getUrlQuery(request: ApplicationRequest): String? {
+    val uri = request.origin.uri
+    val queryStart = uri.indexOf('?')
+    return if (queryStart < 0) null else uri.substring(queryStart + 1)
+  }
 
   override fun getNetworkProtocolName(request: ApplicationRequest, response: ApplicationResponse?): String? = if (request.httpVersion.startsWith("HTTP/")) "http" else null
 

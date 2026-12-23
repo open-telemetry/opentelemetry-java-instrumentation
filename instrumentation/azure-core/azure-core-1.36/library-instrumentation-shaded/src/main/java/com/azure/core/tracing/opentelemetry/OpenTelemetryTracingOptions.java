@@ -8,9 +8,8 @@ package com.azure.core.tracing.opentelemetry;
 import com.azure.core.util.TracingOptions;
 
 /**
- * Replace {@link OpenTelemetryTracingOptions} from com.azure:azure-core-tracing-opentelemetry with
- * a stub. Auto instrumentation does not use {@link OpenTelemetryTracingOptions}. This is needed
- * because {@link OpenTelemetryTracingOptions} calls super constructor in {@link TracingOptions}
- * that does exist in com.azure:azure-core:1.36.0 which triggers muzzle failure.
+ * Stub for the unused Azure tracing options in the shaded jar. The upstream implementation calls a
+ * {@link TracingOptions} constructor unavailable in Azure Core 1.36.0.
  */
+@SuppressWarnings("ClasspathShadowing")
 public class OpenTelemetryTracingOptions extends TracingOptions {}

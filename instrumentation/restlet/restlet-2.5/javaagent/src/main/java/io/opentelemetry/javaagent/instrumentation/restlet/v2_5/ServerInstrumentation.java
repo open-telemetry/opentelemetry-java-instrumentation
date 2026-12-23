@@ -5,15 +5,12 @@
 
 package io.opentelemetry.javaagent.instrumentation.restlet.v2_5;
 
-import static io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource.CONTROLLER;
 import static io.opentelemetry.javaagent.instrumentation.restlet.v2_5.RestletSingletons.instrumenter;
-import static io.opentelemetry.javaagent.instrumentation.restlet.v2_5.RestletSingletons.serverSpanName;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.javaagent.bootstrap.http.HttpServerResponseCustomizerHolder;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -23,7 +20,6 @@ import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
 import org.restlet.Request;
 import org.restlet.Response;
-import org.restlet.data.Status;
 
 class ServerInstrumentation implements TypeInstrumentation {
   @Override
@@ -65,10 +61,6 @@ class ServerInstrumentation implements TypeInstrumentation {
 
       public void end(@Nullable Throwable exception, Request request, Response response) {
         scope.close();
-
-        if (Status.CLIENT_ERROR_NOT_FOUND.equals(response.getStatus())) {
-          HttpServerRoute.update(context, CONTROLLER, serverSpanName(), "/*");
-        }
 
         HttpServerResponseCustomizerHolder.getCustomizer()
             .customize(context, response, RestletResponseMutator.INSTANCE);

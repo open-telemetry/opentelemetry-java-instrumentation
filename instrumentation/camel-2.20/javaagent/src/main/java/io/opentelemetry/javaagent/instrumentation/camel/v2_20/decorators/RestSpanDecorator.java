@@ -38,7 +38,7 @@ class RestSpanDecorator extends HttpSpanDecorator {
 
   @Nullable
   @Override
-  protected String getPath(Exchange exchange, Endpoint endpoint) {
+  protected String getRoute(Exchange exchange, Endpoint endpoint) {
     String endpointUri = endpoint.getEndpointUri();
     // Obtain the 'path' part of the URI format: rest://method:path[:uriTemplate]?[options]
     String path = null;

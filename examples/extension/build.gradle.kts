@@ -24,7 +24,7 @@ version = "1.0"
 
 val versions = mapOf(
   // this line is managed by .github/scripts/update-sdk-version.sh
-  "opentelemetrySdk" to "1.68.0",
+  "opentelemetrySdk" to "1.69.1",
 
   // these lines are managed by .github/scripts/update-version.sh
   "opentelemetryJavaagent" to "3.0.0-SNAPSHOT",
@@ -40,6 +40,9 @@ repositories {
   maven {
     name = "sonatype"
     url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+    content {
+      includeGroupAndSubgroups("io.opentelemetry")
+    }
   }
 }
 
@@ -101,8 +104,8 @@ dependencies {
 
   //All dependencies below are only for tests
   testImplementation("org.testcontainers:testcontainers:2.0.5")
-  testImplementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
-  testImplementation("com.google.protobuf:protobuf-java-util:4.36.2")
+  testImplementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+  testImplementation("com.google.protobuf:protobuf-java-util:4.37.1")
   testImplementation("com.squareup.okhttp3:okhttp:5.5.1")
   testImplementation("io.opentelemetry:opentelemetry-api")
   testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.12.0-alpha")
@@ -113,7 +116,7 @@ dependencies {
   testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
-  testRuntimeOnly("ch.qos.logback:logback-classic:1.6.8")
+  testRuntimeOnly("ch.qos.logback:logback-classic:1.6.10")
 
   //Otel Java instrumentation that we use and extend during integration tests
   add("otel", "io.opentelemetry.javaagent:opentelemetry-javaagent:${versions["opentelemetryJavaagent"]}")

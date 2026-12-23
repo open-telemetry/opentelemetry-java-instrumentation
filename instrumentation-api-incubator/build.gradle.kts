@@ -89,15 +89,15 @@ tasks {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       inputs.dir(jflexOutputDir)
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
-    register("ExceptionSignalLogsDup") {
+    execution("ExceptionSignalLogsDup") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs/dup")
     }
   }

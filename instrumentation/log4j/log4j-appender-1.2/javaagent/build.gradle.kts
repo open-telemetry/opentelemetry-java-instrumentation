@@ -30,20 +30,20 @@ configurations {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // TODO run tests both with and without experimental log attributes
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
     }
-    configureDefault {
+    defaultExecution {
       jvmArgs(
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
       )
     }
-    register("MdcAttributeExclusionsOnly") {
+    execution("MdcAttributeExclusionsOnly") {
       filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")

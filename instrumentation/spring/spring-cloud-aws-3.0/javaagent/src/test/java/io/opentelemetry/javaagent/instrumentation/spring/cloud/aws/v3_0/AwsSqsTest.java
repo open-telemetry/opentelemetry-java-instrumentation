@@ -91,7 +91,10 @@ class AwsSqsTest {
           "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled");
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-sdk-2.2")
+          .build();
 
   private static SQSRestServer sqs;
   private static String combinedBatchQueueUrl;
