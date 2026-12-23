@@ -5,6 +5,7 @@
 
 package org.redisson.config;
 
+import static java.lang.invoke.MethodType.methodType;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
@@ -25,7 +26,7 @@ public class ConfigServerTargetUtil30 {
 
   @Nullable
   private static final MethodHandle CONFIG_GET_ELASTICACHE_SERVERS =
-      findConfigMethod("getElasticacheServersConfig");
+      findConfigMethod("getElasticacheServersConfig", "org.redisson.config.ElasticacheServersConfig");
 
   @Nullable
   private static final MethodHandle ELASTICACHE_SERVERS_GET_NODE_ADDRESSES =
@@ -33,7 +34,7 @@ public class ConfigServerTargetUtil30 {
 
   @Nullable
   private static final MethodHandle CONFIG_GET_REPLICATED_SERVERS =
-      findConfigMethod("getReplicatedServersConfig");
+      findConfigMethod("getReplicatedServersConfig", "org.redisson.config.ReplicatedServersConfig");
 
   @Nullable
   private static final MethodHandle REPLICATED_SERVERS_GET_NODE_ADDRESSES =
@@ -41,28 +42,35 @@ public class ConfigServerTargetUtil30 {
 
   @Nullable
   private static final MethodHandle SINGLE_SERVER_CONFIG_GET_ADDRESS =
-      findPublicMethod(SingleServerConfig.class, "getAddress");
+      findPublicMethod(SingleServerConfig.class, "getAddress", URI.class, URL.class, String.class);
 
   @Nullable
   private static final MethodHandle MASTER_SLAVE_SERVERS_CONFIG_GET_MASTER_ADDRESS =
-      findPublicMethod(MasterSlaveServersConfig.class, "getMasterAddress");
+      findPublicMethod(
+          MasterSlaveServersConfig.class, "getMasterAddress", URI.class, URL.class, String.class);
 
   @Nullable
-  private static MethodHandle findConfigMethod(String methodName) {
+  private static MethodHandle findConfigMethod(String methodName, String returnTypeName) {
     try {
-      return MethodHandles.lookup().unreflect(Config.class.getDeclaredMethod(methodName));
+      Class<?> returnType = Class.forName(returnTypeName, false, Config.class.getClassLoader());
+      return MethodHandles.lookup().findVirtual(Config.class, methodName, methodType(returnType));
     } catch (ReflectiveOperationException ignored) {
       return null;
     }
   }
 
   @Nullable
-  private static MethodHandle findPublicMethod(Class<?> declaringClass, String methodName) {
-    try {
-      return MethodHandles.publicLookup().unreflect(declaringClass.getMethod(methodName));
-    } catch (ReflectiveOperationException ignored) {
-      return null;
+  private static MethodHandle findPublicMethod(
+      Class<?> declaringClass, String methodName, Class<?>... returnTypes) {
+    for (Class<?> returnType : returnTypes) {
+      try {
+        return MethodHandles.publicLookup()
+            .findVirtual(declaringClass, methodName, methodType(returnType));
+      } catch (NoSuchMethodException | IllegalAccessException ignored) {
+        // Try the next known signature.
+      }
     }
+    return null;
   }
 
   @Nullable
@@ -71,7 +79,7 @@ public class ConfigServerTargetUtil30 {
     if (method == null) {
       return null;
     }
-    return findPublicMethod(method.type().returnType(), returnTypeMethodName);
+    return findPublicMethod(method.type().returnType(), returnTypeMethodName, List.class);
   }
 
   @Nullable

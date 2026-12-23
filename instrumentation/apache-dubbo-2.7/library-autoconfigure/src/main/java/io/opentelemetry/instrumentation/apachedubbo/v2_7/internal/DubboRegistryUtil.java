@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 
+import static java.lang.invoke.MethodType.methodType;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
@@ -27,7 +29,18 @@ public final class DubboRegistryUtil {
       createAccessor("getDirectory", "directory");
   private static final ClassValue<MethodHandle> registryAccessorCache =
       createAccessor("getRegistry", "registry");
-  private static final ClassValue<MethodHandle> urlAccessorCache = createAccessor("getUrl", null);
+  private static final ClassValue<MethodHandle> urlAccessorCache =
+      new ClassValue<MethodHandle>() {
+        @Nullable
+        @Override
+        protected MethodHandle computeValue(Class<?> type) {
+          try {
+            return LOOKUP.findVirtual(type, "getUrl", methodType(URL.class));
+          } catch (NoSuchMethodException | IllegalAccessException ignored) {
+            return null;
+          }
+        }
+      };
 
   private static final ThreadLocal<String> currentRegistryAddress = new ThreadLocal<>();
 
