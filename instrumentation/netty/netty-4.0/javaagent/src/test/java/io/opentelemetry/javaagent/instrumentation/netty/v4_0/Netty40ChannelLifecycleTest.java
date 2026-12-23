@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class Netty40ChannelLifecycleTest {
 
@@ -245,16 +246,7 @@ class Netty40ChannelLifecycleTest {
   @Test
   void endsClientRequestWhenWritePromiseFails() {
     IllegalStateException failure = new IllegalStateException("write failed");
-    EmbeddedChannel channel =
-        new EmbeddedChannel(
-            new ChannelOutboundHandlerAdapter() {
-              @Override
-              public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
-                ReferenceCountUtil.release(msg);
-                promise.setFailure(failure);
-              }
-            },
-            new HttpClientCodec());
+    EmbeddedChannel channel = new EmbeddedChannel(failWrites(failure), new HttpClientCodec());
     try {
       ChannelPromise promise = channel.newPromise();
       assertThat(channel.writeAndFlush(newClientRequest(), promise)).isSameAs(promise);
@@ -269,6 +261,119 @@ class Netty40ChannelLifecycleTest {
             span.hasName("GET")
                 .hasKind(SpanKind.CLIENT)
                 .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasException(failure)));
+  }
+
+  @Test
+  void endsBothClientRequestsWhenAnEarlierWriteListenerRetries() {
+    IllegalStateException failure = new IllegalStateException("write failed");
+    EmbeddedChannel channel = new EmbeddedChannel(new HttpClientCodec());
+    try {
+      ChannelPromise firstWrite = channel.newPromise();
+      ChannelPromise retry = channel.newPromise();
+      channel
+          .pipeline()
+          .addFirst(
+              "hold-first-write",
+              new ChannelOutboundHandlerAdapter() {
+                @Override
+                public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise)
+                    throws Exception {
+                  if (promise == firstWrite) {
+                    ReferenceCountUtil.release(msg);
+                  } else {
+                    super.write(ctx, msg, promise);
+                  }
+                }
+              });
+      firstWrite.addListener(ignored -> channel.writeAndFlush(newClientRequest(), retry));
+      channel.writeAndFlush(newClientRequest(), firstWrite);
+      assertThat(firstWrite.isDone()).isFalse();
+      firstWrite.setFailure(failure);
+      assertThat(retry.isSuccess()).isTrue();
+      assertThat(
+              channel.writeInbound(
+                  Unpooled.copiedBuffer(
+                      "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", CharsetUtil.US_ASCII)))
+          .isTrue();
+    } finally {
+      finish(channel);
+    }
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.error())
+                    .hasException(failure)),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("GET")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasStatus(StatusData.unset())
+                    .hasAttribute(HTTP_RESPONSE_STATUS_CODE, 200L)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void usesWriteFailureWhenChannelClosesBeforePromiseNotification(boolean failOnMissingResponse)
+      throws InterruptedException {
+    IllegalStateException failure = new IllegalStateException("write failed");
+    AtomicReference<Throwable> caught = new AtomicReference<>();
+    CountDownLatch listenerNotified = new CountDownLatch(1);
+    CountDownLatch releaseNotifications = new CountDownLatch(1);
+    DefaultEventExecutorGroup applicationExecutor = new DefaultEventExecutorGroup(1);
+    try {
+      EmbeddedChannel channel =
+          new EmbeddedChannel(
+              failWrites(failure),
+              new HttpClientCodec(4096, 8192, 8192, failOnMissingResponse),
+              new ChannelInboundHandlerAdapter() {
+                @Override
+                public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                  caught.set(cause);
+                }
+              });
+      try {
+        channel
+            .pipeline()
+            .addLast(applicationExecutor, "application", new ChannelInboundHandlerAdapter());
+        ChannelHandlerContext application = channel.pipeline().context("application");
+        ChannelPromise promise = application.newPromise();
+        promise.addListener(ignored -> listenerNotified.countDown());
+        // Keep promise notifications queued while the channel event loop processes the close.
+        application
+            .executor()
+            .submit(() -> {
+              releaseNotifications.await();
+              return null;
+            });
+        application.writeAndFlush(newClientRequest(), promise);
+        assertThat(promise.cause()).isSameAs(failure);
+      } finally {
+        finish(channel);
+      }
+
+      assertThat(listenerNotified.getCount()).isEqualTo(1);
+      assertThat(testing.spans()).hasSize(1);
+      if (failOnMissingResponse) {
+        assertThat(caught.get()).isInstanceOf(PrematureChannelClosureException.class);
+      } else {
+        assertThat(caught.get()).isNull();
+      }
+    } finally {
+      releaseNotifications.countDown();
+      applicationExecutor.shutdownGracefully(0, 10, SECONDS);
+      assertThat(applicationExecutor.awaitTermination(10, SECONDS)).isTrue();
+    }
+
+    assertThat(listenerNotified.getCount()).isZero();
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("GET")
+                .hasKind(SpanKind.CLIENT)
                 .hasStatus(StatusData.error())
                 .hasException(failure)));
   }
@@ -363,6 +468,16 @@ class Netty40ChannelLifecycleTest {
                     .hasException(secondFailure)
                     .satisfies(data ->
                         assertThat(data.getAttributes().get(HTTP_RESPONSE_STATUS_CODE)).isNull())));
+  }
+
+  private static ChannelOutboundHandlerAdapter failWrites(Throwable failure) {
+    return new ChannelOutboundHandlerAdapter() {
+      @Override
+      public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+        ReferenceCountUtil.release(msg);
+        promise.setFailure(failure);
+      }
+    };
   }
 
   private static void writeClientRequest(EmbeddedChannel channel) {

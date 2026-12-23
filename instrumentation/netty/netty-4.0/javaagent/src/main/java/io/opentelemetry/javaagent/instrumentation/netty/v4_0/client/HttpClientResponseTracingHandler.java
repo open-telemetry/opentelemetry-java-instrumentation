@@ -39,12 +39,12 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
     }
 
     if (msg instanceof FullHttpResponse) {
-      state.endIfCurrent((HttpResponse) msg, null);
+      state.end((HttpResponse) msg, null);
     } else if (msg instanceof HttpResponse) {
       // Headers before body have been received, store them to use when finishing the span.
       state.setPartialResponse((HttpResponse) msg);
     } else if (msg instanceof LastHttpContent) {
-      state.endIfCurrent(null, null);
+      state.end(null, null);
     }
 
     // We want the callback in the scope of the parent, not the client span
@@ -68,7 +68,7 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
       super.channelInactive(ctx);
     } finally {
       EventExecutor tracingExecutor = ctx.executor();
-      Runnable finish = () -> state.endIfCurrent(null, new ClosedChannelException());
+      Runnable finish = () -> state.end(null, new ClosedChannelException());
       if (codecContext != null && codecContext.executor() != tracingExecutor) {
         // The codec reports missing responses after forwarding channelInactive.
         codecContext.executor().execute(() -> tracingExecutor.execute(finish));

@@ -32,22 +32,24 @@ public class HttpClientRequestTracingHandler extends ChannelOutboundHandlerAdapt
       return;
     }
 
+    // Netty 4.0 void promises reject listeners.
+    ChannelPromise writePromise = prm == ctx.voidPromise() ? null : prm;
     Context context = instrumenter().start(parentContext, request);
-    HttpClientRequestState state = new HttpClientRequestState(parentContext, context, request);
+    HttpClientRequestState state =
+        new HttpClientRequestState(parentContext, context, request, writePromise);
     state.store();
 
     try (Scope ignored = context.makeCurrent()) {
-      // Netty 4.0 void promises reject listeners.
-      if (prm != ctx.voidPromise()) {
-        prm.addListener(future -> {
+      if (writePromise != null) {
+        writePromise.addListener(future -> {
           if (!future.isSuccess()) {
-            state.endIfCurrent(null, future.cause());
+            state.end(null, future.cause());
           }
         });
       }
       super.write(ctx, msg, prm);
     } catch (Throwable t) {
-      state.endIfCurrent(null, t);
+      state.end(null, t);
       throw t;
     }
     // span is ended normally in HttpClientResponseTracingHandler
