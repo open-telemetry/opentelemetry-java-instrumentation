@@ -48,6 +48,7 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
   private final Instrumenter<DbRequest, Void> transactionInstrumenter;
   private final boolean captureQueryParameters;
   private final SqlCommenter sqlCommenter;
+  @Nullable private volatile DbInfo cachedDbInfo;
 
   /**
    * Create a OpenTelemetry DataSource wrapping another DataSource.
@@ -75,13 +76,29 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
 
   @Override
   public Connection getConnection() throws SQLException {
-    return wrapCall(delegate::getConnection);
+    Connection connection = wrapCall(delegate::getConnection);
+    DbInfo dbInfo = getDbInfo(connection);
+    return OpenTelemetryConnection.create(
+        connection,
+        dbInfo,
+        statementInstrumenter,
+        transactionInstrumenter,
+        captureQueryParameters,
+        sqlCommenter);
   }
 
   @Override
   public Connection getConnection(@Nullable String username, @Nullable String password)
       throws SQLException {
-    return wrapCall(() -> delegate.getConnection(username, password));
+    Connection connection = wrapCall(() -> delegate.getConnection(username, password));
+    DbInfo dbInfo = getDbInfo(connection);
+    return OpenTelemetryConnection.create(
+        connection,
+        dbInfo,
+        statementInstrumenter,
+        transactionInstrumenter,
+        captureQueryParameters,
+        sqlCommenter);
   }
 
   @Override
@@ -134,33 +151,27 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
         || !dataSourceInstrumenter.shouldStart(parentContext, delegate)) {
       // this instrumentation is already very noisy, and calls to getConnection outside of an
       // existing trace do not tend to be very interesting
-      Connection connection = getConnection.call();
-      return wrapConnection(connection, computeDbInfo(connection));
+      return getConnection.call();
     }
 
     Context context = dataSourceInstrumenter.start(parentContext, delegate);
     Connection connection = null;
-    DbInfo dbInfo;
     Throwable error = null;
     try (Scope ignored = context.makeCurrent()) {
       connection = getConnection.call();
+      return connection;
     } catch (Throwable t) {
       error = t;
       throw t;
     } finally {
-      dbInfo = computeDbInfo(connection);
-      dataSourceInstrumenter.end(context, delegate, dbInfo, error);
+      dataSourceInstrumenter.end(context, delegate, getDbInfo(connection), error);
     }
-    return wrapConnection(connection, dbInfo);
   }
 
-  private Connection wrapConnection(Connection connection, DbInfo dbInfo) {
-    return OpenTelemetryConnection.create(
-        connection,
-        dbInfo,
-        statementInstrumenter,
-        transactionInstrumenter,
-        captureQueryParameters,
-        sqlCommenter);
+  private DbInfo getDbInfo(@Nullable Connection connection) {
+    if (cachedDbInfo == null) {
+      cachedDbInfo = computeDbInfo(connection);
+    }
+    return cachedDbInfo;
   }
 }

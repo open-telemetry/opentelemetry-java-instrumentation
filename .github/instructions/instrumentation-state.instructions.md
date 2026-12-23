@@ -246,12 +246,11 @@ javaagent instrumentation, not library-only code.
   reentrant code may suffice. Do not add locks, generations, reservations, or CAS loops for
   hypothetical races.
 
-- A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
-  during client or pool reconfiguration. Refresh at a stable lifecycle boundary, such as a JDBC
-  connection borrow, publish safely, and converge on the latest snapshot once updates stop. For a
-  reused Jedis connection, an immutable configured-target snapshot may remain stale after
-  reconfiguration if exact attribution would require custom bytecode interception, deferred spans,
-  or additional nested thread state. Do not mix fields from different snapshots or substitute a
+- Refresh descriptive connection metadata at a stable lifecycle boundary and publish each immutable
+  snapshot safely. After client or pool reconfiguration, converge on the latest snapshot once updates
+  stop. A snapshot may remain stale if refreshing it would initiate network I/O, force lazy resource
+  acquisition, or require disproportionate instrumentation complexity, such as custom bytecode
+  interception or deferred spans. Do not mix fields from different snapshots or substitute a
   connected peer for a configured target. This allowance does not cover context, span lifecycle,
   suppression, completion ownership, request/response pairing, status, errors, or cleanup.
 
