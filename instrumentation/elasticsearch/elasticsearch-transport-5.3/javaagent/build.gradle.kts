@@ -24,18 +24,12 @@ muzzle {
   }
 }
 
-if (otelProps.testLatestDeps) {
-  // when running on jdk 21 Elasticsearch53SpringRepositoryTest occasionally fails with timeout
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_17)
-  }
-}
-
 dependencies {
   library("org.elasticsearch.client:transport:5.3.0")
 
   implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:javaagent"))
 
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.0:javaagent"))
   testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-6.0:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpasyncclient-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
@@ -58,18 +52,18 @@ testing.suites {
       implementation("org.apache.logging.log4j:log4j-api:2.11.0")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
+testing.executions {
+  if (otelProps.testLatestDeps) {
+    suite("springDataTest") {
+      // Elasticsearch53SpringRepositoryTest can time out on Java 21.
+      maxJavaVersion = JavaVersion.VERSION_17
     }
   }
 
-  executions("springDataTest") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
-    register("Experimental") {
+  allSuites {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
     }
   }

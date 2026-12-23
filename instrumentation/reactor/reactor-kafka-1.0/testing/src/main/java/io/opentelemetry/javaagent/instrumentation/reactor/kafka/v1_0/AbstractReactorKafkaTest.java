@@ -79,7 +79,10 @@ public abstract class AbstractReactorKafkaTest {
   private static final boolean HAS_CONSUMER_GROUP = Boolean.getBoolean("hasConsumerGroup");
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.kafka-clients-0.11")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

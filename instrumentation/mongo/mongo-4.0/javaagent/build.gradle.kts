@@ -41,18 +41,14 @@ testing.suites {
       implementation("org.mongodb:mongodb-driver-core:4.0.1")
     }
   }
+}
 
-  executions("test") {
-    register("QueryText") {
+testing.executions {
+  suite("test") {
+    execution("QueryText") {
       filter.includeTestsMatching("*MongoClientTest")
       filter.includeTestsMatching("*Mongo4ReactiveClientTest")
       telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
     }
-  }
-}
-
-tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 }

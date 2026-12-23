@@ -8,7 +8,7 @@ otelJava {
 }
 
 dependencies {
-  testImplementation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-arquillian-testing"))
+  testImplementation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-arquillian:testing"))
   testRuntimeOnly("fish.payara.arquillian:arquillian-payara-server-embedded:2.4.1")
   testRuntimeOnly("fish.payara.extras:payara-embedded-web:5.2021.2")
 

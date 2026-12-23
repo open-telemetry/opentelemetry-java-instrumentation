@@ -51,19 +51,21 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
     }
   }
-  executions("incubatorTest") {
-    configureEach {
+  suite("incubatorTest") {
+    allExecutions {
       jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
     }
   }
-  executions("stableConfigTest") {
-    configureEach {
+  suite("stableConfigTest") {
+    allExecutions {
       jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
     }
   }

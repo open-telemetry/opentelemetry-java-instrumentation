@@ -36,12 +36,14 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource;
 import io.opentelemetry.instrumentation.api.semconv.url.internal.UrlSanitizer;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.instrumentation.camel.v2_20.CamelDirection;
-import java.net.MalformedURLException;
-import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Set;
 import javax.annotation.Nullable;
 import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
+import org.apache.camel.Message;
+import org.apache.camel.support.RestConsumerContextPathMatcher;
 
 public class HttpSpanDecorator extends BaseSpanDecorator {
 
@@ -87,8 +89,11 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
       Exchange exchange, Endpoint endpoint, CamelDirection camelDirection) {
     // Based on HTTP component documentation:
     String spanName = getHttpMethod(exchange, endpoint);
-    if (shouldAppendHttpRoute(camelDirection)) {
-      spanName = spanName + " " + getPath(exchange, endpoint);
+    if (camelDirection == CamelDirection.INBOUND) {
+      String route = getRoute(exchange, endpoint);
+      if (route != null && !route.isEmpty()) {
+        return spanName + " " + route;
+      }
     }
     return spanName;
   }
@@ -114,20 +119,36 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
     }
   }
 
-  private static boolean shouldAppendHttpRoute(CamelDirection camelDirection) {
-    return camelDirection == CamelDirection.INBOUND;
-  }
-
   @Nullable
-  protected String getPath(Exchange exchange, Endpoint endpoint) {
-    String httpUrl = getHttpUrl(exchange, endpoint);
-    if (httpUrl == null) {
+  protected String getRoute(Exchange exchange, Endpoint endpoint) {
+    String requestUrl = getRequestUrl(exchange);
+    if (requestUrl == null) {
       return null;
     }
     try {
-      URL url = new URL(httpUrl);
-      return url.getPath();
-    } catch (MalformedURLException ignored) {
+      URI endpointUri = new URI(endpoint.getEndpointUri());
+      String endpointScheme = endpointUri.getScheme();
+      if (endpointUri.isOpaque()) {
+        // Some components wrap the HTTP URI, e.g. jetty:http://host/path.
+        endpointUri = new URI(endpointUri.getRawSchemeSpecificPart());
+      } else if ("restlet".equals(endpointScheme)) {
+        String wrappedUri = endpointUri.getRawSchemeSpecificPart();
+        if (wrappedUri.startsWith("//http://") || wrappedUri.startsWith("//https://")) {
+          endpointUri = new URI(wrappedUri.substring(2));
+        }
+      }
+      String endpointPath = endpointUri.getRawPath();
+      if (endpointPath == null || endpointPath.isEmpty()) {
+        return null;
+      }
+      String requestPath = new URI(requestUrl).getRawPath();
+      // Only use the configured path for an exact match. A prefix match may leave a dynamic suffix.
+      boolean exactMatch =
+          "jetty".equals(endpointScheme)
+              ? RestConsumerContextPathMatcher.matchPath(requestPath, endpointPath, false)
+              : endpointPath.equals(requestPath);
+      return exactMatch ? endpointPath : null;
+    } catch (URISyntaxException ignored) {
       return null;
     }
   }
@@ -138,46 +159,63 @@ public class HttpSpanDecorator extends BaseSpanDecorator {
       Exchange camelExchange,
       Endpoint camelEndpoint,
       CamelDirection camelDirection) {
-    if (!shouldAppendHttpRoute(camelDirection)) {
+    if (camelDirection != CamelDirection.INBOUND) {
       return;
     }
     HttpServerRoute.update(
         context,
         HttpServerRouteSource.CONTROLLER,
-        (c, exchange, endpoint) -> getPath(exchange, endpoint),
+        (c, exchange, endpoint) -> getRoute(exchange, endpoint),
         camelExchange,
         camelEndpoint);
   }
 
   @Nullable
   protected String getHttpUrl(Exchange exchange, Endpoint endpoint) {
+    String requestUrl = getRequestUrl(exchange);
+    if (requestUrl != null) {
+      return requestUrl;
+    }
+    String endpointUri = endpoint.getEndpointUri();
+    int index = endpointUri.lastIndexOf(getProtocol() + ":");
+    return index == -1 ? null : endpointUri.substring(index);
+  }
+
+  @Nullable
+  private static String getRequestUrl(Exchange exchange) {
     Object url = exchange.getIn().getHeader(Exchange.HTTP_URL);
     if (url instanceof String) {
       return (String) url;
-    } else {
-      Object uri = exchange.getIn().getHeader(Exchange.HTTP_URI);
-      if (uri instanceof String) {
-        return (String) uri;
-      } else {
-        // Try to obtain from endpoint
-        int index = endpoint.getEndpointUri().lastIndexOf(getProtocol() + ":");
-        if (index != -1) {
-          return endpoint.getEndpointUri().substring(index);
-        }
-      }
     }
-    return null;
+    Object uri = exchange.getIn().getHeader(Exchange.HTTP_URI);
+    return uri instanceof String ? (String) uri : null;
   }
 
   @Override
-  public void post(AttributesBuilder attributes, Exchange exchange, Endpoint endpoint) {
-    super.post(attributes, exchange, endpoint);
-
-    if (exchange.hasOut()) {
-      Object responseCode = exchange.getOut().getHeader(Exchange.HTTP_RESPONSE_CODE);
-      if (responseCode instanceof Integer) {
-        attributes.put(HTTP_RESPONSE_STATUS_CODE, (Integer) responseCode);
-      }
+  public void post(
+      AttributesBuilder attributes,
+      Exchange exchange,
+      Endpoint endpoint,
+      CamelDirection camelDirection) {
+    Integer responseCode = getHttpResponseStatusCode(exchange, camelDirection);
+    if (responseCode != null) {
+      attributes.put(HTTP_RESPONSE_STATUS_CODE, responseCode);
     }
+  }
+
+  @Nullable
+  public static Integer getHttpResponseStatusCode(
+      Exchange exchange, CamelDirection camelDirection) {
+    Message response;
+    if (exchange.hasOut()) {
+      response = exchange.getOut();
+    } else if (camelDirection == CamelDirection.INBOUND) {
+      // HTTP consumers such as Undertow use the input message when there is no output.
+      response = exchange.getIn();
+    } else {
+      return null;
+    }
+    Object responseCode = response.getHeader(Exchange.HTTP_RESPONSE_CODE);
+    return responseCode instanceof Integer ? (Integer) responseCode : null;
   }
 }

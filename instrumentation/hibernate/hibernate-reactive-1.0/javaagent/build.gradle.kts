@@ -21,17 +21,14 @@ dependencies {
   testInstrumentation(project(":instrumentation:vertx:vertx-sql-client:vertx-sql-client-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:vertx:vertx-sql-client:vertx-sql-client-5.0:javaagent"))
 
-  library("io.vertx:vertx-sql-client:4.4.2")
+  compileOnly("io.vertx:vertx-sql-client:4.4.2")
   compileOnly("io.vertx:vertx-codegen:4.4.2")
-
-  testLibrary("io.vertx:vertx-pg-client:4.4.2")
-  testLibrary("io.vertx:vertx-codegen:4.4.2")
 }
 
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  register<JvmTestSuite>("hibernateReactive1Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("1.0.0.Final").orLatest("1.+")}")
@@ -43,7 +40,7 @@ testing.suites {
   register<JvmTestSuite>("hibernateReactive2Test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
-      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:hibernate-reactive-2.0-testing"))
+      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:testing"))
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("2.0.0.Final").orLatest("3.+")}")
       implementation("io.vertx:vertx-pg-client:${baseVersion("4.4.2").orLatest("4.+")}")
       compileOnly("io.vertx:vertx-codegen:4.4.2")
@@ -56,7 +53,7 @@ testing.suites {
   register<JvmTestSuite>("hibernateReactive4Test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
-      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:hibernate-reactive-2.0-testing"))
+      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:testing"))
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("4.0.0.Final").orLatest()}")
       implementation("io.vertx:vertx-pg-client:${baseVersion("5.0.0").orLatest()}")
       compileOnly("io.vertx:vertx-codegen:4.4.2")
@@ -65,26 +62,35 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("hibernateReactive1Test") {
-    configureEach {
+testing.executions {
+  if (!otelProps.testLatestDeps) {
+    suites("test", "hibernateReactive2Test") {
+      // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
+      maxJavaVersion = JavaVersion.VERSION_21
+    }
+  }
+
+  suite("test") {
+    allExecutions {
       if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
         enabled = false
       }
     }
   }
 
-  executions("hibernateReactive2Test") {
-    configureEach {
+  suites("hibernateReactive2Test", "hibernateReactive4Test") {
+    allExecutions {
       if (testJavaVersion.isJava8) {
         enabled = false
       }
     }
   }
 
-  executions("hibernateReactive4Test") {
-    configureEach {
-      if (testJavaVersion.isJava8 || testJavaVersion.isJava11) {
+  suite("hibernateReactive4Test") {
+    allExecutions {
+      if (testJavaVersion.isJava11) {
         enabled = false
       }
     }
@@ -94,12 +100,5 @@ testing.suites {
 tasks {
   check {
     dependsOn(testing.suites)
-  }
-}
-
-if (!otelProps.testLatestDeps) {
-  // https://bugs.openjdk.org/browse/JDK-8320431
-  otelJava {
-    maxJavaVersionForTests.set(JavaVersion.VERSION_21)
   }
 }

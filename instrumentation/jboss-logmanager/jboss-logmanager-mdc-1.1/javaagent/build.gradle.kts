@@ -17,9 +17,9 @@ dependencies {
   library("org.jboss.logmanager:jboss-logmanager:1.1.0.GA")
 }
 
-testing.suites {
-  executions("test") {
-    register("LoggingKeys") {
+testing.executions {
+  suite("test") {
+    execution("LoggingKeys") {
       filter {
         includeTestsMatching("JbossLogmanagerMdcTest.traceCorrelationInLiveAndSnapshotMdc")
         includeTestsMatching("JbossLogmanagerMdcTest.nullTraceIdKeyPreservesApplicationValues")

@@ -26,7 +26,6 @@ dependencies {
   implementation(project(":instrumentation:xxl-job:xxl-job-common-1.9:javaagent"))
 
   testInstrumentation(project(":instrumentation:xxl-job:xxl-job-1.9:javaagent"))
-  testInstrumentation(project(":instrumentation:xxl-job:xxl-job-2.1:javaagent"))
   testImplementation("org.apache.groovy:groovy")
   testImplementation(project(":instrumentation:xxl-job:xxl-job-common-1.9:testing"))
 
@@ -48,21 +47,19 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
-      telemetryConfig("otel.instrumentation.xxl-job.experimental-span-attributes", "true")
-    }
-  }
-
-  executions("xxlJob33Test") {
-    configureEach {
+testing.executions {
+  suite("xxlJob33Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
+  }
 
-    register("Experimental") {
+  allSuites {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.xxl-job.experimental-span-attributes", "true")
     }
   }

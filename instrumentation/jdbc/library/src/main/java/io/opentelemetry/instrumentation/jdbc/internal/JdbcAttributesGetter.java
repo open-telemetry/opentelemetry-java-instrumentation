@@ -29,6 +29,8 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   private static final String CLICKHOUSE = "clickhouse";
   private static final String DERBY = "derby";
   private static final String HSQLDB = "hsqldb";
+  private static final String IBM_DB2 = "ibm.db2";
+  private static final String IBM_INFORMIX = "ibm.informix";
 
   @Override
   public String getDbSystemName(DbRequest request) {
@@ -99,10 +101,21 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
         SQLITE.equals(dbSystemName)
             ? SqliteErrorCode.get(sqlException)
             : sqlException.getErrorCode();
-    String vendorCode = errorCode == 0 ? null : Integer.toString(errorCode);
+    // Some Db2 JDBC drivers use -99999 as a placeholder for driver-generated errors.
+    // PolarDB's Oracle-compatible JDBC driver exposes the unsupported SQLCODE -99999 as 99999.
+    String vendorCode =
+        errorCode == 0
+                || (IBM_DB2.equals(dbSystemName) && errorCode == -99999)
+                || (POLARDB.equals(dbSystemName) && errorCode == 99999)
+            ? null
+            : Integer.toString(errorCode);
     // HyperSQL uses -1 in 2.0.0 and 5800 in 2.7.4 for unmapped SIGNAL SQLSTATEs.
     if (HSQLDB.equals(dbSystemName) && (errorCode == -1 || errorCode == 5800)) {
       return SqlResponseStatusCodeUtil.getResponseStatusCode(dbSystemName, sqlState, vendorCode);
+    }
+    // IX000 identifies Informix as the source, not the specific error.
+    if (vendorCode != null && IBM_INFORMIX.equals(dbSystemName) && "IX000".equals(sqlState)) {
+      return vendorCode;
     }
     if (vendorCode != null
         && (CLICKHOUSE.equals(dbSystemName)

@@ -152,6 +152,46 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
+  @MethodSource("vendorPlaceholderCodes")
+  void extractsCodesForDriversWithVendorPlaceholders(
+      String dbSystemName,
+      String sqlState,
+      int errorCode,
+      String expectedStatusCode,
+      String expectedErrorType) {
+    DbRequest request =
+        DbRequest.create(DbInfo.builder().dbSystemName(dbSystemName).build(), "SELECT 1", false);
+    SQLException error = new SQLException("test", sqlState, errorCode);
+
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedStatusCode);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedErrorType);
+  }
+
+  private static Stream<Arguments> vendorPlaceholderCodes() {
+    return Stream.of(
+        argumentSet("Db2 placeholder with SQLSTATE", IBM_DB2, "08001", -99999, "08001", "08001"),
+        argumentSet(
+            "Db2 placeholder without SQLSTATE",
+            IBM_DB2,
+            null,
+            -99999,
+            null,
+            SQLException.class.getName()),
+        argumentSet("Db2 signed vendor code", IBM_DB2, "23505", -803, "-803", "-803"),
+        argumentSet("Non-Db2 vendor code", MYSQL, "HY000", -99999, "-99999", "-99999"),
+        argumentSet("PolarDB placeholder with SQLSTATE", POLARDB, "P0001", 99999, "P0001", "P0001"),
+        argumentSet(
+            "PolarDB placeholder without SQLSTATE",
+            POLARDB,
+            null,
+            99999,
+            null,
+            SQLException.class.getName()),
+        argumentSet("Non-PolarDB vendor code", MYSQL, "HY000", 99999, "99999", "99999"));
+  }
+
+  @ParameterizedTest
   @MethodSource("driverCodes")
   void extractsDriverSpecificCodes(String url, String sqlState, int errorCode, String expected) {
     DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
@@ -219,11 +259,41 @@ class JdbcAttributesGetterTest {
             -1,
             "-1"),
         argumentSet(
+            "Informix SQLI prefers the native code for IX000",
+            "jdbc:informix-sqli://localhost:9088/db",
+            "IX000",
+            -217,
+            "-217"),
+        argumentSet(
+            "Informix falls back to IX000 without a native code",
+            "jdbc:informix-sqli://localhost:9088/db",
+            "IX000",
+            0,
+            "IX000"),
+        argumentSet(
+            "Informix retains both codes for other SQLSTATEs",
+            "jdbc:informix-sqli://localhost:9088/db",
+            "42000",
+            -201,
+            "42000/-201"),
+        argumentSet(
+            "Generic JDBC retains both codes for IX000",
+            "jdbc:unknown://localhost/db",
+            "IX000",
+            -217,
+            "IX000/-217"),
+        argumentSet(
             "OceanBase in MySQL mode prefers the native code",
             "jdbc:oceanbase://localhost/db",
             "HY000",
             4012,
-            "4012"));
+            "4012"),
+        argumentSet(
+            "PolarDB preserves the pair for SQLSTATE 2201E",
+            "jdbc:polardb://localhost/db",
+            "2201E",
+            1428,
+            "2201E/1428"));
   }
 
   @ParameterizedTest
