@@ -86,6 +86,29 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".TracingMessages");
   private static final RequestHeaderSetter requestHeaderSetter = new RequestHeaderSetter();
 
+  private static final ClassValue<ModelService> modelServiceCache =
+      new ClassValue<ModelService>() {
+        @Override
+        protected ModelService computeValue(Class<?> modelClass) {
+          for (Class<?> type = modelClass; type != null; type = type.getSuperclass()) {
+            String name = type.getName();
+            if (name.startsWith("software.amazon.awssdk.services.sqs.model.")) {
+              return ModelService.SQS;
+            }
+            if (name.startsWith("software.amazon.awssdk.services.sns.model.")) {
+              return ModelService.SNS;
+            }
+            if (name.startsWith("software.amazon.awssdk.services.lambda.model.")) {
+              return ModelService.LAMBDA;
+            }
+            if (name.startsWith("software.amazon.awssdk.services.bedrockruntime.model.")) {
+              return ModelService.BEDROCK_RUNTIME;
+            }
+          }
+          return ModelService.OTHER;
+        }
+      };
+
   private final Instrumenter<ExecutionAttributes, Response> requestInstrumenter;
   private final Instrumenter<SqsReceiveRequest, Response> consumerReceiveInstrumenter;
   private final Instrumenter<SqsProcessRequest, Response> consumerProcessInstrumenter;
@@ -199,7 +222,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return request;
     }
 
-    if (isServiceObject(request, "sqs")) {
+    ModelService service = modelServiceCache.get(request.getClass());
+    if (service == ModelService.SQS) {
       SdkRequest preparedRequest =
           SqsAccess.prepareBatchRequest(
               request,
@@ -218,14 +242,14 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     AwsSdkRequest awsSdkRequest = AwsSdkRequest.ofSdkRequest(request);
     executionAttributes.putAttribute(AWS_SDK_REQUEST_ATTRIBUTE, awsSdkRequest);
     Instrumenter<ExecutionAttributes, Response> instrumenter =
-        getInstrumenter(parentOtelContext, request, awsSdkRequest);
+        getInstrumenter(parentOtelContext, request, awsSdkRequest, service);
 
     if (!instrumenter.shouldStart(parentOtelContext, executionAttributes)) {
       // NB: We also skip injection in case we don't start.
       return request;
     }
 
-    if (isServiceObject(request, "bedrockruntime")) {
+    if (service == ModelService.BEDROCK_RUNTIME) {
       BedrockRuntimeAccess.maybeParseInvokeModelRequest(executionAttributes, request);
     }
 
@@ -280,27 +304,27 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     }
 
     SdkRequest modifiedRequest = null;
-    if (isServiceObject(request, "sqs")) {
-      modifiedRequest =
-          SqsAccess.modifyRequest(request, otelContext, useXrayPropagator, messagingPropagator);
-    } else if (isServiceObject(request, "sns")) {
-      modifiedRequest = SnsAccess.modifyRequest(request, otelContext, messagingPropagator);
-    } else if (isServiceObject(request, "lambda")) {
-      modifiedRequest = LambdaAccess.modifyRequest(request, otelContext);
+    switch (service) {
+      case SQS:
+        modifiedRequest =
+            SqsAccess.modifyRequest(request, otelContext, useXrayPropagator, messagingPropagator);
+        break;
+      case SNS:
+        modifiedRequest = SnsAccess.modifyRequest(request, otelContext, messagingPropagator);
+        break;
+      case LAMBDA:
+        modifiedRequest = LambdaAccess.modifyRequest(request, otelContext);
+        break;
+      case BEDROCK_RUNTIME:
+        if (BedrockRuntimeAccess.isBedrockRuntimeRequest(request)) {
+          BedrockRuntimeAccess.recordRequestEvents(
+              otelContext, eventLogger, executionAttributes, request, genAiCaptureMessageContent);
+        }
+        break;
+      case OTHER:
+        break;
     }
-    if (modifiedRequest != null) {
-      return modifiedRequest;
-    }
-
-    if (isServiceObject(request, "bedrockruntime")
-        && BedrockRuntimeAccess.isBedrockRuntimeRequest(request)) {
-      BedrockRuntimeAccess.recordRequestEvents(
-          otelContext, eventLogger, executionAttributes, request, genAiCaptureMessageContent);
-    }
-
-    // Insert other special handling here, following the same pattern as SQS and SNS.
-
-    return request;
+    return modifiedRequest != null ? modifiedRequest : request;
   }
 
   @Override
@@ -415,8 +439,10 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   public void afterExecution(
       Context.AfterExecution context, ExecutionAttributes executionAttributes) {
 
+    SdkResponse response = context.response();
+    ModelService service = modelServiceCache.get(response.getClass());
     if (executionAttributes.getAttribute(SDK_HTTP_REQUEST_ATTRIBUTE) != null
-        && isServiceObject(context.request(), "sqs")) {
+        && service == ModelService.SQS) {
       // Other special handling could be shortcut-&&ed after this (false is returned if not
       // handled).
       Timer timer = executionAttributes.getAttribute(REQUEST_TIMER_ATTRIBUTE);
@@ -425,14 +451,14 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
-      if (isServiceObject(context.response(), "bedrockruntime")) {
-        BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, context.response());
+      if (service == ModelService.BEDROCK_RUNTIME) {
+        BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, response);
       }
 
       // http request has been changed
       executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, context.httpRequest());
 
-      onSdkResponse(otelContext, context.response(), executionAttributes);
+      onSdkResponse(otelContext, response, executionAttributes, service);
 
       SdkHttpResponse httpResponse = context.httpResponse();
 
@@ -442,7 +468,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       finisher.finish(
           otelContext,
           executionAttributes,
-          new Response(httpResponse, context.response(), otelContext),
+          new Response(httpResponse, response, otelContext),
           null);
     }
     clearAttributes(executionAttributes);
@@ -451,12 +477,13 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   private void onSdkResponse(
       io.opentelemetry.context.Context otelContext,
       SdkResponse response,
-      ExecutionAttributes executionAttributes) {
+      ExecutionAttributes executionAttributes,
+      ModelService service) {
     Span span = Span.fromContext(otelContext);
     if (response instanceof AwsResponse) {
       span.setAttribute(AWS_REQUEST_ID, ((AwsResponse) response).responseMetadata().requestId());
     }
-    if (isServiceObject(response, "bedrockruntime")
+    if (service == ModelService.BEDROCK_RUNTIME
         && BedrockRuntimeAccess.isBedrockRuntimeResponse(response)) {
       BedrockRuntimeAccess.recordResponseEvents(
           otelContext, eventLogger, executionAttributes, response, genAiCaptureMessageContent);
@@ -557,8 +584,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   private Instrumenter<ExecutionAttributes, Response> getInstrumenter(
       io.opentelemetry.context.Context otelContext,
       SdkRequest request,
-      AwsSdkRequest awsSdkRequest) {
-    if (isServiceObject(request, "sqs")) {
+      AwsSdkRequest awsSdkRequest,
+      ModelService service) {
+    if (service == ModelService.SQS) {
       if (SqsAccess.isSqsProducerRequest(request)) {
         return producerInstrumenter;
       }
@@ -568,7 +596,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     }
     // if there already is an active gen-ai span create a regular aws request span instead of
     // bedrock gen-ai span
-    if (shouldUseBedrockRuntimeInstrumenter(otelContext, request)) {
+    if (service == ModelService.BEDROCK_RUNTIME
+        && shouldUseBedrockRuntimeInstrumenter(otelContext, request)) {
       return bedrockRuntimeInstrumenter;
     }
     if (awsSdkRequest != null && awsSdkRequest.type() == DYNAMODB) {
@@ -583,19 +612,16 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   // visible for testing
   static boolean shouldUseBedrockRuntimeInstrumenter(
       io.opentelemetry.context.Context otelContext, SdkRequest request) {
-    return isServiceObject(request, "bedrockruntime")
-        && BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
+    return BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
         && SpanKey.GEN_AI_CLIENT.fromContextOrNull(otelContext) == null;
   }
 
-  private static boolean isServiceObject(Object object, String service) {
-    String prefix = "software.amazon.awssdk.services." + service + ".model.";
-    for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) {
-      if (type.getName().startsWith(prefix)) {
-        return true;
-      }
-    }
-    return false;
+  private enum ModelService {
+    SQS,
+    SNS,
+    LAMBDA,
+    BEDROCK_RUNTIME,
+    OTHER
   }
 
   private interface RequestSpanFinisher {

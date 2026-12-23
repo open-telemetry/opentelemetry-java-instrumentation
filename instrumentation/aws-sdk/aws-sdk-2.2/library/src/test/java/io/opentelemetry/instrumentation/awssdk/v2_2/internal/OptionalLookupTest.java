@@ -5,14 +5,17 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import static java.lang.invoke.MethodType.methodType;
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.instrumentation.awssdk.v2_2.AwsSdkTelemetry;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.lang.invoke.MethodHandles;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -21,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import software.amazon.awssdk.awscore.DefaultAwsResponseMetadata;
+import software.amazon.awssdk.core.SdkResponse;
 import software.amazon.awssdk.core.interceptor.Context.AfterExecution;
 import software.amazon.awssdk.core.interceptor.Context.BeforeTransmission;
 import software.amazon.awssdk.core.interceptor.Context.ModifyRequest;
@@ -38,20 +42,19 @@ class OptionalLookupTest {
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   @Test
-  void ordinaryRequestDoesNotProbeOtherServices() throws Exception {
+  void ordinaryRequestDoesNotProbeOtherServices() throws Throwable {
     List<String> lookups = new ArrayList<>();
-    String packageName = TracingExecutionInterceptor.class.getPackage().getName() + ".";
-    URL classes =
-        TracingExecutionInterceptor.class.getProtectionDomain().getCodeSource().getLocation();
+    String packageName = AwsSdkTelemetry.class.getPackage().getName() + ".";
+    URL classes = AwsSdkTelemetry.class.getProtectionDomain().getCodeSource().getLocation();
     try (URLClassLoader loader =
         new URLClassLoader(new URL[] {classes}, getClass().getClassLoader()) {
           @Override
           protected synchronized Class<?> loadClass(String name, boolean resolve)
               throws ClassNotFoundException {
-            if (name.equals(packageName + "SqsImpl")
-                || name.equals(packageName + "SnsImpl")
-                || name.equals(packageName + "LambdaImpl")
-                || name.equals(packageName + "BedrockRuntimeImpl")
+            if (name.equals(packageName + "internal.SqsImpl")
+                || name.equals(packageName + "internal.SnsImpl")
+                || name.equals(packageName + "internal.LambdaImpl")
+                || name.equals(packageName + "internal.BedrockRuntimeImpl")
                 || name.equals(
                     "software.amazon.awssdk.services.bedrockruntime.model.ConverseRequest")) {
               lookups.add(name);
@@ -70,32 +73,21 @@ class OptionalLookupTest {
             return super.loadClass(name, resolve);
           }
         }) {
-      Instrumenter<Object, Object> instrumenter =
-          Instrumenter.<Object, Object>builder(
-                  testing.getOpenTelemetry(), "test", request -> "request")
-              .buildInstrumenter();
+      Class<?> telemetryClass = loader.loadClass(AwsSdkTelemetry.class.getName());
+      // Exact lookups avoid resolving the optional client types in other public methods.
+      MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+      Object telemetry =
+          lookup
+              .findStatic(telemetryClass, "create", methodType(telemetryClass, OpenTelemetry.class))
+              .invoke(testing.getOpenTelemetry());
       ExecutionInterceptor interceptor =
           (ExecutionInterceptor)
-              loader
-                  .loadClass(TracingExecutionInterceptor.class.getName())
-                  .getConstructors()[0]
-                  .newInstance(
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      instrumenter,
-                      testing.getOpenTelemetry().getLogsBridge().loggerBuilder("test").build(),
-                      false,
-                      null,
-                      false,
-                      false,
-                      false,
-                      true);
+              lookup
+                  .findVirtual(
+                      telemetryClass,
+                      "createExecutionInterceptor",
+                      methodType(ExecutionInterceptor.class))
+                  .invoke(telemetry);
       ExecutionAttributes attributes = new ExecutionAttributes();
       attributes.putAttribute(SdkExecutionAttribute.SERVICE_NAME, "S3");
       attributes.putAttribute(SdkExecutionAttribute.OPERATION_NAME, "GetObject");
@@ -113,12 +105,11 @@ class OptionalLookupTest {
       when(beforeTransmission.httpRequest()).thenReturn(httpRequest);
       interceptor.beforeTransmission(beforeTransmission, attributes);
 
-      GetObjectResponse response =
+      SdkResponse response =
           GetObjectResponse.builder()
               .responseMetadata(DefaultAwsResponseMetadata.create(emptyMap()))
               .build();
       AfterExecution afterExecution = mock(AfterExecution.class);
-      when(afterExecution.request()).thenReturn(request);
       when(afterExecution.response()).thenReturn(response);
       when(afterExecution.httpRequest()).thenReturn(httpRequest);
       when(afterExecution.httpResponse())
@@ -126,6 +117,8 @@ class OptionalLookupTest {
       interceptor.afterExecution(afterExecution, attributes);
 
       assertThat(lookups).isEmpty();
+      testing.waitAndAssertTraces(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("S3.GetObject")));
     }
   }
 }

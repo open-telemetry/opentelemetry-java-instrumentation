@@ -327,7 +327,8 @@ public final class KafkaUtil {
             lookup.findVirtual(
                 Consumer.class, "groupMetadata", MethodType.methodType(consumerGroupMetadata));
         getGroupId =
-            lookup.findVirtual(consumerGroupMetadata, "groupId", MethodType.methodType(String.class));
+            lookup.findVirtual(
+                consumerGroupMetadata, "groupId", MethodType.methodType(String.class));
       } catch (ClassNotFoundException | IllegalAccessException | NoSuchMethodException ignored) {
         getGroupMetadata = null;
         getGroupId = null;

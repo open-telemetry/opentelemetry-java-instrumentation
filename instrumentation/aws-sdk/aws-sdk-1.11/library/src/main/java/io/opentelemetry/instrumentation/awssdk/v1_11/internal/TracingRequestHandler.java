@@ -44,6 +44,19 @@ public final class TracingRequestHandler extends RequestHandler2 {
       "com.amazonaws.services.sqs.model.DeleteMessageRequest";
   private static final String DYNAMODBV2_CLASS_PREFIX = "com.amazonaws.services.dynamodbv2.model.";
 
+  private static final ClassValue<Boolean> sqsModelCache =
+      new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> modelClass) {
+          for (Class<?> type = modelClass; type != null; type = type.getSuperclass()) {
+            if (type.getName().startsWith("com.amazonaws.services.sqs.model.")) {
+              return true;
+            }
+          }
+          return false;
+        }
+      };
+
   private final Instrumenter<Request<?>, Response<?>> requestInstrumenter;
   private final Instrumenter<SqsReceiveRequest, Response<?>> consumerReceiveInstrumenter;
   private final Instrumenter<SqsProcessRequest, Response<?>> consumerProcessInstrumenter;
@@ -116,7 +129,7 @@ public final class TracingRequestHandler extends RequestHandler2 {
   @Override
   @CanIgnoreReturnValue
   public AmazonWebServiceRequest beforeMarshalling(AmazonWebServiceRequest request) {
-    if (!isSqsRequest(request)) {
+    if (!sqsModelCache.get(request.getClass())) {
       return request;
     }
     return SqsAccess.beforeMarshalling(
@@ -137,24 +150,15 @@ public final class TracingRequestHandler extends RequestHandler2 {
     if (context == null) {
       return;
     }
-    Timer timer = context.get(REQUEST_TIMER_KEY);
-    // javaagent instrumentation activates scope for the request span, we need to use the context
-    // we stored before creating the request span to avoid making request span the parent of the
-    // sqs receive span
-    Context parentContext = context.get(PARENT_CONTEXT_KEY);
-    if (isSqsRequest(request.getOriginalRequest())) {
+    Object result = response.getAwsResponse();
+    if (result != null && sqsModelCache.get(result.getClass())) {
+      Timer timer = context.get(REQUEST_TIMER_KEY);
+      // Use the context from before the request span started so it is not the parent of the
+      // SQS receive span, even when the agent has activated it.
+      Context parentContext = context.get(PARENT_CONTEXT_KEY);
       SqsAccess.afterResponse(request, response, timer, parentContext, this);
     }
     finish(request, response, null);
-  }
-
-  private static boolean isSqsRequest(AmazonWebServiceRequest request) {
-    for (Class<?> type = request.getClass(); type != null; type = type.getSuperclass()) {
-      if (type.getName().startsWith("com.amazonaws.services.sqs.model.")) {
-        return true;
-      }
-    }
-    return false;
   }
 
   @Override

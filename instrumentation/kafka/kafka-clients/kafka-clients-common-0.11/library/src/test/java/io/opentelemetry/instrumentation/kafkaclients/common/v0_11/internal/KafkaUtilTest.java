@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
+import static java.util.Collections.singletonMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -28,8 +29,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.Metadata;
 import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.Cluster;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.junit.jupiter.api.Test;
 
 class KafkaUtilTest {
@@ -40,8 +44,9 @@ class KafkaUtilTest {
     String utilName = KafkaUtil.class.getName();
     String packageName = KafkaUtil.class.getPackage().getName() + ".";
     URL classes = KafkaUtil.class.getProtectionDomain().getCodeSource().getLocation();
+    URL kafkaClients = Consumer.class.getProtectionDomain().getCodeSource().getLocation();
     try (URLClassLoader loader =
-        new URLClassLoader(new URL[] {classes}, getClass().getClassLoader()) {
+        new URLClassLoader(new URL[] {classes, kafkaClients}, getClass().getClassLoader()) {
           @Override
           protected synchronized Class<?> loadClass(String name, boolean resolve)
               throws ClassNotFoundException {
@@ -50,7 +55,8 @@ class KafkaUtilTest {
               lookups.add(name);
               throw new ClassNotFoundException(name);
             }
-            if (name.startsWith(packageName)) {
+            // The group-metadata lookup runs through Consumer's defining loader.
+            if (name.startsWith(packageName) || name.equals(Consumer.class.getName())) {
               Class<?> loaded = findLoadedClass(name);
               if (loaded == null) {
                 loaded = findClass(name);
@@ -64,13 +70,17 @@ class KafkaUtilTest {
           }
         }) {
       Class<?> utilClass = loader.loadClass(utilName);
-      assertThat(
-              utilClass
-                  .getMethod("extractBootstrapServers", Producer.class)
-                  .invoke(null, mock(Producer.class)))
-          .isNull();
-
-      assertThat(lookups).isEmpty();
+      String bootstrapServers = "127.0.0.1:9092";
+      try (Producer<byte[], byte[]> producer =
+          new KafkaProducer<>(
+              singletonMap(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers),
+              new ByteArraySerializer(),
+              new ByteArraySerializer())) {
+        Object servers =
+            utilClass.getMethod("extractBootstrapServers", Producer.class).invoke(null, producer);
+        assertThat(lookups).isEmpty();
+        assertThat(servers).isEqualTo(bootstrapServers);
+      }
     }
   }
 
