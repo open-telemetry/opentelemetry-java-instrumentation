@@ -15,21 +15,22 @@ import javax.annotation.Nullable;
 
 public final class EndRequestAdviceScope {
   private final Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter;
-  private final Contexts contexts;
+  private final HttpClientRequestState requestState;
   private final Scope scope;
 
   private EndRequestAdviceScope(
-      Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter, Contexts contexts) {
+      Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter,
+      HttpClientRequestState requestState) {
     this.instrumenter = instrumenter;
-    this.contexts = contexts;
-    this.scope = contexts.context.makeCurrent();
+    this.requestState = requestState;
+    this.scope = requestState.context.makeCurrent();
   }
 
   @Nullable
   public static EndRequestAdviceScope start(
       Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter,
       HttpClientRequest request,
-      VirtualField<HttpClientRequest, Contexts> field) {
+      VirtualField<HttpClientRequest, HttpClientRequestState> field) {
     // Skip if this request has already been instrumented.
     if (field.get(request) != null) {
       return null;
@@ -40,15 +41,16 @@ public final class EndRequestAdviceScope {
       return null;
     }
 
-    Contexts contexts = new Contexts(parentContext, instrumenter.start(parentContext, request));
-    field.set(request, contexts);
-    return new EndRequestAdviceScope(instrumenter, contexts);
+    HttpClientRequestState requestState =
+        new HttpClientRequestState(parentContext, instrumenter.start(parentContext, request));
+    field.set(request, requestState);
+    return new EndRequestAdviceScope(instrumenter, requestState);
   }
 
   public void end(HttpClientRequest request, @Nullable Throwable throwable) {
     scope.close();
     if (throwable != null) {
-      contexts.end(instrumenter, request, null, throwable);
+      requestState.end(instrumenter, request, null, throwable);
     }
   }
 }

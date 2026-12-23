@@ -12,12 +12,12 @@ import io.vertx.core.http.HttpClientResponse;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
-public class Contexts {
+public class HttpClientRequestState {
   public final Context parentContext;
   public final Context context;
   private final AtomicBoolean ended = new AtomicBoolean();
 
-  public Contexts(Context parentContext, Context context) {
+  public HttpClientRequestState(Context parentContext, Context context) {
     this.parentContext = parentContext;
     this.context = context;
   }

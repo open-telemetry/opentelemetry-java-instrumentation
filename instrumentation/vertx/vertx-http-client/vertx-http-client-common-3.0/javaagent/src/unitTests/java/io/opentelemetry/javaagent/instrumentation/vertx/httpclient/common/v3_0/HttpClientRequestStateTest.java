@@ -23,11 +23,11 @@ import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class ContextsTest {
+class HttpClientRequestStateTest {
 
   private static final ContextKey<String> KEY = ContextKey.named("test-context");
-  private static final VirtualField<HttpClientRequest, Contexts> CONTEXTS =
-      VirtualField.find(HttpClientRequest.class, Contexts.class);
+  private static final VirtualField<HttpClientRequest, HttpClientRequestState> REQUEST_STATE =
+      VirtualField.find(HttpClientRequest.class, HttpClientRequestState.class);
 
   @SuppressWarnings("unchecked")
   private final Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter =
@@ -40,11 +40,11 @@ class ContextsTest {
   void exceptionHandlerCompletesIfNeededAndPreservesParentContext(boolean adviceEnded) {
     Context parent = Context.root().with(KEY, "parent");
     Context context = parent.with(KEY, "request");
-    Contexts contexts = new Contexts(parent, context);
-    CONTEXTS.set(request, contexts);
+    HttpClientRequestState requestState = new HttpClientRequestState(parent, context);
+    REQUEST_STATE.set(request, requestState);
     IllegalStateException failure = new IllegalStateException("request failed");
     if (adviceEnded) {
-      contexts.end(instrumenter, request, null, failure);
+      requestState.end(instrumenter, request, null, failure);
     }
 
     List<Context> callbackContexts = new ArrayList<>();
@@ -52,7 +52,7 @@ class ContextsTest {
         ExceptionHandlerWrapper.wrap(
             instrumenter,
             request,
-            CONTEXTS,
+            REQUEST_STATE,
             error -> {
               assertThat(error).isSameAs(failure);
               callbackContexts.add(Context.current());
