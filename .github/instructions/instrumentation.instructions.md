@@ -33,9 +33,9 @@ Apply these rules to instrumentation modules and packages.
   `yarpc/yarpc-1.0` and `yarpc/yarpc-2.0`.
 - Standard subproject leaves are `javaagent`, `library`, and `testing`; `bootstrap` contains
   helpers that must be visible from the bootstrap loader.
-- Use `testing` for shared test code. Name a project supplying a specific fixture with a `test-`
-  prefix and what it provides, even if it has its own tests. Use `test-apps` for a directory grouping
-  test applications.
+- Use `testing` for shared test code, under the module when only that module's suites use it.
+  Name a project supplying a specific fixture with a `test-` prefix and what it provides, even if
+  it has its own tests. Use `test-apps` for a directory grouping test applications.
 - Shared modules use `<library>-common` for version-independent utilities,
   `<library>-common-<major.minor>` when they require that minimum library version, and
   `<library>-common-<variant>` for an API variant such as `servlet-common-javax`.
