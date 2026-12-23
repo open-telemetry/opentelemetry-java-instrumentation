@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7;
 
 import static io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.DubboSingletons.serverInstrumenter;
+import static java.lang.invoke.MethodType.methodType;
 import static java.util.Collections.emptyList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -19,7 +20,6 @@ import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.time.Instant;
@@ -344,14 +344,11 @@ public class DubboUnknownServiceHelper {
 
     private HttpRequestAccess(Class<?> clazz) throws ReflectiveOperationException {
       MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-      uri = lookup.findVirtual(clazz, "uri", MethodType.methodType(String.class));
-      header =
-          lookup.findVirtual(
-              clazz, "header", MethodType.methodType(String.class, CharSequence.class));
-      headerNames =
-          lookup.findVirtual(clazz, "headerNames", MethodType.methodType(Collection.class));
-      remoteAddr = lookup.findVirtual(clazz, "remoteAddr", MethodType.methodType(String.class));
-      remotePort = lookup.findVirtual(clazz, "remotePort", MethodType.methodType(int.class));
+      uri = lookup.findVirtual(clazz, "uri", methodType(String.class));
+      header = lookup.findVirtual(clazz, "header", methodType(String.class, CharSequence.class));
+      headerNames = lookup.findVirtual(clazz, "headerNames", methodType(Collection.class));
+      remoteAddr = lookup.findVirtual(clazz, "remoteAddr", methodType(String.class));
+      remotePort = lookup.findVirtual(clazz, "remotePort", methodType(int.class));
     }
 
     @Nullable

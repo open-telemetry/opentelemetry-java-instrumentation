@@ -41,7 +41,10 @@ public final class JettyClientWrapUtil {
     // explicitly including it, the proxy fails the instanceof check and content is never delivered.
     try {
       interfaces.add(
-          Class.forName("org.eclipse.jetty.client.api.Response$DemandedContentListener"));
+          Class.forName(
+              "org.eclipse.jetty.client.api.Response$DemandedContentListener",
+              false,
+              Response.class.getClassLoader()));
     } catch (ClassNotFoundException ignored) {
       // ignored
     }

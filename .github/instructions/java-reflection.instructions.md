@@ -48,14 +48,11 @@ Apply these rules to reflection-based compatibility code.
 
 ### Choose the lookup scope
 
-- For compatibility code that needs a method handle, use `findStatic` or `findVirtual` when
-  the supported signatures are known. Enumerate known version-specific alternatives rather than using
-  reflection to remove compatibility branches.
-
 - Limit optional lookups to the feature that needs the result, including its setup. For example,
   a WebFlux client that does not use Reactor Netty must not trigger a Reactor Netty probe.
 
-- When loading a type by name, use a loader that resolves the type the instrumented code uses,
+- Use a class literal instead of a name lookup for a type already required at the lookup site.
+  When loading a type by name, use a loader that resolves the type the instrumented code uses,
   such as the receiver's loader or, for signature types, the declaring class's loader, for example
   `Class.forName(name, false, declaringClass.getClassLoader())`. The helper's loader may not see
   that type or may resolve a different class with the same name.

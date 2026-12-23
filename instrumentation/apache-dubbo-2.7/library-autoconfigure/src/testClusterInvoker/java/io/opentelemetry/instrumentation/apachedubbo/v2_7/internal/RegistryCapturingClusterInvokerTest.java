@@ -8,9 +8,12 @@ package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 import org.apache.dubbo.common.URL;
+import org.apache.dubbo.registry.Registry;
 import org.apache.dubbo.rpc.AppResponse;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
@@ -155,9 +158,13 @@ class RegistryCapturingClusterInvokerTest {
 
   static class FakeDirectory implements Directory<Object> {
 
-    private final FakeRegistry registry = new FakeRegistry();
+    private final Registry registry = mock(Registry.class);
 
-    public FakeRegistry getRegistry() {
+    FakeDirectory() {
+      when(registry.getUrl()).thenReturn(REGISTRY_URL);
+    }
+
+    public Registry getRegistry() {
       return registry;
     }
 
@@ -215,12 +222,5 @@ class RegistryCapturingClusterInvokerTest {
 
     @Override
     public void destroy() {}
-  }
-
-  static class FakeRegistry {
-
-    public URL getUrl() {
-      return REGISTRY_URL;
-    }
   }
 }
