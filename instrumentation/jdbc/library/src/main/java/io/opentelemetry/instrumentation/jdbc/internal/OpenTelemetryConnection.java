@@ -24,7 +24,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlCommenter;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.api.internal.cache.weaklockfree.WeakConcurrentMap;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -65,7 +64,7 @@ public class OpenTelemetryConnection implements Connection {
   private final boolean captureQueryParameters;
   protected final SqlCommenter sqlCommenter;
   // null when not capturing returned rows
-  @Nullable final WeakConcurrentMap<ResultSetSpan, Boolean> resultSetSpans;
+  @Nullable final ResultSetSpans resultSetSpans;
 
   public static Connection create(
       Connection delegate,
@@ -118,8 +117,7 @@ public class OpenTelemetryConnection implements Connection {
     this.statementInstrumenter = statementInstrumenter;
     this.transactionInstrumenter = transactionInstrumenter;
     this.captureQueryParameters = captureQueryParameters;
-    this.resultSetSpans =
-        captureResponseReturnedRows ? new WeakConcurrentMap.WithInlinedExpunction<>() : null;
+    this.resultSetSpans = captureResponseReturnedRows ? new ResultSetSpans() : null;
     this.sqlCommenter = sqlCommenter;
   }
 

@@ -7,10 +7,8 @@ package io.opentelemetry.instrumentation.jdbc.internal;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.api.internal.cache.weaklockfree.WeakConcurrentMap;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
@@ -24,7 +22,7 @@ import javax.annotation.Nullable;
 final class ResultSetSpan {
 
   private final Instrumenter<DbRequest, Long> instrumenter;
-  private final WeakConcurrentMap<ResultSetSpan, Boolean> connectionSpans;
+  private final ResultSetSpans connectionSpans;
   private final AtomicBoolean ended = new AtomicBoolean();
   // cleared when the span ends, because the statement keeps this object until it is executed again
   // or closed
@@ -43,13 +41,17 @@ final class ResultSetSpan {
       Context context,
       DbRequest request,
       ResultSet resultSet,
-      WeakConcurrentMap<ResultSetSpan, Boolean> connectionSpans) {
+      ResultSetSpans connectionSpans) {
     this.instrumenter = instrumenter;
     this.context = context;
     this.request = request;
     this.resultSet = resultSet;
     this.connectionSpans = connectionSpans;
-    connectionSpans.put(this, true);
+    // a concurrent abort() can end the spans of the connection after the query returns and before
+    // this span is added
+    if (!connectionSpans.add(this)) {
+      end(null);
+    }
   }
 
   void onNext(boolean hasRow, @Nullable Throwable throwable) {
@@ -67,27 +69,29 @@ final class ResultSetSpan {
 
   // closing a connection closes its result sets, but a driver can refuse to close it, as Derby does
   // while a transaction is active
-  static void endOnConnectionClose(
-      @Nullable WeakConcurrentMap<ResultSetSpan, Boolean> spans, @Nullable Throwable closeError) {
+  static void endOnConnectionClose(@Nullable ResultSetSpans spans, @Nullable Throwable closeError) {
     if (spans == null) {
       return;
     }
-    for (Map.Entry<ResultSetSpan, Boolean> entry : spans) {
+    if (closeError == null) {
+      spans.setConnectionClosed();
+    }
+    for (ResultSetSpan span : spans.toList()) {
       if (closeError == null) {
-        entry.getKey().end(null);
+        span.end(null);
       } else {
-        entry.getKey().endIfResultSetClosed(closeError);
+        span.endIfResultSetClosed(closeError);
       }
     }
   }
 
   // a commit or rollback can close result sets, depending on the driver and their holdability
-  static void endOnTransactionEnd(@Nullable WeakConcurrentMap<ResultSetSpan, Boolean> spans) {
+  static void endOnTransactionEnd(@Nullable ResultSetSpans spans) {
     if (spans == null) {
       return;
     }
-    for (Map.Entry<ResultSetSpan, Boolean> entry : spans) {
-      entry.getKey().endIfResultSetClosed(null);
+    for (ResultSetSpan span : spans.toList()) {
+      span.endIfResultSetClosed(null);
     }
   }
 

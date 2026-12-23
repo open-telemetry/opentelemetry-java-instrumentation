@@ -39,6 +39,7 @@ import java.time.Duration;
 import java.util.Properties;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.apache.derby.jdbc.EmbeddedDriver;
 import org.assertj.core.api.ThrowingConsumer;
@@ -243,6 +244,45 @@ public abstract class AbstractReturnedRowsTest {
             });
 
     assertQuerySpan("sqlite", QUERY, 1);
+  }
+
+  // like a concurrent abort() that ends before the span of the query is added to the connection
+  @Test
+  void testAbortDuringQuery() throws SQLException {
+    Connection h2Connection = new Driver().connect("jdbc:h2:mem:" + DATABASE_NAME, null);
+    cleanup.deferCleanup(h2Connection);
+    AtomicReference<Connection> wrappedConnection = new AtomicReference<>();
+    Statement statement =
+        ProxyStatementFactory.proxyStatement((proxy, method, args) -> {
+          if (method.getName().equals("executeQuery")) {
+            wrappedConnection.get().abort(Runnable::run);
+            return new FixedRowsResultSet(1, null);
+          }
+          return null;
+        });
+    wrappedConnection.set(
+        wrap(
+            ProxyStatementFactory.proxy(
+                Connection.class,
+                (proxy, method, args) -> {
+                  switch (method.getName()) {
+                    case "createStatement":
+                      return statement;
+                    case "abort":
+                      return null;
+                    default:
+                      return method.invoke(h2Connection, args);
+                  }
+                })));
+
+    testing()
+        .runWithSpan("parent", () -> wrappedConnection.get().createStatement().executeQuery(QUERY));
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent"),
+                span -> span.hasName(SPAN_NAME).hasAttribute(DB_RESPONSE_RETURNED_ROWS, 0L)));
   }
 
   @ParameterizedTest
