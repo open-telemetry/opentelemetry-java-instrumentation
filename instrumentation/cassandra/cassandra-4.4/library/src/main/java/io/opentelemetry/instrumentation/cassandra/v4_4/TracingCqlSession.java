@@ -150,9 +150,9 @@ final class TracingCqlSession {
       CompletionStage<AsyncResultSet> stage;
       try {
         stage = query.get();
-      } catch (Throwable e) {
-        instrumenter.end(context, request, getExecutionInfo(e), e);
-        throw e;
+      } catch (Throwable t) {
+        instrumenter.end(context, request, getExecutionInfo(t), t);
+        throw t;
       }
       return wrap(
           stage.whenComplete((asyncResultSet, throwable) ->
