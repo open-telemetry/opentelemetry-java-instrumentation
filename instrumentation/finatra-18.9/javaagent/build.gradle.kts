@@ -21,6 +21,20 @@ muzzle {
     assertInverse.set(true)
     excludeDependency("io.netty:netty-transport-native-epoll")
   }
+
+  pass {
+    group.set("com.twitter")
+    module.set("finatra-http-server_2.12")
+    versions.set("[21.3.0,]")
+    excludeDependency("io.netty:netty-transport-native-epoll")
+  }
+
+  pass {
+    group.set("com.twitter")
+    module.set("finatra-http-server_2.13")
+    versions.set("[21.3.0,]")
+    excludeDependency("io.netty:netty-transport-native-epoll")
+  }
 }
 
 // Test suites don't allow excluding transitive dependencies. We use this configuration to declare
@@ -42,7 +56,7 @@ dependencies {
   // Required for older versions of finatra on JDKs >= 11
   testImplementation("com.sun.activation:javax.activation:1.2.0")
 
-  finatraLatest("com.twitter:finatra-http_2.13:latest.release") {
+  finatraLatest("com.twitter:finatra-http-server_2.13:latest.release") {
     exclude("io.netty", "netty-transport-native-epoll")
   }
 }
