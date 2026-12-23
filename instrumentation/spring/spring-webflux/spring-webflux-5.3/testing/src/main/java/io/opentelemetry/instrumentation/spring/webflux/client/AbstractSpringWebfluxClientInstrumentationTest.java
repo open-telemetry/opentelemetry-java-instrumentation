@@ -24,7 +24,6 @@ import static io.opentelemetry.semconv.incubating.UrlIncubatingAttributes.URL_TE
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 import static java.util.Objects.requireNonNull;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -33,6 +32,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -43,6 +43,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.client.reactive.ClientHttpConnector;
@@ -484,6 +485,39 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
   }
 
   @Test
+  void shouldReportSynchronousExchangeFailure() {
+    String url = "http://localhost:8080/synchronous-failure";
+    IllegalArgumentException failure = new IllegalArgumentException("Invalid request");
+    WebClient client =
+        instrument(
+                WebClient.builder()
+                    .exchangeFunction(request -> {
+                      throw failure;
+                    }))
+            .build();
+
+    testing.runWithSpan(
+        "caller",
+        () -> {
+          Throwable thrown =
+              catchThrowable(
+                  () -> client.get().uri(url).retrieve().bodyToMono(String.class).block());
+          assertThat(thrown).isSameAs(failure);
+          testing.runWithSpan("after exchange", () -> {});
+        });
+
+    String errorType = IllegalArgumentException.class.getName();
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("caller").hasNoParent(),
+            span ->
+                assertExchangeSpan(span, url, errorType, StatusData.error(), failure)
+                    .hasParent(trace.getSpan(0)),
+            span -> span.hasName("after exchange").hasParent(trace.getSpan(0))));
+    assertExchangeDuration(errorType);
+  }
+
+  @Test
   void shouldReportEmptyExchange() {
     WebClient client =
         instrument(WebClient.builder().exchangeFunction(request -> Mono.empty())).build();
@@ -515,32 +549,47 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
 
   private void assertExchangeTelemetry(String url, String errorType, StatusData status) {
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("GET")
-                .hasKind(CLIENT)
-                .hasNoParent()
-                .hasStatus(status)
-                .hasException(null)
-                .hasAttributesSatisfyingExactly(
-                    equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(URL_FULL, url),
-                    equalTo(SERVER_ADDRESS, "localhost"),
-                    equalTo(SERVER_PORT, 8080),
-                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                    equalTo(ERROR_TYPE, errorType))));
+        trace.hasSpansSatisfyingExactly(
+            span -> assertExchangeSpan(span, url, errorType, status, null).hasNoParent()));
+    assertExchangeDuration(errorType);
+  }
+
+  private static SpanDataAssert assertExchangeSpan(
+      SpanDataAssert span,
+      String url,
+      String errorType,
+      StatusData status,
+      @Nullable Throwable error) {
+    return span.hasName("GET")
+        .hasKind(CLIENT)
+        .hasStatus(status)
+        .hasException(emitExceptionAsSpanEvents() ? error : null)
+        .hasAttributesSatisfyingExactly(
+            equalTo(HTTP_REQUEST_METHOD, "GET"),
+            equalTo(URL_FULL, url),
+            equalTo(SERVER_ADDRESS, "localhost"),
+            equalTo(SERVER_PORT, 8080),
+            equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+            equalTo(ERROR_TYPE, errorType));
+  }
+
+  private void assertExchangeDuration(String errorType) {
     testing.waitAndAssertMetrics(
         instrumentationScopeName(),
-        metric ->
-            metric
-                .hasName("http.client.request.duration")
-                .hasHistogramPointsSatisfying(point ->
-                    point
-                        .hasCount(1)
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(HTTP_REQUEST_METHOD, "GET"),
-                            equalTo(SERVER_ADDRESS, "localhost"),
-                            equalTo(SERVER_PORT, 8080),
-                            equalTo(ERROR_TYPE, errorType))));
+        "http.client.request.duration",
+        metrics ->
+            metrics
+                .singleElement()
+                .satisfies(metric ->
+                    assertThat(metric)
+                        .hasHistogramPointsSatisfying(point ->
+                            point
+                                .hasCount(1)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(HTTP_REQUEST_METHOD, "GET"),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, 8080),
+                                    equalTo(ERROR_TYPE, errorType)))));
   }
 
   @Test
