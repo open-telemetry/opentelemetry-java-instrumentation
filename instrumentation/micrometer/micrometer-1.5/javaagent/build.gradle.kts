@@ -21,13 +21,13 @@ dependencies {
   testImplementation(project(":instrumentation:micrometer:micrometer-1.5:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.micrometer.enabled=true")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("*TimerMillisecondsTest")
         excludeTestsMatching("*PrometheusModeTest")
@@ -35,7 +35,7 @@ testing.suites {
       }
     }
 
-    register("PrometheusMode") {
+    execution("PrometheusMode") {
       filter {
         includeTestsMatching("*PrometheusModeTest")
       }
@@ -43,7 +43,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.micrometer.prometheus-mode.enabled=true")
     }
 
-    register("BaseTimeUnit") {
+    execution("BaseTimeUnit") {
       filter {
         includeTestsMatching("*TimerMillisecondsTest")
       }
@@ -51,7 +51,7 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.micrometer.base-time-unit=milliseconds")
     }
 
-    register("HistogramGauges") {
+    execution("HistogramGauges") {
       filter {
         includeTestsMatching("*HistogramGaugesTest")
       }

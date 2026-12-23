@@ -21,14 +21,14 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // exercises an exclude-only selector, which captures every parameter that it does not exclude
       jvmArgs("-Dotel.instrumentation.servlet.experimental.request-parameters.excluded=ignored-*")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.servlet.experimental.trace-id-request-attribute.enabled=true")
     }
   }

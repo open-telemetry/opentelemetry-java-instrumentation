@@ -24,7 +24,11 @@ import reactor.test.StepVerifier;
 class ReactorNettyWithSpanTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.opentelemetry-instrumentation-annotations-1.16")
+          .build();
 
   private static HttpClientTestServer server;
 

@@ -30,9 +30,9 @@ dependencies {
   latestDepTestLibrary("io.reactivex.rxjava3:rxjava:3.1.0") // see rxjava-3.1 module
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.rxjava.experimental-span-attributes=true")
     }
   }

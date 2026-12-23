@@ -35,7 +35,7 @@ dependencies {
 val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
 
 testing.suites {
-  register<JvmTestSuite>("version35Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       val version = baseVersion("3.5.0").orLatest("3.+")
       implementation("org.hsqldb:hsqldb:2.3.4")
@@ -76,9 +76,11 @@ testing.suites {
       options.release.set(11)
     }
   }
+}
 
-  executions("version5Test") {
-    configureEach {
+testing.executions {
+  suite("version5Test") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_11)) {
         enabled = false
       }

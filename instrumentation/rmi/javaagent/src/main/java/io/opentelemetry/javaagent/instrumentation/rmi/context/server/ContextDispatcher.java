@@ -11,13 +11,15 @@ import static io.opentelemetry.javaagent.instrumentation.rmi.context.ContextProp
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.instrumentation.rmi.context.ContextPayload;
 import java.io.IOException;
 import java.io.ObjectInput;
 import java.rmi.Remote;
 import java.rmi.server.RemoteCall;
 import sun.rmi.server.Dispatcher;
+import sun.rmi.transport.Connection;
+import sun.rmi.transport.StreamRemoteCall;
 import sun.rmi.transport.Target;
 
 /**
@@ -35,6 +37,12 @@ public class ContextDispatcher implements Dispatcher {
   private static final ContextDispatcher contextDispatcher = new ContextDispatcher();
   private static final NoopRemote NOOP_REMOTE = new NoopRemote();
 
+  // dispatch() stores propagation data for the next call on the same connection.
+  // RmiTransportInstrumentation consumes and clears it at serviceCall entry so a failure
+  // before method dispatch cannot leak it to a later call.
+  private static final VirtualField<Connection, Context> PENDING_PARENT =
+      VirtualField.find(Connection.class, Context.class, "rmiPendingParent");
+
   public static Target newDispatcherTarget() {
     return new Target(
         NOOP_REMOTE, contextDispatcher, NOOP_REMOTE, CONTEXT_CALL_ID, /* permanent= */ false);
@@ -48,14 +56,15 @@ public class ContextDispatcher implements Dispatcher {
     int operationId = in.readInt();
     in.readLong(); // skip 8 bytes
 
+    Context parent = null;
     if (propagator().isOperationWithPayload(operationId)) {
       ContextPayload payload = ContextPayload.read(in);
-      if (payload == null) {
-        ThreadLocalContext.INSTANCE.set(null);
-      } else {
+      if (payload != null) {
         Context context = payload.extract();
         SpanContext spanContext = Span.fromContext(context).getSpanContext();
-        ThreadLocalContext.INSTANCE.set(spanContext.isValid() ? context : null);
+        if (spanContext.isValid()) {
+          parent = context;
+        }
       }
     }
 
@@ -66,6 +75,10 @@ public class ContextDispatcher implements Dispatcher {
     call.releaseInputStream();
     call.releaseOutputStream();
     call.done();
+
+    if (parent != null) {
+      PENDING_PARENT.set(((StreamRemoteCall) call).getConnection(), parent);
+    }
   }
 
   private static class NoopRemote implements Remote {}

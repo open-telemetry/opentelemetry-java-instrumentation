@@ -50,17 +50,11 @@ testing.suites {
       implementation("org.apache.logging.log4j:log4j-core:2.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
-      jvmArgs(
-        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
-        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
-        "-Dotel.instrumentation.common.logging.structured-attributes.included=key1,key2,order-*,user-?",
-        "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
-      )
-    }
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // TODO run tests both with and without experimental log attributes
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
@@ -70,7 +64,15 @@ testing.suites {
         enabled = false
       }
     }
-    register("Async") {
+    defaultExecution {
+      jvmArgs(
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
+        "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
+        "-Dotel.instrumentation.common.logging.structured-attributes.included=key1,key2,order-*,user-?",
+        "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
+      )
+    }
+    execution("Async") {
       jvmArgs(
         "-DLog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector",
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
@@ -79,19 +81,19 @@ testing.suites {
         "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
       )
     }
-    register("MdcAttributeExclusionsOnly") {
+    execution("MdcAttributeExclusionsOnly") {
       filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")
       systemProperty("test.mdcExclusionsOnly", "true")
     }
-    register("StructuredAttributesExcludeOnly") {
+    execution("StructuredAttributesExcludeOnly") {
       filter.includeTestsMatching("*Log4jMapMessageSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret")
       systemProperty("testMapMessageConfiguration", "exclude-only")
     }
-    register("StructuredAttributesExcludedAll") {
+    execution("StructuredAttributesExcludedAll") {
       filter.includeTestsMatching("*Log4jMapMessageSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*")

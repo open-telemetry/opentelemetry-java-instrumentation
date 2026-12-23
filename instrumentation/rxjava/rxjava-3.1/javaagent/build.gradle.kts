@@ -27,9 +27,9 @@ dependencies {
   testInstrumentation(project(":instrumentation:rxjava:rxjava-3.0:javaagent"))
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.rxjava.experimental-span-attributes=true")
     }
   }
