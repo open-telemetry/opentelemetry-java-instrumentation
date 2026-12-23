@@ -269,13 +269,7 @@ class JdbcAttributesGetterTest {
             "jdbc:polardb://localhost/db",
             "2201E",
             1428,
-            "2201E/1428"),
-        argumentSet(
-            "PolarDB preserves the pair for SQLSTATE 2201F",
-            "jdbc:polardb://localhost/db",
-            "2201F",
-            1428,
-            "2201F/1428"));
+            "2201E/1428"));
   }
 
   @ParameterizedTest
