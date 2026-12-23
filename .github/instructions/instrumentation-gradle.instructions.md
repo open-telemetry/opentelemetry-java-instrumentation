@@ -183,9 +183,9 @@ to shared infrastructure and other projects using the same conventions.
   dependencies. Account for project and suite version caps. Do not add gates solely to support
   explicit `testJavaVersion` overrides with `testLatestDeps=true`.
 
-- In instrumentation build scripts, only assign `enabled = false` to test tasks so gates preserve
-  disablement such as `-PskipTests=true`. Apply shared gates, including JDK gates, to all affected
-  executions instead of copying another task's `enabled` value.
+- Test gates must preserve prior disablement (for example, from `-PskipTests=true`). Apply each
+  shared condition to every test execution and test-specific prerequisite that needs it instead of
+  copying another task's `enabled` value.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes

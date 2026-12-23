@@ -199,7 +199,9 @@ fun registerOsgiSuite(
     dependsOn(bundleTask, generateBndrunTask)
     description = "Resolve $suiteName OSGi suite"
     group = JavaBasePlugin.VERIFICATION_GROUP
-    enabled = suiteEnabledForJavaVersion
+    if (!suiteEnabledForJavaVersion) {
+      enabled = false
+    }
     bndrun = inputBndrun.get().asFile
     outputBndrun = resolvedBndrun
     bundles = files(sourceSet.runtimeClasspath, bundleTask.get().archiveFile)
@@ -217,7 +219,9 @@ fun registerOsgiSuite(
     group = JavaBasePlugin.VERIFICATION_GROUP
     bndrun = resolveTask.flatMap { it.outputBndrun }
     bundles = files(sourceSet.runtimeClasspath, bundleTask.get().archiveFile)
-    enabled = suiteEnabledForJavaVersion
+    if (!suiteEnabledForJavaVersion) {
+      enabled = false
+    }
     // Boot the container on the same JVM the -runee targets (see suiteJavaVersion above) so the
     // java-version matrix runs the OSGi tests on each target Java version.
     javaLauncher.set(suiteJavaLauncher)
