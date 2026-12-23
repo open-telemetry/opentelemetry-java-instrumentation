@@ -23,7 +23,17 @@ otelJava {
 testing.executions {
   suite("test") {
     execution("RequestParameterCapture") {
+      filter {
+        includeTestsMatching("*captureRequestParameters")
+      }
       telemetryConfig("otel.instrumentation.servlet.experimental.request-parameters.included", "test-parameter")
+    }
+
+    execution("RequestBodyCapture") {
+      filter {
+        includeTestsMatching("*requestBodyCapture*")
+      }
+      telemetryConfig("otel.instrumentation.servlet.experimental.capture-request-body.enabled", "true")
     }
   }
 }

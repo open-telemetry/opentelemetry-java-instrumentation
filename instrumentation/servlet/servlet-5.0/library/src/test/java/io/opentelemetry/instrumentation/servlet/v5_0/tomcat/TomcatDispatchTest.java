@@ -17,7 +17,8 @@ class TomcatDispatchTest extends BaseTomcatDispatchTest {
 
   @Override
   protected void configureServer(Context servletContext) {
-    ServletTestUtil.configureTomcat(testing.getOpenTelemetry(), servletContext);
+    ServletTestUtil.configureTomcat(
+        testing.getOpenTelemetry(), servletContext, captureRequestBody());
   }
 
   @Override

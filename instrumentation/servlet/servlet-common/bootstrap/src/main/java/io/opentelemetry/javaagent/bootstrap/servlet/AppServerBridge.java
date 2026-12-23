@@ -21,11 +21,13 @@ public final class AppServerBridge {
 
   private final boolean servletShouldRecordException;
   private boolean captureServletAttributes;
+  private final boolean requestBodyExtractedOnEnd;
   @Nullable private Throwable exception;
 
   private AppServerBridge(Builder builder) {
     servletShouldRecordException = builder.recordException;
     captureServletAttributes = builder.captureServletAttributes;
+    requestBodyExtractedOnEnd = builder.requestBodyExtractedOnEnd;
   }
 
   /**
@@ -83,6 +85,18 @@ public final class AppServerBridge {
   }
 
   /**
+   * Test whether the app server instrumentation extracts the captured request body when the server
+   * span ends.
+   *
+   * @param context server context
+   * @return true when the request body is extracted by the app server when the span ends
+   */
+  public static boolean isRequestBodyExtractedOnEnd(Context context) {
+    AppServerBridge appServerBridge = context.get(CONTEXT_KEY);
+    return appServerBridge != null && appServerBridge.requestBodyExtractedOnEnd;
+  }
+
+  /**
    * Class used as key in CallDepthThreadLocalMap for counting servlet invocation depth in
    * Servlet3Advice and Servlet2Advice. We can not use helper classes like Servlet3Advice and
    * Servlet2Advice for determining call depth of server invocation because they can be injected
@@ -99,6 +113,7 @@ public final class AppServerBridge {
   public static final class Builder {
     private boolean recordException;
     private boolean captureServletAttributes;
+    private boolean requestBodyExtractedOnEnd;
 
     /**
      * Use on servers where exceptions thrown during servlet invocation are not propagated to the
@@ -123,6 +138,19 @@ public final class AppServerBridge {
     @CanIgnoreReturnValue
     public Builder captureServletAttributes() {
       captureServletAttributes = true;
+      return this;
+    }
+
+    /**
+     * Use on servers whose server span extracts the captured request body when it ends. The body of
+     * asynchronous requests is then left for the span end, as it can be read after the servlet has
+     * returned.
+     *
+     * @return this builder.
+     */
+    @CanIgnoreReturnValue
+    public Builder requestBodyExtractedOnEnd() {
+      requestBodyExtractedOnEnd = true;
       return this;
     }
 

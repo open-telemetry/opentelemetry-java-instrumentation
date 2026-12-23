@@ -42,6 +42,10 @@ configurations:
     description: Enables adding the trace ID and span ID as request attributes for downstream servlet access.
     type: boolean
     default: false
+  - ref: servlet.capture-request-body.enabled
+  - ref: servlet.capture-request-body.max-size
+  - ref: servlet.capture-request-body.media-types.included
+  - ref: servlet.capture-request-body.media-types.excluded
   - name: otel.experimental.javascript-snippet
     declarative_name: java.servlet.javascript_snippet/development
     description: Experimental setting to inject a JavaScript snippet into HTML responses after the opening `<head>` tag.

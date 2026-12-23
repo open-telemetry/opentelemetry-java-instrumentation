@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.servlet.v5_0;
 import static io.opentelemetry.instrumentation.api.internal.InstrumenterUtil.convertAttributesExtractor;
 import static io.opentelemetry.instrumentation.api.internal.InstrumenterUtil.convertSpanNameExtractor;
 import static io.opentelemetry.instrumentation.api.internal.InstrumenterUtil.convertSpanStatusExtractor;
+import static io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureConfig.createDefault;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
@@ -19,6 +20,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusExtractor;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesExtractorBuilder;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpSpanNameExtractor;
+import io.opentelemetry.instrumentation.servlet.common.internal.BodyCaptureConfig;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletHttpAttributesGetter;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletInstrumenterBuilder;
 import io.opentelemetry.instrumentation.servlet.common.internal.ServletRequestContext;
@@ -42,6 +44,7 @@ public final class ServletTelemetryBuilder {
       builder;
   private final ServletInstrumenterBuilder<HttpServletRequest, HttpServletResponse> servletBuilder;
   private boolean addTraceIdRequestAttribute = false;
+  private final BodyCaptureConfig requestBodyCaptureConfig = createDefault();
 
   static {
     Experimental.internalSetEmitExperimentalTelemetry(
@@ -52,6 +55,13 @@ public final class ServletTelemetryBuilder {
         builder.servletBuilder.setRequestParameters(requestParameters));
     Experimental.internalSetCaptureUserName(
         (builder, value) -> builder.servletBuilder.setCaptureUserName(value));
+
+    Experimental.internalSetCaptureRequestBodyEnabled(
+        (builder, value) -> builder.requestBodyCaptureConfig.setEnabled(value));
+    Experimental.internalSetCaptureRequestBodyMaxSize(
+        (builder, value) -> builder.requestBodyCaptureConfig.setMaxSize(value));
+    Experimental.internalSetCaptureRequestBodyMediaTypes(
+        (builder, value) -> builder.requestBodyCaptureConfig.setMediaTypes(value));
   }
 
   ServletTelemetryBuilder(OpenTelemetry openTelemetry) {
@@ -158,8 +168,12 @@ public final class ServletTelemetryBuilder {
 
   /** Returns a new instance with the configured settings. */
   public ServletTelemetry build() {
+    // snapshot, so that later changes to this builder don't affect the instances already built
+    BodyCaptureConfig bodyCaptureConfig = requestBodyCaptureConfig.copy();
+    servletBuilder.setCaptureRequestBody(bodyCaptureConfig);
     return new ServletTelemetry(
         servletBuilder.build(HttpSpanNameExtractor.create(httpAttributesGetter)),
-        addTraceIdRequestAttribute);
+        addTraceIdRequestAttribute,
+        bodyCaptureConfig);
   }
 }
