@@ -82,10 +82,9 @@ names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.
 Keep `metadataConfig` labels on the tasks that document non-default telemetry.
 
-When a module has both javaagent and plain-library tests, collect from the javaagent tests. Register
-a plain-library suite only when the module has no javaagent tests that produce the telemetry, or when
-the library suite documents telemetry the javaagent suites do not. Do not register one only to repeat
-a javaagent profile under a builder-call label.
+Prefer javaagent tests when they cover the same telemetry under a condition that also applies to
+the plain library. Collect from a plain-library suite when it covers otherwise undocumented
+telemetry or when it documents a library configuration that the javaagent profile does not cover.
 
 In a collected plain-library task, every test using `LibraryInstrumentationExtension` contributes to
 that task's profile. Move tests that enable other builder options to a separate labeled task, or, for
