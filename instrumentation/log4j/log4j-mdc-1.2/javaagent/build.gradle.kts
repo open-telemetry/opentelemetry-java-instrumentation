@@ -41,7 +41,6 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language,missing.resource")
       jvmArgs("-Dotel.resource.attributes=unselected.resource=resource value")
     }
-
     register("PatternInjection") {
       filter { includeTestsMatching("*LogPatternTest") }
       systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")

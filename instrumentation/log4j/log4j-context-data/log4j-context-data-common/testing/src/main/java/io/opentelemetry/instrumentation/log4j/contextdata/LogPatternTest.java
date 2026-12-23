@@ -109,7 +109,8 @@ public abstract class LogPatternTest {
       assertRenderedPattern(
           "%d %X{service.name} %m%n",
           (layout, rendered) -> {
-            assertThat(rendered).containsOnlyOnce("application-service");
+            assertThat(rendered)
+                .containsOnlyOnce(ENABLED ? "application-service" : "unknown_service:java");
             assertThat(layout.getConversionPattern()).containsOnlyOnce("%X{service.name}");
           });
     } finally {

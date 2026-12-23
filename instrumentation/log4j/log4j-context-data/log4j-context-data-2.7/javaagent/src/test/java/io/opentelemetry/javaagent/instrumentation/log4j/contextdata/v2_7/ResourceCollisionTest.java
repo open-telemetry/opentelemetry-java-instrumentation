@@ -59,7 +59,11 @@ class ResourceCollisionTest {
             logger.info("message");
             String trace = Span.current().getSpanContext().getTraceId();
             String span =
-                applicationSpan ? "application-span" : Span.current().getSpanContext().getSpanId();
+                applicationSpan
+                        && Boolean.getBoolean(
+                            "otel.instrumentation.logging.pattern-injection.enabled")
+                    ? "application-span"
+                    : Span.current().getSpanContext().getSpanId();
             String flags = Span.current().getSpanContext().getTraceFlags().asHex();
             assertThat(keyedMessages).hasSize(1);
             assertThat(wholeMessages).hasSize(1);

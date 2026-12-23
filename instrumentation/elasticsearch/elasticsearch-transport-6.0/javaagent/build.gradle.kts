@@ -31,6 +31,8 @@ dependencies {
 
   // Ensure no cross interference
   testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-rest-5.0:javaagent"))
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.0:javaagent"))
+  testInstrumentation(project(":instrumentation:elasticsearch:elasticsearch-transport-5.3:javaagent"))
   testInstrumentation(project(":instrumentation:apache-httpasyncclient-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
 
@@ -65,16 +67,17 @@ testing.suites {
       implementation(project(":instrumentation:elasticsearch:elasticsearch-transport-common-5.0:testing"))
     }
   }
+}
 
-  executions {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.executions {
+  allSuites {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.elasticsearch.experimental-span-attributes", "true")
     }
   }

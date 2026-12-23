@@ -6,17 +6,21 @@
 package io.opentelemetry.instrumentation.log4j.contextdata.v2_17;
 
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.unmodifiableMap;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.baggage.BaggageEntry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
-import io.opentelemetry.instrumentation.api.internal.SystemProperty;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.log4j.contextdata.v2_17.internal.ContextDataKeys;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import io.opentelemetry.javaagent.bootstrap.internal.LogPatternInjection;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.logging.log4j.ThreadContext;
@@ -34,7 +38,7 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
 
   private static Map<String, String> getStaticContextData() {
     if (CONFIGURED_RESOURCE_ATTRIBUTE_ACCESSIBLE) {
-      return ConfiguredResourceAttributesHolder.getResourceAttributes();
+      return unmodifiableMap(ConfiguredResourceAttributesHolder.getResourceAttributes());
     }
     return emptyMap();
   }
@@ -69,61 +73,59 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     Baggage baggage = Baggage.fromContext(context);
     // checking baggage.isEmpty() first to avoid initializing Configuration when possible
     boolean addBaggage = !baggage.isEmpty() && Configuration.BAGGAGE_ENABLED;
-    if (!spanContext.isValid() && !addBaggage) {
-      return preserveApplicationValues(staticContextData);
-    }
-
-    ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
-    if (ThreadContext.containsKey(contextDataKeys.getTraceIdKey())) {
-      // Assume already instrumented event if traceId is present.
-      return preserveApplicationValues(staticContextData);
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
+    boolean addTrace =
+        spanContext.isValid()
+            && !ThreadContext.containsKey(Configuration.contextDataKeys.getTraceIdKey());
+    if (!addTrace && !addBaggage) {
+      return staticContextData;
     }
 
     Map<String, String> contextData = new HashMap<>(staticContextData);
-    if (spanContext.isValid()) {
-      contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
-      contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
-      contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
-    }
-
     if (addBaggage) {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        // prefix all baggage values to avoid clashes with existing context
-        contextData.put("baggage." + entry.getKey(), entry.getValue().getValue());
-      }
-    }
-
-    return preserveApplicationValues(contextData);
-  }
-
-  private static Map<String, String> preserveApplicationValues(Map<String, String> data) {
-    if (data.isEmpty() || ThreadContext.isEmpty()) {
-      return data;
-    }
-    Map<String, String> result = data;
-    for (String key : data.keySet()) {
-      if (ThreadContext.containsKey(key)) {
-        if (result == data) {
-          result = new HashMap<>(data);
+        String key = entry.getKey();
+        if (Configuration.baggageSelector.matches(key)) {
+          contextData.put("baggage." + key, entry.getValue().getValue());
         }
-        // Log4j retains the original MDC entry, which may have a non-string value.
-        result.remove(key);
       }
     }
-    return result;
+
+    if (addTrace) {
+      ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
+      contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
+      // Let Log4j retain application correlation values, which may be non-strings.
+      boolean preserveApplicationValues =
+          CONFIGURED_RESOURCE_ATTRIBUTE_ACCESSIBLE && LogPatternInjection.isEnabled();
+      if (!preserveApplicationValues
+          || !ThreadContext.containsKey(contextDataKeys.getSpanIdKey())) {
+        contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
+      }
+      if (!preserveApplicationValues
+          || !ThreadContext.containsKey(contextDataKeys.getTraceFlagsKey())) {
+        contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
+      }
+    }
+
+    return contextData;
   }
 
   private static class Configuration {
-    private static final boolean BAGGAGE_ENABLED =
-        DeclarativeConfigUtil.getInstrumentationConfig(
-                GlobalOpenTelemetry.getOrNoop(), "log4j_context_data")
-            .getBoolean(
-                "add_baggage",
-                // OpenTelemetryContextDataProvider is a log4j ContextDataProvider SPI with no
-                // programmatic API, and declarative instrumentation configuration is not stable
-                // yet, so a system-property fallback is still needed.
-                SystemProperty.getBoolean(
-                    "otel.instrumentation.log4j-context-data.add-baggage", false));
+    private static final IncludeExclude baggageSelector;
+    private static final boolean BAGGAGE_ENABLED;
+
+    static {
+      DeclarativeConfigProperties config =
+          DeclarativeConfigUtil.getInstrumentationConfig(
+              GlobalOpenTelemetry.getOrNoop(), "log4j_context_data");
+      // The Log4j ContextDataProvider SPI has no programmatic configuration surface, so fall
+      // back to system properties and environment variables.
+      baggageSelector =
+          SelectorConfig.resolveSelector(
+              config, "log4j-context-data", "baggage", SelectorConfig.Stability.STABLE, true);
+      BAGGAGE_ENABLED = !baggageSelector.isEmpty();
+    }
 
     private static final ContextDataKeys contextDataKeys =
         ContextDataKeys.create(GlobalOpenTelemetry.getOrNoop());

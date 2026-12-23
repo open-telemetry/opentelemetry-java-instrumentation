@@ -5,14 +5,12 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
-import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -141,9 +139,8 @@ class ChatCompletionEventsHelperTest {
 
   @ParameterizedTest
   @MethodSource("functionToolCalls")
-  void exportsV3FunctionToolCalls(String toolCall, boolean captureMessageContent, Value<?> expected)
+  void exportsFunctionToolCalls(String toolCall, boolean captureMessageContent, Value<?> expected)
       throws JsonProcessingException {
-    assumeTrue(testLatestDeps());
     ChatCompletion completion =
         ObjectMappers.jsonMapper()
             .readValue(
@@ -211,19 +208,34 @@ class ChatCompletionEventsHelperTest {
             "missing id and arguments",
             "{\"type\":\"function\",\"function\":{\"name\":\"weather\"}}",
             true,
-            toolCall("", "weather", Value.of(""))),
+            toolCall(null, "weather", null)),
+        argumentSet(
+            "missing name",
+            "{\"type\":\"function\",\"id\":\"call\",\"function\":{\"arguments\":\"secret\"}}",
+            true,
+            toolCall("call", null, Value.of("secret"))),
         argumentSet(
             "malformed id and name",
             "{\"type\":\"function\",\"id\":42,\"function\":{\"name\":42,"
                 + "\"arguments\":\"secret\"}}",
             true,
-            toolCall("", "", Value.of("secret"))),
+            toolCall(null, null, Value.of("secret"))),
         argumentSet(
             "malformed arguments",
             "{\"type\":\"function\",\"id\":\"call\",\"function\":{\"name\":\"weather\","
                 + "\"arguments\":42}}",
             true,
-            toolCall("call", "weather", Value.of(""))),
+            toolCall("call", "weather", null)),
+        argumentSet(
+            "null fields",
+            "{\"type\":\"function\",\"id\":null,\"function\":{\"name\":null,\"arguments\":null}}",
+            true,
+            toolCall(null, null, null)),
+        argumentSet(
+            "empty strings retained",
+            "{\"type\":\"function\",\"id\":\"\",\"function\":{\"name\":\"\",\"arguments\":\"\"}}",
+            true,
+            toolCall("", "", Value.of(""))),
         argumentSet(
             "missing function",
             "{\"type\":\"function\",\"id\":\"call\"}",
@@ -238,12 +250,16 @@ class ChatCompletionEventsHelperTest {
 
   private static Value<?> toolCall(String id, String name, Value<?> arguments) {
     Map<String, Value<?>> function = new HashMap<>();
-    function.put("name", Value.of(name));
+    if (name != null) {
+      function.put("name", Value.of(name));
+    }
     if (arguments != null) {
       function.put("arguments", arguments);
     }
     Map<String, Value<?>> result = new HashMap<>();
-    result.put("id", Value.of(id));
+    if (id != null) {
+      result.put("id", Value.of(id));
+    }
     result.put("type", Value.of("function"));
     result.put("function", Value.of(function));
     return Value.of(result);

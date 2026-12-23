@@ -115,7 +115,8 @@ class LogPatternTest {
       MDC.put(SPAN, "application-span");
       testing.runWithSpan("override", () -> logger.info("application"));
       assertThat(control.doLayout(appender.list.get(2)))
-          .contains("service.name=application-service");
+          .contains(
+              ENABLED ? "service.name=application-service" : "service.name=unknown_service:java");
       if (ENABLED) {
         assertThat(layout.doLayout(appender.list.get(2)))
             .contains(SPAN + "=application-span")

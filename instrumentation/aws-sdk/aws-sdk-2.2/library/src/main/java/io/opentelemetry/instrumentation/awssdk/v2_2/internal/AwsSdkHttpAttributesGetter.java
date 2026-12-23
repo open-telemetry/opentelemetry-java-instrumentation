@@ -70,8 +70,16 @@ class AwsSdkHttpAttributesGetter
   public Integer getServerPort(ExecutionAttributes request) {
     SdkHttpRequest httpRequest =
         request.getAttribute(TracingExecutionInterceptor.SDK_HTTP_REQUEST_ATTRIBUTE);
-    return httpRequest == null
-        ? null
-        : HttpConstants.portOrDefaultFromScheme(httpRequest.port(), httpRequest.protocol());
+    if (httpRequest == null) {
+      return null;
+    }
+    int port = httpRequest.port();
+    String protocol = httpRequest.protocol();
+    if ("https".equalsIgnoreCase(protocol)
+        && (port <= 0 || port == 443)
+        && TracingExecutionInterceptor.isDatabaseRequest(request)) {
+      return null;
+    }
+    return HttpConstants.portOrDefaultFromScheme(port, protocol);
   }
 }

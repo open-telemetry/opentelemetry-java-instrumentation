@@ -120,7 +120,7 @@ class CamelSingletons {
       SpanNameExtractor<CamelRequest> spanNameExtractor) {
     SpanStatusExtractor<CamelRequest, Void> spanStatusExtractor =
         (spanStatusBuilder, request, unused, error) -> {
-          if (request.getExchange().isFailed()) {
+          if (request.getExchange().isFailed() || isHttpErrorResponse(request)) {
             spanStatusBuilder.setStatus(StatusCode.ERROR);
           }
         };
@@ -128,6 +128,18 @@ class CamelSingletons {
             GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, spanNameExtractor)
         .addAttributesExtractor(new CamelAttributesExtractor())
         .setSpanStatusExtractor(spanStatusExtractor);
+  }
+
+  private static boolean isHttpErrorResponse(CamelRequest request) {
+    if (!(request.getSpanDecorator() instanceof HttpSpanDecorator)) {
+      return false;
+    }
+    CamelDirection direction = request.getCamelDirection();
+    Integer statusCode =
+        HttpSpanDecorator.getHttpResponseStatusCode(request.getExchange(), direction);
+    // Use the server rules for inbound routes even when their spans are INTERNAL.
+    int errorThreshold = direction == CamelDirection.OUTBOUND ? 400 : 500;
+    return statusCode != null && (statusCode < 100 || statusCode >= errorThreshold);
   }
 
   static Instrumenter<CamelRequest, Void> instrumenter(CamelRequest request) {
@@ -202,7 +214,11 @@ class CamelSingletons {
         @Nullable Void unused,
         @Nullable Throwable error) {
       SpanDecorator spanDecorator = camelRequest.getSpanDecorator();
-      spanDecorator.post(attributes, camelRequest.getExchange(), camelRequest.getEndpoint());
+      spanDecorator.post(
+          attributes,
+          camelRequest.getExchange(),
+          camelRequest.getEndpoint(),
+          camelRequest.getCamelDirection());
     }
   }
 

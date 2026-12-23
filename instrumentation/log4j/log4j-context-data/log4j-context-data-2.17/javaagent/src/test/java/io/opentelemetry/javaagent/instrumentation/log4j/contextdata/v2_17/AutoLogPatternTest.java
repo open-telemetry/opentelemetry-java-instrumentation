@@ -21,6 +21,7 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.apache.logging.log4j.spi.ObjectThreadContextMap;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class AutoLogPatternTest extends LogPatternTest {
@@ -28,6 +29,9 @@ class AutoLogPatternTest extends LogPatternTest {
   static final InstrumentationExtension agent = AgentInstrumentationExtension.create();
 
   @Test
+  @EnabledIfSystemProperty(
+      named = "otel.instrumentation.logging.pattern-injection.enabled",
+      matches = "true")
   void preservesObjectValuedApplicationMdc() {
     String key = System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
     assumeTrue(ThreadContext.getThreadContextMap() instanceof ObjectThreadContextMap);

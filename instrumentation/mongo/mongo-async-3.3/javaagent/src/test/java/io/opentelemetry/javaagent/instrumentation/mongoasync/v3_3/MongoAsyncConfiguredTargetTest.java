@@ -21,7 +21,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MongoAsyncConfiguredTargetTest extends AbstractMongoConfiguredTargetTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.mongo-3.1")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

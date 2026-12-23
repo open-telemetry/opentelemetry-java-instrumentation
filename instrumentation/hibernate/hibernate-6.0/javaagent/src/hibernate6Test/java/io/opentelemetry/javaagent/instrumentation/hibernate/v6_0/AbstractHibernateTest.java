@@ -21,7 +21,10 @@ abstract class AbstractHibernateTest {
   protected static List<Value> prepopulated;
 
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
+          .build();
 
   @BeforeAll
   protected static void setup() {
