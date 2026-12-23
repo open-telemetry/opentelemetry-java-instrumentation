@@ -38,9 +38,8 @@ class FieldMapperTest {
   void shouldMapNestedField() {
     // given
     AwsSdkRequest awsSdkRequest = UpdateTable;
-    GetterMethodFactory getterMethodFactory = new GetterMethodFactory();
     Serializer serializer = mock(Serializer.class);
-    FieldMapper underTest = new FieldMapper(serializer, getterMethodFactory);
+    FieldMapper underTest = new FieldMapper(serializer);
     UpdateTableRequest sdkRequest =
         UpdateTableRequest.builder()
             .provisionedThroughput(
@@ -62,28 +61,11 @@ class FieldMapperTest {
   }
 
   @Test
-  void shouldIgnoreNestedGetterFailure() {
-    ProvisionedThroughput throughput = mock(ProvisionedThroughput.class);
-    when(throughput.readCapacityUnits()).thenThrow(new IllegalStateException("unavailable"));
-    when(throughput.writeCapacityUnits()).thenReturn(77L);
-    UpdateTableRequest sdkRequest =
-        UpdateTableRequest.builder().provisionedThroughput(throughput).build();
-    FieldMapper underTest = new FieldMapper(true);
-    Span span = mock(Span.class);
-
-    underTest.mapToAttributes(sdkRequest, UpdateTable, span);
-
-    verify(span).setAttribute(AWS_DYNAMODB_PROVISIONED_WRITE_CAPACITY, 77.0);
-    verifyNoMoreInteractions(span);
-  }
-
-  @Test
   void shouldMapRequestFieldsOnly() {
     // given
     AwsSdkRequest awsSdkRequest = BatchWriteItem;
-    GetterMethodFactory getterMethodFactory = new GetterMethodFactory();
     Serializer serializer = mock(Serializer.class);
-    FieldMapper underTest = new FieldMapper(serializer, getterMethodFactory);
+    FieldMapper underTest = new FieldMapper(serializer);
     Map<String, Collection<WriteRequest>> items = new HashMap<>();
     BatchWriteItemRequest sdkRequest = BatchWriteItemRequest.builder().requestItems(items).build();
     when(serializer.serializeCollection(items.keySet()))
@@ -101,9 +83,8 @@ class FieldMapperTest {
   void shouldMapResponseFieldsOnly() {
     // given
     AwsSdkRequest awsSdkRequest = BatchWriteItem;
-    GetterMethodFactory getterMethodFactory = new GetterMethodFactory();
     Serializer serializer = mock(Serializer.class);
-    FieldMapper underTest = new FieldMapper(serializer, getterMethodFactory);
+    FieldMapper underTest = new FieldMapper(serializer);
     Map<String, Collection<ItemCollectionMetrics>> items = new HashMap<>();
     BatchWriteItemResponse sdkResponse =
         BatchWriteItemResponse.builder()

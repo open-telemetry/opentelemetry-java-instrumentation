@@ -20,23 +20,19 @@ import software.amazon.awssdk.utils.StringUtils;
 class FieldMapper {
 
   private final Serializer serializer;
-  private final GetterMethodFactory getterMethodFactory;
+  private final GetterMethodFactory getterMethodFactory = new GetterMethodFactory();
   private final boolean captureExperimentalSpanAttributes;
 
   FieldMapper(boolean captureExperimentalSpanAttributes) {
-    this(new Serializer(), new GetterMethodFactory(), captureExperimentalSpanAttributes);
+    this(new Serializer(), captureExperimentalSpanAttributes);
   }
 
-  // visible for testing
-  FieldMapper(Serializer serializer, GetterMethodFactory getterMethodFactory) {
-    this(serializer, getterMethodFactory, true);
+  // only used by tests
+  FieldMapper(Serializer serializer) {
+    this(serializer, true);
   }
 
-  private FieldMapper(
-      Serializer serializer,
-      GetterMethodFactory getterMethodFactory,
-      boolean captureExperimentalSpanAttributes) {
-    this.getterMethodFactory = getterMethodFactory;
+  private FieldMapper(Serializer serializer, boolean captureExperimentalSpanAttributes) {
     this.serializer = serializer;
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
   }

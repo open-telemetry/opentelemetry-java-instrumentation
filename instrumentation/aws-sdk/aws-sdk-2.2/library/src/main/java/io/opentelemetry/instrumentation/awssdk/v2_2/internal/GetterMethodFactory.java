@@ -11,10 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 class GetterMethodFactory {
 
-  private static String unCapitalize(String string) {
-    return string.substring(0, 1).toLowerCase(Locale.ROOT) + string.substring(1);
-  }
-
   private final ClassValue<ConcurrentHashMap<String, Method>> getterCache =
       new ClassValue<ConcurrentHashMap<String, Method>>() {
         @Override
@@ -24,12 +20,17 @@ class GetterMethodFactory {
       };
 
   Method forField(Class<?> clazz, String fieldName) throws NoSuchMethodException {
-    Method method = getterCache.get(clazz).get(fieldName);
+    ConcurrentHashMap<String, Method> methods = getterCache.get(clazz);
+    Method method = methods.get(fieldName);
     if (method == null) {
       // getter in AWS SDK is lowercased field name
       method = clazz.getMethod(unCapitalize(fieldName));
-      getterCache.get(clazz).put(fieldName, method);
+      methods.put(fieldName, method);
     }
     return method;
+  }
+
+  private static String unCapitalize(String string) {
+    return string.substring(0, 1).toLowerCase(Locale.ROOT) + string.substring(1);
   }
 }
