@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.netty.v3_8.client;
 
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
+import io.opentelemetry.javaagent.instrumentation.netty.v3_8.client.NettyClientRequestAndContexts.CloseContextHandler;
 import javax.annotation.Nullable;
 import org.jboss.netty.channel.ChannelHandlerContext;
 import org.jboss.netty.channel.ChannelStateEvent;
@@ -14,7 +16,8 @@ import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelUpstreamHandler;
 import org.jboss.netty.handler.codec.http.HttpResponse;
 
-public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandler {
+public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandler
+    implements CloseContextHandler {
 
   @Override
   public void messageReceived(ChannelHandlerContext ctx, MessageEvent msg) throws Exception {
@@ -38,16 +41,13 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
 
   @Override
   public void channelClosed(ChannelHandlerContext ctx, ChannelStateEvent event) throws Exception {
-    NettyClientRequestAndContexts requestAndContexts =
-        NettyClientRequestAndContexts.get(ctx.getChannel());
-    if (requestAndContexts == null) {
+    Context parentContext =
+        NettyClientRequestAndContexts.onClose(ctx.getChannel(), CodecClose.pendingRequest(event));
+    if (parentContext == null) {
       super.channelClosed(ctx, event);
       return;
     }
-    if (!CodecClose.isPending(event, requestAndContexts)) {
-      requestAndContexts.endOnClose(ctx.getChannel(), null);
-    }
-    try (Scope ignored = requestAndContexts.parentContext().makeCurrent()) {
+    try (Scope ignored = parentContext.makeCurrent()) {
       super.channelClosed(ctx, event);
     }
   }
@@ -76,9 +76,10 @@ public class HttpClientResponseTracingHandler extends SimpleChannelUpstreamHandl
       return close;
     }
 
-    static boolean isPending(ChannelStateEvent event, NettyClientRequestAndContexts request) {
+    @Nullable
+    static NettyClientRequestAndContexts pendingRequest(ChannelStateEvent event) {
       CodecClose close = current.get();
-      return close != null && close.event == event && close.request == request;
+      return close != null && close.event == event ? close.request : null;
     }
 
     void end(@Nullable Throwable throwable) {
