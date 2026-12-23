@@ -8,10 +8,11 @@ Apply these rules to instrumentation modules and packages.
 
 ## Telemetry extraction
 
-- Telemetry extraction should not initiate network I/O, wait for operation completion, or drive client
-  execution. Use library getters when they expose available data. If an accessor performs those
-  operations, use an existing callback or capture the value when the library records it; otherwise omit
-  the unavailable attribute.
+- Telemetry extraction for an instrumented operation should not add network I/O, waits for
+  completion, or client execution that the operation would not otherwise perform. Use library
+  getters when they expose available data. If an accessor performs those operations, use an existing
+  callback or capture the value when the library records it; otherwise omit the unavailable
+  attribute.
 - For telemetry-only reads, when a library can deliver missing or malformed data to the application,
   prefer a non-throwing accessor and omit the unavailable telemetry value without changing library
   validation or the application result. For example, use OpenAI's `_field().asKnown()` when its
