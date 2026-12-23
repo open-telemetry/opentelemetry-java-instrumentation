@@ -1,4 +1,4 @@
-FROM eclipse-temurin:11.0.33.1_1-jdk@sha256:8dc4afeaef0575b1417884d83fb38b16263525ade09d9b303b609140e0c4bffc as app-build
+FROM eclipse-temurin:11.0.33.1_1-jdk@sha256:a03ee444ecf147b139b84f7b920ce004a4197a3fae368c7a9ddf01e76e0ed339 as app-build
 
 # This is the base image that will contain a built version of the spring-petclinic-rest
 # application. Installing the dependencies and maven compiling the application is time
