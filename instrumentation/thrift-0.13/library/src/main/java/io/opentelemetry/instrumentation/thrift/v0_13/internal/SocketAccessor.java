@@ -115,7 +115,7 @@ public final class SocketAccessor {
   @Nullable
   public static Class<?> getClass(String className) {
     try {
-      return Class.forName(className);
+      return Class.forName(className, false, TTransport.class.getClassLoader());
     } catch (ClassNotFoundException ignored) {
       return null;
     }

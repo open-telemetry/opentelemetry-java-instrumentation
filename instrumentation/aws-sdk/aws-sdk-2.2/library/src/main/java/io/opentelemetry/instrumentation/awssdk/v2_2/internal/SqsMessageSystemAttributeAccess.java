@@ -19,16 +19,17 @@ class SqsMessageSystemAttributeAccess {
     Accessors localAccessors = null;
     try {
       Class<?> valueClass =
-          Class.forName("software.amazon.awssdk.services.sqs.model.MessageSystemAttributeValue");
+          Class.forName(
+              "software.amazon.awssdk.services.sqs.model.MessageSystemAttributeValue",
+              false,
+              SendMessageBatchRequestEntry.class.getClassLoader());
       Method newValueBuilder = valueClass.getMethod("builder");
       Class<?> valueBuilderClass = newValueBuilder.getReturnType();
-      Class<?> entryBuilderClass =
-          Class.forName(
-              "software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry$Builder");
       localAccessors =
           new Accessors(
               SendMessageBatchRequestEntry.class.getMethod("messageSystemAttributesAsStrings"),
-              entryBuilderClass.getMethod("messageSystemAttributesWithStrings", Map.class),
+              SendMessageBatchRequestEntry.Builder.class.getMethod(
+                  "messageSystemAttributesWithStrings", Map.class),
               valueClass.getMethod("stringValue"),
               newValueBuilder,
               valueBuilderClass.getMethod("dataType", String.class),
