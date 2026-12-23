@@ -33,7 +33,8 @@ public final class ElasticsearchEndpointDefinition {
   public ElasticsearchEndpointDefinition(
       String endpointName, String[] routes, boolean isSearchEndpoint) {
     this.endpointName = endpointName;
-    this.routes = unmodifiableList(Arrays.stream(routes).map(Route::new).collect(toList()));
+    this.routes =
+        unmodifiableList(new ArrayList<>(Arrays.stream(routes).map(Route::new).collect(toList())));
     this.isSearchEndpoint = isSearchEndpoint;
   }
 

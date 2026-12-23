@@ -168,7 +168,7 @@ final class HttpRouteSupport {
     private final boolean parseRequestPath;
 
     private HandlerMappings(List<HandlerMapping> mappings, boolean parseRequestPath) {
-      this.mappings = mappings;
+      this.mappings = new ArrayList<>(mappings);
       this.parseRequestPath = parseRequestPath;
     }
   }
