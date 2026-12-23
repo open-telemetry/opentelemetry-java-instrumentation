@@ -147,7 +147,13 @@ final class TracingCqlSession {
     Context parentContext = Context.current();
     Context context = instrumenter.start(parentContext, request);
     try (Scope ignored = context.makeCurrent()) {
-      CompletionStage<AsyncResultSet> stage = query.get();
+      CompletionStage<AsyncResultSet> stage;
+      try {
+        stage = query.get();
+      } catch (Throwable e) {
+        instrumenter.end(context, request, getExecutionInfo(e), e);
+        throw e;
+      }
       return wrap(
           stage.whenComplete((asyncResultSet, throwable) ->
               instrumenter.end(
