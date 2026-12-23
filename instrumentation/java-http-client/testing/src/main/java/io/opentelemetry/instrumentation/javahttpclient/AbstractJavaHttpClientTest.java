@@ -191,9 +191,10 @@ public abstract class AbstractJavaHttpClientTest extends AbstractHttpClientTest<
 
     assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
-            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+                span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
   }
 }
