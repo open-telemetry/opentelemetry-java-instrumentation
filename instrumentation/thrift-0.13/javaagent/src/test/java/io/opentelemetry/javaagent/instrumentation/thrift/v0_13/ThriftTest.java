@@ -94,7 +94,7 @@ class ThriftTest extends AbstractThriftTest {
             span ->
                 assertServerSpan(span, handler.getClass().getName(), "say", port, null)
                     .hasParent(trace.getSpan(0))));
-    assertMetrics(port, handler.getClass().getName());
+    assertMetrics(handler.getClass().getName());
   }
 
   @ParameterizedTest
@@ -131,7 +131,7 @@ class ThriftTest extends AbstractThriftTest {
             span ->
                 assertServerSpan(span, handler.getClass().getName(), "say", port, null)
                     .hasParent(trace.getSpan(0))));
-    assertMetrics(port, handler.getClass().getName());
+    assertMetrics(handler.getClass().getName());
   }
 
   private static class RenamedHandler extends CustomHandler implements Runnable {

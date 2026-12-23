@@ -23,7 +23,6 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
-import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
 import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import org.springframework.amqp.core.Message;
 
@@ -57,7 +56,6 @@ public class SpringRabbitSingletons {
             .addOperationMetrics(MessagingConsumerMetrics.getConsumedMessages())
             .addContextCustomizer(
                 (context, request, startAttributes) -> SpringRabbitErrorHolder.init(context));
-    builder.addAttributesExtractor(ServerAttributesExtractor.create(netAttributesGetter));
     setMessagingProcessExceptionEventExtractor(builder);
 
     MessageHeaderGetter headerGetter = new MessageHeaderGetter();

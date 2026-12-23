@@ -20,6 +20,7 @@ public final class ThriftRequest {
   private final Map<String, String> headers;
   @Nullable private final SocketAddress localAddress;
   @Nullable private final SocketAddress remoteAddress;
+  @Nullable private final SocketAddress serverAddress;
 
   public ThriftRequest(
       @Nullable String methodName, @Nullable String serviceName, @Nullable Socket socket) {
@@ -36,20 +37,33 @@ public final class ThriftRequest {
         serviceName,
         socket != null ? socket.getLocalSocketAddress() : null,
         socket != null ? socket.getRemoteSocketAddress() : null,
+        null,
         headers);
   }
 
+  /** Creates a request with the configured remote address, when known independently of a socket. */
   public ThriftRequest(
       @Nullable String methodName,
       @Nullable String serviceName,
       @Nullable SocketAddress localAddress,
       @Nullable SocketAddress remoteAddress,
       Map<String, String> headers) {
+    this(methodName, serviceName, localAddress, remoteAddress, remoteAddress, headers);
+  }
+
+  private ThriftRequest(
+      @Nullable String methodName,
+      @Nullable String serviceName,
+      @Nullable SocketAddress localAddress,
+      @Nullable SocketAddress remoteAddress,
+      @Nullable SocketAddress serverAddress,
+      Map<String, String> headers) {
     this.methodName = methodName;
     this.serviceName = serviceName;
     this.headers = requireNonNull(headers);
     this.localAddress = localAddress;
     this.remoteAddress = remoteAddress;
+    this.serverAddress = serverAddress;
   }
 
   @Nullable
@@ -74,5 +88,11 @@ public final class ThriftRequest {
   @Nullable
   public SocketAddress getRemoteAddress() {
     return remoteAddress;
+  }
+
+  /** Returns the configured server address, or {@code null} if only the connected peer is known. */
+  @Nullable
+  public SocketAddress getServerAddress() {
+    return serverAddress;
   }
 }

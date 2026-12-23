@@ -292,14 +292,23 @@ public abstract class AbstractThriftTest {
 
   protected SpanDataAssert assertClientSpan(
       SpanDataAssert span, String method, int port, boolean hasError) {
+    return assertClientSpan(span, method, port, hasError, false);
+  }
+
+  private SpanDataAssert assertAsyncClientSpan(SpanDataAssert span, String method, int port) {
+    return assertClientSpan(span, method, port, false, true);
+  }
+
+  private SpanDataAssert assertClientSpan(
+      SpanDataAssert span, String method, int port, boolean hasError, boolean async) {
     span.hasName(CustomService.class.getName() + "/" + method)
         .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_45_0))
         .hasKind(SpanKind.CLIENT)
         .hasAttributesSatisfyingExactly(
             equalTo(RPC_METHOD, CustomService.class.getName() + "/" + method),
             equalTo(RPC_SYSTEM_NAME, "apache_thrift"),
-            equalTo(SERVER_PORT, port),
-            equalTo(SERVER_ADDRESS, "localhost"),
+            equalTo(SERVER_PORT, async ? (long) port : null),
+            equalTo(SERVER_ADDRESS, async ? "localhost" : null),
             equalTo(NETWORK_TYPE, "ipv4"),
             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
             equalTo(NETWORK_PEER_PORT, port),
@@ -348,7 +357,7 @@ public abstract class AbstractThriftTest {
     return assertServerSpan(span, CustomHandler.class.getName(), method, null);
   }
 
-  protected void assertMetrics(int serverPort, String handlerClassName) {
+  protected void assertMetrics(String handlerClassName) {
     getTesting()
         .waitAndAssertMetrics(
             "io.opentelemetry.thrift-0.13",
@@ -381,8 +390,6 @@ public abstract class AbstractThriftTest {
                                 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
                             .hasAttributesSatisfyingExactly(
                                 equalTo(RPC_SYSTEM_NAME, "apache_thrift"),
-                                equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, serverPort),
                                 equalTo(RPC_METHOD, CustomService.class.getName() + "/say"))));
   }
 
@@ -403,7 +410,7 @@ public abstract class AbstractThriftTest {
                 span -> assertClientSpan(span, "say", port).hasParent(trace.getSpan(0)),
                 span -> assertServerSpan(span, "say", port).hasParent(trace.getSpan(1))));
 
-    assertMetrics(port, CustomHandler.class.getName());
+    assertMetrics(CustomHandler.class.getName());
   }
 
   private static TTransportFactory framedTransportFactory() throws Exception {
@@ -450,7 +457,7 @@ public abstract class AbstractThriftTest {
                 span -> assertClientSpan(span, "say", port).hasParent(trace.getSpan(0)),
                 span -> assertServerSpan(span, "say", port).hasParent(trace.getSpan(1))));
 
-    assertMetrics(port, CustomHandler.class.getName());
+    assertMetrics(CustomHandler.class.getName());
   }
 
   @Test
@@ -522,8 +529,6 @@ public abstract class AbstractThriftTest {
                                 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)
                             .hasAttributesSatisfyingExactly(
                                 equalTo(RPC_SYSTEM_NAME, "apache_thrift"),
-                                equalTo(SERVER_ADDRESS, "localhost"),
-                                equalTo(SERVER_PORT, port),
                                 equalTo(RPC_METHOD, CustomService.class.getName() + "/withError"),
                                 equalTo(RPC_STATUS_CODE, "6"),
                                 equalTo(ERROR_TYPE, "6"))));
@@ -601,7 +606,7 @@ public abstract class AbstractThriftTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertClientSpan(span, "say", port).hasParent(trace.getSpan(0)),
+                span -> assertAsyncClientSpan(span, "say", port).hasParent(trace.getSpan(0)),
                 span ->
                     (hasAsyncServerNetworkAttributes()
                             ? assertServerSpan(span, "say", port)
@@ -653,7 +658,7 @@ public abstract class AbstractThriftTest {
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertClientSpan(span, "withDelay", port).hasParent(trace.getSpan(0)),
+                span -> assertAsyncClientSpan(span, "withDelay", port).hasParent(trace.getSpan(0)),
                 span ->
                     (hasAsyncServerNetworkAttributes()
                             ? assertServerSpan(span, "withDelay", port)
@@ -704,7 +709,7 @@ public abstract class AbstractThriftTest {
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
                 span ->
-                    assertClientSpan(span, "withError", port, true)
+                    assertClientSpan(span, "withError", port, true, true)
                         .hasParent(trace.getSpan(0))
                         .hasStatus(StatusData.error()),
                 span ->
@@ -764,7 +769,7 @@ public abstract class AbstractThriftTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertClientSpan(span, "oneWay", port).hasParent(trace.getSpan(0)),
+                span -> assertAsyncClientSpan(span, "oneWay", port).hasParent(trace.getSpan(0)),
                 span ->
                     (hasAsyncServerNetworkAttributes()
                             ? assertServerSpan(span, "oneWay", port)
@@ -901,7 +906,7 @@ public abstract class AbstractThriftTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertClientSpan(span, "say", port).hasParent(trace.getSpan(0)),
+                span -> assertAsyncClientSpan(span, "say", port).hasParent(trace.getSpan(0)),
                 span ->
                     assertServerSpan(span, CustomAsyncHandler.class.getName(), "say", port, null)
                         .hasParent(trace.getSpan(1)),
@@ -951,7 +956,7 @@ public abstract class AbstractThriftTest {
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertClientSpan(span, "withDelay", port).hasParent(trace.getSpan(0)),
+                span -> assertAsyncClientSpan(span, "withDelay", port).hasParent(trace.getSpan(0)),
                 span ->
                     assertServerSpan(
                             span, CustomAsyncHandler.class.getName(), "withDelay", port, null)
@@ -993,7 +998,7 @@ public abstract class AbstractThriftTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
-                span -> assertClientSpan(span, "oneWay", port).hasParent(trace.getSpan(0)),
+                span -> assertAsyncClientSpan(span, "oneWay", port).hasParent(trace.getSpan(0)),
                 span ->
                     assertServerSpan(span, CustomAsyncHandler.class.getName(), "oneWay", port, null)
                         .hasParent(trace.getSpan(1)),
@@ -1041,7 +1046,7 @@ public abstract class AbstractThriftTest {
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
                 span ->
-                    assertClientSpan(span, "withError", port, true)
+                    assertClientSpan(span, "withError", port, true, true)
                         .hasParent(trace.getSpan(0))
                         .hasStatus(StatusData.error()),
                 span ->

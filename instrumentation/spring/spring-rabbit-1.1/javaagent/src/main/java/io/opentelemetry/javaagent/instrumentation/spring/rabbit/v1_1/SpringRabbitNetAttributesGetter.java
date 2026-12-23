@@ -6,25 +6,13 @@
 package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesGetter;
-import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesGetter;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import javax.annotation.Nullable;
 
 class SpringRabbitNetAttributesGetter
-    implements NetworkAttributesGetter<SpringRabbitRequest, Void>,
-        ServerAttributesGetter<SpringRabbitRequest> {
-
-  @Override
-  public String getServerAddress(SpringRabbitRequest request) {
-    return request.getChannel().getConnection().getAddress().getHostAddress();
-  }
-
-  @Override
-  public Integer getServerPort(SpringRabbitRequest request) {
-    return request.getChannel().getConnection().getPort();
-  }
+    implements NetworkAttributesGetter<SpringRabbitRequest, Void> {
 
   @Nullable
   @Override

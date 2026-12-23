@@ -820,8 +820,6 @@ class RabbitMqTest extends AbstractRabbitMqTest {
             satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn(rabbitMqIp, null)),
             satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", "ipv6", null)),
             equalTo(NETWORK_PEER_PORT, rabbitMqPort),
-            equalTo(SERVER_ADDRESS, rabbitMqIp),
-            equalTo(SERVER_PORT, rabbitMqPort),
             satisfies(stringKey("rabbitmq.command"), val -> val.isIn(null, "basic." + operation)),
             equalTo(stringKey("rabbitmq.vhost.name"), experimental("otel-test")),
             equalTo(stringKey("rabbitmq.cluster.name"), experimental("otel-test-cluster")));
@@ -976,7 +974,7 @@ class RabbitMqTest extends AbstractRabbitMqTest {
       verifyException(span, exception, errorMsg);
     }
 
-    verifyNetAttributes(span, operation);
+    verifyNetAttributes(span);
     verifyMessagingAttributes(span, exchange, routingKey, operation, resource, exception);
 
     if (expectTimestamp) {
@@ -1093,22 +1091,13 @@ class RabbitMqTest extends AbstractRabbitMqTest {
         : consumerDestinationName(actualExchange, routingKey, queue);
   }
 
-  private static void verifyNetAttributes(SpanDataAssert span, String operation) {
-    boolean messagingOperation = operation != null;
+  private static void verifyNetAttributes(SpanDataAssert span) {
     span.hasAttributesSatisfying(
         satisfies(NETWORK_PEER_ADDRESS, val -> val.isIn(rabbitMqIp, null)),
         satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", "ipv6", null)),
         equalTo(NETWORK_PEER_PORT, rabbitMqPort),
-        equalTo(SERVER_ADDRESS, messagingOperation ? rabbitMqIp : null),
-        satisfies(
-            SERVER_PORT,
-            val -> {
-              if (messagingOperation) {
-                val.isNotNull();
-              } else {
-                val.isNull();
-              }
-            }));
+        equalTo(SERVER_ADDRESS, null),
+        equalTo(SERVER_PORT, null));
   }
 
   private static void verifyException(SpanDataAssert span, Throwable exception, String errorMsg) {
