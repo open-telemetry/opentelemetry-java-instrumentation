@@ -5,6 +5,9 @@
 
 package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
+import static io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcExceptionEventExtractors.setRpcClientExceptionEventExtractor;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcExceptionEventExtractors.setRpcServerExceptionEventExtractor;
+
 import com.alibaba.nacos.api.remote.request.Request;
 import com.alibaba.nacos.api.remote.response.Response;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -135,6 +138,7 @@ public class NacosClientSingletons {
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       builder.addAttributesExtractor(new NacosClientAttributesExtractor());
     }
+    setRpcClientExceptionEventExtractor(builder);
     return builder.buildClientInstrumenter(NacosRequestHeaderSetter.INSTANCE);
   }
 
@@ -155,6 +159,7 @@ public class NacosClientSingletons {
     if (CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       builder.addAttributesExtractor(new NacosClientAttributesExtractor());
     }
+    setRpcServerExceptionEventExtractor(builder);
     return builder.buildServerInstrumenter(NacosRequestHeaderGetter.INSTANCE);
   }
 }

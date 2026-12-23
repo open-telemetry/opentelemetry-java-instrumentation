@@ -28,9 +28,11 @@ testing.suites {
       implementation("com.alibaba.nacos:nacos-client:2.0.0")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.nacos-client.enabled=true")
       // in early 2.0.x versions the config service keeps polling the server after it is shut down,
       // run each test class in its own JVM so that the clients the container tests leave behind
@@ -45,8 +47,11 @@ testing.suites {
         enabled = false
       }
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.nacos-client.experimental-span-attributes", "true")
+    }
+    execution("ExceptionSignalLogs") {
+      telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }
 }

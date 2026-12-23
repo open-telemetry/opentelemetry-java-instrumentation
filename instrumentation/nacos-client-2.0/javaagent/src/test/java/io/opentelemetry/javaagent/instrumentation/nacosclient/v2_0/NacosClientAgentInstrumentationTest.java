@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.nacosclient.v2_0;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsLogs;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -18,6 +19,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
@@ -43,6 +45,7 @@ import com.alibaba.nacos.shaded.io.grpc.ManagedChannel;
 import com.alibaba.nacos.shaded.io.grpc.Metadata;
 import com.alibaba.nacos.shaded.io.grpc.MethodDescriptor;
 import com.alibaba.nacos.shaded.io.grpc.Status;
+import io.opentelemetry.api.logs.Severity;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -57,6 +60,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -80,10 +84,10 @@ class NacosClientAgentInstrumentationTest {
     connection.setGrpcFutureServiceStub(RequestGrpc.newFutureStub(channel));
 
     Throwable error =
-        catchThrowable(() ->
-            testing.runWithSpan(
-                "parent",
-                () ->
+        testing.runWithSpan(
+            "parent",
+            () ->
+                catchThrowable(() ->
                     connection.request(
                         ConfigQueryRequest.build("app.yaml", "DEFAULT_GROUP", "tenant-a"), 1000)));
     assertThat(error).isNotNull();
@@ -112,6 +116,15 @@ class NacosClientAgentInstrumentationTest {
 
     assertThat(channel.sentHeaders())
         .containsEntry("traceparent", traceparent(findSpan("config/queryConfig")));
+
+    if (emitExceptionAsLogs()) {
+      testing.waitAndAssertLogRecords(logRecord ->
+          logRecord
+              .hasSeverity(Severity.WARN)
+              .hasEventName("rpc.client.call.exception")
+              .hasException(error)
+              .hasTotalAttributeCount(3));
+    }
   }
 
   @Test
@@ -196,6 +209,39 @@ class NacosClientAgentInstrumentationTest {
   }
 
   @Test
+  void recordsExceptionThrownByServerRequestHandler() throws Exception {
+    // early 2.x versions swallow exceptions thrown by the handlers, but not errors
+    LinkageError error = new LinkageError("failed");
+    RpcClient rpcClient = mock(RpcClient.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
+    preparePush(
+        rpcClient,
+        () -> {
+          throw error;
+        });
+
+    assertThatThrownBy(() -> handleServerRequest(rpcClient, notifySubscriberRequest()))
+        .hasRootCause(error);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("naming/notifySubscribeChange")
+                .hasKind(SpanKind.SERVER)
+                .hasStatus(StatusData.error())
+                .hasException(emitExceptionAsSpanEvents() ? error : null)
+                .hasNoParent()
+                .hasAttributesSatisfying(equalTo(ERROR_TYPE, LinkageError.class.getName()))));
+
+    if (emitExceptionAsLogs()) {
+      testing.waitAndAssertLogRecords(logRecord ->
+          logRecord
+              .hasSeverity(Severity.ERROR)
+              .hasEventName("rpc.server.call.exception")
+              .hasException(error)
+              .hasTotalAttributeCount(3));
+    }
+  }
+
+  @Test
   void extractsContextFromServerPushHeaders() throws Exception {
     RpcClient rpcClient = mock(RpcClient.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
     preparePush(rpcClient, new NotifySubscriberResponse());
@@ -246,6 +292,11 @@ class NacosClientAgentInstrumentationTest {
   }
 
   private static void preparePush(RpcClient rpcClient, Response serverResponse) throws Exception {
+    preparePush(rpcClient, () -> serverResponse);
+  }
+
+  private static void preparePush(RpcClient rpcClient, Supplier<Response> serverResponse)
+      throws Exception {
     ArrayList<ServerRequestHandler> serverRequestHandlers = new ArrayList<>();
     serverRequestHandlers.add(serverRequestHandler(serverResponse));
     setField(rpcClient, "serverRequestHandlers", serverRequestHandlers);
@@ -264,7 +315,7 @@ class NacosClientAgentInstrumentationTest {
     return request;
   }
 
-  private static ServerRequestHandler serverRequestHandler(Response response) {
+  private static ServerRequestHandler serverRequestHandler(Supplier<Response> response) {
     InvocationHandler handler =
         (proxy, method, args) -> {
           if (method.getDeclaringClass() == Object.class) {
@@ -278,7 +329,7 @@ class NacosClientAgentInstrumentationTest {
               return proxy == args[0];
             }
           }
-          return response;
+          return response.get();
         };
     return (ServerRequestHandler)
         Proxy.newProxyInstance(
