@@ -15,7 +15,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:jdbc:bootstrap"))
-  implementation(project(":instrumentation:jdbc:javaagent-common"))
+  implementation(project(":instrumentation:jdbc:jdbc-common:javaagent"))
   compileOnly(
     project(
       path = ":instrumentation:jdbc:library",

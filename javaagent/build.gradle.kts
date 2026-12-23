@@ -412,7 +412,7 @@ licenseReport {
   excludes = arrayOf(
     "io.opentelemetry:opentelemetry-bom-alpha",
     "opentelemetry-java-instrumentation:dependencyManagement",
-    "opentelemetry-java-instrumentation.instrumentation.executors:javaagent-common",
+    "opentelemetry-java-instrumentation.instrumentation.executors.executors-common:javaagent",
   )
 
   filters = arrayOf(LicenseBundleNormalizer("$projectDir/license-normalizer-bundle.json", true))

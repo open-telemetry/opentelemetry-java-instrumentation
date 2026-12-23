@@ -108,10 +108,10 @@ targets:
       target: ':instrumentation:executors:bootstrap'
     - type: gradle
       path: ./
-      target: ':instrumentation:executors:javaagent'
+      target: ':instrumentation:executors:executors-common:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:executors:javaagent-common'
+      target: ':instrumentation:executors:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:external-annotations:javaagent'
@@ -195,7 +195,7 @@ targets:
       target: ':instrumentation:jdbc:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jdbc:javaagent-common'
+      target: ':instrumentation:jdbc:jdbc-common:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jdbc:library'
