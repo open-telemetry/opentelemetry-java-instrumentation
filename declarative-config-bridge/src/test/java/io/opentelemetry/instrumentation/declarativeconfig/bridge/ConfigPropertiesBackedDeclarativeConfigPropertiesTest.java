@@ -354,13 +354,13 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
                 .getStructured("discovery")
                 .getLong("delay"))
         .isEqualTo(30000L);
-    assertThat(
-            createConfig("otel.metric.export.interval", "30s")
-                .getStructured("java")
-                .getStructured("jmx")
-                .getStructured("discovery")
-                .getLong("delay"))
-        .isEqualTo(30000L);
+
+    DeclarativeConfigProperties component =
+        ConfigPropertiesBackedDeclarativeConfigProperties.createComponentProperties(
+            DefaultConfigProperties.createFromMap(singletonMap("component.min-duration", "42ms")),
+            "component.");
+    assertThat(component.getLong("min_duration")).isEqualTo(42L);
+    assertThat(component.isLong("min_duration")).isTrue();
   }
 
   @Test
@@ -394,21 +394,7 @@ class ConfigPropertiesBackedDeclarativeConfigPropertiesTest {
     assertThat(test.isLong("delay")).isTrue();
 
     test =
-        createConfig("otel.metric.export.interval", "30s")
-            .getStructured("java")
-            .getStructured("jmx")
-            .getStructured("discovery");
-    assertThat(test.isLong("delay")).isTrue();
-
-    test =
         createConfig("otel.jmx.discovery.delay", "invalid")
-            .getStructured("java")
-            .getStructured("jmx")
-            .getStructured("discovery");
-    assertThat(test.isLong("delay")).isFalse();
-
-    test =
-        createConfig("otel.metric.export.interval", "invalid")
             .getStructured("java")
             .getStructured("jmx")
             .getStructured("discovery");

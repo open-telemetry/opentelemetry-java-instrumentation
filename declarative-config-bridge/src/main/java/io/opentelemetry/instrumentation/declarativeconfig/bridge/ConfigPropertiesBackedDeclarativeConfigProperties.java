@@ -147,23 +147,25 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   @Nullable
   @Override
   public Long getLong(String name) {
-    String fullPath = pathWithName(name);
-
-    if (mode == Mode.INSTRUMENTATION && fullPath.equals("java.jmx.discovery.delay")) {
-      Duration duration = configProperties.getDuration("otel.jmx.discovery.delay");
-      if (duration != null) {
-        return duration.toMillis();
+    String property = resolvePropertyKey(name);
+    try {
+      return configProperties.getLong(property);
+    } catch (RuntimeException e) {
+      // Declarative configuration represents durations as milliseconds while property based
+      // configuration uses numeric values with unit suffix. Some ConfigProperties implementations
+      // (e.g. SpringConfigProperties) throw a runtime conversion exception for duration strings
+      // instead of ConfigurationException. Retry those values as durations as well.
+      try {
+        Duration duration = configProperties.getDuration(property);
+        if (duration != null) {
+          return duration.toMillis();
+        }
+      } catch (ConfigurationException ignored) {
+        // ignored
       }
-      // If discovery delay has not been configured, have a peek at the metric export interval.
-      // It makes sense for both of these values to be similar.
-      Duration fallback = configProperties.getDuration("otel.metric.export.interval");
-      if (fallback != null) {
-        return fallback.toMillis();
-      }
-      return null;
+      // didn't get a valid duration, re-throw the original exception
+      throw e;
     }
-
-    return configProperties.getLong(resolvePropertyKey(name));
   }
 
   @Nullable
@@ -202,7 +204,7 @@ final class ConfigPropertiesBackedDeclarativeConfigProperties
   public boolean isLong(String name) {
     try {
       return getLong(name) != null;
-    } catch (ConfigurationException ignored) {
+    } catch (RuntimeException ignored) {
       return false;
     }
   }
