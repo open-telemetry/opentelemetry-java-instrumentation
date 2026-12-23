@@ -36,6 +36,9 @@ import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.Mock
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
@@ -126,26 +129,15 @@ class SqsBatchFailureTest {
     assertBatchError("DeleteMessageBatch", "delete", "settle", 1, "ReceiptHandleIsInvalid");
   }
 
-  @Test
-  void usesFirstNonBlankFailureCode() {
-    SendMessageBatchResponse response =
-        SendMessageBatchResponse.builder()
-            .failed(
-                BatchResultErrorEntry.builder().build(),
-                BatchResultErrorEntry.builder().code(" ").build(),
-                BatchResultErrorEntry.builder().code("InternalError").build(),
-                BatchResultErrorEntry.builder().code("ThrottlingException").build())
-            .build();
-    assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("InternalError");
-  }
-
-  @Test
-  void fallsBackWhenFailureCodesAreBlankOrMissing() {
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = " ")
+  void fallsBackWhenFirstFailureCodeIsBlankOrMissing(String code) {
     DeleteMessageBatchResponse response =
         DeleteMessageBatchResponse.builder()
             .failed(
-                BatchResultErrorEntry.builder().code(" ").build(),
-                BatchResultErrorEntry.builder().build())
+                BatchResultErrorEntry.builder().code(code).build(),
+                BatchResultErrorEntry.builder().code("InternalError").build())
             .build();
     assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("_OTHER");
   }

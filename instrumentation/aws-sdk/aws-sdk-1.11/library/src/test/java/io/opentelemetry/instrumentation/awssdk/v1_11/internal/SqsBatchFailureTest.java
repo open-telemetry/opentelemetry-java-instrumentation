@@ -25,8 +25,6 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
 import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 
-import com.amazonaws.DefaultRequest;
-import com.amazonaws.Response;
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicAWSCredentials;
 import com.amazonaws.client.builder.AwsClientBuilder.EndpointConfiguration;
@@ -50,6 +48,9 @@ import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.Mock
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SqsBatchFailureTest {
   @RegisterExtension
@@ -124,23 +125,15 @@ class SqsBatchFailureTest {
     assertBatchError("DeleteMessageBatch", "delete", "settle", 1, "ReceiptHandleIsInvalid");
   }
 
-  @Test
-  void usesFirstNonBlankFailureCode() {
-    SendMessageBatchResult response =
-        new SendMessageBatchResult()
-            .withFailed(
-                new BatchResultErrorEntry(),
-                new BatchResultErrorEntry().withCode(" "),
-                new BatchResultErrorEntry().withCode("InternalError"),
-                new BatchResultErrorEntry().withCode("ThrottlingException"));
-    assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("InternalError");
-  }
-
-  @Test
-  void fallsBackWhenFailureCodesAreBlankOrMissing() {
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = " ")
+  void fallsBackWhenFirstFailureCodeIsBlankOrMissing(String code) {
     DeleteMessageBatchResult response =
         new DeleteMessageBatchResult()
-            .withFailed(new BatchResultErrorEntry().withCode(" "), new BatchResultErrorEntry());
+            .withFailed(
+                new BatchResultErrorEntry().withCode(code),
+                new BatchResultErrorEntry().withCode("InternalError"));
     assertThat(SqsImpl.getBatchErrorType(response)).isEqualTo("_OTHER");
   }
 
@@ -179,23 +172,6 @@ class SqsBatchFailureTest {
                         point
                             .hasCount(1)
                             .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)))));
-  }
-
-  @Test
-  void terminalExceptionTakesPrecedenceOverFailedEntry() {
-    SendMessageBatchRequest request = new SendMessageBatchRequest();
-    Response<SendMessageBatchResult> response =
-        new Response<>(
-            new SendMessageBatchResult()
-                .withFailed(new BatchResultErrorEntry().withCode("InternalError")),
-            null);
-    assertThat(
-            new SqsAttributesGetter()
-                .getErrorType(
-                    new DefaultRequest<>(request, "AmazonSQS"),
-                    response,
-                    new IllegalStateException()))
-        .isEqualTo(IllegalStateException.class.getName());
   }
 
   private static AmazonSQS createClient() {

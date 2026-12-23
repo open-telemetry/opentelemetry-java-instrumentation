@@ -494,13 +494,11 @@ public final class SqsImpl {
       return null;
     }
 
-    for (int i = 0; i < failures.size(); i++) {
-      String code = failures.get(i).code();
-      if (code != null && !code.trim().isEmpty()) {
-        return code;
-      }
+    if (failures.isEmpty()) {
+      return null;
     }
-    return failures.isEmpty() ? null : "_OTHER";
+    String code = failures.get(0).code();
+    return code == null || code.trim().isEmpty() ? "_OTHER" : code;
   }
 
   static String getMessageId(SdkResponse response) {

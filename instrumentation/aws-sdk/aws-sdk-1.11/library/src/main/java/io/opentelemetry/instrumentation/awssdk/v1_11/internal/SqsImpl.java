@@ -267,13 +267,11 @@ public final class SqsImpl {
       return null;
     }
 
-    for (BatchResultErrorEntry failure : failures) {
-      String code = failure.getCode();
-      if (code != null && !code.trim().isEmpty()) {
-        return code;
-      }
+    if (failures.isEmpty()) {
+      return null;
     }
-    return failures.isEmpty() ? null : "_OTHER";
+    String code = failures.get(0).getCode();
+    return code == null || code.trim().isEmpty() ? "_OTHER" : code;
   }
 
   @Nullable
