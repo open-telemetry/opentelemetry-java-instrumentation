@@ -90,9 +90,7 @@ class SqsAttributesGetter implements MessagingAttributesGetter<ExecutionAttribut
   @Nullable
   public String getErrorType(
       ExecutionAttributes request, @Nullable Response response, @Nullable Throwable error) {
-    return error != null
-        ? MessagingAttributesGetter.super.getErrorType(request, response, error)
-        : SqsAccess.getBatchErrorType(response);
+    return error != null ? error.getClass().getName() : SqsAccess.getBatchErrorType(response);
   }
 
   void extractSpanStatus(
