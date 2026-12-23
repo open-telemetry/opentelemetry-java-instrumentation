@@ -51,15 +51,17 @@ testing.suites {
       extendsFrom(configurations["testRuntimeOnly"])
     }
   }
+}
 
-  executions("test", "version12Test") {
-    configureEach {
+testing.executions {
+  suites("test", "version12Test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
   }

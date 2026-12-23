@@ -24,12 +24,12 @@ dependencies {
   latestDepTestLibrary("com.twilio.sdk:twilio:7.+") // documented limitation
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.twilio.enabled=true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.twilio.experimental-span-attributes", "true")
     }
   }

@@ -20,9 +20,9 @@ dependencies {
   testImplementation("com.github.jnr:jnr-unixsocket:0.18")
 }
 
-testing.suites {
-  executions("test") {
-    register("QueryText") {
+testing.executions {
+  suite("test") {
+    execution("QueryText") {
       filter.includeTestsMatching("*MongoClientTest")
       systemProperty("test.captureQueryText", "true")
       systemProperty("metadataConfig", "MongoTelemetryBuilder.setCaptureQueryText(true)")

@@ -46,7 +46,7 @@ dependencies {
 
   testLibrary("io.projectreactor:reactor-core:3.1.0.RELEASE")
   testLibrary("io.projectreactor:reactor-test:3.1.0.RELEASE")
-  testImplementation(project(":instrumentation-annotations-support-testing"))
+  testImplementation(project(":instrumentation-annotations-support:testing"))
   testImplementation(project(":instrumentation:reactor:reactor-3.1:testing"))
   testImplementation(project(":instrumentation-annotations"))
   testImplementation("io.opentelemetry:opentelemetry-extension-annotations")
@@ -68,9 +68,11 @@ testing.suites {
       implementation("io.projectreactor:reactor-core:$version")
     }
   }
+}
 
-  executions("test") {
-    register("ExperimentalAttributes") {
+testing.executions {
+  suite("test") {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.reactor.experimental-span-attributes", "true")
       filter.includeTestsMatching("*WithSpanTest")
     }

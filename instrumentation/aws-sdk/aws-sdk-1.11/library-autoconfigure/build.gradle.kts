@@ -25,24 +25,24 @@ dependencies {
   testLibrary("com.amazonaws:aws-java-sdk-sqs:1.11.106")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-Header")
     }
-    configureDefault {
+    defaultExecution {
       filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
     }
-    register("ExperimentalAttributes") {
+    execution("ExperimentalAttributes") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
     }
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
       filter.includeTestsMatching("SqsTracingTest")
     }
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("SqsSuppressReceiveSpansTest")
       }

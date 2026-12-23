@@ -29,6 +29,8 @@ import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.io.File;
+import java.io.InvalidObjectException;
+import java.io.Serializable;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.ArrayList;
@@ -56,6 +58,7 @@ import org.springframework.remoting.rmi.RmiInvocationHandler;
 import org.springframework.remoting.rmi.RmiProxyFactoryBean;
 import org.springframework.remoting.rmi.RmiServiceExporter;
 import org.springframework.remoting.support.RemoteInvocation;
+import org.springframework.remoting.support.RemoteInvocationFactory;
 import org.springframework.stereotype.Component;
 import springrmi.app.SpringRmiGreeter;
 import springrmi.app.SpringRmiGreeterImpl;
@@ -383,17 +386,52 @@ class SpringRmiTest {
                                     "springrmi.app.SpringRmiGreeterIntegerOverload/overloaded"))));
   }
 
+  @Test
+  void localInvocationDuringArgumentDeserializationDoesNotConsumeParent() throws RemoteException {
+    LocalInvocationArgument.handler =
+        serverAppContext.getBean(TestRmiServiceExporter.class).getLocalHandler();
+    cleanup.deferCleanup(() -> LocalInvocationArgument.handler = null);
+
+    SpringRmiGreeter client =
+        newRmiClient(invocation ->
+            new RemoteInvocation(
+                invocation.getMethod().getName(),
+                invocation.getMethod().getParameterTypes(),
+                new Object[] {new LocalInvocationArgument()}));
+
+    assertThat(client.hello("ignored")).isEqualTo("Hello Inherited Test Name");
+
+    String rpcMethod = "springrmi.app.SpringRmiGreeter/hello";
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName(rpcMethod).hasKind(SpanKind.CLIENT).hasNoParent(),
+            span ->
+                span.hasName(rpcMethod)
+                    .hasKind(SpanKind.SERVER)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(RPC_SYSTEM_NAME, "spring_rmi"), equalTo(RPC_METHOD, rpcMethod))));
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.spring-rmi-4.0",
+        metric ->
+            metric
+                .hasName("rpc.server.call.duration")
+                .hasUnit("s")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasSumGreaterThan(0)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(RPC_SYSTEM_NAME, "spring_rmi"),
+                            equalTo(RPC_METHOD, rpcMethod))));
+  }
+
   @ParameterizedTest
   @MethodSource("invalidInvocations")
   void unknownMethodsUseFallbackServerSpan(
-      String methodName, Class<?>[] parameterTypes, Object[] arguments) throws RemoteException {
-    RmiProxyFactoryBean proxyFactory = new RmiProxyFactoryBean();
-    proxyFactory.setServiceInterface(SpringRmiGreeter.class);
-    proxyFactory.setServiceUrl("rmi://localhost:" + registryPort + "/springRmiGreeter");
-    proxyFactory.setRemoteInvocationFactory(
-        ignored -> new RemoteInvocation(methodName, parameterTypes, arguments));
-    proxyFactory.afterPropertiesSet();
-    SpringRmiGreeter client = (SpringRmiGreeter) proxyFactory.getObject();
+      String methodName, Class<?>[] parameterTypes, Object[] arguments) {
+    SpringRmiGreeter client =
+        newRmiClient(ignored -> new RemoteInvocation(methodName, parameterTypes, arguments));
 
     assertThat(catchThrowable(() -> client.hello("Test Name"))).isNotNull();
     testing.waitAndAssertTraces(trace ->
@@ -414,6 +452,31 @@ class SpringRmiTest {
                         equalTo(
                             RPC_METHOD_ORIGINAL, "springrmi.app.SpringRmiGreeter/" + methodName),
                         equalTo(ERROR_TYPE, NoSuchMethodException.class.getName()))));
+  }
+
+  private static SpringRmiGreeter newRmiClient(RemoteInvocationFactory invocationFactory) {
+    RmiProxyFactoryBean proxyFactory = ClientConfig.rmiProxy();
+    proxyFactory.setRemoteInvocationFactory(invocationFactory);
+    proxyFactory.afterPropertiesSet();
+    return (SpringRmiGreeter) proxyFactory.getObject();
+  }
+
+  private static final class LocalInvocationArgument implements Serializable {
+    private static final long serialVersionUID = 1L;
+    @Nullable private static volatile RmiInvocationHandler handler;
+
+    private Object readResolve() throws InvalidObjectException {
+      try {
+        return requireNonNull(handler)
+            .invoke(
+                new RemoteInvocation(
+                    "inherited", new Class<?>[] {String.class}, new Object[] {"Test Name"}));
+      } catch (ReflectiveOperationException | RemoteException e) {
+        InvalidObjectException exception = new InvalidObjectException("Local invocation failed");
+        exception.initCause(e);
+        throw exception;
+      }
+    }
   }
 
   private static Stream<Arguments> invalidInvocations() {

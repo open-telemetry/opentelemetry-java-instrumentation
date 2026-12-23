@@ -15,22 +15,22 @@ dependencies {
   testImplementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("LibraryLog4j2BaggageTest")
         excludeTestsMatching("LibraryLog4j2LoggingKeysTest")
       }
     }
-    register("AddBaggage") {
+    execution("AddBaggage") {
       filter {
         includeTestsMatching("LibraryLog4j2BaggageTest")
       }
       jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
       jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
     }
-    register("LoggingKeys") {
+    execution("LoggingKeys") {
       filter {
         includeTestsMatching("LibraryLog4j2LoggingKeysTest")
       }

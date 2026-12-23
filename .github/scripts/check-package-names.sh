@@ -109,6 +109,7 @@ check_source_set() {
         library:java-http-client) ;;
         library:java-http-server) ;;
         library:jdbc) ;;
+        library:jmx) ;;
         library:resources) ;;
         library:runtime-telemetry) ;;
         # javaagent:
@@ -123,6 +124,7 @@ check_source_set() {
         javaagent:java-http-client) ;;
         javaagent:java-http-server) ;;
         javaagent:jdbc) ;;
+        javaagent:jmx) ;;
         javaagent:methods) ;;
         javaagent:rmi) ;;
         javaagent:runtime-telemetry) ;;

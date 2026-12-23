@@ -352,7 +352,9 @@ class KeystoreArgumentsProvider(
   )
 }
 
-configureTestJavaVersions(repositoryDefaultJavaToolchainVersion, javaToolchains)
+afterEvaluate {
+  configureTestJavaVersions(repositoryDefaultJavaToolchainVersion, javaToolchains)
+}
 
 checkstyle {
   configFile = rootProject.file("buildscripts/checkstyle.xml")

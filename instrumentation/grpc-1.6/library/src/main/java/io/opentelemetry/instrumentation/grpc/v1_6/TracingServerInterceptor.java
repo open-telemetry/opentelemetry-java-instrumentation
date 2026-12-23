@@ -20,7 +20,9 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
+import javax.annotation.Nullable;
 
 final class TracingServerInterceptor implements ServerInterceptor {
 
@@ -85,11 +87,13 @@ final class TracingServerInterceptor implements ServerInterceptor {
     }
 
     Context context = instrumenter.start(parentContext, request);
+    TracingServerCall<REQUEST, RESPONSE> tracingCall =
+        new TracingServerCall<>(call, context, request);
 
     try (Scope ignored = context.makeCurrent()) {
-      return new TracingServerCall<>(call, context, request).start(headers, next);
+      return tracingCall.start(headers, next);
     } catch (Throwable t) {
-      instrumenter.end(context, request, Status.UNKNOWN, t);
+      tracingCall.end(Status.UNKNOWN, t, /* recordExperimentalAttributes= */ false);
       throw t;
     }
   }
@@ -98,6 +102,7 @@ final class TracingServerInterceptor implements ServerInterceptor {
       extends ForwardingServerCall.SimpleForwardingServerCall<REQUEST, RESPONSE> {
     private final Context context;
     private final GrpcRequest request;
+    private final AtomicBoolean ended = new AtomicBoolean();
     private Status status;
 
     // Used by SENT_MESSAGE_ID_UPDATER
@@ -117,7 +122,7 @@ final class TracingServerInterceptor implements ServerInterceptor {
 
     TracingServerCallListener start(Metadata headers, ServerCallHandler<REQUEST, RESPONSE> next) {
       return new TracingServerCallListener(
-          Contexts.interceptCall(io.grpc.Context.current(), this, headers, next), context, request);
+          Contexts.interceptCall(io.grpc.Context.current(), this, headers, next));
     }
 
     @Override
@@ -139,34 +144,33 @@ final class TracingServerInterceptor implements ServerInterceptor {
       try {
         delegate().close(status, trailers);
       } catch (Throwable t) {
-        instrumenter.end(context, request, status, t);
+        end(status, t, /* recordExperimentalAttributes= */ false);
         throw t;
       }
     }
 
+    private void end(
+        Status response, @Nullable Throwable error, boolean recordExperimentalAttributes) {
+      // Application close failures can overlap the listener's terminal notification.
+      if (!ended.compareAndSet(false, true)) {
+        return;
+      }
+      if (recordExperimentalAttributes) {
+        Span span = Span.fromContext(context);
+        span.setAttribute(GRPC_RECEIVED_MESSAGE_COUNT, RECEIVED_MESSAGE_ID_UPDATER.get(this));
+        span.setAttribute(GRPC_SENT_MESSAGE_COUNT, SENT_MESSAGE_ID_UPDATER.get(this));
+        if (Status.CANCELLED.equals(status)) {
+          span.setAttribute(GRPC_CANCELED, true);
+        }
+      }
+      instrumenter.end(context, request, response, error);
+    }
+
     final class TracingServerCallListener
         extends ForwardingServerCallListener.SimpleForwardingServerCallListener<REQUEST> {
-      private final Context context;
-      private final GrpcRequest request;
 
-      TracingServerCallListener(Listener<REQUEST> delegate, Context context, GrpcRequest request) {
+      TracingServerCallListener(Listener<REQUEST> delegate) {
         super(delegate);
-        this.context = context;
-        this.request = request;
-      }
-
-      private void end(Context context, GrpcRequest request, Status response, Throwable error) {
-        if (captureExperimentalSpanAttributes) {
-          Span span = Span.fromContext(context);
-          span.setAttribute(
-              GRPC_RECEIVED_MESSAGE_COUNT, RECEIVED_MESSAGE_ID_UPDATER.get(TracingServerCall.this));
-          span.setAttribute(
-              GRPC_SENT_MESSAGE_COUNT, SENT_MESSAGE_ID_UPDATER.get(TracingServerCall.this));
-          if (Status.CANCELLED.equals(status)) {
-            span.setAttribute(GRPC_CANCELED, true);
-          }
-        }
-        instrumenter.end(context, request, response, error);
       }
 
       @Override
@@ -185,7 +189,7 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onHalfClose();
         } catch (Throwable t) {
-          instrumenter.end(context, request, Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, /* recordExperimentalAttributes= */ false);
           throw t;
         }
       }
@@ -195,10 +199,10 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onCancel();
         } catch (Throwable t) {
-          end(context, request, Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, captureExperimentalSpanAttributes);
           throw t;
         }
-        end(context, request, Status.CANCELLED, null);
+        end(Status.CANCELLED, null, captureExperimentalSpanAttributes);
       }
 
       @Override
@@ -206,17 +210,16 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onComplete();
         } catch (Throwable t) {
-          end(context, request, Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, captureExperimentalSpanAttributes);
           throw t;
         }
         if (status == null) {
           status = Status.UNKNOWN;
         }
         end(
-            context,
-            request,
             status,
-            GrpcSpanStatusExtractor.isServerError(status) ? status.getCause() : null);
+            GrpcSpanStatusExtractor.isServerError(status) ? status.getCause() : null,
+            captureExperimentalSpanAttributes);
       }
 
       @Override
@@ -224,7 +227,7 @@ final class TracingServerInterceptor implements ServerInterceptor {
         try {
           delegate().onReady();
         } catch (Throwable t) {
-          end(context, request, Status.UNKNOWN, t);
+          end(Status.UNKNOWN, t, captureExperimentalSpanAttributes);
           throw t;
         }
       }

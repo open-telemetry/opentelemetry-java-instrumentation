@@ -77,14 +77,16 @@ testing.suites {
       implementation("software.amazon.awssdk:rdsdata:$version")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("Aws2SqsSuppressReceiveSpansTest")
       }
     }
-    register("ExperimentalAttributes") {
+    execution("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",
@@ -103,10 +105,11 @@ testing.suites {
         excludeTestsMatching("Aws2SqsDefaultPropagatorTest.testNoopTelemetryDoesNotInjectInvalidCreationContext")
         excludeTestsMatching("Aws2ClientNotRecordHttpErrorTest")
         excludeTestsMatching("Aws2ClientRecordHttpErrorTest")
+        excludeTestsMatching("SqsBatchFailureTest")
         excludeTestsMatching("SqsProcessMetricsIsolationTest")
       }
     }
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "test.messagingReceiveTelemetryEnabled",
@@ -124,7 +127,7 @@ testing.suites {
         excludeTestsMatching("Aws2SqsDefaultPropagatorTest.testNoopTelemetryDoesNotInjectInvalidCreationContext")
       }
     }
-    register("IndividualHttpErrors") {
+    execution("IndividualHttpErrors") {
       systemProperty("test.recordIndividualHttpError", "true")
       systemProperty(
         "metadataConfig",
@@ -132,7 +135,7 @@ testing.suites {
       )
       filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
@@ -147,14 +150,14 @@ testing.suites {
     }
   }
 
-  executions("testCoreOnly") {
-    register("ExperimentalAttributes") {
+  suite("testCoreOnly") {
+    execution("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
     }
   }
 
-  executions("testRdsData") {
-    register("ExperimentalAttributes") {
+  suite("testRdsData") {
+    execution("ExperimentalAttributes") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",
@@ -163,8 +166,8 @@ testing.suites {
     }
   }
 
-  executions("testBedrockRuntime") {
-    register("ExceptionSignalLogs") {
+  suite("testBedrockRuntime") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
       filter.includeTestsMatching("Aws2BedrockRuntimeTest.failureEmitsConfiguredExceptionSignal")

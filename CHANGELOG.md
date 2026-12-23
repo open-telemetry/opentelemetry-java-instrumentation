@@ -14,6 +14,9 @@
 - The Java agent JAR no longer declares `Automatic-Module-Name`. Use it with `-javaagent`,
   not on the module path.
 
+- Rename `otel.instrumentation.finatra-2.9.enabled` to `otel.instrumentation.finatra-18.9.enabled`
+  and update controller span filters to use the scope `io.opentelemetry.finatra-18.9`.
+
 - Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
   server span names. UI events and requests without a known template retain the underlying
   servlet route when available.
@@ -190,6 +193,10 @@
   configured, the first matching selector determines enablement. For example,
   `otel.instrumentation.lettuce-5.0.enabled` takes precedence over
   `otel.instrumentation.lettuce.enabled`.
+
+- Remove `otel.instrumentation.rmi-context-propagation.enabled` and its declarative equivalent.
+  There is no propagation-only switch. `otel.instrumentation.rmi.enabled=false` disables
+  Java RMI instrumentation, including context propagation and client and server telemetry.
 
 - Remove legacy Java agent selectors and implementation-only aliases from
   `otel.instrumentation.<name>.enabled`. Use the component selectors below. Where only a shared
@@ -519,6 +526,10 @@
   `io.opentelemetry.javaagent.instrumentation` no longer declare `Automatic-Module-Name`.
   This includes `opentelemetry-testing-common`. If a JAR can be used as an automatic module,
   JPMS derives its name from the filename. Use `jar --describe-module --file <jar>` to check.
+
+- Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
+  `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
+  respectively. The Maven group IDs and Java packages are unchanged.
 - OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
   `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
   log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock

@@ -15,16 +15,16 @@ dependencies {
   latestDepTestLibrary("com.graphql-java:graphql-java:19.+") // see graphql-java-20.0 module
 }
 
-testing.suites {
-  executions("test") {
-    register("OperationNameInSpanName") {
+testing.executions {
+  suite("test") {
+    execution("OperationNameInSpanName") {
       systemProperty("test.operationNameInSpanNameEnabled", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setOperationNameInSpanNameEnabled(true)")
       filter {
         includeTestsMatching("*.GraphqlTest.successfulMutation")
       }
     }
-    register("CaptureDocument") {
+    execution("CaptureDocument") {
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true)")
       filter {
@@ -34,7 +34,7 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }
     }
-    register("ExceptionLogs") {
+    execution("ExceptionLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty(
         "metadataConfig",

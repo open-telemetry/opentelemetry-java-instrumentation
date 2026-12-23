@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.sofarpc.v5_4;
 
+import com.alipay.sofa.rpc.client.ProviderInfo;
 import com.alipay.sofa.rpc.config.AbstractInterfaceConfig;
 import com.alipay.sofa.rpc.config.ConsumerConfig;
 import com.alipay.sofa.rpc.core.request.SofaRequest;
@@ -14,12 +15,15 @@ import com.alipay.sofa.rpc.filter.FilterInvoker;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import io.opentelemetry.instrumentation.api.util.VirtualField;
+import java.net.InetSocketAddress;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 
 final class TracingFilter extends Filter {
 
-  private static final String OTEL_CONTEXT_KEY = "otel.context";
-  private static final String OTEL_REQUEST_KEY = "otel.request";
+  private static final VirtualField<SofaRequest, AsyncState> ASYNC_STATE_FIELD =
+      VirtualField.find(SofaRequest.class, AsyncState.class);
 
   private final Instrumenter<SofaRpcRequest, SofaResponse> instrumenter;
   private final boolean isClientSide;
@@ -42,23 +46,29 @@ final class TracingFilter extends Filter {
       return invoker.invoke(request);
     }
     Context context = instrumenter.start(parentContext, sofaRpcRequest);
+    AsyncState asyncState = null;
+    // Generic calls may not have an invocation type until the downstream filter resolves it.
+    if (isClientSide && (request.getInvokeType() == null || request.isAsync())) {
+      asyncState = new AsyncState(instrumenter, context, sofaRpcRequest);
+      ASYNC_STATE_FIELD.set(request, asyncState);
+    }
 
     SofaResponse response;
-    boolean isSynchronous = true;
     try (Scope ignored = context.makeCurrent()) {
       response = invoker.invoke(request);
-      if (isClientSide && request.isAsync()) {
-        isSynchronous = false;
-        request.addRequestProp(OTEL_CONTEXT_KEY, context);
-        request.addRequestProp(OTEL_REQUEST_KEY, sofaRpcRequest);
-      }
     } catch (Throwable t) {
-      instrumenter.end(context, sofaRpcRequest, null, t);
+      if (asyncState != null) {
+        asyncState.complete(request, null, t);
+      } else {
+        instrumenter.end(context, sofaRpcRequest, null, t);
+      }
       throw t;
     }
 
-    if (isSynchronous) {
+    if (asyncState == null) {
       instrumenter.end(context, sofaRpcRequest, response, extractException(response));
+    } else if (!request.isAsync()) {
+      asyncState.complete(request, response, null);
     }
 
     return response;
@@ -110,12 +120,44 @@ final class TracingFilter extends Filter {
     if (!isClientSide) {
       return;
     }
-    Context context = (Context) request.getRequestProp(OTEL_CONTEXT_KEY);
-    SofaRpcRequest sofaRpcRequest = (SofaRpcRequest) request.getRequestProp(OTEL_REQUEST_KEY);
-    if (context == null || sofaRpcRequest == null) {
-      return;
+    AsyncState asyncState = ASYNC_STATE_FIELD.get(request);
+    if (asyncState != null) {
+      asyncState.complete(request, response, exception);
     }
-    Throwable error = exception != null ? exception : extractException(response);
-    instrumenter.end(context, sofaRpcRequest, response, error);
+  }
+
+  private static final class AsyncState {
+
+    private final Instrumenter<SofaRpcRequest, SofaResponse> instrumenter;
+    private final Context context;
+    @Nullable private final InetSocketAddress remoteAddress;
+    @Nullable private final InetSocketAddress localAddress;
+    @Nullable private final ProviderInfo providerInfo;
+    private final AtomicBoolean completed = new AtomicBoolean();
+
+    private AsyncState(
+        Instrumenter<SofaRpcRequest, SofaResponse> instrumenter,
+        Context context,
+        SofaRpcRequest request) {
+      this.instrumenter = instrumenter;
+      this.context = context;
+      // Capture detached metadata: SofaRpcRequest would strongly retain the SofaRequest weak key
+      // in VirtualField fallback storage.
+      remoteAddress = request.remoteAddress();
+      localAddress = request.localAddress();
+      providerInfo = request.providerInfo();
+    }
+
+    private void complete(
+        SofaRequest request, @Nullable SofaResponse response, @Nullable Throwable exception) {
+      if (!completed.compareAndSet(false, true)) {
+        return;
+      }
+      ASYNC_STATE_FIELD.set(request, null);
+      Throwable error = exception != null ? exception : extractException(response);
+      SofaRpcRequest endRequest =
+          SofaRpcRequest.create(request, remoteAddress, localAddress, providerInfo);
+      instrumenter.end(context, endRequest, response, error);
+    }
   }
 }

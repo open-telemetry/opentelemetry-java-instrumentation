@@ -13,9 +13,9 @@ dependencies {
   testImplementation(project(":instrumentation:quartz-2.0:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(
         "metadataConfig",

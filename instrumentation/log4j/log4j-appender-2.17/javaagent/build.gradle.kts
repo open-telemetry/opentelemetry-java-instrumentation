@@ -43,8 +43,18 @@ dependencies {
 }
 
 testing.suites {
-  executions("test") {
-    configureEach {
+  register<JvmTestSuite>("testLog4j20") {
+    dependencies {
+      // The shared tests and SLF4J bridge pull in newer versions of Log4j.
+      implementation("org.apache.logging.log4j:log4j-api:2.0")
+      implementation("org.apache.logging.log4j:log4j-core:2.0")
+    }
+  }
+}
+
+testing.executions {
+  suite("test") {
+    allExecutions {
       // TODO run tests both with and without experimental log attributes
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental-log-attributes=true")
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.capture-code-attributes=true")
@@ -54,7 +64,7 @@ testing.suites {
         enabled = false
       }
     }
-    configureDefault {
+    defaultExecution {
       jvmArgs(
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret,excluded*",
@@ -62,7 +72,7 @@ testing.suites {
         "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
       )
     }
-    register("Async") {
+    execution("Async") {
       jvmArgs(
         "-DLog4j2.contextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector",
         "-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.included=key1,key2,exact,prefix.*,single?,excluded*,otel.event.name",
@@ -71,25 +81,29 @@ testing.suites {
         "-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret",
       )
     }
-    register("MdcAttributeExclusionsOnly") {
+    execution("MdcAttributeExclusionsOnly") {
       filter.includeTestsMatching("*Log4jMdcSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.log4j-appender.experimental.mdc-attributes.excluded=prefix.secret")
       systemProperty("test.mdcExclusionsOnly", "true")
     }
-    register("StructuredAttributesExcludeOnly") {
+    execution("StructuredAttributesExcludeOnly") {
       filter.includeTestsMatching("*Log4jMapMessageSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*-secret")
       systemProperty("testMapMessageConfiguration", "exclude-only")
     }
-    register("StructuredAttributesExcludedAll") {
+    execution("StructuredAttributesExcludedAll") {
       filter.includeTestsMatching("*Log4jMapMessageSelectorTest")
 
       jvmArgs("-Dotel.instrumentation.common.logging.structured-attributes.excluded=*")
       systemProperty("testMapMessageConfiguration", "none")
     }
   }
+}
+
+tasks.check {
+  dependsOn(testing.suites)
 }
 
 configurations {

@@ -17,9 +17,9 @@ dependencies {
   testImplementation(project(":instrumentation:rocketmq:rocketmq-client-4.8:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/sun.nio.ch=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
@@ -27,7 +27,7 @@ testing.suites {
       jvmArgs("-Drocketmq.broker.diskSpaceWarningLevelRatio=1.0")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter.includeTestsMatching("RocketMqClientTest")
       systemProperty("test.captureExperimentalSpanAttributes", "true")
       systemProperty(

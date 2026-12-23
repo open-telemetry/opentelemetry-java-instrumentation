@@ -18,6 +18,7 @@ public final class RmiServerDispatch {
   private final Context parent;
   @Nullable private RemoteCall call;
   @Nullable private Remote target;
+  private boolean inputReleased;
 
   private RmiServerDispatch(Context parent, RemoteCall call) {
     this.parent = parent;
@@ -40,6 +41,13 @@ public final class RmiServerDispatch {
     }
   }
 
+  public static void inputReleased(RemoteCall call) {
+    RmiServerDispatch dispatch = current.get();
+    if (dispatch != null && dispatch.call == call && dispatch.target != null) {
+      dispatch.inputReleased = true;
+    }
+  }
+
   public static void disarm(RemoteCall call) {
     RmiServerDispatch dispatch = current.get();
     if (dispatch != null && dispatch.call == call) {
@@ -47,15 +55,23 @@ public final class RmiServerDispatch {
     }
   }
 
+  public static void disarm() {
+    RmiServerDispatch dispatch = current.get();
+    if (dispatch != null) {
+      dispatch.clear();
+    }
+  }
+
   private void clear() {
     call = null;
     target = null;
+    inputReleased = false;
   }
 
   @Nullable
   public static RmiServerDispatch take(Remote target) {
     RmiServerDispatch dispatch = current.get();
-    if (dispatch == null || dispatch.target != target) {
+    if (dispatch == null || !dispatch.inputReleased || dispatch.target != target) {
       return null;
     }
     // Calls made by the remote method are local, including calls on the same target.

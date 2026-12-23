@@ -14,7 +14,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
-  implementation(project(":instrumentation:executors:javaagent-common"))
+  implementation(project(":instrumentation:executors:executors-common:javaagent"))
 
   library("org.scala-lang:scala-library:2.8.0")
 

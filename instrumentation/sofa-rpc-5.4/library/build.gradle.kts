@@ -24,14 +24,14 @@ configurations.testRuntimeClasspath {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
     }
   }

@@ -45,9 +45,11 @@ testing.suites {
       extendsFrom(configurations["testRuntimeOnly"])
     }
   }
+}
 
-  executions("test", "core12Test") {
-    configureEach {
+testing.executions {
+  suites("test", "core12Test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("--add-opens=java.base/java.util=ALL-UNNAMED")

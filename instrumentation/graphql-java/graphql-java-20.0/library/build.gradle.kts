@@ -19,9 +19,9 @@ if (otelProps.testLatestDeps) {
   }
 }
 
-testing.suites {
-  executions("test") {
-    register("OperationNameInSpanName") {
+testing.executions {
+  suite("test") {
+    execution("OperationNameInSpanName") {
       systemProperty("test.operationNameInSpanNameEnabled", "true")
       systemProperty(
         "metadataConfig",
@@ -31,7 +31,7 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.successfulMutation")
       }
     }
-    register("DataFetcher") {
+    execution("DataFetcher") {
       systemProperty("test.dataFetcherInstrumentationEnabled", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setDataFetcherInstrumentationEnabled(true)")
       filter {
@@ -41,7 +41,7 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }
     }
-    register("CaptureDocument") {
+    execution("CaptureDocument") {
       systemProperty("test.graphql.capture-document", "true")
       systemProperty("metadataConfig", "GraphQLTelemetryBuilder.setCaptureDocument(true)")
       filter {
@@ -51,7 +51,7 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }
     }
-    register("ExceptionLogs") {
+    execution("ExceptionLogs") {
       jvmArgs(
         "-Dotel.semconv.exception.signal.preview=logs",
       )

@@ -10,7 +10,7 @@ dependencies {
   testLibrary("org.apache.axis2:axis2-transport-http:$axis2Version")
   testLibrary("org.apache.axis2:axis2-transport-local:$axis2Version")
 
-  testImplementation(project(":instrumentation:jaxws:jaxws-3.0-common-testing"))
+  testImplementation(project(":instrumentation:jaxws:jaxws-3.0:testing"))
 
   testInstrumentation(project(":instrumentation:jaxws:jaxws-2.0-axis2-1.6:javaagent"))
 

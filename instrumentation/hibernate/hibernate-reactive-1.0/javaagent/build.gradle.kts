@@ -40,7 +40,7 @@ testing.suites {
   register<JvmTestSuite>("hibernateReactive2Test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
-      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:hibernate-reactive-2.0-testing"))
+      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:testing"))
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("2.0.0.Final").orLatest("3.+")}")
       implementation("io.vertx:vertx-pg-client:${baseVersion("4.4.2").orLatest("4.+")}")
       compileOnly("io.vertx:vertx-codegen:4.4.2")
@@ -53,7 +53,7 @@ testing.suites {
   register<JvmTestSuite>("hibernateReactive4Test") {
     dependencies {
       implementation("org.testcontainers:testcontainers")
-      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:hibernate-reactive-2.0-testing"))
+      implementation(project(":instrumentation:hibernate:hibernate-reactive-1.0:testing"))
       implementation("org.hibernate.reactive:hibernate-reactive-core:${baseVersion("4.0.0.Final").orLatest()}")
       implementation("io.vertx:vertx-pg-client:${baseVersion("5.0.0").orLatest()}")
       compileOnly("io.vertx:vertx-codegen:4.4.2")
@@ -62,36 +62,35 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("test") {
-    if (!otelProps.testLatestDeps) {
+testing.executions {
+  if (!otelProps.testLatestDeps) {
+    suites("test", "hibernateReactive2Test") {
       // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
       maxJavaVersion = JavaVersion.VERSION_21
     }
+  }
 
-    configureEach {
+  suite("test") {
+    allExecutions {
       if (testJavaVersion.isJava8 && otelProps.testLatestDeps) {
         enabled = false
       }
     }
   }
 
-  executions("hibernateReactive2Test") {
-    if (!otelProps.testLatestDeps) {
-      // Older Vert.x PostgreSQL clients are affected by JDK-8320431.
-      maxJavaVersion = JavaVersion.VERSION_21
-    }
-
-    configureEach {
+  suites("hibernateReactive2Test", "hibernateReactive4Test") {
+    allExecutions {
       if (testJavaVersion.isJava8) {
         enabled = false
       }
     }
   }
 
-  executions("hibernateReactive4Test") {
-    configureEach {
-      if (testJavaVersion.isJava8 || testJavaVersion.isJava11) {
+  suite("hibernateReactive4Test") {
+    allExecutions {
+      if (testJavaVersion.isJava11) {
         enabled = false
       }
     }

@@ -45,9 +45,11 @@ testing.suites {
       implementation("io.ktor:ktor-client-cio:$version")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       systemProperty("test.emitExperimentalHttpServerTelemetry", "true")
       systemProperty("metadataConfig", "Experimental.emitExperimentalTelemetry(this)")
     }

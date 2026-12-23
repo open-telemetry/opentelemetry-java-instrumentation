@@ -45,35 +45,33 @@ internal fun Project.configureTestJavaVersions(
   repositoryDefaultJavaToolchainVersion: JavaVersion,
   javaToolchains: JavaToolchainService,
 ) {
-  afterEvaluate {
-    val otelJava = the<OtelJavaExtension>()
-    val otelProps = the<OtelPropsExtension>()
-    val testJavaVersion = otelProps.testJavaVersion
-    val useJ9 = otelProps.testJavaVM == "openj9"
-    val testSuiteExecutions = plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
-    tasks.withType<Test>().configureEach {
-      val maxJavaVersion =
-        testSuiteExecutions.maxJavaVersionFor(this, otelJava.maxJavaVersionForTests.orNull)
-      if (testJavaVersion != null) {
-        javaLauncher.set(
-          javaToolchains.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(testJavaVersion.majorVersion))
-            implementation.set(if (useJ9) JvmImplementation.J9 else JvmImplementation.VENDOR_SPECIFIC)
-          }
-        )
-        isEnabled =
-          isEnabled &&
-          testJavaVersion >= otelJava.minJavaVersionSupported.get() &&
-          (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
-      } else if (maxJavaVersion != null && maxJavaVersion < repositoryDefaultJavaToolchainVersion) {
-        // Tests capped below the repository default use their maximum supported test version,
-        // so commands like `./gradlew check` can cover all projects.
-        javaLauncher.set(
-          javaToolchains.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(maxJavaVersion.majorVersion))
-          }
-        )
-      }
+  val otelJava = the<OtelJavaExtension>()
+  val otelProps = the<OtelPropsExtension>()
+  val testJavaVersion = otelProps.testJavaVersion
+  val useJ9 = otelProps.testJavaVM == "openj9"
+  val testSuiteExecutions = plugins.getPlugin(TestSuiteExecutionsPlugin::class.java)
+  tasks.withType<Test>().configureEach {
+    val maxJavaVersion =
+      testSuiteExecutions.maxJavaVersionFor(this, otelJava.maxJavaVersionForTests.orNull)
+    if (testJavaVersion != null) {
+      javaLauncher.set(
+        javaToolchains.launcherFor {
+          languageVersion.set(JavaLanguageVersion.of(testJavaVersion.majorVersion))
+          implementation.set(if (useJ9) JvmImplementation.J9 else JvmImplementation.VENDOR_SPECIFIC)
+        }
+      )
+      isEnabled =
+        isEnabled &&
+        testJavaVersion >= otelJava.minJavaVersionSupported.get() &&
+        (maxJavaVersion == null || testJavaVersion <= maxJavaVersion)
+    } else if (maxJavaVersion != null && maxJavaVersion < repositoryDefaultJavaToolchainVersion) {
+      // Tests capped below the repository default use their maximum supported test version,
+      // so commands like `./gradlew check` can cover all projects.
+      javaLauncher.set(
+        javaToolchains.launcherFor {
+          languageVersion.set(JavaLanguageVersion.of(maxJavaVersion.majorVersion))
+        }
+      )
     }
   }
 }
