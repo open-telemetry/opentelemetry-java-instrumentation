@@ -8,12 +8,25 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.FullHttpResponse;
+import io.netty.handler.codec.http.HttpClientCodec;
 import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.LastHttpContent;
+import io.netty.util.concurrent.EventExecutor;
 import io.opentelemetry.context.Scope;
 import java.nio.channels.ClosedChannelException;
+import javax.annotation.Nullable;
 
 public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapter {
+
+  @Nullable private final HttpClientCodec codec;
+
+  public HttpClientResponseTracingHandler() {
+    this(null);
+  }
+
+  HttpClientResponseTracingHandler(@Nullable HttpClientCodec codec) {
+    this.codec = codec;
+  }
 
   @Override
   public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
@@ -46,11 +59,18 @@ public class HttpClientResponseTracingHandler extends ChannelInboundHandlerAdapt
       return;
     }
 
+    ChannelHandlerContext codecContext = codec == null ? null : ctx.pipeline().context(codec);
     try (Scope ignored = state.parentContext().makeCurrent()) {
       super.channelInactive(ctx);
     } finally {
-      // HttpClientCodec can report a missing response after forwarding channelInactive.
-      ctx.executor().execute(() -> state.endIfCurrent(null, new ClosedChannelException()));
+      EventExecutor tracingExecutor = ctx.executor();
+      Runnable finish = () -> state.endIfCurrent(null, new ClosedChannelException());
+      if (codecContext != null && codecContext.executor() != tracingExecutor) {
+        // The codec reports missing responses after forwarding channelInactive.
+        codecContext.executor().execute(() -> tracingExecutor.execute(finish));
+      } else {
+        tracingExecutor.execute(finish);
+      }
     }
   }
 }
