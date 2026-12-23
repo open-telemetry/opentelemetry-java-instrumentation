@@ -62,32 +62,44 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("version5Test") {
-    configureEach {
+testing.executions {
+  suites("test", "version5Test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
+    }
+  }
+
+  suite("version5Test") {
+    allExecutions {
       val testJavaVersion = otelProps.testJavaVersion ?: JavaVersion.current()
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
-    configureDefault {
+  }
+
+  suites("test", "version5Test") {
+    execution("ReceiveSpanDisabled") {
+      filter {
+        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
+      }
+      include("**/PulsarClientSuppressReceiveSpansTest.*")
+    }
+  }
+
+  suite("version5Test") {
+    defaultExecution {
       filter {
         includeTestsMatching("PulsarClientV5Test")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpanDisabled") {
-      filter {
-        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
-      }
-      include("**/PulsarClientSuppressReceiveSpansTest.*")
-    }
-
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         includeTestsMatching("PulsarClientV5Test")
       }
@@ -96,27 +108,15 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
-      if (otelProps.denyUnsafe) {
-        enabled = false
-      }
-    }
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpanDisabled") {
-      filter {
-        includeTestsMatching("PulsarClientSuppressReceiveSpansTest")
-      }
-      include("**/PulsarClientSuppressReceiveSpansTest.*")
-    }
-
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         excludeTestsMatching("PulsarClientSuppressReceiveSpansTest")
       }

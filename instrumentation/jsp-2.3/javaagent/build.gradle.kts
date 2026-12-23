@@ -44,9 +44,9 @@ dependencies {
   latestDepTestLibrary("org.apache.tomcat.embed:tomcat-embed-jasper:9.+") // documented limitation
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // skip jar scanning using environment variables:
       // http://tomcat.apache.org/tomcat-7.0-doc/config/systemprops.html#JAR_Scanning
       // having this set allows us to test with old versions of the tomcat api since
@@ -60,7 +60,7 @@ testing.suites {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
       telemetryConfig("otel.instrumentation.common.view-telemetry.enabled", "true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.jsp.experimental-span-attributes", "true")
     }
   }

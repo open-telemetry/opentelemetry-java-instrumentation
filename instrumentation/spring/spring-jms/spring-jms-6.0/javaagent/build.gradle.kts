@@ -53,23 +53,25 @@ testing.suites {
       implementation("jakarta.jms:jakarta.jms-api:3.0.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("SpringListenerSuppressReceiveSpansTest")
       }
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("SpringListenerSuppressReceiveSpansTest")
       }
       include("**/SpringListenerSuppressReceiveSpansTest.*")
     }
 
-    register("JmsDisabled") {
+    execution("JmsDisabled") {
       filter {
         includeTestsMatching("*.testSpringJmsListenerWithJmsDisabled")
       }

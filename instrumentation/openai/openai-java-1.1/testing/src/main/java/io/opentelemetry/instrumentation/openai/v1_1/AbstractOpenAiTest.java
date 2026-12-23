@@ -46,6 +46,7 @@ abstract class AbstractOpenAiTest {
   }
 
   protected static final String INSTRUMENTATION_NAME = "io.opentelemetry.openai-java-1.1";
+  protected static final String INFERENCE_EXCEPTION_EVENT = "gen_ai.client.inference.exception";
 
   private static final String API_URL = "https://api.openai.com/v1";
 
@@ -104,11 +105,11 @@ abstract class AbstractOpenAiTest {
 
   /**
    * Returns the log record assertions expected when a GenAI client operation fails. Empty unless
-   * exceptions are emitted as logs, in which case it contains the {@code
-   * gen_ai.client.operation.exception} log, preceded by any transport-level exception logs supplied
-   * by {@link #transportExceptionLogs}.
+   * exceptions are emitted as logs, in which case it contains the GenAI exception log, preceded by
+   * any transport-level exception logs supplied by {@link #transportExceptionLogs}.
    */
-  protected final List<Consumer<LogRecordDataAssert>> genAiClientExceptionLogs(Throwable thrown) {
+  protected final List<Consumer<LogRecordDataAssert>> genAiClientExceptionLogs(
+      Throwable thrown, String eventName) {
     if (!emitExceptionAsLogs()) {
       return emptyList();
     }
@@ -117,7 +118,7 @@ abstract class AbstractOpenAiTest {
         logRecord
             .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
             .hasSeverity(Severity.WARN)
-            .hasEventName("gen_ai.client.operation.exception")
+            .hasEventName(eventName)
             .hasException(thrown)
             .hasTotalAttributeCount(3));
     return logs;

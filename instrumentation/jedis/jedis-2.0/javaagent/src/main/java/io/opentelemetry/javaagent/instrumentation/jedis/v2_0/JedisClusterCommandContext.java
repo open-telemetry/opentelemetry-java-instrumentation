@@ -5,16 +5,19 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.currentCommandContext;
 import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.instrumenter;
 
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.javaagent.instrumentation.jedis.common.JedisServerErrorContext;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
 
 public final class JedisClusterCommandContext implements JedisServerErrorContext {
+  private static final ScopedThreadValue<JedisClusterCommandContext> currentCommandContext =
+      new ScopedThreadValue<>();
+
   @Nullable private Context context;
   @Nullable private JedisRequest request;
   @Nullable private List<Throwable> serverErrors;
@@ -26,6 +29,10 @@ public final class JedisClusterCommandContext implements JedisServerErrorContext
   }
 
   private JedisClusterCommandContext() {}
+
+  static ScopedThreadValue<JedisClusterCommandContext> currentCommandContext() {
+    return currentCommandContext;
+  }
 
   /**
    * Marks the start of borrowing a cluster connection. Commands the client sends while borrowing,

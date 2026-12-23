@@ -52,6 +52,8 @@ public class Metric extends MetricStructure {
   }
 
   /**
+   * Builds metric info for the attribute, using defaults from the parent JMX rule.
+   *
    * @param attributeName attribute name
    * @param parentJmxRule parent JMX rule where metric is defined
    * @return metric info

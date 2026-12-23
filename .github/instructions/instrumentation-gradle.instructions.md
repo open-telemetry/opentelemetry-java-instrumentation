@@ -118,21 +118,19 @@ to shared infrastructure and other projects using the same conventions.
   Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
   standalone single-test-task projects.
 
-- Use one `testing.suites { ... }` container per build: all registrations first, then collection-level
-  `executions(...)` declarations. Keep dependencies, sources, and compilation setup in registrations;
-  JVM settings, filters, and variants belong in execution blocks, not nested in `register<JvmTestSuite>`
-  or `named<JvmTestSuite>`. Select the built-in suite with `executions("test")`.
+- Declare suites, sources, dependencies, and compilation setup in `testing.suites { ... }`. Put JVM
+  settings, filters, and variants in a separate `testing.executions { ... }` block. Use
+  `suite("test")` to select only the built-in suite.
 
-- Declare one executions block per suite, counting shared selectors. Use `executions("suiteA", "suiteB")`
-  to share identical configuration when the suites run under the same conditions. Otherwise, keep
-  separate blocks, even if the configuration is identical.
-  Unqualified `executions { ... }` applies to every JVM suite, including later registrations. Use
-  that scope only intentionally. Do not apply filtered or behavior-specific variants to unrelated
-  suites or rebuild common settings with suite-name checks.
+- Use `allSuites` when settings or variants should apply to every JVM suite, including later
+  registrations. Use named selectors such as `suites("suiteA", "suiteB")` for
+  subsets or when a future unrelated suite should not inherit the settings, filters, or variants.
+  Add an overlapping named selector for subset-specific configuration rather than checking suite
+  names inside a shared block.
 
-- `configureEach` applies suite-wide settings, even without variants; `configureDefault` applies
-  baseline-only settings that variants must not inherit. `register("Suffix")` configures a variant.
-  Declare `configureEach` blocks before any `configureDefault` or variant blocks.
+- `allExecutions` applies to the default execution and every variant. `defaultExecution` applies
+  only to the existing test task. `execution("Suffix")` adds a variant. Shared settings apply
+  once per task, in declaration order.
 
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions
@@ -144,12 +142,14 @@ to shared infrastructure and other projects using the same conventions.
         implementation(project())
       }
     }
+  }
 
-    executions("test", "integrationTest") {
-      configureEach {
+  testing.executions {
+    suites("test", "integrationTest") {
+      allExecutions {
         jvmArgs("-Xss2m")
       }
-      register("Experimental") {
+      execution("Experimental") {
         telemetryConfig("otel.instrumentation.example.experimental-span-attributes", "true")
       }
     }
@@ -177,9 +177,15 @@ to shared infrastructure and other projects using the same conventions.
   they are already reliably included.
   Wire standalone `Test` tasks separately.
 
-- Keep conditional executions under their compatibility, JDK, and resource gates: an unconditional
-  executions call can add otherwise unselected suites to `check`. Apply JDK gates to every execution
-  requiring them, using the configured test JVM rather than the build JVM.
+- Keep conditional selectors or executions under their compatibility, JDK, and resource gates:
+  an unconditional selector can add otherwise unselected suites to `check`. Check run/skip decisions
+  against the default test JVM in both dependency modes and the CI JDK matrix for baseline
+  dependencies. Account for project and suite version caps. Do not add gates solely to support
+  explicit `testJavaVersion` overrides with `testLatestDeps=true`.
+
+- Test gates must preserve prior disablement (for example, from `-PskipTests=true`). Apply each
+  shared condition to every test execution and test-specific prerequisite that needs it instead of
+  copying another task's `enabled` value.
 
 - Combine mutually selected baseline/latest suites only with equivalent sources/behavior and unchanged
   dependency coverage, using existing version-selection helpers. Keep simultaneously tested runtimes
@@ -187,18 +193,19 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Dependencies, classpaths, and naming
 
-- Put direct helper tests in the project that defines the helper, even when the javaagent uses it.
-  Ordinary Java and library projects normally use `src/test`.
+- Prefer direct helper tests in the project that defines the helper. Keep version-specific tests
+  in a consumer project when it already provides the required test classpath and moving them
+  would require a separate suite. Ordinary Java and library projects normally use `src/test`.
 
 - In projects applying `otel.javaagent-testing` directly or through `otel.javaagent-instrumentation`,
-  use `unitTests()` inside `testing.suites` for direct helper tests. Put them under
-  `src/unitTests/java` so they run without the agent.
+  run direct helper tests without the agent. Use `unitTests()` inside `testing.suites` and put
+  the tests under `src/unitTests/java` when using the default unit test suite.
 
 - Reuse convention-provided dependencies and compiler options, such as `testing-common` and
   `-parameters`, instead of declaring them again.
 
-- When helper tests need a separate dependency classpath, use `unitTests("nameUnitTests")` in the
-  existing `javaagent` module.
+- When a `javaagent` project needs a separate suite for direct helper tests with a distinct
+  dependency classpath, use `unitTests("nameUnitTests")` in that project.
 
 - Use fixed versions for third-party dependencies in `unitTests()`. Use the module's baseline unless
   the test requires a different version. Use `baseVersion(...).orLatest(...)` only when the
@@ -222,7 +229,7 @@ to shared infrastructure and other projects using the same conventions.
   copies, use `setJvmArgs` and `setSystemProperties`, not `JavaForkOptions.copyTo`, which evaluates
   providers and can duplicate the javaagent or lose input tracking.
 
-- `register("Suffix")` names a variant after its owning suite plus the suffix; it shares the suite's
+- `execution("Suffix")` names a variant after its owning suite plus the suffix; it shares the suite's
   source directory. Version-suite names describe the runtime tested. A suite rename needs a reason
   other than normalizing its version separator. No API exists solely to preserve inconsistent
   internal task names. When renaming a suite or variant, update its task and source callers and

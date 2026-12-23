@@ -36,6 +36,8 @@ dependencies {
   }
   compileOnly("javax.jms:jms-api:1.1-rev-1")
   compileOnly("org.apache.kafka:kafka-clients:0.11.0.0")
+  compileOnly("javax.servlet:javax.servlet-api:3.0.1")
+  compileOnly(project(":muzzle"))
   implementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
   implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:library"))
   implementation(project(":instrumentation:kafka:kafka-clients:kafka-clients-0.11:javaagent"))
@@ -67,6 +69,7 @@ dependencies {
   testImplementation("org.apache.camel:camel-spring-boot-starter:$camelversion")
   testImplementation("org.apache.camel:camel-jetty-starter:$camelversion")
   testImplementation("org.apache.camel:camel-http-starter:$camelversion")
+  testImplementation("org.apache.camel:camel-servlet:$camelversion")
   testImplementation("org.apache.camel:camel-jaxb-starter:$camelversion")
   testImplementation("org.apache.camel:camel-undertow:$camelversion")
   testImplementation("org.apache.camel:camel-aws:$camelversion")
@@ -96,6 +99,7 @@ dependencies {
   latestDepTestLibrary("org.apache.camel:camel-spring-boot-starter:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-jetty-starter:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-http-starter:2.+") // documented limitation
+  latestDepTestLibrary("org.apache.camel:camel-servlet:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-jaxb-starter:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-undertow:2.+") // documented limitation
   latestDepTestLibrary("org.apache.camel:camel-aws:2.+") // documented limitation
@@ -127,9 +131,11 @@ testing.suites {
       implementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -140,11 +146,11 @@ testing.suites {
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.camel.experimental-span-attributes", "true")
     }
 
-    register("SpanKindBasedSuppression") {
+    execution("SpanKindBasedSuppression") {
       systemProperty("otel.instrumentation.common.span-suppression-strategy", "span-kind")
       filter {
         includeTestsMatching("*RestCamelTest")
@@ -153,7 +159,7 @@ testing.suites {
       }
     }
 
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       telemetryConfig(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
         "true",
@@ -163,7 +169,7 @@ testing.suites {
       }
     }
 
-    register("JmsDisabled") {
+    execution("JmsDisabled") {
       jvmArgs("-Dotel.instrumentation.jms.enabled=false")
       systemProperty("testNoLowerMessaging", "true")
       filter {
@@ -173,7 +179,7 @@ testing.suites {
       }
     }
 
-    register("SjmsWithoutCamelJms") {
+    execution("SjmsWithoutCamelJms") {
       classpath =
         classpath.filter {
           !it.name.startsWith("camel-jms-")
@@ -184,7 +190,7 @@ testing.suites {
       }
     }
 
-    register("CamelDisabled") {
+    execution("CamelDisabled") {
       jvmArgs("-Dotel.instrumentation.camel.enabled=false")
       systemProperty("testCamelDisabled", "true")
       filter {
@@ -195,7 +201,7 @@ testing.suites {
       }
     }
 
-    register("AdaptersDisabled") {
+    execution("AdaptersDisabled") {
       jvmArgs("-Dotel.instrumentation.camel-kafka.enabled=false")
       jvmArgs("-Dotel.instrumentation.camel-rabbitmq.enabled=false")
       jvmArgs("-Dotel.instrumentation.camel-aws-sqs.enabled=false")

@@ -42,10 +42,12 @@ testing.suites {
       implementation("org.apache.kafka:kafka-clients:0.11.0.0")
     }
   }
+}
 
-  executions("test") {
+testing.executions {
+  suite("test") {
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("KafkaClientPropagationDisabledTest")
         excludeTestsMatching("KafkaClientSuppressReceiveSpansTest")
@@ -53,7 +55,7 @@ testing.suites {
       }
     }
 
-    register("PropagationDisabled") {
+    execution("PropagationDisabled") {
       filter {
         includeTestsMatching("KafkaClientPropagationDisabledTest")
       }
@@ -61,14 +63,14 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.kafka.producer-propagation.enabled=false")
     }
 
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("KafkaClientSuppressReceiveSpansTest")
       }
       include("**/KafkaClientSuppressReceiveSpansTest.*")
     }
 
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       filter {
         excludeTestsMatching("KafkaClientPropagationDisabledTest")
         excludeTestsMatching("KafkaClientSuppressReceiveSpansTest")
@@ -80,7 +82,7 @@ testing.suites {
       )
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         excludeTestsMatching("KafkaClientPropagationDisabledTest")
         excludeTestsMatching("KafkaClientSuppressReceiveSpansTest")
@@ -93,7 +95,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
     }
 
-    register("Metrics") {
+    execution("Metrics") {
       filter {
         includeTestsMatching("OpenTelemetryMetricsReporterTest")
       }

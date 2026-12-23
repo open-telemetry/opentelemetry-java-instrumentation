@@ -59,9 +59,11 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("testReceiveSpansDisabled") {
-    configureEach {
+testing.executions {
+  suite("testReceiveSpansDisabled") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -70,13 +72,13 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureEach {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
     }
-    configureDefault {
+    defaultExecution {
       jvmArgs("-Dotel.instrumentation.pulsar.experimental-span-attributes=false")
       telemetryConfig(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",

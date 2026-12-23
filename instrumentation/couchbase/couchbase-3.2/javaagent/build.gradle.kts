@@ -77,13 +77,15 @@ testing.suites {
       implementation("org.testcontainers:testcontainers-couchbase")
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.couchbase.emit-experimental-telemetry", "true")
     }
 
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       filter {
         includeTestsMatching("*CouchbaseExceptionSignalTest")
       }
