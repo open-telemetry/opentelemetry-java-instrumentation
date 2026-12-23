@@ -31,8 +31,7 @@ Apply these rules to instrumentation modules and packages.
 - Multiple versions grouped under a parent repeat the component prefix in each child, such as
   `yarpc/yarpc-1.0` and `yarpc/yarpc-2.0`.
 - Standard subproject leaves are `javaagent`, `library`, and `testing`; `bootstrap` contains
-  helpers that must be visible from the bootstrap loader. Register subprojects explicitly in
-  `settings.gradle.kts`.
+  helpers that must be visible from the bootstrap loader.
 - Use `testing` for shared test code. Name a project supplying a specific fixture with a `test-`
   prefix and what it provides, even if it has its own tests. Use `test-apps` for a directory grouping
   test applications.
