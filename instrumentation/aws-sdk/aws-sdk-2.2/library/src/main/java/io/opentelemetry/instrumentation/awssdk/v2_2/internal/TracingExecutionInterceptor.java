@@ -199,17 +199,19 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return request;
     }
 
-    SdkRequest preparedRequest =
-        SqsAccess.prepareBatchRequest(
-            request,
-            executionAttributes,
-            parentOtelContext,
-            producerCreateInstrumenter,
-            useXrayPropagator,
-            messagingPropagator,
-            messageCreateSpansEnabled);
-    if (preparedRequest != null) {
-      request = preparedRequest;
+    if (isServiceObject(request, "sqs")) {
+      SdkRequest preparedRequest =
+          SqsAccess.prepareBatchRequest(
+              request,
+              executionAttributes,
+              parentOtelContext,
+              producerCreateInstrumenter,
+              useXrayPropagator,
+              messagingPropagator,
+              messageCreateSpansEnabled);
+      if (preparedRequest != null) {
+        request = preparedRequest;
+      }
     }
 
     executionAttributes.putAttribute(SDK_REQUEST_ATTRIBUTE, request);
@@ -223,7 +225,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return request;
     }
 
-    BedrockRuntimeAccess.maybeParseInvokeModelRequest(executionAttributes, request);
+    if (isServiceObject(request, "bedrockruntime")) {
+      BedrockRuntimeAccess.maybeParseInvokeModelRequest(executionAttributes, request);
+    }
 
     RequestSpanFinisher requestFinisher;
     io.opentelemetry.context.Context otelContext;
@@ -275,21 +279,21 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       throw t;
     }
 
-    SdkRequest modifiedRequest =
-        SqsAccess.modifyRequest(request, otelContext, useXrayPropagator, messagingPropagator);
-    if (modifiedRequest != null) {
-      return modifiedRequest;
+    SdkRequest modifiedRequest = null;
+    if (isServiceObject(request, "sqs")) {
+      modifiedRequest =
+          SqsAccess.modifyRequest(request, otelContext, useXrayPropagator, messagingPropagator);
+    } else if (isServiceObject(request, "sns")) {
+      modifiedRequest = SnsAccess.modifyRequest(request, otelContext, messagingPropagator);
+    } else if (isServiceObject(request, "lambda")) {
+      modifiedRequest = LambdaAccess.modifyRequest(request, otelContext);
     }
-    modifiedRequest = SnsAccess.modifyRequest(request, otelContext, messagingPropagator);
-    if (modifiedRequest != null) {
-      return modifiedRequest;
-    }
-    modifiedRequest = LambdaAccess.modifyRequest(request, otelContext);
     if (modifiedRequest != null) {
       return modifiedRequest;
     }
 
-    if (BedrockRuntimeAccess.isBedrockRuntimeRequest(request)) {
+    if (isServiceObject(request, "bedrockruntime")
+        && BedrockRuntimeAccess.isBedrockRuntimeRequest(request)) {
       BedrockRuntimeAccess.recordRequestEvents(
           otelContext, eventLogger, executionAttributes, request, genAiCaptureMessageContent);
     }
@@ -411,7 +415,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   public void afterExecution(
       Context.AfterExecution context, ExecutionAttributes executionAttributes) {
 
-    if (executionAttributes.getAttribute(SDK_HTTP_REQUEST_ATTRIBUTE) != null) {
+    if (executionAttributes.getAttribute(SDK_HTTP_REQUEST_ATTRIBUTE) != null
+        && isServiceObject(context.request(), "sqs")) {
       // Other special handling could be shortcut-&&ed after this (false is returned if not
       // handled).
       Timer timer = executionAttributes.getAttribute(REQUEST_TIMER_ATTRIBUTE);
@@ -420,7 +425,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
 
     io.opentelemetry.context.Context otelContext = getContext(executionAttributes);
     if (otelContext != null) {
-      BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, context.response());
+      if (isServiceObject(context.response(), "bedrockruntime")) {
+        BedrockRuntimeAccess.maybeParseInvokeModelResponse(executionAttributes, context.response());
+      }
 
       // http request has been changed
       executionAttributes.putAttribute(SDK_HTTP_REQUEST_ATTRIBUTE, context.httpRequest());
@@ -449,7 +456,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     if (response instanceof AwsResponse) {
       span.setAttribute(AWS_REQUEST_ID, ((AwsResponse) response).responseMetadata().requestId());
     }
-    if (BedrockRuntimeAccess.isBedrockRuntimeResponse(response)) {
+    if (isServiceObject(response, "bedrockruntime")
+        && BedrockRuntimeAccess.isBedrockRuntimeResponse(response)) {
       BedrockRuntimeAccess.recordResponseEvents(
           otelContext, eventLogger, executionAttributes, response, genAiCaptureMessageContent);
     }
@@ -550,11 +558,13 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       io.opentelemetry.context.Context otelContext,
       SdkRequest request,
       AwsSdkRequest awsSdkRequest) {
-    if (SqsAccess.isSqsProducerRequest(request)) {
-      return producerInstrumenter;
-    }
-    if (SqsAccess.isSqsDeleteRequest(request)) {
-      return settleInstrumenter;
+    if (isServiceObject(request, "sqs")) {
+      if (SqsAccess.isSqsProducerRequest(request)) {
+        return producerInstrumenter;
+      }
+      if (SqsAccess.isSqsDeleteRequest(request)) {
+        return settleInstrumenter;
+      }
     }
     // if there already is an active gen-ai span create a regular aws request span instead of
     // bedrock gen-ai span
@@ -573,8 +583,19 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   // visible for testing
   static boolean shouldUseBedrockRuntimeInstrumenter(
       io.opentelemetry.context.Context otelContext, SdkRequest request) {
-    return BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
+    return isServiceObject(request, "bedrockruntime")
+        && BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
         && SpanKey.GEN_AI_CLIENT.fromContextOrNull(otelContext) == null;
+  }
+
+  private static boolean isServiceObject(Object object, String service) {
+    String prefix = "software.amazon.awssdk.services." + service + ".model.";
+    for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) {
+      if (type.getName().startsWith(prefix)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private interface RequestSpanFinisher {

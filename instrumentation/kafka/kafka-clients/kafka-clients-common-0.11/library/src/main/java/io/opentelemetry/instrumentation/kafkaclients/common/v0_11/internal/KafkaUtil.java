@@ -85,62 +85,6 @@ public final class KafkaUtil {
 
   private static final Set<String> reflectionFailuresLogged = ConcurrentHashMap.newKeySet();
 
-  private static final MethodHandle GET_GROUP_METADATA;
-  private static final MethodHandle GET_GROUP_ID;
-  private static final Field PRODUCER_CONFIG_FIELD;
-  // KafkaConsumer.delegate field (Kafka 3.7+); null on pre-3.7 where there is no delegation.
-  @Nullable private static final Field DELEGATE_FIELD;
-
-  static {
-    MethodHandle getGroupMetadata;
-    MethodHandle getGroupId;
-    Field producerConfigField;
-    Field delegateField;
-
-    try {
-      Class<?> consumerGroupMetadata =
-          Class.forName(
-              "org.apache.kafka.clients.consumer.ConsumerGroupMetadata",
-              false,
-              Consumer.class.getClassLoader());
-
-      // Class.forName + MethodHandles lets this compile against Kafka 0.11; consumer-group
-      // extraction is silently skipped on older versions via ClassNotFoundException catch.
-      MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-      getGroupMetadata =
-          lookup.findVirtual(
-              Consumer.class, "groupMetadata", MethodType.methodType(consumerGroupMetadata));
-      getGroupId =
-          lookup.findVirtual(consumerGroupMetadata, "groupId", MethodType.methodType(String.class));
-
-      producerConfigField = KafkaProducer.class.getDeclaredField("producerConfig");
-      producerConfigField.setAccessible(true);
-    } catch (ClassNotFoundException
-        | IllegalAccessException
-        | NoSuchMethodException
-        | NoSuchFieldException ignored) {
-      getGroupMetadata = null;
-      getGroupId = null;
-      producerConfigField = null;
-    }
-
-    try {
-      delegateField = KafkaConsumer.class.getDeclaredField("delegate");
-      delegateField.setAccessible(true);
-    } catch (NoSuchFieldException | RuntimeException | LinkageError ignored) {
-      // pre-3.7: no delegate field. LinkageError is caught for the same reason as in
-      // metadataFieldCache: getDeclaredField resolves the types of every declared field, and this
-      // runs in a static initializer, where an escaping error would disable all Kafka
-      // instrumentation rather than just this attribute.
-      delegateField = null;
-    }
-
-    GET_GROUP_METADATA = getGroupMetadata;
-    GET_GROUP_ID = getGroupId;
-    PRODUCER_CONFIG_FIELD = producerConfigField;
-    DELEGATE_FIELD = delegateField;
-  }
-
   @Nullable
   public static String getConsumerGroup(@Nullable Consumer<?, ?> consumer) {
     return getConsumerInfo(consumer).get(CONSUMER_GROUP);
@@ -167,12 +111,13 @@ public final class KafkaUtil {
 
   @Nullable
   private static String extractConsumerGroup(Consumer<?, ?> consumer) {
-    if (GET_GROUP_METADATA == null || GET_GROUP_ID == null) {
+    if (ConsumerGroupAccess.GET_GROUP_METADATA == null
+        || ConsumerGroupAccess.GET_GROUP_ID == null) {
       return null;
     }
     try {
-      Object metadata = GET_GROUP_METADATA.invoke(consumer);
-      return (String) GET_GROUP_ID.invoke(metadata);
+      Object metadata = ConsumerGroupAccess.GET_GROUP_METADATA.invoke(consumer);
+      return (String) ConsumerGroupAccess.GET_GROUP_ID.invoke(metadata);
     } catch (Throwable ignored) {
       return null;
     }
@@ -192,11 +137,13 @@ public final class KafkaUtil {
 
   @Nullable
   public static String extractBootstrapServers(Producer<?, ?> producer) {
-    if (PRODUCER_CONFIG_FIELD == null || !KafkaProducer.class.equals(producer.getClass())) {
+    if (!KafkaProducer.class.equals(producer.getClass())
+        || ProducerConfigAccess.PRODUCER_CONFIG_FIELD == null) {
       return null;
     }
     try {
-      ProducerConfig producerConfig = (ProducerConfig) PRODUCER_CONFIG_FIELD.get(producer);
+      ProducerConfig producerConfig =
+          (ProducerConfig) ProducerConfigAccess.PRODUCER_CONFIG_FIELD.get(producer);
       return extractBootstrapServers(
           producerConfig.getList(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG));
     } catch (IllegalAccessException | IllegalArgumentException ignored) {
@@ -283,11 +230,11 @@ public final class KafkaUtil {
   }
 
   private static Object resolveMetadataHolder(Consumer<?, ?> consumer) {
-    if (DELEGATE_FIELD == null) {
+    if (ConsumerDelegateAccess.DELEGATE_FIELD == null) {
       return consumer;
     }
     try {
-      Object delegate = DELEGATE_FIELD.get(consumer);
+      Object delegate = ConsumerDelegateAccess.DELEGATE_FIELD.get(consumer);
       return delegate != null ? delegate : consumer;
     } catch (IllegalAccessException | RuntimeException ignored) {
       return consumer;
@@ -359,4 +306,65 @@ public final class KafkaUtil {
   }
 
   private KafkaUtil() {}
+
+  private static final class ConsumerGroupAccess {
+    @Nullable private static final MethodHandle GET_GROUP_METADATA;
+    @Nullable private static final MethodHandle GET_GROUP_ID;
+
+    static {
+      MethodHandle getGroupMetadata;
+      MethodHandle getGroupId;
+      try {
+        Class<?> consumerGroupMetadata =
+            Class.forName(
+                "org.apache.kafka.clients.consumer.ConsumerGroupMetadata",
+                false,
+                Consumer.class.getClassLoader());
+
+        // Older Kafka versions do not expose consumer-group metadata.
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        getGroupMetadata =
+            lookup.findVirtual(
+                Consumer.class, "groupMetadata", MethodType.methodType(consumerGroupMetadata));
+        getGroupId =
+            lookup.findVirtual(consumerGroupMetadata, "groupId", MethodType.methodType(String.class));
+      } catch (ClassNotFoundException | IllegalAccessException | NoSuchMethodException ignored) {
+        getGroupMetadata = null;
+        getGroupId = null;
+      }
+      GET_GROUP_METADATA = getGroupMetadata;
+      GET_GROUP_ID = getGroupId;
+    }
+  }
+
+  private static final class ConsumerDelegateAccess {
+    @Nullable private static final Field DELEGATE_FIELD;
+
+    static {
+      Field delegateField;
+      try {
+        delegateField = KafkaConsumer.class.getDeclaredField("delegate");
+        delegateField.setAccessible(true);
+      } catch (NoSuchFieldException | RuntimeException | LinkageError ignored) {
+        // Pre-3.7: no delegate field. Field discovery may also resolve unavailable field types.
+        delegateField = null;
+      }
+      DELEGATE_FIELD = delegateField;
+    }
+  }
+
+  private static final class ProducerConfigAccess {
+    @Nullable private static final Field PRODUCER_CONFIG_FIELD;
+
+    static {
+      Field producerConfigField;
+      try {
+        producerConfigField = KafkaProducer.class.getDeclaredField("producerConfig");
+        producerConfigField.setAccessible(true);
+      } catch (NoSuchFieldException ignored) {
+        producerConfigField = null;
+      }
+      PRODUCER_CONFIG_FIELD = producerConfigField;
+    }
+  }
 }

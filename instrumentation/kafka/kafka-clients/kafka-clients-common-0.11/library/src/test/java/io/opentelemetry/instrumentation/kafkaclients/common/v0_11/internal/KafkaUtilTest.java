@@ -17,6 +17,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,10 +28,51 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.Metadata;
 import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.common.Cluster;
 import org.junit.jupiter.api.Test;
 
 class KafkaUtilTest {
+
+  @Test
+  void producerLookupDoesNotProbeConsumerFeatures() throws Exception {
+    List<String> lookups = new ArrayList<>();
+    String utilName = KafkaUtil.class.getName();
+    String packageName = KafkaUtil.class.getPackage().getName() + ".";
+    URL classes = KafkaUtil.class.getProtectionDomain().getCodeSource().getLocation();
+    try (URLClassLoader loader =
+        new URLClassLoader(new URL[] {classes}, getClass().getClassLoader()) {
+          @Override
+          protected synchronized Class<?> loadClass(String name, boolean resolve)
+              throws ClassNotFoundException {
+            if (name.equals("org.apache.kafka.clients.consumer.ConsumerGroupMetadata")
+                || name.equals("org.apache.kafka.clients.consumer.KafkaConsumer")) {
+              lookups.add(name);
+              throw new ClassNotFoundException(name);
+            }
+            if (name.startsWith(packageName)) {
+              Class<?> loaded = findLoadedClass(name);
+              if (loaded == null) {
+                loaded = findClass(name);
+              }
+              if (resolve) {
+                resolveClass(loaded);
+              }
+              return loaded;
+            }
+            return super.loadClass(name, resolve);
+          }
+        }) {
+      Class<?> utilClass = loader.loadClass(utilName);
+      assertThat(
+              utilClass
+                  .getMethod("extractBootstrapServers", Producer.class)
+                  .invoke(null, mock(Producer.class)))
+          .isNull();
+
+      assertThat(lookups).isEmpty();
+    }
+  }
 
   @Test
   void clusterIdFromMetadata_null_returnsNull() {

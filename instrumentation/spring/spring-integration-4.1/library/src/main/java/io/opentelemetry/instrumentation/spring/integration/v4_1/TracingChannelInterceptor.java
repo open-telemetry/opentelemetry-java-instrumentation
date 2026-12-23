@@ -38,9 +38,20 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
 
   private static final Logger logger = Logger.getLogger(TracingChannelInterceptor.class.getName());
 
-  @Nullable
-  private static final Class<?> DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS =
-      getDirectWithAttributesChannelClass();
+  private static final ClassValue<MethodHandle> channelAttributeCache =
+      new ClassValue<MethodHandle>() {
+        @Override
+        @Nullable
+        protected MethodHandle computeValue(Class<?> channelClass) {
+          for (Class<?> type = channelClass; type != null; type = type.getSuperclass()) {
+            if (type.getName()
+                .equals("org.springframework.cloud.stream.messaging.DirectWithAttributesChannel")) {
+              return getChannelAttributeMh(type);
+            }
+          }
+          return null;
+        }
+      };
 
   @Nullable
   private static final Class<?> ABSTRACT_EXECUTOR_CHANNEL_CLASS = getAbstractExecutorChannelClass();
@@ -50,22 +61,8 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
       getIntegrationChannelExecutorField(ABSTRACT_EXECUTOR_CHANNEL_CLASS);
 
   @Nullable
-  private static final MethodHandle CHANNEL_GET_ATTRIBUTE_MH =
-      getChannelAttributeMh(DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS);
-
-  @Nullable
   private static final MethodHandle INTEGRATION_CHANNEL_GET_INTERCEPTORS_MH =
       getIntegrationChannelInterceptorsMh();
-
-  @Nullable
-  private static Class<?> getDirectWithAttributesChannelClass() {
-    try {
-      return Class.forName(
-          "org.springframework.cloud.stream.messaging.DirectWithAttributesChannel");
-    } catch (ClassNotFoundException ignored) {
-      return null;
-    }
-  }
 
   @Nullable
   private static Class<?> getAbstractExecutorChannelClass() {
@@ -95,12 +92,7 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
   }
 
   @Nullable
-  private static MethodHandle getChannelAttributeMh(
-      @Nullable Class<?> directWithAttributesChannelClass) {
-    if (directWithAttributesChannelClass == null) {
-      return null;
-    }
-
+  private static MethodHandle getChannelAttributeMh(Class<?> directWithAttributesChannelClass) {
     try {
       return MethodHandles.lookup()
           .findVirtual(
@@ -319,17 +311,14 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
 
   @Nullable
   private static Object getSpringCloudStreamChannelType(MessageChannel messageChannel) {
-    if (DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS == null || CHANNEL_GET_ATTRIBUTE_MH == null) {
-      return null;
-    }
-
     messageChannel = unwrapProxy(messageChannel);
-    if (!DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS.isInstance(messageChannel)) {
+    MethodHandle getAttribute = channelAttributeCache.get(messageChannel.getClass());
+    if (getAttribute == null) {
       return null;
     }
 
     try {
-      return CHANNEL_GET_ATTRIBUTE_MH.invoke(messageChannel, "type");
+      return getAttribute.invoke(messageChannel, "type");
     } catch (Throwable ignored) {
       return null;
     }

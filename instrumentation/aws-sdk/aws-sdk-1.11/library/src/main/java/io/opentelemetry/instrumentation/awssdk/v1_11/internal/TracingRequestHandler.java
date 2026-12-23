@@ -116,6 +116,9 @@ public final class TracingRequestHandler extends RequestHandler2 {
   @Override
   @CanIgnoreReturnValue
   public AmazonWebServiceRequest beforeMarshalling(AmazonWebServiceRequest request) {
+    if (!isSqsRequest(request)) {
+      return request;
+    }
     return SqsAccess.beforeMarshalling(
         request, producerCreateInstrumenter, messageCreateSpansEnabled);
   }
@@ -139,8 +142,19 @@ public final class TracingRequestHandler extends RequestHandler2 {
     // we stored before creating the request span to avoid making request span the parent of the
     // sqs receive span
     Context parentContext = context.get(PARENT_CONTEXT_KEY);
-    SqsAccess.afterResponse(request, response, timer, parentContext, this);
+    if (isSqsRequest(request.getOriginalRequest())) {
+      SqsAccess.afterResponse(request, response, timer, parentContext, this);
+    }
     finish(request, response, null);
+  }
+
+  private static boolean isSqsRequest(AmazonWebServiceRequest request) {
+    for (Class<?> type = request.getClass(); type != null; type = type.getSuperclass()) {
+      if (type.getName().startsWith("com.amazonaws.services.sqs.model.")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override
