@@ -20,8 +20,8 @@ final class ThriftClientNetworkAttributesGetter
   @Nullable
   @Override
   public String getServerAddress(ThriftRequest request) {
-    if (request.getServerAddress() instanceof InetSocketAddress) {
-      return ((InetSocketAddress) request.getServerAddress()).getHostString();
+    if (request.getRemoteAddress() instanceof InetSocketAddress) {
+      return ((InetSocketAddress) request.getRemoteAddress()).getHostString();
     }
     return null;
   }
@@ -29,8 +29,8 @@ final class ThriftClientNetworkAttributesGetter
   @Override
   @Nullable
   public Integer getServerPort(ThriftRequest request) {
-    if (request.getServerAddress() instanceof InetSocketAddress) {
-      return ((InetSocketAddress) request.getServerAddress()).getPort();
+    if (request.getRemoteAddress() instanceof InetSocketAddress) {
+      return ((InetSocketAddress) request.getRemoteAddress()).getPort();
     }
     return null;
   }

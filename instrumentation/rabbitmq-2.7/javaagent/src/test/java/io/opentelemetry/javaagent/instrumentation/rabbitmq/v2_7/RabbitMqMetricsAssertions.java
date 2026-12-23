@@ -9,13 +9,18 @@ import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.semconv.SchemaUrls;
+import org.assertj.core.api.AbstractLongAssert;
+import org.assertj.core.api.AbstractStringAssert;
 
 class RabbitMqMetricsAssertions {
 
@@ -41,7 +46,9 @@ class RabbitMqMetricsAssertions {
                                 equalTo(MESSAGING_OPERATION_NAME, "publish"),
                                 equalTo(stringKey("messaging.system.name"), "rabbitmq"),
                                 equalTo(ERROR_TYPE, errorType),
-                                equalTo(MESSAGING_DESTINATION_NAME, destination)))));
+                                equalTo(MESSAGING_DESTINATION_NAME, destination),
+                                satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
+                                satisfies(SERVER_PORT, AbstractLongAssert::isPositive)))));
   }
 
   static void assertReceiveMetrics(
@@ -80,7 +87,9 @@ class RabbitMqMetricsAssertions {
                                 equalTo(MESSAGING_OPERATION_NAME, "process"),
                                 equalTo(stringKey("messaging.system.name"), "rabbitmq"),
                                 equalTo(ERROR_TYPE, errorType),
-                                equalTo(MESSAGING_DESTINATION_NAME, destination)))));
+                                equalTo(MESSAGING_DESTINATION_NAME, destination),
+                                satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
+                                satisfies(SERVER_PORT, AbstractLongAssert::isPositive)))));
     assertConsumedMessages(testing, "process", destination, errorType, consumedMessages);
   }
 
@@ -123,7 +132,9 @@ class RabbitMqMetricsAssertions {
                                 equalTo(stringKey("messaging.system.name"), "rabbitmq"),
                                 equalTo(ERROR_TYPE, errorType),
                                 equalTo(MESSAGING_DESTINATION_NAME, destination),
-                                equalTo(MESSAGING_OPERATION_TYPE, operationType)))));
+                                equalTo(MESSAGING_OPERATION_TYPE, operationType),
+                                satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
+                                satisfies(SERVER_PORT, AbstractLongAssert::isPositive)))));
   }
 
   private static void assertConsumedMessages(
@@ -148,7 +159,9 @@ class RabbitMqMetricsAssertions {
                                 equalTo(MESSAGING_OPERATION_NAME, operationName),
                                 equalTo(stringKey("messaging.system.name"), "rabbitmq"),
                                 equalTo(ERROR_TYPE, errorType),
-                                equalTo(MESSAGING_DESTINATION_NAME, destination)))));
+                                equalTo(MESSAGING_DESTINATION_NAME, destination),
+                                satisfies(SERVER_ADDRESS, AbstractStringAssert::isNotBlank),
+                                satisfies(SERVER_PORT, AbstractLongAssert::isPositive)))));
   }
 
   private static void assertNoMetric(InstrumentationExtension testing, String metricName) {

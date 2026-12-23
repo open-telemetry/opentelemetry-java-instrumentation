@@ -34,7 +34,12 @@ public final class ClientCallContext {
       String name,
       Class<?> clientClass,
       @Nullable Socket socket) {
-    return start(instrumenter, new ThriftRequest(name, thriftServiceName(clientClass), socket));
+    return start(
+        instrumenter,
+        name,
+        clientClass,
+        socket != null ? socket.getLocalSocketAddress() : null,
+        socket != null ? socket.getRemoteSocketAddress() : null);
   }
 
   public static ClientCallContext start(
@@ -43,20 +48,15 @@ public final class ClientCallContext {
       Class<?> clientClass,
       @Nullable SocketAddress localAddress,
       @Nullable SocketAddress remoteAddress) {
-    return start(
-        instrumenter,
-        new ThriftRequest(
-            name, thriftServiceName(clientClass), localAddress, remoteAddress, emptyMap()));
-  }
-
-  private static ClientCallContext start(
-      Instrumenter<ThriftRequest, ThriftResponse> instrumenter, ThriftRequest request) {
     ClientCallContext callContext = new ClientCallContext(instrumenter);
     callContext.previous = current.set(callContext);
 
     boolean success = false;
     try {
       Context parentContext = Context.current();
+      ThriftRequest request =
+          new ThriftRequest(
+              name, thriftServiceName(clientClass), localAddress, remoteAddress, emptyMap());
       if (instrumenter.shouldStart(parentContext, request)) {
         callContext.request = request;
         callContext.context = instrumenter.start(parentContext, request);

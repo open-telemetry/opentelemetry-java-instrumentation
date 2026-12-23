@@ -34,6 +34,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import io.opentelemetry.instrumentation.api.internal.PropagatorBasedSpanLinksExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
+import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import java.util.ArrayList;
@@ -99,8 +100,7 @@ public class RabbitSingletons {
   }
 
   private static InstrumenterBuilder<ChannelAndMethod, Void> channelInstrumenterBuilder(
-      SpanNameExtractor<ChannelAndMethod> spanNameExtractor) {
-    // Connection exposes the connected peer, not the configured broker target.
+      SpanNameExtractor<ChannelAndMethod> spanNameExtractor, boolean messagingOperation) {
     RabbitChannelNetAttributesGetter netAttributesGetter = new RabbitChannelNetAttributesGetter();
     InstrumenterBuilder<ChannelAndMethod, Void> builder =
         Instrumenter.<ChannelAndMethod, Void>builder(
@@ -108,6 +108,9 @@ public class RabbitSingletons {
             .addAttributesExtractor(NetworkAttributesExtractor.create(netAttributesGetter))
             .addContextCustomizer((context, request, startAttributes) ->
                 context.with(CHANNEL_AND_METHOD_CONTEXT_KEY, new RabbitChannelAndMethodHolder()));
+    if (messagingOperation) {
+      builder.addAttributesExtractor(ServerAttributesExtractor.create(netAttributesGetter));
+    }
     if (RabbitInstrumenterHelper.CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       builder.addAttributesExtractor(
           new RabbitConnectionAttributesExtractor<>(
@@ -117,7 +120,7 @@ public class RabbitSingletons {
   }
 
   private static Instrumenter<ChannelAndMethod, Void> createChannelInstrumenter() {
-    return channelInstrumenterBuilder(ChannelAndMethod::getMethod)
+    return channelInstrumenterBuilder(ChannelAndMethod::getMethod, false)
         .addAttributesExtractor(AttributesExtractor.constant(MESSAGING_SYSTEM_NAME, "rabbitmq"))
         .buildInstrumenter(channelAndMethod -> CLIENT);
   }
@@ -127,7 +130,8 @@ public class RabbitSingletons {
     InstrumenterBuilder<ChannelAndMethod, Void> builder =
         channelInstrumenterBuilder(
                 MessagingSpanNameExtractor.create(
-                    getter, MessagingOperationType.SEND, PUBLISH_OPERATION_NAME))
+                    getter, MessagingOperationType.SEND, PUBLISH_OPERATION_NAME),
+                true)
             .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(
                 buildMessagingAttributesExtractor(
@@ -156,7 +160,8 @@ public class RabbitSingletons {
     InstrumenterBuilder<ChannelAndMethod, Void> builder =
         channelInstrumenterBuilder(
                 MessagingSpanNameExtractor.create(
-                    getter, MessagingOperationType.SETTLE, operationName))
+                    getter, MessagingOperationType.SETTLE, operationName),
+                true)
             .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(
                 buildMessagingAttributesExtractor(
@@ -177,6 +182,7 @@ public class RabbitSingletons {
     extractors.add(new RabbitReceiveExtraAttributesExtractor());
     RabbitReceiveNetAttributesGetter netAttributesGetter = new RabbitReceiveNetAttributesGetter();
     extractors.add(NetworkAttributesExtractor.create(netAttributesGetter));
+    extractors.add(ServerAttributesExtractor.create(netAttributesGetter));
     if (RabbitInstrumenterHelper.CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       extractors.add(new RabbitReceiveExperimentalAttributesExtractor());
       extractors.add(new RabbitConnectionAttributesExtractor<>(ReceiveRequest::getConnection));
@@ -208,6 +214,7 @@ public class RabbitSingletons {
             getter, MessagingOperationType.PROCESS, PROCESS_OPERATION_NAME));
     RabbitDeliveryNetAttributesGetter netAttributesGetter = new RabbitDeliveryNetAttributesGetter();
     extractors.add(NetworkAttributesExtractor.create(netAttributesGetter));
+    extractors.add(ServerAttributesExtractor.create(netAttributesGetter));
     extractors.add(new RabbitDeliveryExtraAttributesExtractor());
     if (RabbitInstrumenterHelper.CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES) {
       extractors.add(new RabbitDeliveryExperimentalAttributesExtractor());

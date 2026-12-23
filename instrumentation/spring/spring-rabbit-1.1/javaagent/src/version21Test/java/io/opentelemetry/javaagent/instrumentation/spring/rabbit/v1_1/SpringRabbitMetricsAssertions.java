@@ -8,7 +8,10 @@ package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 
@@ -47,7 +50,9 @@ class SpringRabbitMetricsAssertions {
                                 equalTo(MESSAGING_OPERATION_NAME, "process"),
                                 equalTo(stringKey("messaging.system.name"), "rabbitmq"),
                                 equalTo(ERROR_TYPE, springErrorType),
-                                equalTo(MESSAGING_DESTINATION_NAME, destination)))));
+                                equalTo(MESSAGING_DESTINATION_NAME, destination),
+                                satisfies(SERVER_ADDRESS, val -> val.isNotBlank()),
+                                satisfies(SERVER_PORT, val -> val.isPositive())))));
     assertThat(testing.metrics())
         .filteredOn(metric ->
             metric.getInstrumentationScopeInfo().getName().equals(RABBIT_INSTRUMENTATION_NAME)
@@ -91,7 +96,9 @@ class SpringRabbitMetricsAssertions {
                                 equalTo(MESSAGING_OPERATION_NAME, "process"),
                                 equalTo(stringKey("messaging.system.name"), "rabbitmq"),
                                 equalTo(ERROR_TYPE, errorType),
-                                equalTo(MESSAGING_DESTINATION_NAME, destination)))));
+                                equalTo(MESSAGING_DESTINATION_NAME, destination),
+                                satisfies(SERVER_ADDRESS, val -> val.isNotBlank()),
+                                satisfies(SERVER_PORT, val -> val.isPositive())))));
   }
 
   private SpringRabbitMetricsAssertions() {}

@@ -19,6 +19,8 @@ import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_ANONYMOUS;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
@@ -141,6 +143,7 @@ class SpringRabbitMqTest {
       String destination,
       String operation,
       String peerAddress,
+      boolean serverAttributes,
       boolean routingKey,
       boolean testHeaders,
       Long expectedBatchMessageCount) {
@@ -157,6 +160,15 @@ class SpringRabbitMqTest {
       assertions.add(equalTo(NETWORK_TYPE, "ipv4"));
       assertions.add(equalTo(NETWORK_PEER_ADDRESS, peerAddress));
       assertions.add(satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative));
+    }
+    if (serverAttributes) {
+      assertions.add(equalTo(SERVER_ADDRESS, ip));
+      assertions.add(
+          satisfies(
+              SERVER_PORT,
+              val -> {
+                val.isNotNegative();
+              }));
     }
     if (routingKey) {
       assertions.add(
@@ -183,7 +195,7 @@ class SpringRabbitMqTest {
   private static List<AttributeAssertion> getAnonymousQueueAssertions(
       String queueName, String operation) {
     List<AttributeAssertion> assertions =
-        getAssertions(queueName, operation, ip, true, false, null);
+        getAssertions(queueName, operation, ip, true, true, false, null);
     assertions.add(equalTo(MESSAGING_DESTINATION_ANONYMOUS, true));
     return assertions;
   }
@@ -392,7 +404,7 @@ class SpringRabbitMqTest {
                     .hasParent(producerSpan)
                     .satisfies(hasScopeName("io.opentelemetry.spring-rabbit-1.1"))
                     .hasAttributesSatisfyingExactly(
-                        getAssertions(queue, "process", ip, true, false, 2L));
+                        getAssertions(queue, "process", ip, true, true, false, 2L));
                 span.hasLinks(
                     LinkData.create(asRemote(producerSpan.getSpanContext())),
                     LinkData.create(asRemote(producerSpan.getSpanContext())));
@@ -455,7 +467,7 @@ class SpringRabbitMqTest {
               : "org.springframework.amqp.rabbit.listener.exception.ListenerExecutionFailedException";
     }
     List<AttributeAssertion> processAssertions =
-        getAssertions(queue, "process", ip, true, false, (long) expectedCount);
+        getAssertions(queue, "process", ip, true, true, false, (long) expectedCount);
     processAssertions.add(equalTo(ERROR_TYPE, errorType));
     testing.waitAndAssertTraces(
         trace -> {
@@ -553,14 +565,14 @@ class SpringRabbitMqTest {
                       .hasKind(SpanKind.PRODUCER)
                       .hasParent(trace.getSpan(0))
                       .hasAttributesSatisfyingExactly(
-                          getAssertions(queue, "publish", ip, true, testHeaders, null)),
+                          getAssertions(queue, "publish", ip, true, true, testHeaders, null)),
               // created by spring-rabbit instrumentation
               span -> {
                 span.hasName("process " + queue)
                     .hasKind(SpanKind.CONSUMER)
                     .hasParent(producerSpan)
                     .hasAttributesSatisfyingExactly(
-                        getAssertions(queue, "process", ip, true, testHeaders, null));
+                        getAssertions(queue, "process", ip, true, true, testHeaders, null));
                 verifyLink(span, producerSpan);
               },
               span -> span.hasName("consumer").hasParent(springProcessSpan));
@@ -704,6 +716,8 @@ class SpringRabbitMqTest {
             equalTo(NETWORK_PEER_ADDRESS, ip),
             satisfies(NETWORK_PEER_PORT, AbstractLongAssert::isNotNegative),
             equalTo(stringKey("messaging.system.name"), "rabbitmq"),
+            equalTo(SERVER_ADDRESS, ip),
+            satisfies(SERVER_PORT, AbstractLongAssert::isNotNegative),
             equalTo(MESSAGING_OPERATION_NAME, operation),
             equalTo(MESSAGING_OPERATION_TYPE, "settle"),
             satisfies(longKey("rabbitmq.message.delivery_tag"), AbstractLongAssert::isPositive));
