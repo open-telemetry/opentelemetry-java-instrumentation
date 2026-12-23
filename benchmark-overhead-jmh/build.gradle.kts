@@ -12,7 +12,7 @@ otelJava {
 }
 
 dependencies {
-  jmhImplementation("org.springframework.boot:spring-boot-starter-web:4.2.0")
+  jmhImplementation("org.springframework.boot:spring-boot-starter-web:4.2.1")
 }
 
 tasks {
