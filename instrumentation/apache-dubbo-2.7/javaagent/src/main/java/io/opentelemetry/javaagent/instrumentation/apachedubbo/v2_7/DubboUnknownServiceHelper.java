@@ -348,7 +348,8 @@ public class DubboUnknownServiceHelper {
       header =
           lookup.findVirtual(
               clazz, "header", MethodType.methodType(String.class, CharSequence.class));
-      headerNames = lookup.unreflect(clazz.getMethod("headerNames"));
+      headerNames =
+          lookup.findVirtual(clazz, "headerNames", MethodType.methodType(Collection.class));
       remoteAddr = lookup.findVirtual(clazz, "remoteAddr", MethodType.methodType(String.class));
       remotePort = lookup.findVirtual(clazz, "remotePort", MethodType.methodType(int.class));
     }
