@@ -76,6 +76,11 @@ OpenTelemetry log export.
 
 - Use the same classification on spans and corresponding metrics when both record `error.type`.
 
+- In `getErrorType` overrides, if the interface default only returns the exception class name or
+  `null`, use `error.getClass().getName()` directly for a non-null `error` instead of calling
+  `Interface.super.getErrorType(...)`. Preserve the null case and classification precedence.
+  Keep delegation when the default performs additional classification, such as HTTP status handling.
+
 - For database operations, when the applicable semantic convention allows either source, use the
   instrumented operation's failure code for `error.type`, including a defined code supplied by the
   client library. Use the relevant exception class when no applicable failure code is available
