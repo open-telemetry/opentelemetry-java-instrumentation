@@ -86,26 +86,27 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       new ExecutionAttribute<>(TracingExecutionInterceptor.class.getName() + ".TracingMessages");
   private static final RequestHeaderSetter requestHeaderSetter = new RequestHeaderSetter();
 
-  private static final ClassValue<ModelService> modelServiceCache =
-      new ClassValue<ModelService>() {
+  // SDK model classes can outlive the instrumentation class loader.
+  private static final ClassValue<String> modelServiceCache =
+      new ClassValue<String>() {
         @Override
-        protected ModelService computeValue(Class<?> modelClass) {
+        protected String computeValue(Class<?> modelClass) {
           for (Class<?> type = modelClass; type != null; type = type.getSuperclass()) {
             String name = type.getName();
             if (name.startsWith("software.amazon.awssdk.services.sqs.model.")) {
-              return ModelService.SQS;
+              return ModelService.SQS.name();
             }
             if (name.startsWith("software.amazon.awssdk.services.sns.model.")) {
-              return ModelService.SNS;
+              return ModelService.SNS.name();
             }
             if (name.startsWith("software.amazon.awssdk.services.lambda.model.")) {
-              return ModelService.LAMBDA;
+              return ModelService.LAMBDA.name();
             }
             if (name.startsWith("software.amazon.awssdk.services.bedrockruntime.model.")) {
-              return ModelService.BEDROCK_RUNTIME;
+              return ModelService.BEDROCK_RUNTIME.name();
             }
           }
-          return ModelService.OTHER;
+          return ModelService.OTHER.name();
         }
       };
 
@@ -222,7 +223,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       return request;
     }
 
-    ModelService service = modelServiceCache.get(request.getClass());
+    ModelService service = getModelService(request.getClass());
     if (service == ModelService.SQS) {
       SdkRequest preparedRequest =
           SqsAccess.prepareBatchRequest(
@@ -440,7 +441,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Context.AfterExecution context, ExecutionAttributes executionAttributes) {
 
     SdkResponse response = context.response();
-    ModelService service = modelServiceCache.get(response.getClass());
+    ModelService service = getModelService(response.getClass());
     if (executionAttributes.getAttribute(SDK_HTTP_REQUEST_ATTRIBUTE) != null
         && service == ModelService.SQS) {
       // Other special handling could be shortcut-&&ed after this (false is returned if not
@@ -614,6 +615,10 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       io.opentelemetry.context.Context otelContext, SdkRequest request) {
     return BedrockRuntimeAccess.isBedrockRuntimeRequest(request)
         && SpanKey.GEN_AI_CLIENT.fromContextOrNull(otelContext) == null;
+  }
+
+  private static ModelService getModelService(Class<?> modelClass) {
+    return ModelService.valueOf(modelServiceCache.get(modelClass));
   }
 
   private enum ModelService {
