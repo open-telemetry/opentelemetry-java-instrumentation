@@ -88,10 +88,10 @@ telemetry or when it documents a library configuration that the javaagent profil
 
 In a collected plain-library task, every test using `LibraryInstrumentationExtension` contributes to
 that task's profile. Move tests that enable other builder options to a separate labeled task, or, for
-regression-only tests, use the SDK's `OpenTelemetryExtension` in a separate test class so their spans
-are not collected. Pass that extension's `OpenTelemetry` to any fixtures that emit spans as well as to
-the library, because resetting `GlobalOpenTelemetry` does not update tracers or instrumenters that
-shared fixtures have already cached. See
+regression-only tests, use the SDK's `OpenTelemetryExtension` in a separate test class to keep their
+telemetry out of the catalog. Pass that extension's `OpenTelemetry` to the library and to any
+fixtures that emit spans, metrics, or events. Resetting `GlobalOpenTelemetry` does not update
+tracers, meters, loggers, or instrumenters that fixtures have already cached. See
 [MongoConfiguredTargetTest](../instrumentation/mongo/mongo-3.1/library/src/test/java/io/opentelemetry/instrumentation/mongo/v3_1/internal/MongoConfiguredTargetTest.java).
 
 Use a separate test task/JVM when the test needs different JVM startup settings, such as JVM
