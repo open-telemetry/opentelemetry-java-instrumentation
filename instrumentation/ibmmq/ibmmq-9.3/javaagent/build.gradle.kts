@@ -51,9 +51,11 @@ testing.suites {
       implementation("jakarta.jms:jakarta.jms-api:3.0.0")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // Above the repository wide 15 minute default: these tests start a real queue manager from a
       // large image on icr.io, and a cold runner has spent longer than that pulling and booting it
       // before the first test runs. The tests themselves take seconds.
@@ -62,7 +64,7 @@ testing.suites {
 
     // The queue manager identifier is an opt-in attribute, so the default test task asserts it is
     // absent and this variant asserts it is emitted once enabled.
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.ibmmq.experimental-span-attributes", "true")
     }
   }
