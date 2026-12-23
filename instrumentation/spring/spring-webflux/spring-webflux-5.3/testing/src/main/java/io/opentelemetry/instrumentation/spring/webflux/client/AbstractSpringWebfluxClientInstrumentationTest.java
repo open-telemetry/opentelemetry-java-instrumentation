@@ -449,9 +449,6 @@ public abstract class AbstractSpringWebfluxClientInstrumentationTest
     // no enum value for non standard method
     optionsBuilder.disableTestNonStandardHttpMethod();
 
-    // timeouts leak the scope
-    optionsBuilder.disableTestReadTimeout();
-
     optionsBuilder.setHttpAttributes(uri -> {
       Set<AttributeKey<?>> attributes =
           new HashSet<>(HttpClientTestOptions.DEFAULT_HTTP_ATTRIBUTES);
