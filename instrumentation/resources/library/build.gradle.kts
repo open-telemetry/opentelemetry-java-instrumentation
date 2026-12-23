@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.sdk-extension")
   id("otel.osgi-conventions")
@@ -85,22 +83,15 @@ testing.suites {
   }
 }
 
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      systemProperty("testSecret", "test")
-      systemProperty("testMultilineSecret", "test\nleaked")
-      systemProperty("testPassword", "test")
-      systemProperty("testNotRedacted", "test")
-    }
-  }
-}
-
 tasks {
   test {
     dependsOn(jar)
     // use the final jar instead of directories with built classes to test the mrjar functionality
     classpath = project.files(jar) + classpath
+    systemProperty("testSecret", "test")
+    systemProperty("testMultilineSecret", "test\nleaked")
+    systemProperty("testPassword", "test")
+    systemProperty("testNotRedacted", "test")
   }
 
   check {

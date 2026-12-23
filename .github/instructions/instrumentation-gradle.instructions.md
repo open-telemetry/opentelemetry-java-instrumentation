@@ -115,15 +115,16 @@ to shared infrastructure and other projects using the same conventions.
 - Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
   suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
   manually copying a suite into another `Test` task, unless the task must remain outside `check`.
-  Variants add no default task, compilation, or source set. Keep `tasks.test` appropriate for
-  standalone single-test-task projects.
+  Variants add no default task, compilation, or source set.
 
 - Prefer grouping test sources, dependencies, and compilation setup by suite in
   `testing.suites { ... }`. For the built-in `test` suite, use direct configuration when a suite
   block would only add nesting or separate related configuration.
 
-- Put JVM settings, filters, and variants in a separate `testing.executions { ... }` block. Use
-  `suite("test")` to select only the built-in suite.
+- Prefer grouping JVM settings, filters, and variants in a separate `testing.executions { ... }`
+  block. Use `suite("test")` to select only the built-in suite. For the built-in `test` task,
+  use `tasks.test` directly when an execution block would only add nesting or separate related
+  configuration, even if the project has other suites.
 
 - Use `allSuites` when settings or variants should apply to every JVM suite, including later
   registrations. Use named selectors such as `suites("suiteA", "suiteB")` for

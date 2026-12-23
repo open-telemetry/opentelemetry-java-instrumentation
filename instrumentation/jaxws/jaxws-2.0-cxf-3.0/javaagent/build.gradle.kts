@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -56,14 +55,10 @@ dependencies {
   latestDepTestLibrary("org.apache.cxf:cxf-rt-transports-http:3.+") // documented limitation
 }
 
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      // required on jdk17
-      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-      jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
-      systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
-    }
-  }
+tasks.test {
+  // required on jdk17
+  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+  jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+  systemProperty("metadataConfig", "otel.instrumentation.common.controller-telemetry.enabled=true")
 }

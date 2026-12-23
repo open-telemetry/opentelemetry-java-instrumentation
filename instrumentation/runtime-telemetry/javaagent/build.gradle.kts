@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -23,13 +22,11 @@ testing.suites {
   }
 }
 
-testing.executions {
-  suite("test") {
-    defaultExecution {
-      jvmArgs(
-        "-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.enabled=true",
-        "-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.jars-per-second=100",
-      )
-    }
+tasks {
+  test {
+    jvmArgs(
+      "-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.enabled=true",
+      "-Dotel.instrumentation.runtime-telemetry.experimental.package-emitter.jars-per-second=100",
+    )
   }
 }
