@@ -164,22 +164,22 @@ public abstract class AbstractAws2BedrockRuntimeTest {
 
   @ParameterizedTest
   @CsvSource({
-    "Converse, invalid-model, chat, gen_ai.client.inference.exception",
-    "InvokeModel, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
-    "InvokeModel, amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
-    "InvokeModel, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
-    "InvokeModel, arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
-    "InvokeModel, bedrock/arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception",
-    "InvokeModel, cohere.rerank-v3-5:0, chat, gen_ai.client.operation.exception",
-    "InvokeModel, abcdefghijkl, chat, gen_ai.client.operation.exception",
-    "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
-    "InvokeModel, bedrock/arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcdefghijkl, chat, gen_ai.client.operation.exception",
-    "InvokeModelWithResponseStream, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception",
-    "InvokeModelWithResponseStream, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception",
-    "InvokeModelWithResponseStream, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception"
+    "Converse, invalid-model, chat, gen_ai.client.inference.exception, gen_ai.client.inference.duration",
+    "InvokeModel, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception, gen_ai.client.inference.duration",
+    "InvokeModel, amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception, gen_ai.client.operation.duration",
+    "InvokeModel, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception, gen_ai.client.operation.duration",
+    "InvokeModel, arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception, gen_ai.client.operation.duration",
+    "InvokeModel, bedrock/arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception, gen_ai.client.operation.duration",
+    "InvokeModel, cohere.rerank-v3-5:0, chat, gen_ai.client.operation.exception, gen_ai.client.inference.duration",
+    "InvokeModel, abcdefghijkl, chat, gen_ai.client.operation.exception, gen_ai.client.inference.duration",
+    "InvokeModel, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception, gen_ai.client.inference.duration",
+    "InvokeModel, bedrock/arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcdefghijkl, chat, gen_ai.client.operation.exception, gen_ai.client.inference.duration",
+    "InvokeModelWithResponseStream, amazon.titan-text-lite-v1, text_completion, gen_ai.client.inference.exception, gen_ai.client.inference.duration",
+    "InvokeModelWithResponseStream, arn:aws:bedrock:us-east-1:123456789012:provisioned-model/abcdefghijkl, chat, gen_ai.client.operation.exception, gen_ai.client.inference.duration",
+    "InvokeModelWithResponseStream, bedrock/amazon.titan-embed-text-v2:0, embeddings, gen_ai.client.operation.exception, gen_ai.client.operation.duration"
   })
   void failureEmitsConfiguredExceptionSignal(
-      String api, String model, String operation, String eventName) {
+      String api, String model, String operation, String eventName, String durationMetric) {
     Throwable error;
     if (api.equals("InvokeModelWithResponseStream")) {
       BedrockRuntimeAsyncClientBuilder builder = BedrockRuntimeAsyncClient.builder();
@@ -239,9 +239,12 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         INSTRUMENTATION_NAME,
         metric ->
             metric
-                .hasName("gen_ai.client.operation.duration")
+                .hasName(durationMetric)
                 .hasUnit("s")
-                .hasDescription("GenAI operation duration.")
+                .hasDescription(
+                    durationMetric.equals("gen_ai.client.inference.duration")
+                        ? "GenAI client inference operation duration."
+                        : "GenAI operation duration.")
                 .hasHistogramPointsSatisfying(point ->
                     point
                         .hasCount(1)
@@ -329,10 +332,10 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -572,9 +575,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -694,9 +697,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -812,9 +815,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -1044,9 +1047,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -1181,9 +1184,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -1409,9 +1412,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -1626,9 +1629,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -1746,9 +1749,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -1875,9 +1878,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -2015,9 +2018,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -2130,9 +2133,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -2287,7 +2290,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                     .hasName("gen_ai.client.token.usage")
                     .hasHistogramPointsSatisfying(
                         tokenUsagePoint(modelId, INPUT, 5), tokenUsagePoint(modelId, OUTPUT, 10)),
-            metric -> metric.hasName("gen_ai.client.operation.duration"));
+            metric -> metric.hasName("gen_ai.client.inference.duration"));
   }
 
   @Test
@@ -2436,7 +2439,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
         .filteredOn(
             metric -> metric.getInstrumentationScopeInfo().getName().equals(INSTRUMENTATION_NAME))
         .extracting(metric -> metric.getName())
-        .contains("gen_ai.client.operation.duration")
+        .contains("gen_ai.client.inference.duration")
         .doesNotContain("gen_ai.client.token.usage");
   }
 
@@ -2502,7 +2505,7 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric.hasName("gen_ai.client.token.usage").hasHistogramPointsSatisfying(points),
-            metric -> metric.hasName("gen_ai.client.operation.duration"));
+            metric -> metric.hasName("gen_ai.client.inference.duration"));
   }
 
   private static Consumer<HistogramPointAssert> tokenUsagePoint(
@@ -2663,9 +2666,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -2852,9 +2855,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -3031,9 +3034,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -3323,9 +3326,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -3545,9 +3548,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -3769,9 +3772,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -3926,9 +3929,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -4224,9 +4227,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
@@ -4421,9 +4424,9 @@ public abstract class AbstractAws2BedrockRuntimeTest {
                                     equalTo(GEN_AI_REQUEST_MODEL, modelId))),
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasUnit("s")
-                    .hasDescription("GenAI operation duration.")
+                    .hasDescription("GenAI client inference operation duration.")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)

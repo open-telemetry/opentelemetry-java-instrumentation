@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.genai;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOKEN_TYPE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_INPUT_TOKENS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_USAGE_OUTPUT_TOKENS;
@@ -20,6 +21,8 @@ import io.opentelemetry.sdk.metrics.SdkMeterProvider;
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class GenAiClientMetricsTest {
 
@@ -70,5 +73,58 @@ class GenAiClientMetricsTest {
                     .hasUnit("s")
                     .hasHistogramPointsSatisfying(
                         point -> point.hasCount(1).hasSum(2).hasAttributes(Attributes.empty())));
+  }
+
+  @ParameterizedTest
+  @SuppressWarnings("deprecation")
+  @CsvSource({
+    "chat, gen_ai.client.inference.duration",
+    "generate_content, gen_ai.client.inference.duration",
+    "text_completion, gen_ai.client.inference.duration",
+    "embeddings, gen_ai.client.operation.duration",
+  })
+  void recordsDurationByOperation(String operationName, String expectedMetricName) {
+    InMemoryMetricReader metricReader = InMemoryMetricReader.create();
+    SdkMeterProvider meterProvider =
+        SdkMeterProvider.builder().registerMetricReader(metricReader).build();
+    cleanup.deferCleanup(meterProvider);
+    OperationListener listener = GenAiClientMetrics.get().create(meterProvider.get("test"));
+
+    Attributes attributes = Attributes.of(GEN_AI_OPERATION_NAME, operationName);
+    Context context = listener.onStart(Context.root(), attributes, 0);
+    listener.onEnd(context, Attributes.empty(), SECONDS.toNanos(1));
+
+    assertThat(metricReader.collectAllMetrics())
+        .satisfiesExactly(metric ->
+            assertThat(metric)
+                .hasName(expectedMetricName)
+                .hasUnit("s")
+                .hasHistogramPointsSatisfying(point ->
+                    point
+                        .hasCount(1)
+                        .hasAttributesSatisfyingExactly(
+                            equalTo(GEN_AI_OPERATION_NAME, operationName))));
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void inferenceDurationUsesConventionBuckets() {
+    InMemoryMetricReader metricReader = InMemoryMetricReader.create();
+    SdkMeterProvider meterProvider =
+        SdkMeterProvider.builder().registerMetricReader(metricReader).build();
+    cleanup.deferCleanup(meterProvider);
+    OperationListener listener = GenAiClientMetrics.get().create(meterProvider.get("test"));
+
+    Context context =
+        listener.onStart(Context.root(), Attributes.of(GEN_AI_OPERATION_NAME, "chat"), 0);
+    listener.onEnd(context, Attributes.empty(), SECONDS.toNanos(1));
+
+    assertThat(metricReader.collectAllMetrics())
+        .satisfiesExactly(metric ->
+            assertThat(metric)
+                .hasName("gen_ai.client.inference.duration")
+                .hasHistogramPointsSatisfying(point ->
+                    point.hasBucketBoundaries(
+                        0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0)));
   }
 }

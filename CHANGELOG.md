@@ -4,6 +4,11 @@
 
 ### ⚠️ Breaking changes
 
+- The Java agent's GenAI client instrumentations (OpenAI, Bedrock, Spring AI) now record the
+  duration of `chat`, `generate_content` and `text_completion` operations as
+  `gen_ai.client.inference.duration` instead of `gen_ai.client.operation.duration`. Other
+  operations keep `gen_ai.client.operation.duration`.
+
 - Vaadin uses matched route templates instead of concrete view paths for `http.route` and HTTP
   server span names. UI events and requests without a known template retain the underlying
   servlet route when available.
@@ -509,6 +514,10 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- The OpenAI and AWS SDK (Bedrock) library instrumentations now record the duration of `chat`,
+  `generate_content` and `text_completion` operations as `gen_ai.client.inference.duration`
+  instead of `gen_ai.client.operation.duration`. Other operations keep
+  `gen_ai.client.operation.duration`.
 - OpenAI Chat Completions and Responses, Spring AI chat, and AWS Bedrock inference emit
   `gen_ai.client.inference.exception` instead of `gen_ai.client.operation.exception` in exception
   log mode. Match both names during a rolling upgrade. OpenAI embeddings, recognized Bedrock

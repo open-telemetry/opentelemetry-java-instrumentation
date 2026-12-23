@@ -133,7 +133,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .satisfies(hasScopeSchemaUrl(SchemaUrls.V1_37_0))
                     .hasHistogramPointsSatisfying(point ->
                         point
@@ -528,7 +528,7 @@ public abstract class AbstractResponsesTest extends AbstractOpenAiTest {
             INSTRUMENTATION_NAME,
             metric ->
                 metric
-                    .hasName("gen_ai.client.operation.duration")
+                    .hasName("gen_ai.client.inference.duration")
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasSumGreaterThan(0.0)
