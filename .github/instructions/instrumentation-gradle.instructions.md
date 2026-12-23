@@ -112,10 +112,11 @@ to shared infrastructure and other projects using the same conventions.
 
 ### Layout and configuration
 
-- Use `JvmTestSuite` for distinct sources or compile dependencies, and execution variants to run a
-  suite's compiled tests with different flags, filters, or runtime classpaths. Prefer variants over
-  manually copying a suite into another `Test` task, unless the task must remain outside `check`.
-  Variants add no default task, compilation, or source set.
+- Use `JvmTestSuite` for distinct sources or compile dependencies of tests run by Gradle `Test`
+  tasks, and execution variants to run a suite's compiled tests with different flags, filters, or
+  runtime classpaths. Prefer variants over manually copying a suite into another `Test` task,
+  unless the task must remain outside `check`. Variants add no default task, compilation, or
+  source set.
 
 - Prefer grouping test sources, dependencies, and compilation setup by suite in
   `testing.suites { ... }`. For the built-in `test` suite, use direct configuration when a suite
