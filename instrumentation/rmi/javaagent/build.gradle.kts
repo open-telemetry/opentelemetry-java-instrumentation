@@ -1,5 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
-
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -26,12 +24,7 @@ tasks {
     targetCompatibility = "1.8"
     options.release.set(null as Int?)
   }
-}
-
-testing.suites {
-  executions("test") {
-    configureEach {
-      jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
-    }
+  test {
+    jvmArgs("-Djava.rmi.server.hostname=127.0.0.1")
   }
 }
