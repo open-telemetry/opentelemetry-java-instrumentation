@@ -59,6 +59,7 @@ testing.executions {
         "AwsSdkTelemetryBuilder.setCaptureExperimentalSpanAttributes(true)",
       )
       filter {
+        excludeTestsMatching("SqsBatchFailureTest")
         excludeTestsMatching("SqsSuppressReceiveSpansTest")
         excludeTestsMatching("SqsTracingTest.testProcessingOwnershipDisablesRawProcessSpansForResponse")
         excludeTestsMatching("SqsTracingTest.testDisableSqsMessageCreateSpans*")
