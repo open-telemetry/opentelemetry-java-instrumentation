@@ -65,9 +65,9 @@ dependencies {
   testLibrary("org.springframework.boot:spring-boot-starter-test:2.0.0.RELEASE")
   testLibrary("org.springframework.boot:spring-boot-starter-reactor-netty:2.0.0.RELEASE")
 
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-webflux:3.+") // Boot 4 tests use test-webflux7-helper
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:3.+") // Boot 4 tests use test-webflux7-helper
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-reactor-netty:3.+") // Boot 4 tests use test-webflux7-helper
+  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-webflux:3.+") // see test-webflux7-helper module
+  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:3.+") // see test-webflux7-helper module
+  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-reactor-netty:3.+") // see test-webflux7-helper module
 }
 
 testing.executions {
