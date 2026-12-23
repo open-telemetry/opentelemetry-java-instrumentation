@@ -15,6 +15,7 @@ import ch.qos.logback.core.UnsynchronizedAppenderBase;
 import ch.qos.logback.core.spi.AppenderAttachable;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadSuppression;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.internal.LoggingEventMapper;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import java.util.ArrayList;
@@ -61,6 +62,8 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   private final AtomicBoolean asyncAppenderWarningLogged = new AtomicBoolean();
 
   private final ReadWriteLock lock = new ReentrantReadWriteLock();
+
+  private final ScopedThreadSuppression emitSuppression = new ScopedThreadSuppression();
 
   public OpenTelemetryAppender() {}
 
@@ -494,6 +497,14 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
   }
 
   private void emit(OpenTelemetry openTelemetry, ILoggingEvent event) {
-    mapper.emit(openTelemetry.getLogsBridge(), event, -1);
+    if (!emitSuppression.tryAcquire()) {
+      // Logback 1.5.21+ doesn't guard against re-entry by default
+      return;
+    }
+    try {
+      mapper.emit(openTelemetry.getLogsBridge(), event, -1);
+    } finally {
+      emitSuppression.release();
+    }
   }
 }
