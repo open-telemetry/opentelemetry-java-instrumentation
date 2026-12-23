@@ -36,7 +36,3 @@ testing.suites {
     }
   }
 }
-
-tasks.test {
-  systemProperty("collectMetadata", otelProps.collectMetadata)
-}

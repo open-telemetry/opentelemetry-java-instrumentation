@@ -51,19 +51,21 @@ testing.suites {
   }
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.pulsar.experimental-span-attributes=false")
-  telemetryConfig(
-    "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
-    "true",
-  )
-}
-
 testing.executions {
   suite("testReceiveSpansDisabled") {
     allExecutions {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=false")
       telemetryConfig("otel.instrumentation.pulsar.experimental-span-attributes", "true")
+    }
+  }
+
+  suite("test") {
+    defaultExecution {
+      jvmArgs("-Dotel.instrumentation.pulsar.experimental-span-attributes=false")
+      telemetryConfig(
+        "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
+        "true",
+      )
     }
   }
 }

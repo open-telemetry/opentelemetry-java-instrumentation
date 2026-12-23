@@ -53,17 +53,13 @@ testing.suites {
   }
 }
 
-tasks.test {
-  jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
-}
-
 testing.executions {
   suite("incubatorTest") {
     allExecutions {
       jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
     }
   }
-  suite("stableConfigTest") {
+  suites("test", "stableConfigTest") {
     allExecutions {
       jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
     }
