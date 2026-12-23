@@ -50,4 +50,5 @@ Apply these rules to Java code. The hot-path allocation rules also apply to Kotl
 - Prefer constructing Java `TextMapGetter`, `TextMapSetter`, `*AttributesGetter`,
   `AttributesExtractor`, `SpanNameExtractor`, and `HttpServerResponseMutator` implementations at
   registration instead of using singleton `INSTANCE` fields. Retain singletons on per-request hot
-  paths. Kotlin `object` declarations are outside this rule.
+  paths and reuse them if the same implementation is needed at registration. Kotlin `object`
+  declarations are outside this rule.
