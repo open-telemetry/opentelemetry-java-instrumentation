@@ -70,7 +70,7 @@ class AutoLog4jBaggageTest extends Log4j2BaggageTest {
     try {
       loggerContext.updateLoggers();
       try (Scope ignored =
-              Baggage.builder().put("baggage_key", "baggage_value").build().makeCurrent();
+              Baggage.builder().put("tenant.id", "baggage_value").build().makeCurrent();
           CloseableThreadContext.Instance ignoredContext =
               CloseableThreadContext.putAll(threadContext)) {
         testing.runWithSpan("test", () -> LogManager.getLogger(loggerName).info("with baggage"));
@@ -80,7 +80,7 @@ class AutoLog4jBaggageTest extends Log4j2BaggageTest {
                 assertThat(event.getContextData())
                     .containsEntry("trace_id", traceId)
                     .doesNotContainKeys("span_id", "trace_flags")
-                    .containsEntry("baggage.baggage_key", "baggage_value"));
+                    .containsEntry("baggage.tenant.id", "baggage_value"));
       }
     } finally {
       configuration.removeLogger(loggerName);

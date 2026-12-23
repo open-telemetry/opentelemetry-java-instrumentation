@@ -17,8 +17,6 @@ import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 public class VaadinSingletons {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.vaadin-14.2";
 
-  static final ContextKey<VaadinServiceContext> SERVICE_CONTEXT_KEY =
-      ContextKey.named("opentelemetry-vaadin-service-context-key");
   static final ContextKey<Object> REQUEST_HANDLER_CONTEXT_KEY =
       ContextKey.named("opentelemetry-vaadin-request-handler-context-key");
 
@@ -26,7 +24,6 @@ public class VaadinSingletons {
   private static final Instrumenter<VaadinHandlerRequest, Void> requestHandlerInstrumenter;
   private static final Instrumenter<VaadinRpcRequest, Void> rpcInstrumenter;
   private static final Instrumenter<VaadinServiceRequest, Void> serviceInstrumenter;
-  private static final VaadinHelper helper;
 
   static {
     ClientCallableCodeAttributesGetter clientCallableAttributesGetter =
@@ -61,12 +58,7 @@ public class VaadinSingletons {
         Instrumenter.<VaadinServiceRequest, Void>builder(
                 GlobalOpenTelemetry.get(), INSTRUMENTATION_NAME, VaadinServiceRequest::getSpanName)
             .setEnabled(ExperimentalConfig.get().controllerTelemetryEnabled())
-            // add context for tracking whether any request handler handled the request
-            .addContextCustomizer((context, vaadinServiceRequest, startAttributes) ->
-                context.with(SERVICE_CONTEXT_KEY, new VaadinServiceContext()))
             .buildInstrumenter();
-
-    helper = new VaadinHelper(requestHandlerInstrumenter, serviceInstrumenter);
   }
 
   public static Instrumenter<VaadinClientCallableRequest, Void> clientCallableInstrumenter() {
@@ -77,8 +69,12 @@ public class VaadinSingletons {
     return rpcInstrumenter;
   }
 
-  public static VaadinHelper helper() {
-    return helper;
+  static Instrumenter<VaadinHandlerRequest, Void> requestHandlerInstrumenter() {
+    return requestHandlerInstrumenter;
+  }
+
+  static Instrumenter<VaadinServiceRequest, Void> serviceInstrumenter() {
+    return serviceInstrumenter;
   }
 
   private static String rpcSpanName(VaadinRpcRequest rpcRequest) {

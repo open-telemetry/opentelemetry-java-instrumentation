@@ -1,13 +1,13 @@
 pluginManagement {
   plugins {
     id("com.github.jk1.dependency-license-report") version "3.1.6"
-    id("com.google.cloud.tools.jib") version "3.5.5"
+    id("com.google.cloud.tools.jib") version "3.5.6"
     id("com.gradle.plugin-publish") version "2.2.1"
     id("io.github.gradle-nexus.publish-plugin") version "2.0.0"
     id("org.jetbrains.kotlin.jvm") version "2.4.21"
     id("org.xbib.gradle.plugin.jflex") version "3.0.2"
     id("com.github.bjornvester.xjc") version "1.9.1"
-    id("org.graalvm.buildtools.native") version "1.1.20"
+    id("org.graalvm.buildtools.native") version "1.1.21"
     id("com.google.osdetector") version "1.7.3"
     id("com.google.protobuf") version "0.10.1"
   }
@@ -22,7 +22,7 @@ plugins {
   // ./gradlew :smoke-tests:images:servlet:pushLinuxImages -PsmokeTestServer=jetty
   // ./gradlew :smoke-tests:images:servlet:pushWindowsImages -PsmokeTestServer=jetty
   id("com.bmuschko.docker-remote-api") version "10.0.0" apply false
-  id("com.gradle.develocity") version "4.6.1"
+  id("com.gradle.develocity") version "4.6.2"
 }
 
 dependencyResolutionManagement {
@@ -614,14 +614,12 @@ include(":instrumentation:rocketmq:rocketmq-client-5.0:javaagent")
 include(":instrumentation:runtime-telemetry:javaagent")
 include(":instrumentation:runtime-telemetry:jfr-testing")
 include(":instrumentation:runtime-telemetry:library")
-include(":instrumentation:runtime-telemetry:test-webapp")
 include(":instrumentation:rxjava:rxjava-2.0:javaagent")
 include(":instrumentation:rxjava:rxjava-2.0:library")
 include(":instrumentation:rxjava:rxjava-2.0:testing")
 include(":instrumentation:rxjava:rxjava-3.0:javaagent")
-include(":instrumentation:rxjava:rxjava-3.0:library")
-include(":instrumentation:rxjava:rxjava-3.1.1:javaagent")
-include(":instrumentation:rxjava:rxjava-3.1.1:library")
+include(":instrumentation:rxjava:rxjava-3.1:javaagent")
+include(":instrumentation:rxjava:rxjava-3.1:library")
 include(":instrumentation:rxjava:rxjava-common-1.0:javaagent")
 include(":instrumentation:rxjava:rxjava-common-3.0:library")
 include(":instrumentation:rxjava:rxjava-common-3.0:testing")
@@ -742,11 +740,10 @@ include(":instrumentation:wicket-8.0:common-testing")
 include(":instrumentation:wicket-8.0:javaagent")
 include(":instrumentation:wicket-8.0:wicket8-testing")
 include(":instrumentation:wicket-8.0:wicket10-testing")
-include(":instrumentation:xxl-job:xxl-job-1.9.2:javaagent")
-include(":instrumentation:xxl-job:xxl-job-2.1.2:javaagent")
-include(":instrumentation:xxl-job:xxl-job-2.3.0:javaagent")
-include(":instrumentation:xxl-job:xxl-job-common-1.9.2:javaagent")
-include(":instrumentation:xxl-job:xxl-job-common-1.9.2:testing")
+include(":instrumentation:xxl-job:xxl-job-1.9:javaagent")
+include(":instrumentation:xxl-job:xxl-job-2.3:javaagent")
+include(":instrumentation:xxl-job:xxl-job-common-1.9:javaagent")
+include(":instrumentation:xxl-job:xxl-job-common-1.9:testing")
 include(":instrumentation:zio:zio-2.0:javaagent")
 include(":instrumentation:zio:zio-http-3.0:javaagent")
 

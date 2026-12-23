@@ -89,8 +89,6 @@ public abstract class AbstractVaadinTest
     return "/xyz";
   }
 
-  abstract void assertFirstRequest();
-
   protected static boolean controllerTelemetryEnabled() {
     return CONTROLLER_TELEMETRY_ENABLED;
   }

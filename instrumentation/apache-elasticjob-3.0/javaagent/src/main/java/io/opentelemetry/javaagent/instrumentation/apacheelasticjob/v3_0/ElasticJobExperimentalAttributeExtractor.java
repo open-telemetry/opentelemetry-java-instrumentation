@@ -17,18 +17,15 @@ import javax.annotation.Nullable;
 class ElasticJobExperimentalAttributeExtractor
     implements AttributesExtractor<ElasticJobProcessRequest, Void> {
 
-  private static final AttributeKey<String> ELASTICJOB_JOB_NAME =
-      stringKey("scheduling.apache-elasticjob.job.name");
-  private static final AttributeKey<String> ELASTICJOB_TASK_ID =
-      stringKey("scheduling.apache-elasticjob.task.id");
+  private static final AttributeKey<String> ELASTICJOB_JOB_NAME = stringKey("elasticjob.job.name");
+  private static final AttributeKey<String> ELASTICJOB_TASK_ID = stringKey("elasticjob.task.id");
   private static final AttributeKey<Long> ELASTICJOB_SHARDING_ITEM_INDEX =
-      longKey("scheduling.apache-elasticjob.sharding.item.index");
+      longKey("elasticjob.sharding.item.index");
   private static final AttributeKey<Long> ELASTICJOB_SHARDING_TOTAL_COUNT =
-      longKey("scheduling.apache-elasticjob.sharding.total.count");
+      longKey("elasticjob.sharding.total.count");
   private static final AttributeKey<String> ELASTICJOB_SHARDING_ITEM_PARAMETER =
-      stringKey("scheduling.apache-elasticjob.sharding.item.parameter");
-  private static final AttributeKey<String> ELASTICJOB_JOB_TYPE =
-      stringKey("scheduling.apache-elasticjob.job.type");
+      stringKey("elasticjob.sharding.item.parameter");
+  private static final AttributeKey<String> ELASTICJOB_JOB_TYPE = stringKey("elasticjob.job.type");
 
   @Override
   public void onStart(

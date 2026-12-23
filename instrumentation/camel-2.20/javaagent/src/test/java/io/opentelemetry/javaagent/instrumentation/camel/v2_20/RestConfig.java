@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.camel.v2_20;
 
+import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.rest.RestBindingMode;
@@ -30,8 +31,13 @@ class RestConfig {
             .producerComponent("http");
 
         rest("/api").get("/{module}/unit/{unitId}").to("direct:moduleUnit");
+        rest("/status").get("/{code}").to("direct:status");
 
         from("direct:moduleUnit").transform().simple("${header.unitId} of ${header.module}");
+
+        from("direct:status")
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, header("code").convertTo(Integer.class))
+            .setBody(constant("response"));
 
         // producer - client route
         from("direct:start")

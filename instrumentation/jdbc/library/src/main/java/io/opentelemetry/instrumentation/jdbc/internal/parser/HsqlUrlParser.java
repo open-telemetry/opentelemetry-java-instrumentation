@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.jdbc.internal.parser;
 
 import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.indexOfAny;
+import static io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.startsWithIgnoreCase;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -64,16 +65,17 @@ public final class HsqlUrlParser implements JdbcUrlParser {
       hsqlUrl = hsqlUrl.substring(0, paramIndex);
     }
 
+    // HSQLDB's DatabaseURL.parseURL matches mode prefixes case-insensitively.
     for (String mode : LOCAL_MODES) {
       String prefix = mode + ":";
-      if (hsqlUrl.startsWith(prefix)) {
+      if (startsWithIgnoreCase(hsqlUrl, prefix)) {
         parseLocalMode(hsqlUrl.substring(prefix.length()), ctx);
         return;
       }
     }
 
     for (Map.Entry<String, Integer> entry : NETWORK_MODES.entrySet()) {
-      if (hsqlUrl.startsWith(entry.getKey() + ":")) {
+      if (startsWithIgnoreCase(hsqlUrl, entry.getKey() + ":")) {
         parseNetworkMode(jdbcUrl, entry.getValue(), ctx);
         return;
       }

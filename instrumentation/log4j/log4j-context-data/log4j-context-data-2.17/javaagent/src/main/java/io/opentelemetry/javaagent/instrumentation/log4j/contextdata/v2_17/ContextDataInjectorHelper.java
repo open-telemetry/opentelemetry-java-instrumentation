@@ -11,7 +11,9 @@ import io.opentelemetry.api.baggage.BaggageEntry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
+import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.javaagent.bootstrap.ExceptionLogger;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
@@ -27,10 +29,15 @@ import org.apache.logging.log4j.util.SortedArrayStringMap;
 import org.apache.logging.log4j.util.StringMap;
 
 public final class ContextDataInjectorHelper {
-  private static final boolean ADD_BAGGAGE =
-      DeclarativeConfigUtil.getInstrumentationConfig(
-              GlobalOpenTelemetry.get(), "log4j_context_data")
-          .getBoolean("add_baggage", false);
+  private static final IncludeExclude baggageSelector =
+      SelectorConfig.resolveSelector(
+          DeclarativeConfigUtil.getInstrumentationConfig(
+              GlobalOpenTelemetry.get(), "log4j_context_data"),
+          "log4j-context-data",
+          "baggage",
+          SelectorConfig.Stability.STABLE,
+          false);
+  private static final boolean BAGGAGE_ENABLED = !baggageSelector.isEmpty();
   private static final String TRACE_ID_KEY = AgentCommonConfig.get().getTraceIdKey();
   private static final String SPAN_ID_KEY = AgentCommonConfig.get().getSpanIdKey();
   private static final String TRACE_FLAGS_KEY = AgentCommonConfig.get().getTraceFlagsKey();
@@ -81,16 +88,13 @@ public final class ContextDataInjectorHelper {
       enriched =
           put(contextData, enriched, copy, TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
     }
-    Baggage baggage = ADD_BAGGAGE ? Baggage.fromContext(context) : Baggage.empty();
+    Baggage baggage = BAGGAGE_ENABLED ? Baggage.fromContext(context) : Baggage.empty();
     if (!baggage.isEmpty()) {
       for (Map.Entry<String, BaggageEntry> entry : baggage.asMap().entrySet()) {
-        enriched =
-            put(
-                contextData,
-                enriched,
-                copy,
-                "baggage." + entry.getKey(),
-                entry.getValue().getValue());
+        String key = entry.getKey();
+        if (baggageSelector.matches(key)) {
+          enriched = put(contextData, enriched, copy, "baggage." + key, entry.getValue().getValue());
+        }
       }
     }
     for (Map.Entry<String, String> entry : resourceAttributes.entrySet()) {
