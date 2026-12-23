@@ -248,12 +248,13 @@ requirements apply to javaagent instrumentation, not library-only code.
   same-thread reentrancy, consuming state before invoking reentrant code may suffice. Do not add
   locks, generations, reservations, or CAS loops for hypothetical races.
 
-- A complete old immutable snapshot of descriptive connection metadata may briefly be acceptable
-  during client or pool reconfiguration. Refresh at a stable lifecycle boundary, publish safely,
-  and converge on the latest snapshot once updates stop. Do not mix fields from different snapshots
-  or substitute a connected peer for a configured target. This allowance does not cover context,
-  span lifecycle, suppression, completion ownership, request/response pairing, status, errors, or
-  cleanup.
+- Refresh descriptive connection metadata at a stable lifecycle boundary and publish each immutable
+  snapshot safely. After client or pool reconfiguration, converge on the latest snapshot once updates
+  stop. A snapshot may remain stale if refreshing it would initiate network I/O, force lazy resource
+  acquisition, or require disproportionate instrumentation complexity, such as custom bytecode
+  interception or deferred spans. Do not mix fields from different snapshots or substitute a
+  connected peer for a configured target. This allowance does not cover context, span lifecycle,
+  suppression, completion ownership, request/response pairing, status, errors, or cleanup.
 
 - Instrumentation locks protect short state reads, writes, and ownership decisions. Keep original
   library calls, instrumenter/SDK calls, application callbacks, overridable getters, collection

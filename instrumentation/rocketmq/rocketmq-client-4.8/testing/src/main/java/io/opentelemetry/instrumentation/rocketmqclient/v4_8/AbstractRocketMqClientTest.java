@@ -71,7 +71,7 @@ import org.slf4j.LoggerFactory;
 
 /** TODO add tests for propagationEnabled flag */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-abstract class AbstractRocketMqClientTest {
+public abstract class AbstractRocketMqClientTest {
 
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.rocketmq-client.experimental-span-attributes");
@@ -93,13 +93,13 @@ abstract class AbstractRocketMqClientTest {
 
   private final TracingMessageListener tracingMessageListener = new TracingMessageListener();
 
-  abstract InstrumentationExtension testing();
+  protected abstract InstrumentationExtension testing();
 
-  abstract MQProducer configureMqProducer(DefaultMQProducer producer);
+  protected abstract MQProducer configureMqProducer(DefaultMQProducer producer);
 
-  abstract void configureMqPushConsumer(DefaultMQPushConsumer consumer);
+  protected abstract void configureMqPushConsumer(DefaultMQPushConsumer consumer);
 
-  abstract boolean hasBatchCreateSpans();
+  protected abstract boolean hasBatchCreateSpans();
 
   protected ExperimentalAttributeAssertions experimental() {
     return new ExperimentalAttributeAssertions(
@@ -108,7 +108,7 @@ abstract class AbstractRocketMqClientTest {
             : Boolean.getBoolean("test.captureExperimentalSpanAttributes"));
   }
 
-  DefaultMQProducer producer() {
+  protected DefaultMQProducer producer() {
     return producer;
   }
 

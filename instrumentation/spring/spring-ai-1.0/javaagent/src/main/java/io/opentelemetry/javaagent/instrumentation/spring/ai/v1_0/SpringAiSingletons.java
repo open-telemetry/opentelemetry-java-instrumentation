@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
-import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientExceptionEventExtractor;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientInferenceExceptionEventExtractor;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.logs.Logger;
@@ -42,7 +42,7 @@ class SpringAiSingletons {
             .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
             .addAttributesExtractor(GenAiAttributesExtractor.create(getter))
             .addOperationMetrics(GenAiClientMetrics.get());
-    setGenAiClientExceptionEventExtractor(builder);
+    setGenAiClientInferenceExceptionEventExtractor(builder);
     instrumenter = builder.buildInstrumenter(SpanKindExtractor.alwaysClient());
   }
 

@@ -15,7 +15,7 @@ dependencies {
   library("org.vibur:vibur-dbcp:11.0")
 
   implementation(project(":instrumentation:vibur-dbcp-11.0:library"))
-  implementation(project(":instrumentation:jdbc:javaagent-common"))
+  implementation(project(":instrumentation:jdbc:jdbc-common:javaagent"))
   bootstrap(project(":instrumentation:jdbc:bootstrap"))
 
   testImplementation(project(":instrumentation:vibur-dbcp-11.0:testing"))

@@ -80,6 +80,11 @@ final class BedrockRuntimeAccess {
   }
 
   @NoMuzzle
+  static boolean isInference(ExecutionAttributes executionAttributes) {
+    return ENABLED && BedrockRuntimeImpl.isInference(executionAttributes);
+  }
+
+  @NoMuzzle
   static boolean isRequestStreaming(ExecutionAttributes executionAttributes) {
     return ENABLED && BedrockRuntimeImpl.isRequestStreaming(executionAttributes);
   }

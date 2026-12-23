@@ -59,9 +59,9 @@ selects such behavior.
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions
 
-  testing.suites {
-    executions("test") {
-      register("ExperimentalAttributes") {
+  testing.executions {
+    suite("test") {
+      execution("ExperimentalAttributes") {
         systemProperty("test.captureExperimentalSpanAttributes", "true")
         systemProperty(
           "metadataConfig",

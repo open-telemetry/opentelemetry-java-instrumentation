@@ -13,7 +13,7 @@ muzzle {
 
 dependencies {
   bootstrap(project(":instrumentation:executors:bootstrap"))
-  implementation(project(":instrumentation:executors:javaagent-common"))
+  implementation(project(":instrumentation:executors:executors-common:javaagent"))
 
   testImplementation(project(":instrumentation:executors:testing"))
   testImplementation("org.scala-lang:scala-library:2.11.12")
@@ -21,9 +21,9 @@ dependencies {
   testCompileOnly(project(":javaagent-bootstrap"))
 }
 
-testing.suites {
-  executions("test") {
-    register("NoParallelism") {
+testing.executions {
+  suite("test") {
+    execution("NoParallelism") {
       testClassesDirs = files(tasks.compileTestJava.flatMap { it.destinationDirectory })
       // CompletableFuture behaves differently when the common pool's parallelism is 1.
       systemProperty("java.util.concurrent.ForkJoinPool.common.parallelism", 1)

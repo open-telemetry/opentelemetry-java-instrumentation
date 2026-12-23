@@ -56,9 +56,11 @@ testing.suites {
       implementation("javax.servlet:javax.servlet-api:3.1.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       // Exercise channel propagation independently of executor instrumentation.
       jvmArgs("-Dotel.instrumentation.executors.enabled=false")
       jvmArgs("-Dotel.instrumentation.rabbitmq.enabled=false")
@@ -66,8 +68,8 @@ testing.suites {
     }
   }
 
-  executions("springCloudStreamTest") {
-    register("AmqpHandoffWithRabbitInstrumentation") {
+  suite("springCloudStreamTest") {
+    execution("AmqpHandoffWithRabbitInstrumentation") {
       filter {
         includeTestsMatching("MessageProducerSupportInstrumentationTest")
       }
@@ -76,7 +78,7 @@ testing.suites {
       systemProperty("springIntegrationRabbitHandoffTest", "true")
     }
 
-    register("WithRabbitInstrumentation") {
+    execution("WithRabbitInstrumentation") {
       filter {
         includeTestsMatching("SpringIntegrationAndRabbitTest")
       }
@@ -85,7 +87,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-rabbit.enabled", "true")
     }
 
-    register("WithProducerInstrumentation") {
+    execution("WithProducerInstrumentation") {
       filter {
         includeTestsMatching("SpringCloudStreamProducerTest")
       }
@@ -95,7 +97,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-integration.producer.enabled", "true")
     }
 
-    register("ProducerEnabled") {
+    execution("ProducerEnabled") {
       filter {
         excludeTestsMatching("SpringIntegrationAndRabbitTest")
         excludeTestsMatching("SpringCloudStreamRabbitTest")
@@ -105,7 +107,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-integration.producer.enabled", "true")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("SpringIntegrationAndRabbitTest")
         excludeTestsMatching("SpringCloudStreamProducerTest")
