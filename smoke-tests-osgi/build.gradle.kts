@@ -2,8 +2,9 @@ import aQute.bnd.gradle.Bundle
 import aQute.bnd.gradle.Resolve
 import aQute.bnd.gradle.TestOSGi
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
-import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.plugins.jvm.JvmComponentDependencies
+import org.gradle.api.plugins.jvm.JvmTestSuite
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JvmImplementation
 import java.util.jar.JarFile
@@ -45,22 +46,9 @@ dependencies {
   osgiInfraRuntimeOnly("org.apache.aries.spifly:org.apache.aries.spifly.dynamic.bundle:1.3.8")
 }
 
-/** Typed dependency scope for an OSGi test suite, avoiding stringly-typed invoke() calls. */
-class OsgiSuiteDependencies(private val sourceSet: SourceSet, private val handler: DependencyHandler) {
-  fun project(path: String) = handler.project(path)
-
-  fun implementation(notation: Any) = handler.add(sourceSet.implementationConfigurationName, notation)
-  fun compileOnly(notation: Any) = handler.add(sourceSet.compileOnlyConfigurationName, notation)
-  fun runtimeOnly(notation: Any) = handler.add(sourceSet.runtimeOnlyConfigurationName, notation)
-
-  fun implementation(notation: String, configure: ExternalModuleDependency.() -> Unit) {
-    (handler.add(sourceSet.implementationConfigurationName, notation) as ExternalModuleDependency).configure()
-  }
-}
-
 /**
  * Registers tasks for an OSGi test suite (TestingBundle, GenerateBndrun, Resolve, testOSGi<Name>)
- * with a corresponding source set under src/test<Name>/java.
+ * with a corresponding JvmTestSuite under src/test<Name>/java.
  *
  * @param extraRunrequires `bnd.identity` entries added to `-runrequires` to force bundles into the
  *   Felix runtime that the BND resolver won't pull in automatically.
@@ -72,17 +60,33 @@ fun registerOsgiSuite(
   suiteName: String,
   extraRunrequires: List<String> = emptyList(),
   resolveOnly: Boolean = false,
-  configureDependencies: OsgiSuiteDependencies.() -> Unit = {},
+  configureDependencies: JvmComponentDependencies.() -> Unit = {},
 ): TaskProvider<out Task> {
-  val sourceSet = sourceSets.create("test${suiteName.replaceFirstChar { it.uppercase() }}")
-  OsgiSuiteDependencies(sourceSet, dependencies).configureDependencies()
+  val suite = testing.suites.create<JvmTestSuite>("test${suiteName.replaceFirstChar { it.uppercase() }}") {
+    useJUnitJupiter("5.14.5")
 
-  // Inherit shared OSGi test infrastructure.
-  configurations[sourceSet.implementationConfigurationName].extendsFrom(osgiInfraImplementation)
-  configurations[sourceSet.runtimeOnlyConfigurationName].extendsFrom(osgiInfraRuntimeOnly)
-  // osgi.core is compile-only (provided by the OSGi container at runtime). extendsFrom does not
-  // propagate to custom source set compile classpaths, so we add it directly.
-  dependencies.add(sourceSet.compileOnlyConfigurationName, "org.osgi:osgi.core:8.0.0")
+    // Replace convention-provided test libraries with the OSGi-compatible infrastructure.
+    configurations[sources.implementationConfigurationName].apply {
+      dependencies.clear()
+      extendsFrom(osgiInfraImplementation)
+    }
+    configurations[sources.runtimeOnlyConfigurationName].apply {
+      dependencies.clear()
+      extendsFrom(osgiInfraRuntimeOnly)
+    }
+    dependencies {
+      // Provided by the OSGi container at runtime.
+      compileOnly("org.osgi:osgi.core:8.0.0")
+      configureDependencies()
+    }
+    targets.configureEach {
+      testTask.configure {
+        // BND executes these tests inside OSGi, not an ordinary JUnit JVM.
+        enabled = false
+      }
+    }
+  }
+  val sourceSet = suite.sources
 
   val bsn = "opentelemetry-osgi-testing-$suiteName"
 
