@@ -88,24 +88,6 @@ public abstract class InstrumentationModule implements Ordered {
   }
 
   /**
-   * @deprecated Use {@link #getInstrumentationNames()} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated
-  public final Set<String> instrumentationNames() {
-    return getInstrumentationNames();
-  }
-
-  /**
-   * @deprecated Use {@link #getInstrumentationName()} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated
-  public final String instrumentationName() {
-    return getInstrumentationName();
-  }
-
-  /**
    * Returns all instrumentation names assigned to this module. See {@link
    * #InstrumentationModule(String, String...)} for more details about instrumentation names.
    */
