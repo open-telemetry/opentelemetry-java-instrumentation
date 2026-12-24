@@ -57,11 +57,10 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageBatch;
-import org.apache.rocketmq.common.protocol.RequestCode;
-import org.apache.rocketmq.common.protocol.ResponseCode;
 import org.apache.rocketmq.remoting.RPCHook;
 import org.apache.rocketmq.remoting.exception.RemotingTooMuchRequestException;
 import org.apache.rocketmq.remoting.protocol.RemotingCommand;
+import org.apache.rocketmq.remoting.protocol.RemotingSysResponseCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,6 +68,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class RocketMqClientTest extends AbstractRocketMqClientTest {
+
+  // RocketMQ wire codes shared by the supported client versions.
+  private static final int SEND_BATCH_MESSAGE = 320;
+  private static final int FLUSH_DISK_TIMEOUT = 10;
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -165,10 +168,10 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
               @Override
               public void doAfterResponse(
                   String remoteAddr, RemotingCommand request, RemotingCommand response) {
-                if (request.getCode() == RequestCode.SEND_BATCH_MESSAGE
+                if (request.getCode() == SEND_BATCH_MESSAGE
                     && attempts.incrementAndGet() == 1
-                    && response.getCode() == ResponseCode.SUCCESS) {
-                  response.setCode(ResponseCode.FLUSH_DISK_TIMEOUT);
+                    && response.getCode() == RemotingSysResponseCode.SUCCESS) {
+                  response.setCode(FLUSH_DISK_TIMEOUT);
                 }
               }
             });
