@@ -72,7 +72,9 @@ Apply these rules to reflection-based compatibility code.
 
 - First determine how the code may access the member. Then choose how to invoke it. Use a
   target-associated or class-loader-specific lookup when package, module, or class-loader boundaries
-  require one. Use the least-privileged lookup that works.
+  require one. Use the least-privileged lookup that works: escalate, such as with
+  `privateLookupIn`, only when access requires it. A working caller lookup need not be narrowed
+  with `Lookup.in` or `publicLookup()`.
 
 - Use `setAccessible(true)` only when the code needs access that ordinary Java access checks would
   deny.

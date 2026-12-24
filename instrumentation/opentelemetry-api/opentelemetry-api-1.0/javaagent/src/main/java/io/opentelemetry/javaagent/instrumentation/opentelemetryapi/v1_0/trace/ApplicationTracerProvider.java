@@ -45,7 +45,6 @@ public class ApplicationTracerProvider
           Class.forName(
               "io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_4.trace.ApplicationTracerProvider14");
       return MethodHandles.lookup()
-          .in(clazz)
           .findConstructor(clazz, MethodType.methodType(void.class, TracerProvider.class));
     } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException ignored) {
       return null;
