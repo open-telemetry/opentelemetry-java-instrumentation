@@ -82,20 +82,6 @@ class JdbcAttributesGetterTest {
         .isEqualTo("SELECT ? FROM catalog");
   }
 
-  @Test
-  void getSqlDialectUsesPostgresqlDialectForPolardbJdbcUrl() {
-    String query = "SELECT \"name\", 'sensitive' FROM catalog";
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb://example.com/db", null);
-    DbRequest request = DbRequest.create(dbInfo, query, false);
-
-    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(POLARDB);
-    assertThat(
-            SqlQueryAnalyzer.create(true)
-                .analyze(query, attributesGetter.getSqlDialect(request))
-                .getQueryText())
-        .isEqualTo("SELECT \"name\", ? FROM catalog");
-  }
-
   @ParameterizedTest
   @MethodSource("errorCodes")
   void extractsPostgresqlCodes(
@@ -111,6 +97,20 @@ class JdbcAttributesGetterTest {
             attributesGetter.getDbResponseStatusCode(
                 request, null, new SQLException("test", sqlState, errorCode)))
         .isEqualTo(expectedStatusCode);
+  }
+
+  @Test
+  void recognizesPolarDb2Url() {
+    String query = "SELECT \"name\", 'sensitive' FROM catalog";
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb2://localhost/db", null);
+    DbRequest request = DbRequest.create(dbInfo, query, false);
+
+    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(POLARDB);
+    assertThat(
+            SqlQueryAnalyzer.create(true)
+                .analyze(query, attributesGetter.getSqlDialect(request))
+                .getQueryText())
+        .isEqualTo("SELECT \"name\", ? FROM catalog");
   }
 
   @ParameterizedTest

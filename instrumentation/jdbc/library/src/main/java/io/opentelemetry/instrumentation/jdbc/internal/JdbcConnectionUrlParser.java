@@ -100,6 +100,7 @@ public final class JdbcConnectionUrlParser {
 
     // PolarDB
     typeParsers.put("polardb", PolardbUrlParser.INSTANCE);
+    typeParsers.put("polardb2", PolardbUrlParser.INSTANCE);
 
     // SQLite
     typeParsers.put("sqlite", SqliteUrlParser.INSTANCE);

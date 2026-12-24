@@ -1747,8 +1747,30 @@ class JdbcConnectionUrlParserTest {
             .build());
   }
 
+  private static Stream<Arguments> polardb2Arguments() {
+    return argsWithDefaultPort(
+        5432,
+        arg("jdbc:polardb2://example.com/db")
+            .setSystem("polardb")
+            .setHost("example.com")
+            .setNamespace("db")
+            .build(),
+        arg("jdbc:polardb2://example.com:5432/db")
+            .setSystem("polardb")
+            .setHost("example.com")
+            .setPort(5432)
+            .setNamespace("db")
+            .build(),
+        arg("jdbc:polardb2://example.com:1521/db")
+            .setSystem("polardb")
+            .setHost("example.com")
+            .setPort(1521)
+            .setNamespace("db")
+            .build());
+  }
+
   @ParameterizedTest(name = "{index}: {0}")
-  @MethodSource("polardbArguments")
+  @MethodSource({"polardbArguments", "polardb2Arguments"})
   void testPolardbParsing(ParseTestArgument argument) {
     testVerifySystemSubtypeParsingOfUrl(argument);
   }
@@ -2088,7 +2110,11 @@ class JdbcConnectionUrlParserTest {
         argumentSet(
             "PolarDB default ports",
             "jdbc:polardb://polardb.host1:1521,polardb.host2/db",
-            "polardb.host1,polardb.host2"));
+            "polardb.host1,polardb.host2"),
+        argumentSet(
+            "PolarDB 2.0 default and non-default ports",
+            "jdbc:polardb2://h1:5432,h2:1521,h3/db",
+            "h1:5432,h2:1521,h3:5432"));
   }
 
   @ParameterizedTest
