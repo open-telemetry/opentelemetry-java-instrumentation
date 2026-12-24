@@ -95,7 +95,7 @@ final class ResultSetSpan {
     }
   }
 
-  private void endIfResultSetClosed(@Nullable Throwable closeError) {
+  void endIfResultSetClosed(@Nullable Throwable closeError) {
     ResultSet resultSet = this.resultSet;
     if (resultSet == null) {
       return;

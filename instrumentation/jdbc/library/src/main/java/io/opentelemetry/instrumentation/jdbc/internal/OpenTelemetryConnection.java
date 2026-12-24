@@ -258,11 +258,7 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void commit() throws SQLException {
-    try {
-      wrapCall(delegate::commit, "COMMIT");
-    } finally {
-      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
-    }
+    wrapCall(delegate::commit, "COMMIT");
   }
 
   @Override
@@ -379,21 +375,13 @@ public class OpenTelemetryConnection implements Connection {
   @SuppressWarnings("UngroupedOverloads")
   @Override
   public void rollback() throws SQLException {
-    try {
-      wrapCall(delegate::rollback, "ROLLBACK");
-    } finally {
-      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
-    }
+    wrapCall(delegate::rollback, "ROLLBACK");
   }
 
   @SuppressWarnings("UngroupedOverloads")
   @Override
   public void rollback(Savepoint savepoint) throws SQLException {
-    try {
-      wrapCall(() -> delegate.rollback(savepoint), "ROLLBACK");
-    } finally {
-      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
-    }
+    wrapCall(() -> delegate.rollback(savepoint), "ROLLBACK");
   }
 
   @Override
@@ -476,7 +464,10 @@ public class OpenTelemetryConnection implements Connection {
       ResultSetSpan.endOnConnectionClose(resultSetSpans, t);
       throw t;
     }
-    ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
+    // a driver can return from abort() without closing the connection, as sqlite does
+    if (delegate.isClosed()) {
+      ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
+    }
   }
 
   @Override
@@ -651,19 +642,23 @@ public class OpenTelemetryConnection implements Connection {
       throws E {
     Context parentContext = Context.current();
     DbRequest request = DbRequest.createTransaction(dbInfo, operation);
-    if (!this.transactionInstrumenter.shouldStart(parentContext, request)) {
-      callable.call();
-      return;
-    }
+    try {
+      if (!this.transactionInstrumenter.shouldStart(parentContext, request)) {
+        callable.call();
+        return;
+      }
 
-    Context context = this.transactionInstrumenter.start(parentContext, request);
-    try (Scope ignored = context.makeCurrent()) {
-      callable.call();
-    } catch (Throwable t) {
-      this.transactionInstrumenter.end(context, request, null, t);
-      throw t;
+      Context context = this.transactionInstrumenter.start(parentContext, request);
+      try (Scope ignored = context.makeCurrent()) {
+        callable.call();
+      } catch (Throwable t) {
+        this.transactionInstrumenter.end(context, request, null, t);
+        throw t;
+      }
+      this.transactionInstrumenter.end(context, request, null, null);
+    } finally {
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
     }
-    this.transactionInstrumenter.end(context, request, null, null);
   }
 
   protected interface ThrowingSupplier<E extends Exception> {

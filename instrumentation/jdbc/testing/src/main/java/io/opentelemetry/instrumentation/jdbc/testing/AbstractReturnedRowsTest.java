@@ -34,6 +34,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.Properties;
@@ -226,24 +227,37 @@ public abstract class AbstractReturnedRowsTest {
     assertQuerySpan(system, QUERY, 1);
   }
 
-  // sqlite is the only test driver that implements abort()
+  // sqlite is the only test driver that implements abort(), and its abort() does nothing
   @Test
   void testAbort() throws SQLException {
     Connection connection = createTable(connectSqlite());
     cleanup.deferCleanup(connection);
     Connection wrappedConnection = wrap(connection);
+    Statement statement = wrappedConnection.createStatement();
+    cleanup.deferCleanup(statement);
     testing().clearData();
 
     testing()
         .runWithSpan(
             "parent",
             () -> {
-              ResultSet resultSet = wrappedConnection.createStatement().executeQuery(QUERY);
+              ResultSet resultSet = statement.executeQuery(QUERY);
               resultSet.next();
               wrappedConnection.abort(Runnable::run);
+              assertThat(wrappedConnection.isClosed()).isFalse();
+              resultSet.next();
+              resultSet.close();
+              resultSet = statement.executeQuery(QUERY);
+              while (resultSet.next()) {}
+              resultSet.close();
             });
 
-    assertQuerySpan("sqlite", QUERY, 1);
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent"),
+                span -> span.hasName(SPAN_NAME).hasAttribute(DB_RESPONSE_RETURNED_ROWS, 2L),
+                span -> span.hasName(SPAN_NAME).hasAttribute(DB_RESPONSE_RETURNED_ROWS, 3L)));
   }
 
   // like a concurrent abort() that ends before the span of the query is added to the connection
@@ -268,7 +282,9 @@ public abstract class AbstractReturnedRowsTest {
                   switch (method.getName()) {
                     case "createStatement":
                       return statement;
+                    // like a driver, aborting a connection closes it
                     case "abort":
+                      h2Connection.close();
                       return null;
                     default:
                       return method.invoke(h2Connection, args);
@@ -308,6 +324,38 @@ public abstract class AbstractReturnedRowsTest {
                 span -> span.hasName("parent"),
                 span -> span.hasName(SPAN_NAME).hasAttribute(DB_RESPONSE_RETURNED_ROWS, 1L),
                 span -> span.hasName(SPAN_NAME).hasAttribute(DB_RESPONSE_RETURNED_ROWS, 3L)));
+  }
+
+  // sqlite rejects these calls before it closes the current result set
+  @Test
+  void testResultSetKeptOnError() throws SQLException {
+    Connection connection = createTable(connectSqlite());
+    cleanup.deferCleanup(connection);
+    Statement statement = wrap(connection).createStatement();
+    cleanup.deferCleanup(statement);
+    testing().clearData();
+
+    testing()
+        .runWithSpan(
+            "parent",
+            () -> {
+              ResultSet resultSet = statement.executeQuery(QUERY);
+              resultSet.next();
+              assertThatThrownBy(() -> statement.execute(QUERY, new int[] {1}))
+                  .isInstanceOf(SQLFeatureNotSupportedException.class);
+              resultSet.next();
+              assertThatThrownBy(() -> statement.getMoreResults(Statement.CLOSE_ALL_RESULTS))
+                  .isInstanceOf(SQLFeatureNotSupportedException.class);
+              resultSet.next();
+              resultSet.close();
+            });
+
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent"),
+                span -> span.hasName(SPAN_NAME).hasAttribute(DB_RESPONSE_RETURNED_ROWS, 3L),
+                span -> span.hasName(SPAN_NAME).hasStatus(StatusData.error())));
   }
 
   @ParameterizedTest

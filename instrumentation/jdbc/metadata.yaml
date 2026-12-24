@@ -54,6 +54,8 @@ configurations:
       connection is closed, or when the statement is executed again or moves to its next result. A
       call to `commit()` or `rollback()` can also close it, but a commit in auto-commit mode or
       through a `COMMIT` statement does not end the span. A query whose result set is never closed in
-      one of these ways is not recorded.
+      one of these ways is not recorded. This property is supported by `OpenTelemetryDriver` and the
+      Spring Boot starter, not by the Java agent. With the `JdbcTelemetry` builder, use
+      `Experimental.setCaptureResponseReturnedRows()`.
     type: boolean
     default: false

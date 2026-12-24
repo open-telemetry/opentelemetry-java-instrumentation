@@ -217,16 +217,14 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   @Override
   public boolean getMoreResults() throws SQLException {
-    endQuerySpan(null);
-    return delegate.getMoreResults();
+    return endQuerySpanAfter(delegate::getMoreResults);
   }
 
   @SuppressWarnings("UngroupedOverloads")
   @Override
   public boolean getMoreResults(int current) throws SQLException {
     // also with KEEP_CURRENT_RESULT, so that the rows of the next result are not added to the span
-    endQuerySpan(null);
-    return delegate.getMoreResults(current);
+    return endQuerySpanAfter(() -> delegate.getMoreResults(current));
   }
 
   @Override
@@ -411,17 +409,16 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   protected <T, E extends Exception> T wrapCall(DbRequest request, ThrowingSupplier<T, E> callable)
       throws E {
-    endQuerySpan(null);
     Context parentContext = Context.current();
 
     if (!this.instrumenter.shouldStart(parentContext, request)) {
-      return callable.call();
+      return endQuerySpanAfter(callable);
     }
 
     Context context = this.instrumenter.start(parentContext, request);
     T result;
     try (Scope ignored = context.makeCurrent()) {
-      result = callable.call();
+      result = endQuerySpanAfter(callable);
     } catch (Throwable t) {
       this.instrumenter.end(context, request, null, t);
       throw t;
@@ -451,6 +448,23 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
       querySpan = null;
       span.end(closeError);
     }
+  }
+
+  // a driver can fail to execute the statement again or to move to its next result before it closes
+  // the current result set, which the application can then still read
+  private <T, E extends Exception> T endQuerySpanAfter(ThrowingSupplier<T, E> callable) throws E {
+    T result;
+    try {
+      result = callable.call();
+    } catch (Throwable t) {
+      ResultSetSpan span = querySpan;
+      if (span != null) {
+        span.endIfResultSetClosed(null);
+      }
+      throw t;
+    }
+    endQuerySpan(null);
+    return result;
   }
 
   private <T, E extends Exception> T wrapBatchCall(ThrowingSupplier<T, E> callable) throws E {
