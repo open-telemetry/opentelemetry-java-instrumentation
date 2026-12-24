@@ -86,8 +86,8 @@ class SpringAiAttributesGetter implements GenAiAttributesGetter<SpringAiRequest,
   @Override
   @Nullable
   public Double getRequestTopK(SpringAiRequest request) {
-    Integer topK = request.topK();
-    return topK == null ? null : topK.doubleValue();
+    // The provider request supplies top_k after the span starts.
+    return null;
   }
 
   @Override

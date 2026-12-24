@@ -5,25 +5,23 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
 class SpringAiRequest {
-  private static final Set<String> TOP_K_OPTIONS =
-      Set.of(
-          "org.springframework.ai.anthropic.AnthropicChatOptions",
-          "org.springframework.ai.google.genai.GoogleGenAiChatOptions",
-          "org.springframework.ai.oci.cohere.OCICohereChatOptions",
-          "org.springframework.ai.ollama.api.OllamaChatOptions",
-          "org.springframework.ai.ollama.api.OllamaOptions",
-          "org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions");
+  private static final ContextKey<RequestSpan> requestSpanKey =
+      ContextKey.named("spring-ai-request");
 
   private final Prompt prompt;
+  private final Object chatModel;
   @Nullable private final ChatOptions defaultOptions;
   private final String provider;
   private final boolean streaming;
@@ -31,16 +29,38 @@ class SpringAiRequest {
   static SpringAiRequest create(Prompt prompt, Object chatModel, boolean streaming) {
     ChatOptions defaultOptions =
         chatModel instanceof ChatModel model ? model.getDefaultOptions() : null;
-    return new SpringAiRequest(
-        prompt, defaultOptions, providerName(chatModel.getClass().getName()), streaming);
+    return new SpringAiRequest(prompt, chatModel, defaultOptions, streaming);
   }
 
   private SpringAiRequest(
-      Prompt prompt, @Nullable ChatOptions defaultOptions, String provider, boolean streaming) {
+      Prompt prompt, Object chatModel, @Nullable ChatOptions defaultOptions, boolean streaming) {
     this.prompt = prompt;
+    this.chatModel = chatModel;
     this.defaultOptions = defaultOptions;
-    this.provider = provider;
+    this.provider = providerName(chatModel.getClass().getName());
     this.streaming = streaming;
+  }
+
+  Context withRequestSpan(Context context) {
+    Span span = Span.fromContext(context);
+    return span.isRecording()
+        ? context.with(requestSpanKey, new RequestSpan(chatModel, streaming, span))
+        : context;
+  }
+
+  @Nullable
+  static Span spanForInitialProviderRequest(Object chatModel, boolean streaming) {
+    Context context = Context.current();
+    RequestSpan requestSpan = context.get(requestSpanKey);
+    if (requestSpan == null
+        || requestSpan.chatModel != chatModel
+        || requestSpan.streaming != streaming
+        || requestSpan.span != Span.fromContext(context)
+        || !requestSpan.span.isRecording()
+        || !requestSpan.initialRequest.compareAndSet(false, true)) {
+      return null;
+    }
+    return requestSpan.span;
   }
 
   Prompt prompt() {
@@ -98,26 +118,6 @@ class SpringAiRequest {
   }
 
   @Nullable
-  Integer topK() {
-    if (defaultOptions == null || !supportsTopK(defaultOptions)) {
-      return null;
-    }
-    ChatOptions options = prompt.getOptions();
-    Integer value = options == null ? null : options.getTopK();
-    return value != null ? value : defaultOptions.getTopK();
-  }
-
-  private static boolean supportsTopK(ChatOptions modelOptions) {
-    // Generic prompt options can carry topK even when the model cannot send it.
-    for (Class<?> type = modelOptions.getClass(); type != null; type = type.getSuperclass()) {
-      if (TOP_K_OPTIONS.contains(type.getName())) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  @Nullable
   Double topP() {
     ChatOptions options = prompt.getOptions();
     Double value = options == null ? null : options.getTopP();
@@ -171,5 +171,19 @@ class SpringAiRequest {
       className = className.substring(0, className.length() - "ChatModel".length());
     }
     return className.isEmpty() ? "spring-ai" : className.toLowerCase(Locale.ROOT);
+  }
+
+  private static final class RequestSpan {
+    private final Object chatModel;
+    private final boolean streaming;
+    private final Span span;
+    // Tool calls can build follow-up requests on the same span.
+    private final AtomicBoolean initialRequest = new AtomicBoolean();
+
+    private RequestSpan(Object chatModel, boolean streaming, Span span) {
+      this.chatModel = chatModel;
+      this.streaming = streaming;
+      this.span = span;
+    }
   }
 }

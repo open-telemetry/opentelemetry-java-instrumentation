@@ -80,7 +80,7 @@ class SpringAiStreamTracing {
             .doOnError(error -> end(chatInstrumenter, context, request, state, error, false, ended))
             .doOnComplete(() -> end(chatInstrumenter, context, request, state, null, false, ended))
             .doOnCancel(() -> end(chatInstrumenter, context, request, state, null, true, ended));
-    return new StreamTracingFlux(traced, context, parentContext);
+    return new StreamTracingFlux(traced, request.withRequestSpan(context), parentContext);
   }
 
   private static void end(

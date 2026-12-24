@@ -519,6 +519,7 @@
     "org.slf4j:slf4j-api#+": "2.0.20",
     "org.springframework.ai:spring-ai-anthropic#+": "2.1.1",
     "org.springframework.ai:spring-ai-anthropic#1.+": "1.1.8",
+    "org.springframework.ai:spring-ai-anthropic#2.+": "2.1.1",
     "org.springframework.ai:spring-ai-model#+": "2.1.1",
     "org.springframework.ai:spring-ai-model#1.+": "1.1.8",
     "org.springframework.ai:spring-ai-model#2.+": "2.1.1",

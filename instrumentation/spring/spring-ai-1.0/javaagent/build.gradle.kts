@@ -47,6 +47,7 @@ testing.suites {
     dependencies {
       val springAiVersion = baseVersion("2.0.0").orLatest("2.+")
       implementation("org.springframework.ai:spring-ai-model:$springAiVersion")
+      implementation("org.springframework.ai:spring-ai-anthropic:$springAiVersion")
       implementation("org.springframework.ai:spring-ai-openai:$springAiVersion")
       implementation(project(":instrumentation:reactor:reactor-3.1:library"))
     }

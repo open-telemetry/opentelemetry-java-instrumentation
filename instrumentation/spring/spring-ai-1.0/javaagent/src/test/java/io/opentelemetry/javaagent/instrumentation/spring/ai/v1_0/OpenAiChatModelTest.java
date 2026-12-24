@@ -12,8 +12,9 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -32,14 +33,23 @@ class OpenAiChatModelTest extends AbstractOpenAiChatModelTest {
           .allowAdditionalSpanScopes("io.opentelemetry.http-url-connection")
           .build();
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
   @SuppressWarnings("deprecation") // using deprecated semconv
-  void rejectsUnsupportedTopKWithoutRecordingIt() {
+  void rejectsUnsupportedTopKWithoutRecordingIt(boolean streaming) {
     ChatModel chatModel = openAiChatModel(openAi.baseUrl(), "gpt-4o-mini");
     Prompt prompt = new Prompt("hello", ChatOptions.builder().topK(40).build());
 
     RuntimeException failure =
-        catchThrowableOfType(RuntimeException.class, () -> chatModel.call(prompt));
+        catchThrowableOfType(
+            RuntimeException.class,
+            () -> {
+              if (streaming) {
+                chatModel.stream(prompt).blockLast();
+              } else {
+                chatModel.call(prompt);
+              }
+            });
     assertThat(failure)
         .hasMessageContaining("Failed to convert")
         .hasRootCauseInstanceOf(NotWritablePropertyException.class);
