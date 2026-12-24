@@ -6,11 +6,13 @@
 package io.opentelemetry.instrumentation.gradle
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.artifacts.ArtifactCollection
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.logging.LogLevel
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
@@ -26,6 +28,9 @@ abstract class BaselineDependencyReport : DefaultTask() {
 
   @get:Input
   abstract val expectedCoordinates: SetProperty<String>
+
+  @get:Input
+  abstract val failOnDrift: Property<Boolean>
 
   private val suites = sortedMapOf<String, SuiteRuntime>()
 
@@ -51,6 +56,8 @@ abstract class BaselineDependencyReport : DefaultTask() {
     if (expected.isEmpty()) return
 
     val label = instrumentationProject.get()
+    val enforce = failOnDrift.get()
+    val matchLogLevel = if (enforce) LogLevel.INFO else LogLevel.LIFECYCLE
     val selectedBySuite = mutableMapOf<String, Map<String, List<String>>>()
     val incomplete = mutableListOf<String>()
     for ((suite, runtime) in suites) {
@@ -64,6 +71,7 @@ abstract class BaselineDependencyReport : DefaultTask() {
       }
     }
 
+    var hasGap = false
     for (coordinate in expected.sorted()) {
       val module = coordinate.substringBeforeLast(':')
       val version = coordinate.substringAfterLast(':')
@@ -72,21 +80,24 @@ abstract class BaselineDependencyReport : DefaultTask() {
         coordinates.any { sameBaselineVersion(version, it.substringAfterLast(':')) }
       }
       if (matches.isNotEmpty()) {
-        logger.lifecycle("$label: baseline matches $coordinate in ${matches.keys.joinToString()}")
+        logger.log(matchLogLevel, "$label: baseline matches $coordinate in ${matches.keys.joinToString()}")
         continue
       }
 
       val actual = selected.filterValues { it.isNotEmpty() }.entries
         .joinToString { (suite, coordinates) -> "$suite=${coordinates.sorted().joinToString()}" }
         .ifEmpty { "<missing>" }
-      when {
-        incomplete.isNotEmpty() ->
-          logger.lifecycle("$label: baseline inconclusive for $coordinate, selected $actual; incomplete: ${incomplete.joinToString()}")
-        suites.isEmpty() ->
-          logger.lifecycle("$label: expected $coordinate, selected <missing>; no JVM test suites with sources")
-        else ->
-          logger.lifecycle("$label: expected $coordinate, selected $actual")
+      if (incomplete.isNotEmpty()) {
+        logger.lifecycle("$label: baseline inconclusive for $coordinate, selected $actual; incomplete: ${incomplete.joinToString()}")
+      } else {
+        hasGap = true
+        val noSuites = if (suites.isEmpty()) "; no JVM test suites with sources" else ""
+        logger.lifecycle("$label: expected $coordinate, selected $actual$noSuites")
       }
+    }
+
+    if (enforce && (hasGap || incomplete.isNotEmpty())) {
+      throw GradleException("Test dependency baseline verification failed for $label. See the diagnostics above.")
     }
   }
 }

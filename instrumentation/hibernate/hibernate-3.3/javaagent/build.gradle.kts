@@ -32,7 +32,9 @@ dependencies {
   testInstrumentation(project(":instrumentation:hibernate:hibernate-6.0:javaagent"))
   testInstrumentation(project(":instrumentation:hibernate:hibernate-procedure-call-4.3:javaagent"))
 
-  testImplementation("org.hibernate:hibernate-annotations:3.4.0.GA")
+  testImplementation("org.hibernate:hibernate-annotations:3.4.0.GA") {
+    exclude("org.hibernate", "hibernate-core")
+  }
   testImplementation("javassist:javassist:3.4.GA")
   testImplementation("com.h2database:h2:1.4.197")
   testImplementation("javax.xml.bind:jaxb-api:2.2.11")

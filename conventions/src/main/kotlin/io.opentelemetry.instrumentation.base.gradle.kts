@@ -283,12 +283,27 @@ tasks {
   register<BaselineDependencyReport>("reportTestDependencyBaseline") {
     group = "verification"
     description = "Report drift between library dependencies and JVM test suites' runtime artifacts"
-    instrumentationProject.set(project.path)
+    failOnDrift.set(false)
     if (otelProps.testLatestDeps) {
       onlyIf("baseline dependency mode is required (omit -PtestLatestDeps=true)") { false }
-      return@register
     }
+  }
 
+  if (!otelProps.testLatestDeps) {
+    val verifyBaseline = register<BaselineDependencyReport>("verifyTestDependencyBaseline") {
+      group = "verification"
+      description = "Verify that JVM test suites resolve the declared baseline library dependencies"
+      failOnDrift.set(true)
+    }
+    named("check") {
+      dependsOn(verifyBaseline)
+    }
+  }
+
+  withType<BaselineDependencyReport>().configureEach {
+    instrumentationProject.set(project.path)
+    expectedCoordinates.convention(emptySet())
+    if (otelProps.testLatestDeps) return@configureEach
     val expected = configurations.getByName("library").dependencies
       .filterIsInstance<ExternalModuleDependency>()
       .mapNotNull { it.fixedCoordinate() }

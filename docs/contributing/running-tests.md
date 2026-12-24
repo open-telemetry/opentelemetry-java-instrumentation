@@ -19,6 +19,16 @@ Run `./gradlew instrumentation:test` to run the default instrumentation test sui
 These suites usually use the minimum supported library version. To include dedicated runtime
 suites and execution variants for a module, run `./gradlew :instrumentation:<INSTRUMENTATION_NAME>:check`.
 
+### Checking baseline test dependencies
+
+In baseline dependency mode, `check` verifies that each fixed `library(...)` declaration has a
+matching runtime artifact in at least one JVM test suite with sources. A numeric `major.minor.patch`
+version can differ in patch if its qualifier, if any, is identical. Other versions must match exactly.
+The verification runs even with `-PskipTests=true` and does not run with `-PtestLatestDeps=true`.
+
+Run `./gradlew reportTestDependencyBaseline`, optionally with a project path prefix, for a
+non-failing report. It lists resolution failures separately from confirmed mismatches.
+
 ### Executing tests with specific java version
 
 We run all tests on `Java 25` by default, along with Java 8, 11, 17, 21, and

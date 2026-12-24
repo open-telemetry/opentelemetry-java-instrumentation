@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir
 
 class BaselineDependencyReportTest {
   @Test
-  fun `reports baseline artifacts and incomplete suites without failing the build`(@TempDir dir: Path) {
+  fun `reports baseline diagnostics and enforces baselines in check`(@TempDir dir: Path) {
     val repo = dir.resolve("repo")
     val versions = listOf(
       "1.0.0", "1.0.7", "1.1.0", "2.0.0",
@@ -124,11 +124,13 @@ class BaselineDependencyReportTest {
     writeSource(dir, "matching", "filteredTest", "Filtered")
     dir.resolve("empty/src/test/resources").createDirectories().resolve("Fixture.java").writeText("class Fixture {}")
 
-    val arguments = listOf("reportTestDependencyBaseline", "--configuration-cache", "--offline", "--max-workers=1")
+    val options = listOf("--configuration-cache", "--offline", "--max-workers=1")
+    val report = "reportTestDependencyBaseline"
+    val verify = "verifyTestDependencyBaseline"
     val runner = GradleRunner.create()
       .withProjectDir(dir.toFile())
       .withPluginClasspath()
-      .withArguments(arguments)
+      .withArguments(listOf(report) + options)
 
     val first = runner.build()
     val reused = runner.build()
@@ -154,15 +156,40 @@ class BaselineDependencyReportTest {
         ":metadataOnly: expected example:multiplatform:3.0, selected <missing>",
       ).doesNotContain(":broken: expected", "filteredTest", ":empty [test]")
       assertThat(result.tasks.map { it.path }).containsExactlyInAnyOrderElementsOf(
-        projects.map { ":$it:reportTestDependencyBaseline" },
+        projects.map { ":$it:$report" },
       )
     }
 
-    writeSource(dir, "missing", "test")
-    assertThat(runner.build().output).contains(":missing: baseline matches example:library:1.0.0 in test")
+    val checkOptions = options + listOf("-x", "test")
+    val failed = runner.withArguments(
+      listOf(":minor:check", ":missing:check", ":broken:check", "--continue") + checkOptions,
+    ).buildAndFail()
+    for (project in listOf("minor", "missing", "broken")) {
+      assertThat(failed.task(":$project:$verify")?.outcome).isEqualTo(TaskOutcome.FAILED)
+    }
+    assertThat(failed.output).contains(
+      ":minor: expected example:library:1.0.0, selected test=example:library:1.1.0",
+      ":missing: expected example:library:1.0.0, selected <missing>",
+      ":broken [test]: baseline report incomplete",
+      "Could not find unavailable-1.0.jar",
+      ":broken: baseline inconclusive for example:unavailable:1.0",
+    ).doesNotContain(":broken: expected")
 
-    val latest = runner.withArguments(arguments + listOf("-PtestLatestDeps=true", "-PresolveLatestDeps=true")).build()
-    assertThat(latest.tasks.map { it.outcome }).containsOnly(TaskOutcome.SKIPPED)
+    writeSource(dir, "missing", "test")
+    assertThat(runner.withArguments(listOf(report) + options).build().output)
+      .contains(":missing: baseline matches example:library:1.0.0 in test")
+
+    val passed = runner.withArguments(listOf(":matching:check", ":patch:check", ":redirected:check") + checkOptions).build()
+    for (project in listOf("matching", "patch", "redirected")) {
+      assertThat(passed.task(":$project:$verify")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    }
+    assertThat(passed.tasks.map { it.path }).noneMatch { it.endsWith(":$report") }
+
+    val latest = runner.withArguments(
+      listOf(report, ":minor:check", "-PtestLatestDeps=true", "-PresolveLatestDeps=true") + checkOptions,
+    ).build()
+    assertThat(latest.tasks.filter { it.path.endsWith(":$report") }.map { it.outcome }).containsOnly(TaskOutcome.SKIPPED)
+    assertThat(latest.tasks.map { it.path }).noneMatch { it.endsWith(":$verify") }
     assertThat(latest.output).doesNotContain("baseline matches", "baseline report incomplete", "baseline inconclusive")
   }
 
