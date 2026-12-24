@@ -18,7 +18,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal
  */
 public final class ExperimentalConfig {
 
-  private static final ExperimentalConfig instance =
+  private static final ExperimentalConfig INSTANCE =
       new ExperimentalConfig(GlobalOpenTelemetry.get());
 
   private final boolean controllerTelemetryEnabled;
@@ -28,7 +28,7 @@ public final class ExperimentalConfig {
 
   /** Returns the global agent configuration. */
   public static ExperimentalConfig get() {
-    return instance;
+    return INSTANCE;
   }
 
   // visible for testing
