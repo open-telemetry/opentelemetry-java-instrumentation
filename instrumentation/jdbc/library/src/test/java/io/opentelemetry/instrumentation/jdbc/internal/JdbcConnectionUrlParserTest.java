@@ -370,6 +370,12 @@ class JdbcConnectionUrlParserTest {
             .setPort(22)
             .setNamespace("mydb")
             .build(),
+        arg("jdbc:log4jdbc:mysql://my.host:3307/Orders?useSSL=true")
+            .setSystem(MYSQL)
+            .setHost("my.host")
+            .setPort(3307)
+            .setNamespace("Orders")
+            .build(),
         arg("jdbc:mysql://127.0.0.1:22/mydb?user=myuser&password=PW")
             .setProperties(stdProps())
             .setSystem(MYSQL)

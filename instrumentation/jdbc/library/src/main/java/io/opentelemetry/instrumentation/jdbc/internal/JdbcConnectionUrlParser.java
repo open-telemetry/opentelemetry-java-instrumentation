@@ -163,6 +163,9 @@ public final class JdbcConnectionUrlParser {
       // see https://github.com/opentracing-contrib/java-jdbc
       return connectionUrl.substring("jdbc:tracing:".length());
     } else if (connectionUrl.regionMatches(
+        true, 0, "jdbc:log4jdbc:", 0, "jdbc:log4jdbc:".length())) {
+      return connectionUrl.substring("jdbc:log4jdbc:".length());
+    } else if (connectionUrl.regionMatches(
         true, 0, "jdbc:aws-dsql:", 0, "jdbc:aws-dsql:".length())) {
       // Amazon Aurora DSQL uses jdbc:aws-dsql: prefix, see
       // https://docs.aws.amazon.com/aurora-dsql/latest/userguide/SECTION_program-with-jdbc-connector.html
