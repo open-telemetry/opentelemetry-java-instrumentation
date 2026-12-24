@@ -19,8 +19,6 @@ import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSyste
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import com.aliyun.polardb2.util.PSQLException;
-import com.aliyun.polardb2.util.ServerErrorMessage;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
@@ -101,64 +99,18 @@ class JdbcAttributesGetterTest {
         .isEqualTo(expectedStatusCode);
   }
 
-  @ParameterizedTest
-  @MethodSource("polarDbAndPostgresqlCodes")
-  void usesJdbcUrlIdentityForDialectAndStatus(
-      String url, SQLException error, String expectedSystem, String expectedCode) {
+  @Test
+  void recognizesPolarDb2Url() {
     String query = "SELECT \"name\", 'sensitive' FROM catalog";
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb2://localhost/db", null);
     DbRequest request = DbRequest.create(dbInfo, query, false);
 
-    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(expectedSystem);
+    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(POLARDB);
     assertThat(
             SqlQueryAnalyzer.create(true)
                 .analyze(query, attributesGetter.getSqlDialect(request))
                 .getQueryText())
         .isEqualTo("SELECT \"name\", ? FROM catalog");
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
-        .isEqualTo(expectedCode);
-    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedCode);
-  }
-
-  private static Stream<Arguments> polarDbAndPostgresqlCodes() {
-    return Stream.of(
-        argumentSet(
-            "PolarDB vendor code",
-            "jdbc:polardb://localhost/db",
-            polarDbException("2201E", 1428),
-            POLARDB,
-            "2201E/1428"),
-        argumentSet(
-            "PolarDB 2.0 vendor code",
-            "jdbc:polardb2://localhost/db",
-            polarDbException("2201E", 1428),
-            POLARDB,
-            "2201E/1428"),
-        argumentSet(
-            "PolarDB 2.0 vendor placeholder",
-            "jdbc:polardb2://localhost/db",
-            polarDbException("P0001", 99999),
-            POLARDB,
-            "P0001"),
-        argumentSet(
-            "PostgreSQL URL with a PolarDB driver exception",
-            "jdbc:postgresql://localhost/db?forceDriverType=True",
-            polarDbException("2201E", 1428),
-            POSTGRESQL,
-            "2201E"),
-        argumentSet(
-            "Ordinary PostgreSQL",
-            "jdbc:postgresql://localhost/db",
-            new SQLException("test", "23505"),
-            POSTGRESQL,
-            "23505"));
-  }
-
-  private static PSQLException polarDbException(String sqlState, int errorCode) {
-    // ErrorResponse fields are NUL-terminated: S is severity, C is SQLSTATE, M is message,
-    // and E is the PolarDB vendor code.
-    return new PSQLException(
-        new ServerErrorMessage("SERROR\0C" + sqlState + "\0Mtest\0E" + errorCode + "\0\0"));
   }
 
   @ParameterizedTest

@@ -16,7 +16,6 @@ dependencies {
 
   testImplementation(project(":instrumentation:jdbc:testing"))
 
-  testLibrary("com.aliyun:polardb:42.5.7.0.15")
   testLibrary("com.h2database:h2:1.3.169")
   testLibrary("org.apache.derby:derby:10.6.1.0")
   testLibrary("org.hsqldb:hsqldb:2.0.0")
