@@ -48,8 +48,9 @@ Apply these rules to reflection-based compatibility code.
 
 ### Choose the lookup scope
 
-- Limit optional lookups to the feature that needs the result, including its setup. For example,
-  a WebFlux client that does not use Reactor Netty must not trigger a Reactor Netty probe.
+- A missing or incompatible optional dependency must not prevent unrelated instrumentation from
+  working. Isolate optional lookups so that a failed lookup disables only the functionality that
+  depends on it.
 
 - Use a class literal instead of a name lookup for a type already required at the lookup site.
   When loading a type by name, use a loader that resolves the type the instrumented code uses,

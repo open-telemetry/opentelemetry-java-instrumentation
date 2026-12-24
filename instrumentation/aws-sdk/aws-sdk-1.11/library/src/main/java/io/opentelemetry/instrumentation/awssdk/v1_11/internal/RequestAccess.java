@@ -34,9 +34,7 @@ final class RequestAccess {
       return null;
     }
     Object config = invokeOrNull(access.getLambdaConfiguration, request, Object.class);
-    return config != null
-        ? invokeOrNull(LambdaFunctionConfigurationAccess.getLambdaArnFromConfiguration, config)
-        : null;
+    return config != null ? invokeOrNull(access.getLambdaArnFromConfiguration, config) : null;
   }
 
   @Nullable
@@ -155,6 +153,7 @@ final class RequestAccess {
 
   @Nullable private final MethodHandle getBucketName;
   @Nullable private final MethodHandle getLambdaConfiguration;
+  @Nullable private final MethodHandle getLambdaArnFromConfiguration;
   @Nullable private final MethodHandle getLambdaName;
   @Nullable private final MethodHandle getLambdaResourceMappingId;
   @Nullable private final MethodHandle getQueueUrl;
@@ -180,6 +179,10 @@ final class RequestAccess {
 
     boolean isLambda = clz.getName().startsWith(LAMBDA_REQUEST_CLASS_PREFIX);
     getLambdaConfiguration = isLambda ? findLambdaGetConfigurationMethod(clz) : null;
+    getLambdaArnFromConfiguration =
+        getLambdaConfiguration == null
+            ? null
+            : findAccessorOrNull(getLambdaConfiguration.type().returnType(), "getFunctionArn");
     getLambdaName = isLambda ? findAccessorOrNull(clz, "getFunctionName") : null;
     getLambdaResourceMappingId = isLambda ? findAccessorOrNull(clz, "getUUID") : null;
     boolean isSecretsManager = clz.getName().startsWith(SECRETS_MANAGER_REQUEST_CLASS_PREFIX);
@@ -216,21 +219,6 @@ final class RequestAccess {
       return findAccessorOrNull(clz, "getConfiguration", returnType);
     } catch (Throwable ignored) {
       return null;
-    }
-  }
-
-  private static class LambdaFunctionConfigurationAccess {
-    private static final MethodHandle getLambdaArnFromConfiguration = findGetLambdaArnMethod();
-
-    @Nullable
-    private static MethodHandle findGetLambdaArnMethod() {
-      try {
-        Class<?> lambdaConfigurationClass =
-            Class.forName("com.amazonaws.services.lambda.model.FunctionConfiguration");
-        return findAccessorOrNull(lambdaConfigurationClass, "getFunctionArn");
-      } catch (Throwable ignored) {
-        return null;
-      }
     }
   }
 
