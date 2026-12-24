@@ -392,9 +392,6 @@ instrumentation/development:
     jmx:
       # List of paths to JMX metric definition YAML files.
       config: []
-      discovery:
-        # Time in milliseconds between JMX MBean detection attempts.
-        delay: 60000
       metrics:
         # Comma-separated list of case-sensitive glob patterns for metric names not to collect. "*"
         # matches any number of characters and "?" matches one character. Excluded patterns take
