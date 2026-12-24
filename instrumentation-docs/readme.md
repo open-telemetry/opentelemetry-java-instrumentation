@@ -88,11 +88,10 @@ telemetry or when it documents a library configuration that the javaagent profil
 
 In a collected plain-library task, collection runs through the shared `LibraryTestRunner`, so it
 applies to every extension backed by it, such as `LibraryInstrumentationExtension` and the library
-HTTP client and server extensions. Trace helpers such as `waitAndAssertTraces(...)` and
-`waitAndAssertSortedTraces(...)` collect the traces they wait for. Each
-`waitAndAssertMetrics(...)` call collects all metrics exported so far, not only the metric it
-asserts, so a test can add opt-in metrics to the profile while asserting on a default one. Events
-are collected after every test, whether or not the test asserts on them.
+HTTP client and server extensions. See [Spans, Metrics and Events](#spans-metrics-and-events)
+for what the helpers collect. If the shared SDK has already exported opt-in metrics, a successful
+`waitAndAssertMetrics(...)` call can add them to the default profile even when the test asserts
+only on a default metric.
 
 Move tests that enable builder options which change the documented profile to a separate labeled
 task; synthetic header capture can stay in the default task. For regression-only tests, use the
