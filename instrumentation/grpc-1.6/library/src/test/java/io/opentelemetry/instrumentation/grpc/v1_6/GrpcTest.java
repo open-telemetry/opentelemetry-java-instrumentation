@@ -21,13 +21,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import example.GreeterGrpc;
 import example.Helloworld;
+import io.grpc.Attributes;
 import io.grpc.BindableService;
 import io.grpc.CallOptions;
+import io.grpc.Channel;
 import io.grpc.ClientCall;
 import io.grpc.ClientInterceptor;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.Metadata;
+import io.grpc.MethodDescriptor;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerCall;
@@ -50,6 +53,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.grpc.v1_6.internal.Experimental;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -235,6 +239,78 @@ class GrpcTest extends AbstractGrpcTest {
         Status.UNIMPLEMENTED.withDescription("Can't find decompressor for unsupported"));
 
     verifyNoInteractions(instrumenter);
+  }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  void clientCallClosedBeforeDelegateIsAttached() {
+    ClientInterceptor interceptor =
+        GrpcTelemetry.create(testing.getOpenTelemetry()).createClientInterceptor();
+
+    // grpc-java calls onClose() before the call has a delegate when config selection fails, and
+    // getAttributes() then throws. The span must still end and the user listener must still run.
+    AtomicReference<ClientCall.Listener<Helloworld.Response>> tracingListener =
+        new AtomicReference<>();
+    ClientCall<Helloworld.Request, Helloworld.Response> callWithoutDelegate =
+        new ClientCall<Helloworld.Request, Helloworld.Response>() {
+          @Override
+          public void start(Listener<Helloworld.Response> listener, Metadata headers) {
+            tracingListener.set(listener);
+          }
+
+          @Override
+          public void request(int numMessages) {}
+
+          @Override
+          public void cancel(String message, Throwable cause) {}
+
+          @Override
+          public void halfClose() {}
+
+          @Override
+          public void sendMessage(Helloworld.Request message) {}
+
+          @Override
+          public Attributes getAttributes() {
+            throw new NullPointerException("delegate is null");
+          }
+        };
+    Channel channel =
+        new Channel() {
+          @Override
+          public String authority() {
+            return "test";
+          }
+
+          @Override
+          public <REQUEST, RESPONSE> ClientCall<REQUEST, RESPONSE> newCall(
+              MethodDescriptor<REQUEST, RESPONSE> method, CallOptions callOptions) {
+            return (ClientCall<REQUEST, RESPONSE>) callWithoutDelegate;
+          }
+        };
+
+    ClientCall<Helloworld.Request, Helloworld.Response> call =
+        interceptor.interceptCall(GreeterGrpc.METHOD_SAY_HELLO, CallOptions.DEFAULT, channel);
+
+    AtomicReference<Status> closedStatus = new AtomicReference<>();
+    call.start(
+        new ClientCall.Listener<Helloworld.Response>() {
+          @Override
+          public void onClose(Status status, Metadata trailers) {
+            closedStatus.set(status);
+          }
+        },
+        new Metadata());
+
+    Status status = Status.UNAVAILABLE.withDescription("no route");
+    tracingListener.get().onClose(status, new Metadata());
+
+    assertThat(closedStatus.get()).isSameAs(status);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("example.Greeter/SayHello")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())));
   }
 
   @ParameterizedTest
