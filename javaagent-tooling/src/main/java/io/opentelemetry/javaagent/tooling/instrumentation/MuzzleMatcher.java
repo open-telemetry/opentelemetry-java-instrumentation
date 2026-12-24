@@ -78,7 +78,7 @@ class MuzzleMatcher implements AgentBuilder.RawMatcher {
             muzzleLogLevel,
             "Instrumentation skipped, mismatched references were found: {0} [class {1}] on {2}",
             new Object[] {
-              instrumentationModule.instrumentationName(),
+              instrumentationModule.getInstrumentationName(),
               instrumentationModule.getClass().getName(),
               classLoader
             });
@@ -93,7 +93,7 @@ class MuzzleMatcher implements AgentBuilder.RawMatcher {
             FINE,
             "Applying instrumentation: {0} [class {1}] on {2}",
             new Object[] {
-              instrumentationModule.instrumentationName(),
+              instrumentationModule.getInstrumentationName(),
               instrumentationModule.getClass().getName(),
               classLoader
             });
