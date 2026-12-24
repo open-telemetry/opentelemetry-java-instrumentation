@@ -5,12 +5,17 @@
 
 package io.opentelemetry.javaagent.instrumentation.couchbase.common.v2_0;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 class CouchbaseQueryText {
+
+  private static final Logger logger = Logger.getLogger(CouchbaseQueryText.class.getName());
 
   @Nullable private static final Class<?> QUERY_CLASS;
   @Nullable private static final Class<?> STATEMENT_CLASS;
@@ -111,7 +116,8 @@ class CouchbaseQueryText {
     }
     try {
       return handle.invoke(query).toString();
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get the Couchbase query text", t);
       return null;
     }
   }
