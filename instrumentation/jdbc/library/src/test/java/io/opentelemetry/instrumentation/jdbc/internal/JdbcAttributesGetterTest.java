@@ -84,20 +84,6 @@ class JdbcAttributesGetterTest {
         .isEqualTo("SELECT ? FROM catalog");
   }
 
-  @Test
-  void getSqlDialectUsesPostgresqlDialectForPolardbJdbcUrl() {
-    String query = "SELECT \"name\", 'sensitive' FROM catalog";
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb://example.com/db", null);
-    DbRequest request = DbRequest.create(dbInfo, query, false);
-
-    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(POLARDB);
-    assertThat(
-            SqlQueryAnalyzer.create(true)
-                .analyze(query, attributesGetter.getSqlDialect(request))
-                .getQueryText())
-        .isEqualTo("SELECT \"name\", ? FROM catalog");
-  }
-
   @ParameterizedTest
   @MethodSource("errorCodes")
   void extractsPostgresqlCodes(
@@ -115,26 +101,57 @@ class JdbcAttributesGetterTest {
         .isEqualTo(expectedStatusCode);
   }
 
-  @Test
-  void extractsPolarDbSqlStateWithoutVendorPlaceholder() {
-    DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb2://localhost/db", null);
-    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
-    SQLException error = polarDbException("P0001", 99999);
+  @ParameterizedTest
+  @MethodSource("polarDbAndPostgresqlCodes")
+  void usesJdbcUrlIdentityForDialectAndStatus(
+      String url, SQLException error, String expectedSystem, String expectedCode) {
+    String query = "SELECT \"name\", 'sensitive' FROM catalog";
+    DbInfo dbInfo = JdbcConnectionUrlParser.parse(url, null);
+    DbRequest request = DbRequest.create(dbInfo, query, false);
 
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("P0001");
-    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("P0001");
+    assertThat(attributesGetter.getDbSystemName(request)).isEqualTo(expectedSystem);
+    assertThat(
+            SqlQueryAnalyzer.create(true)
+                .analyze(query, attributesGetter.getSqlDialect(request))
+                .getQueryText())
+        .isEqualTo("SELECT \"name\", ? FROM catalog");
+    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
+        .isEqualTo(expectedCode);
+    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo(expectedCode);
   }
 
-  @Test
-  void extractsPolarDbSqlStateAndVendorCodeFromPostgresqlUrl() {
-    DbInfo dbInfo =
-        JdbcConnectionUrlParser.parse("jdbc:postgresql://localhost/db?forceDriverType=True", null);
-    DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
-    SQLException error = polarDbException("2201E", 1428);
-
-    assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
-        .isEqualTo("2201E/1428");
-    assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("2201E/1428");
+  private static Stream<Arguments> polarDbAndPostgresqlCodes() {
+    return Stream.of(
+        argumentSet(
+            "PolarDB vendor code",
+            "jdbc:polardb://localhost/db",
+            polarDbException("2201E", 1428),
+            POLARDB,
+            "2201E/1428"),
+        argumentSet(
+            "PolarDB 2.0 vendor code",
+            "jdbc:polardb2://localhost/db",
+            polarDbException("2201E", 1428),
+            POLARDB,
+            "2201E/1428"),
+        argumentSet(
+            "PolarDB 2.0 vendor placeholder",
+            "jdbc:polardb2://localhost/db",
+            polarDbException("P0001", 99999),
+            POLARDB,
+            "P0001"),
+        argumentSet(
+            "PostgreSQL URL with a PolarDB driver exception",
+            "jdbc:postgresql://localhost/db?forceDriverType=True",
+            polarDbException("2201E", 1428),
+            POSTGRESQL,
+            "2201E"),
+        argumentSet(
+            "Ordinary PostgreSQL",
+            "jdbc:postgresql://localhost/db",
+            new SQLException("test", "23505"),
+            POSTGRESQL,
+            "23505"));
   }
 
   private static PSQLException polarDbException(String sqlState, int errorCode) {
