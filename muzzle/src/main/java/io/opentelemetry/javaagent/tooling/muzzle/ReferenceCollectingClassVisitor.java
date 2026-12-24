@@ -20,7 +20,6 @@ import io.opentelemetry.javaagent.tooling.muzzle.references.Flag.VisibilityFlag;
 import io.opentelemetry.javaagent.tooling.muzzle.references.Source;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -142,15 +141,15 @@ final class ReferenceCollectingClassVisitor extends ClassVisitor {
   }
 
   Map<String, ClassRef> getReferences() {
-    return Collections.unmodifiableMap(references);
+    return references;
   }
 
   Set<String> getHelperClasses() {
-    return Collections.unmodifiableSet(helperClasses);
+    return helperClasses;
   }
 
   Set<String> getHelperSuperClasses() {
-    return Collections.unmodifiableSet(helperSuperClasses);
+    return helperSuperClasses;
   }
 
   VirtualFieldMappings getVirtualFieldMappings() {

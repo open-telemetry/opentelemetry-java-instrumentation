@@ -32,12 +32,11 @@ The null-comparison rules also apply to Kotlin and Scala.
   unconditional requirement. A `static final VirtualField` *must* be uppercase
   regardless of visibility or runtime initialization. Loggers, instrumenters,
   helpers, and caches stay lower camel case.
-- **Exposed collections**: collections and views backed by state the class retains must be
-  unmodifiable when exposed, unless the method documents that callers may modify them. This
-  includes views such as a `HashMap`'s `keySet()`, which lets callers remove map entries.
-  `Arrays.asList` is fixed-size but allows `set`. Do not wrap a private collection that never
-  escapes. Fresh results with independent backing storage, including defensive copies, do not need
-  a wrapper.
+- **Exposed collections**: return unmodifiable collections or views when callers could change
+  shared state or state the owner relies on later, unless the method documents that callers may
+  modify it. This includes backed views such as `Map.keySet()` and `Map.values()`, which allow
+  removal, and `Arrays.asList()`, which allows `set`. Don't wrap independent copies or short-lived
+  internal results passed only to callers that read or copy them.
 - **Catch parameters**: in catch clauses only, name a used exception `e`,
   or `f` if nested under an `e`; use `t` for a used `Throwable`. `error`
   is acceptable for a specific `*Error` subtype. Unused catch parameters
