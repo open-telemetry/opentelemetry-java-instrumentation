@@ -48,10 +48,6 @@ Apply these rules to reflection-based compatibility code.
 
 ### Choose the lookup scope
 
-- A missing or incompatible optional dependency must not prevent unrelated instrumentation from
-  working. Isolate optional lookups so that a failed lookup disables only the functionality that
-  depends on it.
-
 - Use a class literal instead of a name lookup for a type already required at the lookup site.
   When loading a type by name, use a loader that resolves the type the instrumented code uses,
   such as the receiver's loader or, for signature types, the declaring class's loader, for example
@@ -85,6 +81,9 @@ Apply these rules to reflection-based compatibility code.
   invocation, such as letting methods and fields share one cached invocation path.
 
 ## Preserve failure behavior
+
+- A failed lookup of an optional class or member must not disable instrumentation functionality
+  that does not depend on it.
 
 - `Method.invoke` wraps a target exception in `InvocationTargetException`.
   `MethodHandle.invoke` and `invokeExact` propagate the target throwable directly. Choose the form
