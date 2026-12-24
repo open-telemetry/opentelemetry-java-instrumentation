@@ -11,7 +11,15 @@ import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicAWSCredentials;
@@ -43,6 +51,7 @@ class DynamoDbPartiqlTest {
   @CsvSource(
       value = {"ConditionalCheckFailed|ConditionalCheckFailed", "FutureServiceCode|_OTHER", "|"},
       delimiter = '|')
+  @SuppressWarnings("deprecation") // using deprecated semconv
   void batchStatementOutcome(@Nullable String code, @Nullable String errorType) {
     String remaining =
         code == null
@@ -78,12 +87,22 @@ class DynamoDbPartiqlTest {
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("DynamoDBv2.BatchExecuteStatement")
                 .hasKind(SpanKind.CLIENT)
+                .hasNoParent()
                 .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
-                .hasAttributesSatisfying(
-                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
                     equalTo(DB_OPERATION_NAME, "BatchExecuteStatement"),
                     equalTo(DB_RESPONSE_STATUS_CODE, null),
-                    equalTo(ERROR_TYPE, errorType))));
+                    equalTo(ERROR_TYPE, errorType),
+                    equalTo(HTTP_REQUEST_METHOD, "POST"),
+                    equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                    equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                    equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                    equalTo(SERVER_PORT, server.httpPort()),
+                    equalTo(URL_FULL, server.httpUri().toString()),
+                    equalTo(RPC_SYSTEM, "aws-api"),
+                    equalTo(RPC_SERVICE, "AmazonDynamoDBv2"),
+                    equalTo(RPC_METHOD, "BatchExecuteStatement"))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.aws-sdk-1.11",
         "db.client.operation.duration",
@@ -93,10 +112,12 @@ class DynamoDbPartiqlTest {
                     .hasHistogramPointsSatisfying(point ->
                         point
                             .hasCount(1)
-                            .hasAttributesSatisfying(
+                            .hasAttributesSatisfyingExactly(
                                 equalTo(DB_SYSTEM_NAME, "aws.dynamodb"),
                                 equalTo(DB_OPERATION_NAME, "BatchExecuteStatement"),
                                 equalTo(DB_RESPONSE_STATUS_CODE, null),
-                                equalTo(ERROR_TYPE, errorType)))));
+                                equalTo(ERROR_TYPE, errorType),
+                                equalTo(SERVER_ADDRESS, "127.0.0.1"),
+                                equalTo(SERVER_PORT, server.httpPort())))));
   }
 }
