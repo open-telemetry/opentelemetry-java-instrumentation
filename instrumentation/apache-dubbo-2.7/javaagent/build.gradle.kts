@@ -12,15 +12,12 @@ muzzle {
 }
 
 dependencies {
-  implementation(project(":instrumentation:apache-dubbo-2.7:library-autoconfigure"))
+  implementation(project(":instrumentation:apache-dubbo-2.7:library"))
 
   library("org.apache.dubbo:dubbo:2.7.0")
 }
 
 testing.suites {
-  // using a test suite to ensure that project(":instrumentation:apache-dubbo-2.7:library-autoconfigure")
-  // is not available on test runtime class path, otherwise instrumentation from library-autoconfigure
-  // module would be used instead of the javaagent instrumentation that we want to test
   register<JvmTestSuite>("testDubbo") {
     dependencies {
       implementation(project(":instrumentation:apache-dubbo-2.7:testing"))

@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.apachedubbo.v2_7;
+package io.opentelemetry.instrumentation.apachedubbo.v2_7.autoconfigure;
 
+import io.opentelemetry.instrumentation.apachedubbo.v2_7.AbstractDubboRegistryTest;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-class DubboAsyncTest extends AbstractDubboAsyncTest {
+class DubboRegistryTest extends AbstractDubboRegistryTest {
 
   @RegisterExtension
   static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();

@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
 import static io.opentelemetry.instrumentation.apachedubbo.v2_7.AbstractDubboTest.assertLatestDeps;
-import static io.opentelemetry.instrumentation.testing.GlobalTraceUtil.runWithSpan;
 import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
@@ -57,6 +56,10 @@ public abstract class AbstractDubboRegistryTest {
 
   protected abstract InstrumentationExtension testing();
 
+  protected void configureService(ServiceConfig<?> service) {}
+
+  protected void configureReference(ReferenceConfig<?> reference) {}
+
   @BeforeAll
   static void setUp() throws Exception {
     zkServer = new TestingServer();
@@ -85,8 +88,13 @@ public abstract class AbstractDubboRegistryTest {
   }
 
   @Test
-  @SuppressWarnings("deprecation") // ReferenceConfig.setInjvm()
   void testRegistryModeServerAddress() throws Exception {
+    assertRegistryModeServerAddress(startRegistryService(new HelloServiceImpl()));
+  }
+
+  @SuppressWarnings("deprecation") // ReferenceConfig.setInjvm()
+  GenericService startRegistryService(HelloServiceImpl implementation)
+      throws ReflectiveOperationException {
     int port = PortUtils.findOpenPort();
     String zkAddr = zkAddress();
 
@@ -95,9 +103,10 @@ public abstract class AbstractDubboRegistryTest {
 
     ServiceConfig<HelloServiceImpl> service = new ServiceConfig<>();
     service.setInterface(HelloService.class);
-    service.setRef(new HelloServiceImpl());
+    service.setRef(implementation);
     service.setVersion(SERVICE_VERSION);
     service.setGroup(SERVICE_GROUP);
+    configureService(service);
 
     DubboBootstrap providerBootstrap = DubboTestUtil.newDubboBootstrap();
     cleanup.deferCleanup(providerBootstrap::destroy);
@@ -116,6 +125,7 @@ public abstract class AbstractDubboRegistryTest {
     referenceConfig.setGroup(SERVICE_GROUP);
     referenceConfig.setTimeout(30000);
     referenceConfig.setInjvm(false);
+    configureReference(referenceConfig);
 
     ProtocolConfig consumerProtocol = new ProtocolConfig();
     consumerProtocol.setRegister(false);
@@ -131,14 +141,17 @@ public abstract class AbstractDubboRegistryTest {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     ReferenceConfig<GenericService> reference = (ReferenceConfig) referenceConfig;
-    GenericService genericService = reference.get();
+    return reference.get();
+  }
 
+  void assertRegistryModeServerAddress(GenericService genericService) {
     Object response =
-        runWithSpan(
-            "parent",
-            () ->
-                genericService.$invoke(
-                    "hello", new String[] {String.class.getName()}, new Object[] {"hello"}));
+        testing()
+            .runWithSpan(
+                "parent",
+                () ->
+                    genericService.$invoke(
+                        "hello", new String[] {String.class.getName()}, new Object[] {"hello"}));
 
     assertThat(response).isEqualTo("hello");
 
@@ -146,7 +159,7 @@ public abstract class AbstractDubboRegistryTest {
     // See https://github.com/open-telemetry/semantic-conventions/pull/3317
     String expectedServiceTarget =
         HelloService.class.getName() + ":" + SERVICE_VERSION + ":" + SERVICE_GROUP;
-    String expectedServerAddress = zkAddr + "/" + expectedServiceTarget;
+    String expectedServerAddress = zkAddress() + "/" + expectedServiceTarget;
 
     testing()
         .waitAndAssertTraces(trace ->
