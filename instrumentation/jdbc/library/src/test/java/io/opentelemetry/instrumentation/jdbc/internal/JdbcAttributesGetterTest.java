@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import com.aliyun.polardb2.util.PSQLException;
+import com.aliyun.polardb2.util.ServerErrorMessage;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlQueryAnalyzer;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
@@ -118,7 +119,7 @@ class JdbcAttributesGetterTest {
   void extractsPolarDbSqlStateWithoutVendorPlaceholder() {
     DbInfo dbInfo = JdbcConnectionUrlParser.parse("jdbc:polardb2://localhost/db", null);
     DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
-    SQLException error = new PSQLException("P0001", 99999);
+    SQLException error = polarDbException("P0001", 99999);
 
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error)).isEqualTo("P0001");
     assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("P0001");
@@ -129,11 +130,18 @@ class JdbcAttributesGetterTest {
     DbInfo dbInfo =
         JdbcConnectionUrlParser.parse("jdbc:postgresql://localhost/db?forceDriverType=True", null);
     DbRequest request = DbRequest.create(dbInfo, "SELECT 1", false);
-    SQLException error = new PSQLException("2201E", 1428);
+    SQLException error = polarDbException("2201E", 1428);
 
     assertThat(attributesGetter.getDbResponseStatusCode(request, null, error))
         .isEqualTo("2201E/1428");
     assertThat(attributesGetter.getErrorType(request, null, error)).isEqualTo("2201E/1428");
+  }
+
+  private static PSQLException polarDbException(String sqlState, int errorCode) {
+    // ErrorResponse fields are NUL-terminated: S is severity, C is SQLSTATE, M is message,
+    // and E is the PolarDB vendor code.
+    return new PSQLException(
+        new ServerErrorMessage("SERROR\0C" + sqlState + "\0Mtest\0E" + errorCode + "\0\0"));
   }
 
   @ParameterizedTest
