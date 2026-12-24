@@ -55,7 +55,7 @@ final class SqliteErrorCode {
 
   @Nullable
   private static MethodHandle findExtendedCodeGetter(Class<?> exceptionType) {
-    MethodHandles.Lookup lookup = MethodHandles.lookup();
+    MethodHandles.Lookup lookup = MethodHandles.publicLookup();
     Method resultCodeMethod;
     MethodHandle resultCodeGetter;
     try {
