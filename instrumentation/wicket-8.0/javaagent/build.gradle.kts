@@ -22,7 +22,7 @@ dependencies {
 
   testInstrumentation(project(":instrumentation:servlet:servlet-3.0:javaagent"))
 
-  latestDepTestLibrary("org.apache.wicket:wicket-core:9.+")
+  latestDepTestLibrary("org.apache.wicket:wicket-core:9.+") // see wicket10-testing module
 }
 
 tasks.test {
