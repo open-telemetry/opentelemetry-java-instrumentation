@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.v5_0;
 
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
@@ -179,11 +180,17 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasKind(SpanKind.CLIENT)
-                .hasAttributesSatisfying(
+                .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
                     equalTo(DB_OPERATION_NAME, operation),
                     equalTo(DB_RESPONSE_STATUS_CODE, null),
-                    equalTo(ERROR_TYPE, errorType))));
+                    equalTo(ERROR_TYPE, errorType),
+                    equalTo(SERVER_ADDRESS, getAddress()),
+                    equalTo(SERVER_PORT, getPort() == 9300 ? null : (long) getPort()),
+                    equalTo(NETWORK_PEER_ADDRESS, getAddress()),
+                    equalTo(NETWORK_PEER_PORT, getPort()),
+                    equalTo(stringKey("elasticsearch.action"), experimental("BulkAction")),
+                    equalTo(stringKey("elasticsearch.request"), experimental("BulkRequest")))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.elasticsearch-transport-5.0",
         metric ->

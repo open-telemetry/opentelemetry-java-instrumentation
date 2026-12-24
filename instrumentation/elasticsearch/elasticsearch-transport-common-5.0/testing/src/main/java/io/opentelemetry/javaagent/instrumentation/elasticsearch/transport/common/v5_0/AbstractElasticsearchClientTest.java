@@ -86,7 +86,7 @@ abstract class AbstractElasticsearchClientTest {
     return result.get();
   }
 
-  static String experimental(String value) {
+  protected static String experimental(String value) {
     if (!EXPERIMENTAL_ATTRIBUTES) {
       return null;
     }

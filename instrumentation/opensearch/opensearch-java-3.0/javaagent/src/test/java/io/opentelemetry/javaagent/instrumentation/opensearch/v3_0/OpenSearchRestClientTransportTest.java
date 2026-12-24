@@ -5,15 +5,20 @@
 
 package io.opentelemetry.javaagent.instrumentation.opensearch.v3_0;
 
+import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.OPENSEARCH;
+import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.stream.Collectors.joining;
@@ -107,8 +112,18 @@ class OpenSearchRestClientTransportTest extends AbstractOpenSearchTest {
                         equalTo(SERVER_PORT, httpHost.getPort()),
                         equalTo(ERROR_TYPE, errorType)),
             span ->
-                span.hasParent(trace.getSpan(0))
-                    .hasAttributesSatisfying(equalTo(HTTP_RESPONSE_STATUS_CODE, 200))));
+                span.hasName("POST")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
+                        equalTo(SERVER_ADDRESS, httpHost.getHost()),
+                        equalTo(SERVER_PORT, httpHost.getPort()),
+                        equalTo(HTTP_REQUEST_METHOD, "POST"),
+                        equalTo(URL_FULL, httpHost + "/" + index + "/_bulk"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(ERROR_TYPE, null))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.opensearch-java-3.0",
         metric ->
