@@ -10,6 +10,8 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -21,6 +23,7 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
+import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +141,20 @@ class SqsParentContextTest {
             SqsMessageSystemAttributeAccess.getTraceHeader(updatedEntry));
     assertThat(Span.fromContext(creationContext).getSpanContext().getSpanId())
         .isEqualTo("53995c3f42cd8ad8");
+  }
+
+  @Test
+  void omitsTraceHeaderWhenAccessorFails() throws Exception {
+    assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
+
+    SendMessageBatchRequestEntry entry = mock(SendMessageBatchRequestEntry.class);
+    Method getter =
+        SendMessageBatchRequestEntry.class.getMethod("messageSystemAttributesAsStrings");
+    when(getter.invoke(entry)).thenThrow(new IllegalStateException("accessor failed"));
+
+    assertThat(SqsMessageSystemAttributeAccess.canSetTraceHeader(entry)).isFalse();
+    assertThat(SqsMessageSystemAttributeAccess.getTraceHeader(entry)).isNull();
+    assertThat(SqsMessageSystemAttributeAccess.withTraceHeader(entry, TRACE_HEADER)).isNull();
   }
 
   private static String traceParent(SpanContext spanContext) {

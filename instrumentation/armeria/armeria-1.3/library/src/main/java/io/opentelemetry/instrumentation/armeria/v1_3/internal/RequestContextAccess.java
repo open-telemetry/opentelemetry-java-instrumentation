@@ -5,15 +5,20 @@
 
 package io.opentelemetry.instrumentation.armeria.v1_3.internal;
 
+import static java.util.logging.Level.FINE;
+
 import com.linecorp.armeria.common.RequestContext;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 final class RequestContextAccess {
+  private static final Logger logger = Logger.getLogger(RequestContextAccess.class.getName());
+
   @Nullable private static final MethodHandle REMOTE_ADDRESS = findAccessorOrNull("remoteAddress");
   @Nullable private static final MethodHandle LOCAL_ADDRESS = findAccessorOrNull("localAddress");
 
@@ -34,7 +39,7 @@ final class RequestContextAccess {
       try {
         return (SocketAddress) methodHandle.invoke(requestContext);
       } catch (Throwable t) {
-        throw new IllegalStateException("Failed to get address", t);
+        logger.log(FINE, "Failed to get Armeria request address", t);
       }
     }
     return null;

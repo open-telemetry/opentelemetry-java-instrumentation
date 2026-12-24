@@ -7,19 +7,23 @@ package io.opentelemetry.javaagent.instrumentation.spring.rabbit.v1_1;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import org.springframework.amqp.core.MessageProperties;
 
 class SpringRabbitMessageAttributesGetter
     implements MessagingAttributesGetter<SpringRabbitRequest, Void> {
+
+  private static final Logger logger =
+      Logger.getLogger(SpringRabbitMessageAttributesGetter.class.getName());
 
   @Nullable private static final Method getConsumerQueue = getConsumerQueueMethod();
 
@@ -84,7 +88,8 @@ class SpringRabbitMessageAttributesGetter
     }
     try {
       return (String) getConsumerQueue.invoke(properties);
-    } catch (IllegalAccessException | InvocationTargetException ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get Spring Rabbit consumer queue", t);
       return null;
     }
   }

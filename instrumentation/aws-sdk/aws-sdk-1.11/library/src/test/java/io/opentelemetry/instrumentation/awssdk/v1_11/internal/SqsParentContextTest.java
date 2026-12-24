@@ -5,14 +5,22 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
+import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.amazonaws.services.sqs.model.SendMessageBatchRequest;
 import com.amazonaws.services.sqs.model.SendMessageBatchRequestEntry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.instrumentation.awssdk.v1_11.AwsSdkTelemetry;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 
 class SqsParentContextTest {
@@ -50,5 +58,43 @@ class SqsParentContextTest {
             SqsMessageSystemAttributeAccess.getTraceHeader(updatedEntry));
     assertThat(Span.fromContext(creationContext).getSpanContext().getSpanId())
         .isEqualTo("53995c3f42cd8ad8");
+  }
+
+  @Test
+  void omitsTraceHeaderWhenAccessorFails() throws Exception {
+    assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
+
+    SendMessageBatchRequestEntry entry = mock(SendMessageBatchRequestEntry.class);
+    Method getter = SendMessageBatchRequestEntry.class.getMethod("getMessageSystemAttributes");
+    when(getter.invoke(entry)).thenThrow(new IllegalStateException("accessor failed"));
+
+    assertThat(SqsMessageSystemAttributeAccess.getTraceHeader(entry)).isNull();
+    assertThat(SqsMessageSystemAttributeAccess.withTraceHeader(entry, TRACE_HEADER)).isNull();
+  }
+
+  @Test
+  void preservesOriginalRequestWhenCreationContextInjectionFails() throws Exception {
+    assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
+
+    SendMessageBatchRequestEntry entry = mock(SendMessageBatchRequestEntry.class);
+    Method getter = SendMessageBatchRequestEntry.class.getMethod("getMessageSystemAttributes");
+    when(getter.invoke(entry))
+        .thenReturn(emptyMap())
+        .thenThrow(new IllegalStateException("accessor failed"));
+    when(entry.getMessageAttributes()).thenReturn(emptyMap());
+    SendMessageBatchRequest request =
+        new SendMessageBatchRequest("https://example.com/queue").withEntries(entry);
+
+    try (OpenTelemetrySdk openTelemetry =
+        OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().build())
+            .build()) {
+      assertThat(
+              AwsSdkTelemetry.create(openTelemetry)
+                  .createRequestHandler()
+                  .beforeMarshalling(request))
+          .isSameAs(request);
+    }
+    assertThat(request.getEntries()).containsExactly(entry);
   }
 }

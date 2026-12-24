@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.linecorp.armeria.common.RequestContext;
 import java.net.SocketAddress;
@@ -30,5 +31,15 @@ class RequestContextAccessTest {
 
     assertThat(RequestContextAccess.localAddress(context)).isSameAs(local);
     assertThat(RequestContextAccess.remoteAddress(context)).isSameAs(peer);
+  }
+
+  @Test
+  void omitsAddressesWhenAccessorsFail() {
+    RequestContext context = mock(RequestContext.class);
+    when(context.localAddress()).thenThrow(new IllegalStateException("local address failed"));
+    when(context.remoteAddress()).thenThrow(new IllegalStateException("remote address failed"));
+
+    assertThat(RequestContextAccess.localAddress(context)).isNull();
+    assertThat(RequestContextAccess.remoteAddress(context)).isNull();
   }
 }
