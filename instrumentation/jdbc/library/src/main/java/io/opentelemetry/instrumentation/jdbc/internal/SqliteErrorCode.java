@@ -18,7 +18,8 @@ final class SqliteErrorCode {
 
   private static final Logger logger = Logger.getLogger(SqliteErrorCode.class.getName());
 
-  // A shared driver class can outlive this helper's loader. Cache only unbound driver accessors.
+  // ClassValue stores the handle on the driver's exception class, which may be shared
+  // across deployments. The handle must not retain this helper's class loader.
   private static final ClassValue<MethodHandle> extendedCodeGetters =
       new ClassValue<MethodHandle>() {
         @Override
