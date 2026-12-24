@@ -558,7 +558,7 @@ public final class BedrockRuntimeImpl {
       return null;
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
-    if (!body.isMap()) {
+    if (body == null || !body.isMap()) {
       return null;
     }
     if (modelId.contains("amazon.titan")) {
@@ -655,7 +655,7 @@ public final class BedrockRuntimeImpl {
       return getHeaderTokenCount(response, "x-amzn-bedrock-input-token-count");
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
-    if (!body.isMap()) {
+    if (body == null || !body.isMap()) {
       return null;
     }
     Document count = null;
@@ -742,7 +742,7 @@ public final class BedrockRuntimeImpl {
       return getHeaderTokenCount(response, "x-amzn-bedrock-output-token-count");
     }
     Document body = executionAttributes.getAttribute(INVOKE_MODEL_RESPONSE_BODY);
-    if (!body.isMap()) {
+    if (body == null || !body.isMap()) {
       return null;
     }
     Document count = null;

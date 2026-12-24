@@ -260,7 +260,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(span -> {
               List<AttributeAssertion> attributes =
-                  commonAttributes("ExecuteStatement", "/Execute", null, null);
+                  commonAttributes("ExecuteStatement", "/Execute", 400, REQUEST_ID);
               addDatabaseAttributes(attributes, sql, "SELECT missing_customers", null);
               attributes.add(equalTo(ERROR_TYPE, "BadRequestException"));
               span.hasName("SELECT missing_customers")
@@ -335,7 +335,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
   }
 
   private List<AttributeAssertion> commonAttributes(
-      String operation, String path, Integer statusCode, String requestId) {
+      String operation, String path, int statusCode, String requestId) {
     return commonAttributes(
         operation, path, statusCode, requestId, server.httpUri(), (long) server.httpPort());
   }
@@ -344,7 +344,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
   private List<AttributeAssertion> commonAttributes(
       String operation,
       String path,
-      Integer statusCode,
+      int statusCode,
       String requestId,
       URI endpoint,
       @Nullable Long serverPort) {
@@ -358,7 +358,7 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
             equalTo(RPC_SERVICE, AWS_SERVICE),
             equalTo(RPC_METHOD, operation),
             equalTo(stringKey("aws.agent"), experimental("java-aws-sdk")),
-            equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode != null ? statusCode.longValue() : null),
+            equalTo(HTTP_RESPONSE_STATUS_CODE, statusCode),
             equalTo(AWS_REQUEST_ID, requestId)));
   }
 
