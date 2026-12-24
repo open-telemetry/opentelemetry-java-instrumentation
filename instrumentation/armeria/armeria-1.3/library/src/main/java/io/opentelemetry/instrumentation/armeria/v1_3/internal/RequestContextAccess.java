@@ -47,20 +47,18 @@ final class RequestContextAccess {
 
   @Nullable
   private static MethodHandle findAccessorOrNull(String methodName) {
-    MethodHandle methodHandle = findAccessorOrNull(methodName, SocketAddress.class);
-    if (methodHandle != null) {
-      return methodHandle;
-    }
-    // return type was changed from SocketAddress to InetSocketAddress in 1.24.0
-    return findAccessorOrNull(methodName, InetSocketAddress.class);
-  }
-
-  @Nullable
-  private static MethodHandle findAccessorOrNull(String methodName, Class<?> returnType) {
     try {
-      return MethodHandles.publicLookup()
-          .findVirtual(RequestContext.class, methodName, MethodType.methodType(returnType));
-    } catch (Throwable ignored) {
+      MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+      try {
+        return lookup.findVirtual(
+            RequestContext.class, methodName, MethodType.methodType(SocketAddress.class));
+      } catch (NoSuchMethodException ignored) {
+        // The return type changed from SocketAddress to InetSocketAddress in 1.24.0.
+        return lookup.findVirtual(
+            RequestContext.class, methodName, MethodType.methodType(InetSocketAddress.class));
+      }
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to resolve Armeria RequestContext." + methodName, t);
       return null;
     }
   }

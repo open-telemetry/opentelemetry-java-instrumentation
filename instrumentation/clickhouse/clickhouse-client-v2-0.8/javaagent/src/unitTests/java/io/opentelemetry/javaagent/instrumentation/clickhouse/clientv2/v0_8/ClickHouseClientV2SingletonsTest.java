@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ClickHouseClientV2SingletonsTest {
 
   @Test
-  void testCapturedPeerFollowsEachContactedEndpoint() {
+  void testCapturedPeerFollowsEachContactedEndpoint() throws Exception {
     ClickHouseDbRequest request = ClickHouseDbRequest.create(null, null, "default", "select 1");
     assertCapturedPeer(request, null, null);
 
@@ -31,19 +31,6 @@ class ClickHouseClientV2SingletonsTest {
 
     ClickHouseClientV2Singletons.capturePeer(request, new TestEndpoint("second.example", 9124));
     assertCapturedPeer(request, "second.example", 9124);
-  }
-
-  @Test
-  void testPeerAccessorFailureDoesNotReplaceCapturedPeer() {
-    ClickHouseDbRequest request = ClickHouseDbRequest.create(null, null, "default", "select 1");
-    ClickHouseClientV2Singletons.capturePeer(request, new TestEndpoint("first.example", 9123));
-    TestEndpoint endpoint = mock(TestEndpoint.class);
-    when(endpoint.getHost()).thenReturn("second.example");
-    when(endpoint.getPort()).thenThrow(new IllegalStateException("port accessor failed"));
-
-    ClickHouseClientV2Singletons.capturePeer(request, endpoint);
-
-    assertCapturedPeer(request, "first.example", 9123);
   }
 
   @Test

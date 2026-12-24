@@ -5,8 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 
-import static java.util.logging.Level.FINE;
-
 import com.vaadin.flow.router.HasUrlParameter;
 import com.vaadin.flow.router.NavigationState;
 import io.opentelemetry.context.Context;
@@ -19,12 +17,9 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.Map;
-import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 final class VaadinRoute {
-  private static final Logger logger = Logger.getLogger(VaadinRoute.class.getName());
-
   static final String ROUTE_TARGET = "com.vaadin.flow.router.internal.RouteTarget";
   static final String NAVIGATION_ROUTE_TARGET =
       "com.vaadin.flow.router.internal.NavigationRouteTarget";
@@ -43,12 +38,12 @@ final class VaadinRoute {
     }
   }
 
-  static void recoverTemplate(Object match, Map<String, ?> routes) {
+  static void recoverTemplate(Object match, Map<String, ?> routes) throws Throwable {
     MethodHandle accessor = MatchedTarget.ACCESSOR;
     if (accessor == null || TEMPLATE == null) {
       return;
     }
-    Object target = getRouteTarget(accessor, match);
+    Object target = accessor.invoke(match);
     if (target == null || TEMPLATE.get(target) != null) {
       return;
     }
@@ -62,7 +57,7 @@ final class VaadinRoute {
     }
   }
 
-  static void update(NavigationState state) {
+  static void update(NavigationState state) throws Throwable {
     String template = getRouteTemplate(state);
     if (template != null) {
       Context context = Context.current();
@@ -74,7 +69,7 @@ final class VaadinRoute {
   }
 
   @Nullable
-  private static String getRouteTemplate(NavigationState state) {
+  private static String getRouteTemplate(NavigationState state) throws Throwable {
     if (ROUTE_TARGET_TYPE == null) {
       // The legacy resolver stores the matched registration (including aliases) separately
       // from URL parameters. With RouteTarget, getResolvedPath() is the concrete URL instead.
@@ -84,20 +79,10 @@ final class VaadinRoute {
       return state.getResolvedPath();
     }
     if (GET_ROUTE_TARGET != null && TEMPLATE != null) {
-      Object target = getRouteTarget(GET_ROUTE_TARGET, state);
+      Object target = GET_ROUTE_TARGET.invoke(state);
       return target == null ? null : TEMPLATE.get(target);
     }
     return null;
-  }
-
-  @Nullable
-  private static Object getRouteTarget(MethodHandle accessor, Object receiver) {
-    try {
-      return accessor.invoke(receiver);
-    } catch (Throwable t) {
-      logger.log(FINE, "Failed to get Vaadin route target", t);
-      return null;
-    }
   }
 
   @Nullable

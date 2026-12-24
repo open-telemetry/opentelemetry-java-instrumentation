@@ -18,12 +18,15 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.awssdk.v1_11.AwsSdkTelemetry;
-import io.opentelemetry.sdk.OpenTelemetrySdk;
-import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SqsParentContextTest {
+  @RegisterExtension
+  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   private static final ContextKey<String> TEST_CONTEXT_KEY = ContextKey.named("test-context-key");
   private static final String TRACE_HEADER =
@@ -73,28 +76,27 @@ class SqsParentContextTest {
   }
 
   @Test
-  void preservesOriginalRequestWhenCreationContextInjectionFails() throws Exception {
+  void preservesOriginalRequestWhenCreationContextInjectionFails()
+      throws ReflectiveOperationException {
     assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
 
-    SendMessageBatchRequestEntry entry = mock(SendMessageBatchRequestEntry.class);
+    SendMessageBatchRequestEntry firstEntry = new SendMessageBatchRequestEntry("first", "body");
+    SendMessageBatchRequestEntry failingEntry = mock(SendMessageBatchRequestEntry.class);
     Method getter = SendMessageBatchRequestEntry.class.getMethod("getMessageSystemAttributes");
-    when(getter.invoke(entry))
+    when(getter.invoke(failingEntry))
         .thenReturn(emptyMap())
         .thenThrow(new IllegalStateException("accessor failed"));
-    when(entry.getMessageAttributes()).thenReturn(emptyMap());
+    when(failingEntry.getMessageAttributes()).thenReturn(emptyMap());
     SendMessageBatchRequest request =
-        new SendMessageBatchRequest("https://example.com/queue").withEntries(entry);
+        new SendMessageBatchRequest("https://example.com/queue")
+            .withEntries(firstEntry, failingEntry);
 
-    try (OpenTelemetrySdk openTelemetry =
-        OpenTelemetrySdk.builder()
-            .setTracerProvider(SdkTracerProvider.builder().build())
-            .build()) {
-      assertThat(
-              AwsSdkTelemetry.create(openTelemetry)
-                  .createRequestHandler()
-                  .beforeMarshalling(request))
-          .isSameAs(request);
-    }
-    assertThat(request.getEntries()).containsExactly(entry);
+    assertThat(
+            AwsSdkTelemetry.create(testing.getOpenTelemetry())
+                .createRequestHandler()
+                .beforeMarshalling(request))
+        .isSameAs(request);
+    assertThat(request.getEntries()).containsExactly(firstEntry, failingEntry);
+    assertThat(SqsMessageSystemAttributeAccess.getTraceHeader(firstEntry)).isNull();
   }
 }

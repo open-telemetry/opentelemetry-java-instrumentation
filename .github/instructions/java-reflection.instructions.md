@@ -87,7 +87,7 @@ Apply these rules to reflection-based compatibility code.
   `MethodHandle.invoke` and `invokeExact` propagate the target throwable directly. Choose the form
   that matches the caller's catching, unwrapping, logging, and fallback behavior.
 
-- Lookup and invocation failures in javaagent advice and its helpers, including work they defer to
-  registered instrumentation callbacks, must not escape into application code. Executable advice
-  with fallible bodies suppresses unexpected failures; helpers log them where they occur unless they
-  are expected optional probes.
+- Lookup and invocation failures in javaagent advice, registered instrumentation callbacks, and
+  their helpers must not escape into application code. Executable advice with fallible bodies
+  suppresses unexpected failures. Log unexpected failures where they are contained; the agent's
+  advice suppression handler already logs those it catches.
