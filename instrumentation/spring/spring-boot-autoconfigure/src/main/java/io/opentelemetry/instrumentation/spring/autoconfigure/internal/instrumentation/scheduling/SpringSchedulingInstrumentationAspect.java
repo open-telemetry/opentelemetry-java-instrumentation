@@ -11,11 +11,11 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.semconv.util.ClassAndMethod;
+import io.opentelemetry.instrumentation.api.incubator.semconv.util.ClassAndMethodAttributesGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesExtractor;
-import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesGetter;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeSpanNameExtractor;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -43,14 +43,13 @@ final class SpringSchedulingInstrumentationAspect {
   private final Instrumenter<ClassAndMethod, Object> instrumenter;
 
   public SpringSchedulingInstrumentationAspect(OpenTelemetry openTelemetry) {
-    CodeAttributesGetter<ClassAndMethod> codedAttributesGetter =
-        ClassAndMethod.getCodeAttributesGetter();
+    ClassAndMethodAttributesGetter codeAttributesGetter = new ClassAndMethodAttributesGetter();
     InstrumenterBuilder<ClassAndMethod, Object> builder =
         Instrumenter.builder(
                 openTelemetry,
                 INSTRUMENTATION_NAME,
-                CodeSpanNameExtractor.create(codedAttributesGetter))
-            .addAttributesExtractor(CodeAttributesExtractor.create(codedAttributesGetter));
+                CodeSpanNameExtractor.create(codeAttributesGetter))
+            .addAttributesExtractor(CodeAttributesExtractor.create(codeAttributesGetter));
     if (DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "spring_scheduling")
         .getBoolean("experimental_span_attributes/development", false)) {
       builder.addAttributesExtractor(

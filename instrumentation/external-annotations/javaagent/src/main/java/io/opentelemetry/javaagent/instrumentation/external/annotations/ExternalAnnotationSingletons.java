@@ -7,9 +7,9 @@ package io.opentelemetry.javaagent.instrumentation.external.annotations;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.semconv.util.ClassAndMethod;
+import io.opentelemetry.instrumentation.api.incubator.semconv.util.ClassAndMethodAttributesGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesExtractor;
-import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesGetter;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeSpanNameExtractor;
 
 class ExternalAnnotationSingletons {
@@ -17,8 +17,7 @@ class ExternalAnnotationSingletons {
   private static final Instrumenter<ClassAndMethod, Void> instrumenter;
 
   static {
-    CodeAttributesGetter<ClassAndMethod> codeAttributesGetter =
-        ClassAndMethod.getCodeAttributesGetter();
+    ClassAndMethodAttributesGetter codeAttributesGetter = new ClassAndMethodAttributesGetter();
 
     instrumenter =
         Instrumenter.<ClassAndMethod, Void>builder(

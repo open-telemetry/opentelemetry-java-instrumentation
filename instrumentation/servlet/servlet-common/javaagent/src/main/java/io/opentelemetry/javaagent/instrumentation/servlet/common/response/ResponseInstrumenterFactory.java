@@ -7,16 +7,15 @@ package io.opentelemetry.javaagent.instrumentation.servlet.common.response;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.semconv.util.ClassAndMethod;
+import io.opentelemetry.instrumentation.api.incubator.semconv.util.ClassAndMethodAttributesGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesExtractor;
-import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesGetter;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeSpanNameExtractor;
 
 public class ResponseInstrumenterFactory {
 
   public static Instrumenter<ClassAndMethod, Void> createInstrumenter(String instrumentationName) {
-    CodeAttributesGetter<ClassAndMethod> codeAttributesGetter =
-        ClassAndMethod.getCodeAttributesGetter();
+    ClassAndMethodAttributesGetter codeAttributesGetter = new ClassAndMethodAttributesGetter();
     return Instrumenter.<ClassAndMethod, Void>builder(
             GlobalOpenTelemetry.get(),
             instrumentationName,

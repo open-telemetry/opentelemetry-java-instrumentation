@@ -6,14 +6,9 @@
 package io.opentelemetry.instrumentation.api.incubator.semconv.util;
 
 import com.google.auto.value.AutoValue;
-import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesGetter;
 
 @AutoValue
 public abstract class ClassAndMethod {
-
-  public static CodeAttributesGetter<ClassAndMethod> getCodeAttributesGetter() {
-    return ClassAndMethodAttributesGetter.INSTANCE;
-  }
 
   public static ClassAndMethod create(Class<?> declaringClass, String methodName) {
     return new AutoValue_ClassAndMethod(declaringClass, methodName);
