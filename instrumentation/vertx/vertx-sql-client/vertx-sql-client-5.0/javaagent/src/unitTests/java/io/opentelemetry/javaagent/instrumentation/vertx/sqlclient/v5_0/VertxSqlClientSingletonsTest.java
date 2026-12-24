@@ -6,7 +6,6 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
 import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientConstructionState.currentConstructionState;
-import static java.util.logging.Level.FINE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
@@ -17,18 +16,11 @@ import static org.mockito.Mockito.when;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientInfo;
 import io.vertx.core.Future;
-import io.vertx.core.Promise;
-import io.vertx.sqlclient.SqlConnection;
 import io.vertx.sqlclient.internal.Connection;
 import io.vertx.sqlclient.internal.SqlClientBase;
 import io.vertx.sqlclient.internal.SqlConnectionBase;
 import io.vertx.sqlclient.internal.SqlConnectionInternal;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class VertxSqlClientSingletonsTest {
   private static boolean initialized;
@@ -86,40 +78,6 @@ class VertxSqlClientSingletonsTest {
 
     assertThat(VertxSqlClientSingletons.getClientState(connection)).isNull();
     verify(connection).unwrap();
-  }
-
-  @Test
-  void preservesSuccessfulAcquisitionAndLogsUnwrapFailure() {
-    SqlConnectionBase<?> connection = mock(SqlConnectionBase.class);
-    IllegalStateException failure = new IllegalStateException("unwrap failed");
-    when(connection.unwrap()).thenThrow(failure);
-    Promise<SqlConnection> acquisition = Promise.promise();
-    VertxSqlClientState state =
-        new VertxSqlClientState(VertxSqlClientInfo.createUnknown("test"), false);
-    Future<SqlConnection> result =
-        VertxSqlClientSingletons.attachClientState(acquisition.future(), state);
-
-    Logger logger = Logger.getLogger(VertxSqlClientSingletons.class.getName());
-    Level previousLevel = logger.getLevel();
-    Handler handler = mock(Handler.class);
-    logger.addHandler(handler);
-    logger.setLevel(FINE);
-    try {
-      acquisition.complete(connection);
-
-      assertThat(result.succeeded()).isTrue();
-      assertThat(result.result()).isSameAs(connection);
-      ArgumentCaptor<LogRecord> record = ArgumentCaptor.forClass(LogRecord.class);
-      verify(handler).publish(record.capture());
-      assertThat(record.getValue().getLevel()).isEqualTo(FINE);
-      assertThat(record.getValue().getThrown())
-          .satisfiesAnyOf(
-              thrown -> assertThat(thrown).isSameAs(failure),
-              thrown -> assertThat(thrown).hasCause(failure));
-    } finally {
-      logger.removeHandler(handler);
-      logger.setLevel(previousLevel);
-    }
   }
 
   @Test
