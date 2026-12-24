@@ -15,8 +15,10 @@ import com.datastax.dse.driver.internal.core.cql.reactive.ReactiveResultSetSubsc
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.DriverException;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
+import com.datastax.oss.driver.api.core.cql.ColumnDefinitions;
 import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
+import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.Statement;
 import com.datastax.oss.driver.api.core.metadata.EndPoint;
 import io.opentelemetry.context.Context;
@@ -30,6 +32,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
@@ -231,29 +234,18 @@ final class TracingCqlSession {
       requireNonNull(subscriber, "Subscriber cannot be null");
       super.subscribe(
           new Subscriber<ReactiveRow>() {
-            private boolean accepted;
+            @Nullable private TracingSubscription tracingSubscription;
 
             @Override
             public void onSubscribe(Subscription subscription) {
               // A rejected subscriber receives the driver's empty subscription and owns no query.
-              accepted = subscription instanceof ReactiveResultSetSubscription;
-              if (!accepted) {
+              if (!(subscription instanceof ReactiveResultSetSubscription)) {
                 subscriber.onSubscribe(subscription);
                 return;
               }
-              subscriber.onSubscribe(
-                  new Subscription() {
-                    @Override
-                    public void request(long n) {
-                      subscription.request(n);
-                    }
-
-                    @Override
-                    public void cancel() {
-                      subscription.cancel();
-                      query.end(null);
-                    }
-                  });
+              TracingSubscription tracing = new TracingSubscription(subscription, query);
+              tracingSubscription = tracing;
+              subscriber.onSubscribe(tracing);
             }
 
             @Override
@@ -265,11 +257,12 @@ final class TracingCqlSession {
 
             @Override
             public void onError(Throwable error) {
-              if (!accepted) {
+              if (tracingSubscription == null) {
                 subscriber.onError(error);
                 return;
               }
               try (Scope ignored = query.makeParentCurrent()) {
+                tracingSubscription.detach();
                 query.end(error);
                 subscriber.onError(error);
               }
@@ -278,11 +271,56 @@ final class TracingCqlSession {
             @Override
             public void onComplete() {
               try (Scope ignored = query.makeParentCurrent()) {
+                if (tracingSubscription != null) {
+                  tracingSubscription.detach();
+                }
                 query.end(null);
                 subscriber.onComplete();
               }
             }
           });
+    }
+  }
+
+  private static final class TracingSubscription implements Subscription {
+    @Nullable private volatile SubscriptionState state;
+
+    private TracingSubscription(Subscription delegate, ReactiveQuery query) {
+      state = new SubscriptionState(delegate, query);
+    }
+
+    @Override
+    public void request(long n) {
+      SubscriptionState current = state;
+      if (current != null) {
+        current.delegate.request(n);
+      }
+    }
+
+    @Override
+    public void cancel() {
+      SubscriptionState current = detach();
+      if (current != null) {
+        current.delegate.cancel();
+        current.query.end(null);
+      }
+    }
+
+    @Nullable
+    private synchronized SubscriptionState detach() {
+      SubscriptionState current = state;
+      state = null;
+      return current;
+    }
+  }
+
+  private static final class SubscriptionState {
+    private final Subscription delegate;
+    private final ReactiveQuery query;
+
+    private SubscriptionState(Subscription delegate, ReactiveQuery query) {
+      this.delegate = delegate;
+      this.query = query;
     }
   }
 
@@ -316,12 +354,7 @@ final class TracingCqlSession {
         end(t);
         throw t;
       }
-      return wrap(
-          stage.thenApply(result -> {
-            current.firstPage = result.getExecutionInfo();
-            return result;
-          }),
-          parent);
+      return wrap(current.trackPage(stage, true), parent);
     }
 
     private synchronized boolean setOperation(ReactiveOperation current) {
@@ -355,6 +388,7 @@ final class TracingCqlSession {
     private final Context context;
     private final CassandraRequest request;
     @Nullable private volatile ExecutionInfo firstPage;
+    @Nullable private volatile Throwable pageError;
 
     private ReactiveOperation(Context parent, Context context, CassandraRequest request) {
       this.parent = parent;
@@ -362,9 +396,83 @@ final class TracingCqlSession {
       this.request = request;
     }
 
+    private CompletionStage<AsyncResultSet> trackPage(
+        CompletionStage<AsyncResultSet> stage, boolean first) {
+      return stage.handle((result, error) -> {
+        if (error != null) {
+          recordPageError(error);
+          throw error instanceof CompletionException
+              ? (CompletionException) error
+              : new CompletionException(error);
+        }
+        if (first) {
+          firstPage = result.getExecutionInfo();
+        }
+        return new TracingPage(result, this);
+      });
+    }
+
+    private void recordPageError(Throwable error) {
+      // The driver notifies metadata subscribers before rows, and they can cancel the row stream.
+      pageError = error instanceof CompletionException ? error.getCause() : error;
+    }
+
     private void end(@Nullable Throwable error) {
-      ExecutionInfo failureInfo = getExecutionInfo(error);
-      instrumenter.end(context, request, failureInfo == null ? firstPage : failureInfo, error);
+      Throwable failure = error == null ? pageError : error;
+      ExecutionInfo failureInfo = getExecutionInfo(failure);
+      instrumenter.end(context, request, failureInfo == null ? firstPage : failureInfo, failure);
+    }
+  }
+
+  private static final class TracingPage implements AsyncResultSet {
+    private final AsyncResultSet delegate;
+    private final ReactiveOperation operation;
+
+    private TracingPage(AsyncResultSet delegate, ReactiveOperation operation) {
+      this.delegate = delegate;
+      this.operation = operation;
+    }
+
+    @Override
+    public ColumnDefinitions getColumnDefinitions() {
+      return delegate.getColumnDefinitions();
+    }
+
+    @Override
+    public ExecutionInfo getExecutionInfo() {
+      return delegate.getExecutionInfo();
+    }
+
+    @Override
+    public int remaining() {
+      return delegate.remaining();
+    }
+
+    @Override
+    public Iterable<Row> currentPage() {
+      return delegate.currentPage();
+    }
+
+    @Override
+    public boolean hasMorePages() {
+      return delegate.hasMorePages();
+    }
+
+    @Override
+    public CompletionStage<AsyncResultSet> fetchNextPage() {
+      CompletionStage<AsyncResultSet> stage;
+      try {
+        stage = delegate.fetchNextPage();
+      } catch (RuntimeException e) {
+        operation.recordPageError(e);
+        throw e;
+      }
+      return operation.trackPage(stage, false);
+    }
+
+    @Override
+    public boolean wasApplied() {
+      return delegate.wasApplied();
     }
   }
 }

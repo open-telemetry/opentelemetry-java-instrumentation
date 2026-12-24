@@ -28,10 +28,13 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -60,7 +63,7 @@ class CassandraReactiveTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void reactivePaging(boolean fail) {
+  void reactivePaging(boolean fail) throws IllegalAccessException {
     AsyncResultSet first = stubPagedQuery();
 
     ReactiveResultSet result = traced.executeReactive(QUERY);
@@ -100,6 +103,8 @@ class CassandraReactiveTest {
     }
 
     assertThat(rows.terminalContext).isEqualTo("caller");
+    assertDetached(rows.subscription);
+    rows.subscription.cancel();
     if (fail) {
       assertThat(rows.error).isSameAs(failure);
       assertThat(metadata.error).isSameAs(failure);
@@ -113,8 +118,48 @@ class CassandraReactiveTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void metadataErrorCancelsRowsWithoutMaskingPageFailure(boolean failFirstPage)
+      throws IllegalAccessException {
+    CompletableFuture<AsyncResultSet> failedPage;
+    if (failFirstPage) {
+      failedPage = new CompletableFuture<>();
+      when(session.executeAsync(QUERY)).thenReturn(failedPage);
+    } else {
+      stubPagedQuery();
+      failedPage = secondPage;
+    }
+
+    ReactiveResultSet result = traced.executeReactive(QUERY);
+    RecordingSubscriber<ReactiveRow> rows = new RecordingSubscriber<>();
+    RecordingSubscriber<ExecutionInfo> metadata =
+        new RecordingSubscriber<ExecutionInfo>() {
+          @Override
+          public void onError(Throwable error) {
+            super.onError(error);
+            rows.subscription.cancel();
+          }
+        };
+    result.getExecutionInfos().subscribe(metadata);
+    metadata.subscription.request(Long.MAX_VALUE);
+    result.subscribe(rows);
+    rows.subscription.request(Long.MAX_VALUE);
+    assertThat(testing.spans()).isEmpty();
+
+    DriverTimeoutException failure = new DriverTimeoutException("page timed out");
+    failedPage.completeExceptionally(new CompletionException(failure));
+
+    assertThat(metadata.error).isSameAs(failure);
+    assertThat(rows.values).hasSize(failFirstPage ? 0 : 1);
+    assertThat(rows.error).isNull();
+    assertThat(rows.complete).isFalse();
+    assertTelemetry(failure.getClass().getName(), StatusData.error());
+    assertDetached(rows.subscription);
+  }
+
   @Test
-  void cancellingAfterFirstPageEndsTheQuery() {
+  void cancellingAfterFirstPageEndsTheQuery() throws IllegalAccessException {
     stubPagedQuery();
 
     RecordingSubscriber<ReactiveRow> rows = new RecordingSubscriber<>();
@@ -123,6 +168,9 @@ class CassandraReactiveTest {
     assertThat(rows.values).hasSize(1);
     assertThat(testing.spans()).isEmpty();
 
+    rows.subscription.cancel();
+    assertDetached(rows.subscription);
+    rows.subscription.request(Long.MAX_VALUE);
     rows.subscription.cancel();
     secondPage.completeExceptionally(new DriverTimeoutException("timed out after cancellation"));
     assertThat(rows.complete).isFalse();
@@ -178,7 +226,17 @@ class CassandraReactiveTest {
                     point.hasCount(1).hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))));
   }
 
-  private static final class RecordingSubscriber<T> implements Subscriber<T> {
+  private static void assertDetached(Subscription subscription) throws IllegalAccessException {
+    // Include synthetic outer-class references when checking what the subscription retains.
+    for (Field field : subscription.getClass().getDeclaredFields()) {
+      if (!Modifier.isStatic(field.getModifiers()) && !field.getType().isPrimitive()) {
+        field.setAccessible(true);
+        assertThat(field.get(subscription)).isNull();
+      }
+    }
+  }
+
+  private static class RecordingSubscriber<T> implements Subscriber<T> {
     private final List<T> values = new ArrayList<>();
     private Subscription subscription;
     private Throwable error;
