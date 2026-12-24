@@ -11,6 +11,8 @@ import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIn
 import javax.annotation.Nullable;
 import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.action.ActionResponse;
+import org.elasticsearch.action.bulk.BulkItemResponse;
+import org.elasticsearch.action.bulk.BulkResponse;
 
 public class ElasticsearchTransportAttributesGetter
     implements DbClientAttributesGetter<ElasticTransportRequest, ActionResponse> {
@@ -44,8 +46,18 @@ public class ElasticsearchTransportAttributesGetter
       ElasticTransportRequest request,
       @Nullable ActionResponse response,
       @Nullable Throwable error) {
+    if (error == null) {
+      if (response instanceof BulkResponse) {
+        for (BulkItemResponse item : ((BulkResponse) response).getItems()) {
+          if (item.isFailed()) {
+            return Integer.toString(item.status().getStatus());
+          }
+        }
+      }
+      return null;
+    }
     if (!(error instanceof ElasticsearchException)) {
-      return error == null ? null : error.getClass().getName();
+      return error.getClass().getName();
     }
     // Elasticsearch wraps the failure that actually occurred, such as IndexNotFoundException, in a
     // generic wrapper such as RemoteTransportException. unwrapCause() peels off the classes that
