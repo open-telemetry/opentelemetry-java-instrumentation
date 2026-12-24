@@ -22,8 +22,14 @@ public final class SpringIntegrationHandoff {
       new ClassValue<Boolean>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
-          Class<?> adapterClass = getAmqpInboundChannelAdapterClass(type.getClassLoader());
-          return adapterClass != null && adapterClass.isAssignableFrom(type);
+          for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (current
+                .getName()
+                .equals("org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter")) {
+              return true;
+            }
+          }
+          return false;
         }
       };
 
@@ -33,7 +39,8 @@ public final class SpringIntegrationHandoff {
 
   @Nullable
   public static Object enter(Object endpoint, Message<?> message) {
-    if (currentLowerProcessing.get() == null || !isAmqpInboundChannelAdapter(endpoint.getClass())) {
+    if (currentLowerProcessing.get() == null
+        || !amqpInboundChannelAdapters.get(endpoint.getClass())) {
       return null;
     }
     return new MessageState(currentMessage.set(message));
@@ -68,22 +75,6 @@ public final class SpringIntegrationHandoff {
   public static void forward(Message<?> inputMessage, Message<?> outputMessage) {
     if (isCurrent(inputMessage)) {
       currentMessage.set(outputMessage);
-    }
-  }
-
-  private static boolean isAmqpInboundChannelAdapter(Class<?> type) {
-    return amqpInboundChannelAdapters.get(type);
-  }
-
-  @Nullable
-  private static Class<?> getAmqpInboundChannelAdapterClass(@Nullable ClassLoader classLoader) {
-    try {
-      return Class.forName(
-          "org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter",
-          false,
-          classLoader);
-    } catch (ClassNotFoundException ignored) {
-      return null;
     }
   }
 

@@ -6,6 +6,8 @@
 package io.opentelemetry.instrumentation.netty.common.v4_0.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +16,9 @@ import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.ChannelPromise;
+import io.netty.channel.DefaultChannelPromise;
+import io.netty.channel.local.LocalAddress;
 import io.netty.channel.local.LocalChannel;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.http.DefaultHttpRequest;
@@ -22,8 +27,11 @@ import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.ssl.SslHandler;
 import io.netty.handler.ssl.SslHandshakeCompletionEvent;
+import io.netty.util.concurrent.ImmediateEventExecutor;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettySslInstrumentationHandler;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettySslInstrumenter;
+import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettySslRequest;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URL;
@@ -31,7 +39,9 @@ import java.net.URLClassLoader;
 import java.security.NoSuchAlgorithmException;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLHandshakeException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class SslClassLoaderTest {
 
@@ -115,51 +125,57 @@ class SslClassLoaderTest {
   }
 
   @Test
-  void resolvesHandshakeEventThroughSslHandlerLoader()
-      throws ReflectiveOperationException, IOException {
+  void reportsHandshakeFailureThroughSslHandlerLoader() throws Exception {
+    Channel channel = new LocalChannel();
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
-    ChannelPipeline pipeline = mock(ChannelPipeline.class);
-    when(ctx.pipeline()).thenReturn(pipeline);
+    when(ctx.channel()).thenReturn(channel);
+    when(ctx.pipeline()).thenReturn(channel.pipeline());
+    NettySslInstrumenter instrumenter = mock(NettySslInstrumenter.class);
+    Context handshakeContext = mock(Context.class);
+    when(instrumenter.shouldStart(any(Context.class), any(NettySslRequest.class))).thenReturn(true);
+    when(instrumenter.start(any(Context.class), any(NettySslRequest.class)))
+        .thenReturn(handshakeContext);
 
-    try (URLClassLoader loader = newHelperClassLoader(NettySslInstrumentationHandler.class)) {
-      Class<?> handlerClass = loader.loadClass(NettySslInstrumentationHandler.class.getName());
-      ChannelHandler handler =
-          (ChannelHandler)
-              handlerClass
-                  .getConstructor(NettySslInstrumenter.class, ChannelHandler.class)
-                  .newInstance(mock(NettySslInstrumenter.class), mock(SslHandler.class));
-      handlerClass
-          .getMethod("userEventTriggered", ChannelHandlerContext.class, Object.class)
-          .invoke(handler, ctx, SslHandshakeCompletionEvent.SUCCESS);
+    ClassLoader sharedDependencies =
+        new ClassLoader(getClass().getClassLoader()) {
+          @Override
+          protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.startsWith("io.netty.handler.ssl.")) {
+              throw new ClassNotFoundException(name);
+            }
+            return super.loadClass(name, resolve);
+          }
+        };
+    try (URLClassLoader sslLoader =
+        new URLClassLoader(new URL[] {locationOf(SslHandler.class)}, sharedDependencies)) {
+      SSLEngine engine = SSLContext.getDefault().createSSLEngine();
+      engine.setUseClientMode(true);
+      ChannelHandler sslHandler =
+          sslLoader
+              .loadClass(SslHandler.class.getName())
+              .asSubclass(ChannelHandler.class)
+              .getConstructor(SSLEngine.class)
+              .newInstance(engine);
+      NettySslInstrumentationHandler handler =
+          new NettySslInstrumentationHandler(instrumenter, sslHandler);
+      handler.channelRegistered(ctx);
+      ChannelPromise promise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
+      handler.connect(ctx, new LocalAddress("server"), null, promise);
+      promise.setSuccess();
 
-      verify(pipeline).context(handler);
+      SSLHandshakeException failure = new SSLHandshakeException("handshake failed");
+      Object event =
+          sslLoader
+              .loadClass(SslHandshakeCompletionEvent.class.getName())
+              .getConstructor(Throwable.class)
+              .newInstance(failure);
+      assertThat(event).isNotInstanceOf(SslHandshakeCompletionEvent.class);
+      handler.userEventTriggered(ctx, event);
+
+      ArgumentCaptor<NettySslRequest> request = ArgumentCaptor.forClass(NettySslRequest.class);
+      verify(instrumenter).start(same(Context.current()), request.capture());
+      verify(instrumenter).end(same(handshakeContext), same(request.getValue()), same(failure));
     }
-  }
-
-  private static URLClassLoader newHelperClassLoader(Class<?> helperClass) {
-    String helperName = helperClass.getName();
-    URL helpers = locationOf(helperClass);
-    return new URLClassLoader(new URL[] {helpers}, SslClassLoaderTest.class.getClassLoader()) {
-      @Override
-      protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-        synchronized (getClassLoadingLock(name)) {
-          if (name.startsWith("io.netty.handler.ssl.")) {
-            throw new ClassNotFoundException(name);
-          }
-          if (name.equals(helperName) || name.startsWith(helperName + "$")) {
-            Class<?> type = findLoadedClass(name);
-            if (type == null) {
-              type = findClass(name);
-            }
-            if (resolve) {
-              resolveClass(type);
-            }
-            return type;
-          }
-          return super.loadClass(name, resolve);
-        }
-      }
-    };
   }
 
   private static URL locationOf(Class<?> type) {

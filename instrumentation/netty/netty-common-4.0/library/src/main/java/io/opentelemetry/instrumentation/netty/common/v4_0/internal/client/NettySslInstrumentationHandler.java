@@ -24,33 +24,31 @@ import javax.annotation.Nullable;
 // inspired by reactor-netty SslProvider.SslReadHandler
 public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
 
-  private static final ClassValue<Class<?>> sslHandshakeCompletionEvents =
-      new ClassValue<Class<?>>() {
+  private static final ClassValue<HandshakeCompletionEvent> handshakeCompletionEvents =
+      new ClassValue<HandshakeCompletionEvent>() {
         @Override
         @Nullable
-        protected Class<?> computeValue(Class<?> type) {
+        protected HandshakeCompletionEvent computeValue(Class<?> type) {
+          Class<?> eventType;
           try {
-            return Class.forName(
-                "io.netty.handler.ssl.SslHandshakeCompletionEvent", false, type.getClassLoader());
+            eventType =
+                Class.forName(
+                    "io.netty.handler.ssl.SslHandshakeCompletionEvent",
+                    false,
+                    type.getClassLoader());
           } catch (Throwable ignored) {
-            // no SSL classes on classpath
             return null;
           }
-        }
-      };
 
-  private static final ClassValue<MethodHandle> causeAccessors =
-      new ClassValue<MethodHandle>() {
-        @Override
-        @Nullable
-        protected MethodHandle computeValue(Class<?> type) {
+          MethodHandle getCause;
           try {
-            return MethodHandles.lookup()
-                .findVirtual(type, "cause", MethodType.methodType(Throwable.class));
+            getCause =
+                MethodHandles.lookup()
+                    .findVirtual(eventType, "cause", MethodType.methodType(Throwable.class));
           } catch (Throwable ignored) {
-            // no compatible SSL event accessor
-            return null;
+            getCause = null;
           }
+          return new HandshakeCompletionEvent(eventType, getCause);
         }
       };
 
@@ -61,8 +59,7 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
 
   private final NettySslInstrumenter instrumenter;
   private final ChannelHandler realHandler;
-  @Nullable private final Class<?> sslHandshakeCompletionEvent;
-  @Nullable private final MethodHandle getCause;
+  @Nullable private final HandshakeCompletionEvent handshakeCompletionEvent;
   @Nullable private Context parentContext;
   @Nullable private NettySslRequest request;
   @Nullable private Context context;
@@ -71,18 +68,14 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
       NettySslInstrumenter instrumenter, ChannelHandler realHandler) {
     this.instrumenter = instrumenter;
     this.realHandler = realHandler;
-    sslHandshakeCompletionEvent = sslHandshakeCompletionEvents.get(realHandler.getClass());
-    getCause =
-        sslHandshakeCompletionEvent == null
-            ? null
-            : causeAccessors.get(sslHandshakeCompletionEvent);
+    handshakeCompletionEvent = handshakeCompletionEvents.get(realHandler.getClass());
   }
 
   @Override
   public void channelRegistered(ChannelHandlerContext ctx) throws Exception {
     // this should never happen at this point (since the handler is only registered when SSL classes
     // are on classpath); checking just to be extra safe
-    if (sslHandshakeCompletionEvent == null) {
+    if (handshakeCompletionEvent == null) {
       ctx.pipeline().remove(this);
       INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
       super.channelRegistered(ctx);
@@ -122,30 +115,40 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
 
   @Override
   public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
-    if (sslHandshakeCompletionEvent != null && sslHandshakeCompletionEvent.isInstance(evt)) {
+    if (handshakeCompletionEvent != null && handshakeCompletionEvent.type.isInstance(evt)) {
       if (ctx.pipeline().context(this) != null) {
         ctx.pipeline().remove(this);
         INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
       }
 
       if (context != null && request != null) {
-        instrumenter.end(context, request, getCause(evt));
+        instrumenter.end(context, request, handshakeCompletionEvent.getCause(evt));
       }
     }
 
     super.userEventTriggered(ctx, evt);
   }
 
-  @Nullable
-  private Throwable getCause(Object evt) {
-    if (getCause == null) {
-      return null;
+  private static final class HandshakeCompletionEvent {
+
+    private final Class<?> type;
+    @Nullable private final MethodHandle getCause;
+
+    private HandshakeCompletionEvent(Class<?> type, @Nullable MethodHandle getCause) {
+      this.type = type;
+      this.getCause = getCause;
     }
-    try {
-      return (Throwable) getCause.invoke(evt);
-    } catch (Throwable ignored) {
-      // should not ever happen
-      return null;
+
+    @Nullable
+    private Throwable getCause(Object evt) {
+      if (getCause == null) {
+        return null;
+      }
+      try {
+        return (Throwable) getCause.invoke(evt);
+      } catch (Throwable ignored) {
+        return null;
+      }
     }
   }
 }

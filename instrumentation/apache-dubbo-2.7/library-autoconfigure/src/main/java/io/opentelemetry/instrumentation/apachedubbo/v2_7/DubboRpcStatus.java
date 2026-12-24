@@ -14,25 +14,32 @@ import org.apache.dubbo.rpc.Result;
 
 final class DubboRpcStatus {
 
-  private static final String STATUS_RPC_EXCEPTION = "org.apache.dubbo.rpc.StatusRpcException";
-
-  private static final ClassValue<Method> statusAccessors =
-      new ClassValue<Method>() {
+  private static final ClassValue<DubboRpcStatus> statusAccessors =
+      new ClassValue<DubboRpcStatus>() {
         @Override
         @Nullable
-        protected Method computeValue(Class<?> type) {
-          return findStatusMethod(type);
+        protected DubboRpcStatus computeValue(Class<?> type) {
+          for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (current.getName().equals("org.apache.dubbo.rpc.StatusRpcException")) {
+              try {
+                Method getStatus = current.getMethod("getStatus");
+                return new DubboRpcStatus(getStatus, getStatus.getReturnType().getField("code"));
+              } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+                return null;
+              }
+            }
+          }
+          return null;
         }
       };
 
-  private static final ClassValue<Field> statusCodeFields =
-      new ClassValue<Field>() {
-        @Override
-        @Nullable
-        protected Field computeValue(Class<?> type) {
-          return findField(type, "code");
-        }
-      };
+  private final Method getStatus;
+  private final Field code;
+
+  private DubboRpcStatus(Method getStatus, Field code) {
+    this.getStatus = getStatus;
+    this.code = code;
+  }
 
   @Nullable
   static String getStatusCode(@Nullable Result response, @Nullable Throwable error) {
@@ -79,41 +86,19 @@ final class DubboRpcStatus {
     if (error == null) {
       return null;
     }
-    Method getStatus = statusAccessors.get(error.getClass());
-    if (getStatus == null || !getStatus.getDeclaringClass().isInstance(error)) {
+    DubboRpcStatus accessor = statusAccessors.get(error.getClass());
+    if (accessor == null) {
       return null;
     }
     try {
-      Object status = getStatus.invoke(error);
-      Field code = statusCodeFields.get(getStatus.getReturnType());
-      if (status == null || code == null) {
+      Object status = accessor.getStatus.invoke(error);
+      if (status == null) {
         return null;
       }
-      Object statusCode = code.get(status);
+      Object statusCode = accessor.code.get(status);
       return statusCode instanceof Enum ? ((Enum<?>) statusCode).name() : null;
     } catch (ReflectiveOperationException | RuntimeException ignored) {
       return null;
     }
   }
-
-  @Nullable
-  private static Method findStatusMethod(Class<?> exceptionType) {
-    try {
-      Class<?> type = Class.forName(STATUS_RPC_EXCEPTION, false, exceptionType.getClassLoader());
-      return type.getMethod("getStatus");
-    } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-      return null;
-    }
-  }
-
-  @Nullable
-  private static Field findField(Class<?> type, String fieldName) {
-    try {
-      return type.getField(fieldName);
-    } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-      return null;
-    }
-  }
-
-  private DubboRpcStatus() {}
 }

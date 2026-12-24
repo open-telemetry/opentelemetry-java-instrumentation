@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.spring.integration.v4_1;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.withSettings;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.spring.integration.v4_1.internal.SpringIntegrationHandoff;
@@ -15,6 +16,7 @@ import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockMakers;
 import org.springframework.cloud.stream.messaging.DirectWithAttributesChannel;
 import org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter;
 import org.springframework.messaging.Message;
@@ -31,7 +33,7 @@ class ChannelClassLoaderTest {
           interceptorClass.getDeclaredMethod(
               "getSpringCloudStreamChannelType", MessageChannel.class);
       channelType.setAccessible(true);
-      DirectWithAttributesChannel channel = new DirectWithAttributesChannel();
+      DirectWithAttributesChannel channel = new DirectWithAttributesChannel() {};
       channel.setAttribute("type", "output");
       assertThat(channelType.invoke(null, channel)).isEqualTo("output");
     }
@@ -50,7 +52,9 @@ class ChannelClassLoaderTest {
       Object lowerState = enterLowerProcessing.invoke(null, Context.root());
       try {
         assertThat(enter.invoke(null, new Object(), message)).isNull();
-        Object state = enter.invoke(null, mock(AmqpInboundChannelAdapter.class), message);
+        AmqpInboundChannelAdapter adapter =
+            mock(AmqpInboundChannelAdapter.class, withSettings().mockMaker(MockMakers.SUBCLASS));
+        Object state = enter.invoke(null, adapter, message);
         try {
           assertThat(state).isNotNull();
           assertThat(isCurrent.invoke(null, message)).isEqualTo(true);

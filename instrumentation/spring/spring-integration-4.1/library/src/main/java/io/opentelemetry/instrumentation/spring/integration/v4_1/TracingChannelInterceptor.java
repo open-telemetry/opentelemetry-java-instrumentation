@@ -50,25 +50,20 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
         @Override
         @Nullable
         protected MethodHandle computeValue(Class<?> type) {
-          return getChannelAttributeMh(getDirectWithAttributesChannelClass(type.getClassLoader()));
+          for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (current
+                .getName()
+                .equals("org.springframework.cloud.stream.messaging.DirectWithAttributesChannel")) {
+              return getChannelAttributeMh(current);
+            }
+          }
+          return null;
         }
       };
 
   @Nullable
   private static final MethodHandle INTEGRATION_CHANNEL_GET_INTERCEPTORS_MH =
       getIntegrationChannelInterceptorsMh();
-
-  @Nullable
-  private static Class<?> getDirectWithAttributesChannelClass(@Nullable ClassLoader classLoader) {
-    try {
-      return Class.forName(
-          "org.springframework.cloud.stream.messaging.DirectWithAttributesChannel",
-          false,
-          classLoader);
-    } catch (ClassNotFoundException ignored) {
-      return null;
-    }
-  }
 
   @Nullable
   private static Class<?> getAbstractExecutorChannelClass() {
@@ -98,12 +93,7 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
   }
 
   @Nullable
-  private static MethodHandle getChannelAttributeMh(
-      @Nullable Class<?> directWithAttributesChannelClass) {
-    if (directWithAttributesChannelClass == null) {
-      return null;
-    }
-
+  private static MethodHandle getChannelAttributeMh(Class<?> directWithAttributesChannelClass) {
     try {
       return MethodHandles.lookup()
           .findVirtual(
@@ -324,7 +314,7 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
   private static Object getSpringCloudStreamChannelType(MessageChannel messageChannel) {
     messageChannel = unwrapProxy(messageChannel);
     MethodHandle getAttribute = channelAttributeAccessors.get(messageChannel.getClass());
-    if (getAttribute == null || !getAttribute.type().parameterType(0).isInstance(messageChannel)) {
+    if (getAttribute == null) {
       return null;
     }
 
