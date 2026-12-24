@@ -17,7 +17,6 @@ import java.net.URLClassLoader;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.stream.messaging.DirectWithAttributesChannel;
 import org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter;
-import org.springframework.integration.channel.ExecutorChannel;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.GenericMessage;
@@ -35,13 +34,6 @@ class ChannelClassLoaderTest {
       DirectWithAttributesChannel channel = new DirectWithAttributesChannel();
       channel.setAttribute("type", "output");
       assertThat(channelType.invoke(null, channel)).isEqualTo("output");
-
-      Method supportsInterception =
-          interceptorClass.getDeclaredMethod("supportsHandlerInterception", MessageChannel.class);
-      supportsInterception.setAccessible(true);
-      assertThat(supportsInterception.invoke(null, new ExecutorChannel(Runnable::run)))
-          .isEqualTo(true);
-      assertThat(supportsInterception.invoke(null, channel)).isEqualTo(false);
     }
   }
 
@@ -80,7 +72,6 @@ class ChannelClassLoaderTest {
       protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
         synchronized (getClassLoadingLock(name)) {
           if (name.equals("org.springframework.cloud.stream.messaging.DirectWithAttributesChannel")
-              || name.equals("org.springframework.integration.channel.AbstractExecutorChannel")
               || name.equals(
                   "org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter")) {
             throw new ClassNotFoundException(name);

@@ -5,8 +5,9 @@
 
 package io.opentelemetry.instrumentation.netty.common.v4_0.internal;
 
-import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelPipeline;
+import io.netty.handler.codec.http.HttpRequest;
 import javax.annotation.Nullable;
 
 /**
@@ -15,14 +16,16 @@ import javax.annotation.Nullable;
  */
 public final class HttpSchemeUtil {
 
-  private static final ClassValue<Class<? extends ChannelHandler>> sslHandlerClasses =
-      new ClassValue<Class<? extends ChannelHandler>>() {
-        @Override
-        @Nullable
-        protected Class<? extends ChannelHandler> computeValue(Class<?> type) {
-          return getSslHandlerClass(type.getClassLoader());
-        }
-      };
+  // The HTTP codec depends on netty-handler, but the channel's transport module does not.
+  @Nullable
+  private static final Class<? extends ChannelHandler> CODEC_SSL_HANDLER_CLASS =
+      getSslHandlerClass(HttpRequest.class.getClassLoader());
+
+  @Nullable
+  private static final Class<? extends ChannelHandler> HELPER_SSL_HANDLER_CLASS =
+      HttpRequest.class.getClassLoader() == HttpSchemeUtil.class.getClassLoader()
+          ? null
+          : getSslHandlerClass(HttpSchemeUtil.class.getClassLoader());
 
   @Nullable
   private static Class<? extends ChannelHandler> getSslHandlerClass(
@@ -30,7 +33,7 @@ public final class HttpSchemeUtil {
     try {
       return Class.forName("io.netty.handler.ssl.SslHandler", false, classLoader)
           .asSubclass(ChannelHandler.class);
-    } catch (ClassNotFoundException ignored) {
+    } catch (ClassNotFoundException | ClassCastException | LinkageError ignored) {
       return null;
     }
   }
@@ -40,9 +43,16 @@ public final class HttpSchemeUtil {
   }
 
   private static boolean isHttps(NettyCommonRequest requestAndChannel) {
-    Channel channel = requestAndChannel.getChannel();
-    Class<? extends ChannelHandler> sslHandlerClass = sslHandlerClasses.get(channel.getClass());
-    return sslHandlerClass != null && channel.pipeline().get(sslHandlerClass) != null;
+    if (CODEC_SSL_HANDLER_CLASS == null && HELPER_SSL_HANDLER_CLASS == null) {
+      return false;
+    }
+    ChannelPipeline pipeline = requestAndChannel.getChannel().pipeline();
+    if (CODEC_SSL_HANDLER_CLASS != null && pipeline.get(CODEC_SSL_HANDLER_CLASS) != null) {
+      return true;
+    }
+    return HELPER_SSL_HANDLER_CLASS != null
+        && HELPER_SSL_HANDLER_CLASS != CODEC_SSL_HANDLER_CLASS
+        && pipeline.get(HELPER_SSL_HANDLER_CLASS) != null;
   }
 
   private HttpSchemeUtil() {}

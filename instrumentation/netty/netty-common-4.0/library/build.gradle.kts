@@ -10,5 +10,4 @@ dependencies {
 
   compileOnly("io.netty:netty-codec-http:4.0.0.Final")
   testImplementation("io.netty:netty-codec-http:4.0.0.Final")
-  testImplementation("io.netty:netty-handler:4.0.0.Final")
 }
