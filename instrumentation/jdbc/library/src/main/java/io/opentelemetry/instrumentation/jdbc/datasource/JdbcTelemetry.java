@@ -15,9 +15,10 @@ import javax.sql.DataSource;
 /** Entrypoint for instrumenting a JDBC DataSources. */
 public final class JdbcTelemetry {
   private final Instrumenter<DataSource, DbInfo> dataSourceInstrumenter;
-  private final Instrumenter<DbRequest, Void> statementInstrumenter;
+  private final Instrumenter<DbRequest, Long> statementInstrumenter;
   private final Instrumenter<DbRequest, Void> transactionInstrumenter;
   private final boolean captureQueryParameters;
+  private final boolean captureResponseReturnedRows;
   private final SqlCommenter sqlCommenter;
 
   /** Returns a new {@link JdbcTelemetry} configured with the given {@link OpenTelemetry}. */
@@ -32,14 +33,16 @@ public final class JdbcTelemetry {
 
   JdbcTelemetry(
       Instrumenter<DataSource, DbInfo> dataSourceInstrumenter,
-      Instrumenter<DbRequest, Void> statementInstrumenter,
+      Instrumenter<DbRequest, Long> statementInstrumenter,
       Instrumenter<DbRequest, Void> transactionInstrumenter,
       boolean captureQueryParameters,
+      boolean captureResponseReturnedRows,
       SqlCommenter sqlCommenter) {
     this.dataSourceInstrumenter = dataSourceInstrumenter;
     this.statementInstrumenter = statementInstrumenter;
     this.transactionInstrumenter = transactionInstrumenter;
     this.captureQueryParameters = captureQueryParameters;
+    this.captureResponseReturnedRows = captureResponseReturnedRows;
     this.sqlCommenter = sqlCommenter;
   }
 
@@ -51,6 +54,7 @@ public final class JdbcTelemetry {
         this.statementInstrumenter,
         this.transactionInstrumenter,
         this.captureQueryParameters,
+        this.captureResponseReturnedRows,
         this.sqlCommenter);
   }
 }

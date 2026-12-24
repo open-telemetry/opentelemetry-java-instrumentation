@@ -19,7 +19,7 @@ import javax.annotation.Nullable;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
+public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Object> {
 
   private static final String POLARDB = "polardb";
   private static final String SQLITE = "sqlite";
@@ -67,7 +67,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   @Nullable
   @Override
   public String getErrorType(
-      DbRequest request, @Nullable Void response, @Nullable Throwable error) {
+      DbRequest request, @Nullable Object response, @Nullable Throwable error) {
     if (!(error instanceof SQLException)) {
       return error == null ? null : error.getClass().getName();
     }
@@ -81,7 +81,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   @Nullable
   @Override
   public String getDbResponseStatusCode(
-      DbRequest request, @Nullable Void response, @Nullable Throwable error) {
+      DbRequest request, @Nullable Object response, @Nullable Throwable error) {
     if (!(error instanceof SQLException)) {
       return null;
     }

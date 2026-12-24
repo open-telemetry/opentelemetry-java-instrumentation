@@ -44,9 +44,10 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
 
   private final DataSource delegate;
   private final Instrumenter<DataSource, DbInfo> dataSourceInstrumenter;
-  private final Instrumenter<DbRequest, Void> statementInstrumenter;
+  private final Instrumenter<DbRequest, Long> statementInstrumenter;
   private final Instrumenter<DbRequest, Void> transactionInstrumenter;
   private final boolean captureQueryParameters;
+  private final boolean captureResponseReturnedRows;
   private final SqlCommenter sqlCommenter;
   @Nullable private volatile DbInfo cachedDbInfo;
 
@@ -62,15 +63,17 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
   OpenTelemetryDataSource(
       DataSource delegate,
       Instrumenter<DataSource, DbInfo> dataSourceInstrumenter,
-      Instrumenter<DbRequest, Void> statementInstrumenter,
+      Instrumenter<DbRequest, Long> statementInstrumenter,
       Instrumenter<DbRequest, Void> transactionInstrumenter,
       boolean captureQueryParameters,
+      boolean captureResponseReturnedRows,
       SqlCommenter sqlCommenter) {
     this.delegate = delegate;
     this.dataSourceInstrumenter = dataSourceInstrumenter;
     this.statementInstrumenter = statementInstrumenter;
     this.transactionInstrumenter = transactionInstrumenter;
     this.captureQueryParameters = captureQueryParameters;
+    this.captureResponseReturnedRows = captureResponseReturnedRows;
     this.sqlCommenter = sqlCommenter;
   }
 
@@ -84,6 +87,7 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
         statementInstrumenter,
         transactionInstrumenter,
         captureQueryParameters,
+        captureResponseReturnedRows,
         sqlCommenter);
   }
 
@@ -98,6 +102,7 @@ public class OpenTelemetryDataSource implements DataSource, AutoCloseable {
         statementInstrumenter,
         transactionInstrumenter,
         captureQueryParameters,
+        captureResponseReturnedRows,
         sqlCommenter);
   }
 

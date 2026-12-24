@@ -215,7 +215,8 @@ class WrapperTest {
                 false,
                 SqlCommenter.noop()),
             callableDelegate),
-        Arguments.of(OpenTelemetryResultSet.wrap(resultSetDelegate, statement), resultSetDelegate));
+        Arguments.of(
+            OpenTelemetryResultSet.wrap(resultSetDelegate, statement, null), resultSetDelegate));
   }
 
   private static Connection wrap(Connection delegate) {
@@ -230,6 +231,7 @@ class WrapperTest {
             /* captureQueryParameters= */ false),
         createTransactionInstrumenter(noop, /* enabled= */ true),
         /* captureQueryParameters= */ false,
+        /* captureResponseReturnedRows= */ false,
         SqlCommenter.noop());
   }
 

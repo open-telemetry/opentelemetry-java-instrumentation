@@ -34,6 +34,7 @@ import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nullable;
 
 class OpenTelemetryStatement<S extends Statement> implements Statement {
 
@@ -41,17 +42,19 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
   protected final OpenTelemetryConnection connection;
   protected final DbInfo dbInfo;
   protected final String query;
-  protected final Instrumenter<DbRequest, Void> instrumenter;
+  protected final Instrumenter<DbRequest, Long> instrumenter;
   protected final SqlCommenter sqlCommenter;
 
   private final List<String> batchCommands = new ArrayList<>();
   protected long batchSize;
+  // the span of the last query while it waits for the result set to be closed
+  @Nullable private ResultSetSpan querySpan;
 
   OpenTelemetryStatement(
       S delegate,
       OpenTelemetryConnection connection,
       DbInfo dbInfo,
-      Instrumenter<DbRequest, Void> instrumenter,
+      Instrumenter<DbRequest, Long> instrumenter,
       SqlCommenter sqlCommenter) {
     this(delegate, connection, dbInfo, null, instrumenter, sqlCommenter);
   }
@@ -61,7 +64,7 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
       OpenTelemetryConnection connection,
       DbInfo dbInfo,
       String query,
-      Instrumenter<DbRequest, Void> instrumenter,
+      Instrumenter<DbRequest, Long> instrumenter,
       SqlCommenter sqlCommenter) {
     this.delegate = delegate;
     this.connection = connection;
@@ -78,7 +81,8 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
   @Override
   public ResultSet executeQuery(String sql) throws SQLException {
     String processedSql = processQuery(sql);
-    return wrapCall(sql, () -> delegate.executeQuery(processedSql));
+    ResultSet resultSet = wrapCall(sql, () -> delegate.executeQuery(processedSql));
+    return querySpan != null ? wrapResultSet(resultSet) : resultSet;
   }
 
   @Override
@@ -137,7 +141,13 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
   @Override
   public void close() throws SQLException {
     JdbcData.close(this);
-    delegate.close();
+    try {
+      delegate.close();
+    } catch (Throwable t) {
+      endQuerySpan(t);
+      throw t;
+    }
+    endQuerySpan(null);
   }
 
   @Override
@@ -197,7 +207,7 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   @Override
   public ResultSet getResultSet() throws SQLException {
-    return OpenTelemetryResultSet.wrap(delegate.getResultSet(), this);
+    return wrapResultSet(delegate.getResultSet());
   }
 
   @Override
@@ -207,13 +217,14 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   @Override
   public boolean getMoreResults() throws SQLException {
-    return delegate.getMoreResults();
+    return endQuerySpanAfter(delegate::getMoreResults);
   }
 
   @SuppressWarnings("UngroupedOverloads")
   @Override
   public boolean getMoreResults(int current) throws SQLException {
-    return delegate.getMoreResults(current);
+    // also with KEEP_CURRENT_RESULT, so that the rows of the next result are not added to the span
+    return endQuerySpanAfter(() -> delegate.getMoreResults(current));
   }
 
   @Override
@@ -272,7 +283,7 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
 
   @Override
   public ResultSet getGeneratedKeys() throws SQLException {
-    return OpenTelemetryResultSet.wrap(delegate.getGeneratedKeys(), this);
+    return OpenTelemetryResultSet.wrap(delegate.getGeneratedKeys(), this, null);
   }
 
   @Override
@@ -401,18 +412,58 @@ class OpenTelemetryStatement<S extends Statement> implements Statement {
     Context parentContext = Context.current();
 
     if (!this.instrumenter.shouldStart(parentContext, request)) {
-      return callable.call();
+      return endQuerySpanAfter(callable);
     }
 
     Context context = this.instrumenter.start(parentContext, request);
     T result;
     try (Scope ignored = context.makeCurrent()) {
-      result = callable.call();
+      result = endQuerySpanAfter(callable);
     } catch (Throwable t) {
       this.instrumenter.end(context, request, null, t);
       throw t;
     }
+    if (connection.resultSetSpans != null && result instanceof ResultSet) {
+      // the span ends when the result set is closed, so that it can record the returned rows
+      querySpan =
+          new ResultSetSpan(
+              this.instrumenter, context, request, (ResultSet) result, connection.resultSetSpans);
+      return result;
+    }
     this.instrumenter.end(context, request, null, null);
+    return result;
+  }
+
+  // the current result set of the statement is the result set of the last query
+  @Nullable
+  protected ResultSet wrapResultSet(@Nullable ResultSet resultSet) {
+    return OpenTelemetryResultSet.wrap(resultSet, this, querySpan);
+  }
+
+  // JDBC closes the current result set when the statement is closed, executed again or moves to its
+  // next result
+  private void endQuerySpan(@Nullable Throwable closeError) {
+    ResultSetSpan span = querySpan;
+    if (span != null) {
+      querySpan = null;
+      span.end(closeError);
+    }
+  }
+
+  // a driver can fail to execute the statement again or to move to its next result before it closes
+  // the current result set, which the application can then still read
+  private <T, E extends Exception> T endQuerySpanAfter(ThrowingSupplier<T, E> callable) throws E {
+    T result;
+    try {
+      result = callable.call();
+    } catch (Throwable t) {
+      ResultSetSpan span = querySpan;
+      if (span != null) {
+        span.endIfResultSetClosed(null);
+      }
+      throw t;
+    }
+    endQuerySpan(null);
     return result;
   }
 

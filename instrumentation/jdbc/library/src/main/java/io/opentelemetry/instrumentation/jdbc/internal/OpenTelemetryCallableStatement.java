@@ -52,7 +52,7 @@ class OpenTelemetryCallableStatement<S extends CallableStatement>
       OpenTelemetryConnection connection,
       DbInfo dbInfo,
       String query,
-      Instrumenter<DbRequest, Void> instrumenter,
+      Instrumenter<DbRequest, Long> instrumenter,
       boolean captureQueryParameters,
       SqlCommenter sqlCommenter) {
     super(delegate, connection, dbInfo, query, instrumenter, captureQueryParameters, sqlCommenter);

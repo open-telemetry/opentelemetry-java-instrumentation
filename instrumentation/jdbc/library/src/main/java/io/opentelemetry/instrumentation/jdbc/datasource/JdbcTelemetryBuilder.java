@@ -21,6 +21,8 @@ public final class JdbcTelemetryBuilder {
 
   static {
     Experimental.internalSetSqlCommenterBuilder(builder -> builder.sqlCommenterBuilder);
+    Experimental.internalSetCaptureResponseReturnedRows(
+        (builder, value) -> builder.captureResponseReturnedRows = value);
   }
 
   private final OpenTelemetry openTelemetry;
@@ -30,6 +32,7 @@ public final class JdbcTelemetryBuilder {
   private boolean querySanitizationEnabled = true;
   private boolean transactionInstrumenterEnabled = false;
   private boolean captureQueryParameters = false;
+  private boolean captureResponseReturnedRows = false;
 
   JdbcTelemetryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -81,7 +84,7 @@ public final class JdbcTelemetryBuilder {
     Instrumenter<DataSource, DbInfo> dataSourceInstrumenter =
         JdbcInstrumenterFactory.createDataSourceInstrumenter(
             openTelemetry, dataSourceInstrumenterEnabled);
-    Instrumenter<DbRequest, Void> statementInstrumenter =
+    Instrumenter<DbRequest, Long> statementInstrumenter =
         JdbcInstrumenterFactory.createStatementInstrumenter(
             openTelemetry,
             statementInstrumenterEnabled,
@@ -96,6 +99,7 @@ public final class JdbcTelemetryBuilder {
         statementInstrumenter,
         transactionInstrumenter,
         captureQueryParameters,
+        captureResponseReturnedRows,
         sqlCommenterBuilder.build());
   }
 }

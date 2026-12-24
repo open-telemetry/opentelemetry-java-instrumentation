@@ -29,7 +29,7 @@ import java.sql.Wrapper;
 import javax.sql.DataSource;
 
 public class JdbcSingletons {
-  private static final Instrumenter<DbRequest, Void> statementInstrumenter;
+  private static final Instrumenter<DbRequest, Long> statementInstrumenter;
   private static final Instrumenter<DbRequest, Void> transactionInstrumenter;
   private static final Instrumenter<DataSource, DbInfo> dataSourceInstrumenter =
       createDataSourceInstrumenter(GlobalOpenTelemetry.get(), true);
@@ -38,7 +38,7 @@ public class JdbcSingletons {
   public static final boolean CAPTURE_QUERY_PARAMETERS;
 
   static {
-    AttributesExtractor<DbRequest, Void> serverServiceAttributesExtractor =
+    AttributesExtractor<DbRequest, Object> serverServiceAttributesExtractor =
         ServerServiceAttributesExtractor.create(
             new JdbcAttributesGetter(), GlobalOpenTelemetry.get());
 
@@ -67,7 +67,7 @@ public class JdbcSingletons {
     return transactionInstrumenter;
   }
 
-  public static Instrumenter<DbRequest, Void> statementInstrumenter() {
+  public static Instrumenter<DbRequest, Long> statementInstrumenter() {
     return statementInstrumenter;
   }
 

@@ -47,6 +47,7 @@ import java.sql.Struct;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Executor;
+import javax.annotation.Nullable;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
@@ -58,17 +59,20 @@ public class OpenTelemetryConnection implements Connection {
   private static final boolean HAS_JDBC45 = hasJdbc45();
   protected final Connection delegate;
   private final DbInfo dbInfo;
-  protected final Instrumenter<DbRequest, Void> statementInstrumenter;
+  protected final Instrumenter<DbRequest, Long> statementInstrumenter;
   protected final Instrumenter<DbRequest, Void> transactionInstrumenter;
   private final boolean captureQueryParameters;
   protected final SqlCommenter sqlCommenter;
+  // null when not capturing returned rows
+  @Nullable final ResultSetSpans resultSetSpans;
 
   public static Connection create(
       Connection delegate,
       DbInfo dbInfo,
-      Instrumenter<DbRequest, Void> statementInstrumenter,
+      Instrumenter<DbRequest, Long> statementInstrumenter,
       Instrumenter<DbRequest, Void> transactionInstrumenter,
       boolean captureQueryParameters,
+      boolean captureResponseReturnedRows,
       SqlCommenter sqlCommenter) {
     if (HAS_JDBC45) {
       return new OpenTelemetryConnectionJdbc45(
@@ -77,6 +81,7 @@ public class OpenTelemetryConnection implements Connection {
           statementInstrumenter,
           transactionInstrumenter,
           captureQueryParameters,
+          captureResponseReturnedRows,
           sqlCommenter);
     }
     if (HAS_JDBC43) {
@@ -86,6 +91,7 @@ public class OpenTelemetryConnection implements Connection {
           statementInstrumenter,
           transactionInstrumenter,
           captureQueryParameters,
+          captureResponseReturnedRows,
           sqlCommenter);
     }
     return new OpenTelemetryConnection(
@@ -94,21 +100,24 @@ public class OpenTelemetryConnection implements Connection {
         statementInstrumenter,
         transactionInstrumenter,
         captureQueryParameters,
+        captureResponseReturnedRows,
         sqlCommenter);
   }
 
   protected OpenTelemetryConnection(
       Connection delegate,
       DbInfo dbInfo,
-      Instrumenter<DbRequest, Void> statementInstrumenter,
+      Instrumenter<DbRequest, Long> statementInstrumenter,
       Instrumenter<DbRequest, Void> transactionInstrumenter,
       boolean captureQueryParameters,
+      boolean captureResponseReturnedRows,
       SqlCommenter sqlCommenter) {
     this.delegate = delegate;
     this.dbInfo = dbInfo;
     this.statementInstrumenter = statementInstrumenter;
     this.transactionInstrumenter = transactionInstrumenter;
     this.captureQueryParameters = captureQueryParameters;
+    this.resultSetSpans = captureResponseReturnedRows ? new ResultSetSpans() : null;
     this.sqlCommenter = sqlCommenter;
   }
 
@@ -244,8 +253,7 @@ public class OpenTelemetryConnection implements Connection {
     CallableStatement statement =
         delegate.prepareCall(
             processedSql, resultSetType, resultSetConcurrency, resultSetHoldability);
-    return new OpenTelemetryCallableStatement<>(
-        statement, this, dbInfo, sql, statementInstrumenter, captureQueryParameters, sqlCommenter);
+    return wrapCallableStatement(statement, sql);
   }
 
   @Override
@@ -255,7 +263,13 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void close() throws SQLException {
-    delegate.close();
+    try {
+      delegate.close();
+    } catch (Throwable t) {
+      ResultSetSpan.endOnConnectionClose(resultSetSpans, t);
+      throw t;
+    }
+    ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
   }
 
   @Override
@@ -270,7 +284,12 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void setAutoCommit(boolean autoCommit) throws SQLException {
-    delegate.setAutoCommit(autoCommit);
+    try {
+      delegate.setAutoCommit(autoCommit);
+    } finally {
+      // changing the auto-commit mode commits the current transaction
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
+    }
   }
 
   @Override
@@ -439,7 +458,16 @@ public class OpenTelemetryConnection implements Connection {
 
   @Override
   public void abort(Executor executor) throws SQLException {
-    delegate.abort(executor);
+    try {
+      delegate.abort(executor);
+    } catch (Throwable t) {
+      ResultSetSpan.endOnConnectionClose(resultSetSpans, t);
+      throw t;
+    }
+    // a driver can return from abort() without closing the connection, as sqlite does
+    if (delegate.isClosed()) {
+      ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
+    }
   }
 
   @Override
@@ -475,9 +503,10 @@ public class OpenTelemetryConnection implements Connection {
     OpenTelemetryConnectionJdbc43(
         Connection delegate,
         DbInfo dbInfo,
-        Instrumenter<DbRequest, Void> statementInstrumenter,
+        Instrumenter<DbRequest, Long> statementInstrumenter,
         Instrumenter<DbRequest, Void> transactionInstrumenter,
         boolean captureQueryParameters,
+        boolean captureResponseReturnedRows,
         SqlCommenter sqlCommenter) {
       super(
           delegate,
@@ -485,6 +514,7 @@ public class OpenTelemetryConnection implements Connection {
           statementInstrumenter,
           transactionInstrumenter,
           captureQueryParameters,
+          captureResponseReturnedRows,
           sqlCommenter);
     }
 
@@ -543,9 +573,10 @@ public class OpenTelemetryConnection implements Connection {
     OpenTelemetryConnectionJdbc45(
         Connection delegate,
         DbInfo dbInfo,
-        Instrumenter<DbRequest, Void> statementInstrumenter,
+        Instrumenter<DbRequest, Long> statementInstrumenter,
         Instrumenter<DbRequest, Void> transactionInstrumenter,
         boolean captureQueryParameters,
+        boolean captureResponseReturnedRows,
         SqlCommenter sqlCommenter) {
       super(
           delegate,
@@ -553,6 +584,7 @@ public class OpenTelemetryConnection implements Connection {
           statementInstrumenter,
           transactionInstrumenter,
           captureQueryParameters,
+          captureResponseReturnedRows,
           sqlCommenter);
     }
 
@@ -610,19 +642,23 @@ public class OpenTelemetryConnection implements Connection {
       throws E {
     Context parentContext = Context.current();
     DbRequest request = DbRequest.createTransaction(dbInfo, operation);
-    if (!this.transactionInstrumenter.shouldStart(parentContext, request)) {
-      callable.call();
-      return;
-    }
+    try {
+      if (!this.transactionInstrumenter.shouldStart(parentContext, request)) {
+        callable.call();
+        return;
+      }
 
-    Context context = this.transactionInstrumenter.start(parentContext, request);
-    try (Scope ignored = context.makeCurrent()) {
-      callable.call();
-    } catch (Throwable t) {
-      this.transactionInstrumenter.end(context, request, null, t);
-      throw t;
+      Context context = this.transactionInstrumenter.start(parentContext, request);
+      try (Scope ignored = context.makeCurrent()) {
+        callable.call();
+      } catch (Throwable t) {
+        this.transactionInstrumenter.end(context, request, null, t);
+        throw t;
+      }
+      this.transactionInstrumenter.end(context, request, null, null);
+    } finally {
+      ResultSetSpan.endOnTransactionEnd(resultSetSpans);
     }
-    this.transactionInstrumenter.end(context, request, null, null);
   }
 
   protected interface ThrowingSupplier<E extends Exception> {
