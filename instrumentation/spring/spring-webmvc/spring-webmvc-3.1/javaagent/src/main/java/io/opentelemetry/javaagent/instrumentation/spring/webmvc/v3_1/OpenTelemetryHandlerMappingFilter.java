@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,7 +44,7 @@ public class OpenTelemetryHandlerMappingFilter implements Filter, Ordered {
       Logger.getLogger(OpenTelemetryHandlerMappingFilter.class.getName());
 
   @Nullable private static final MethodHandle usesPathPatternsMh = getUsesPathPatternsMh();
-  @Nullable private static final MethodHandle parseAndCacheMh = parseAndCacheMh();
+  @Nullable private static final Method parseAndCacheMethod = getParseAndCacheMethod();
 
   private final HttpServerRouteGetter<HttpServletRequest> serverSpanName =
       (context, request) -> {
@@ -189,7 +191,7 @@ public class OpenTelemetryHandlerMappingFilter implements Filter, Ordered {
   }
 
   @Nullable
-  private static MethodHandle parseAndCacheMh() {
+  private static Method getParseAndCacheMethod() {
     // ServletRequestPathUtils added in spring 5.3
     try {
       Class<?> pathUtilsClass =
@@ -198,20 +200,22 @@ public class OpenTelemetryHandlerMappingFilter implements Filter, Ordered {
       // versions in parent and child class loaders, independently loading RequestPath can select
       // a different class. A findStatic lookup with that type can establish conflicting loader
       // constraints and cause a later application startup to fail.
-      return MethodHandles.lookup()
-          .unreflect(pathUtilsClass.getMethod("parseAndCache", HttpServletRequest.class));
-    } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException ignored) {
+      return pathUtilsClass.getMethod("parseAndCache", HttpServletRequest.class);
+    } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       return null;
     }
   }
 
   private static boolean parseAndCache(HttpServletRequest request) {
-    if (parseAndCacheMh == null) {
+    if (parseAndCacheMethod == null) {
       return false;
     }
     try {
-      parseAndCacheMh.invoke(request);
+      parseAndCacheMethod.invoke(null, request);
       return true;
+    } catch (InvocationTargetException e) {
+      logger.log(FINE, "Failed calling parseAndCache", e.getCause());
+      return false;
     } catch (Throwable t) {
       logger.log(FINE, "Failed calling parseAndCache", t);
       return false;
