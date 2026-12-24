@@ -36,6 +36,13 @@ testing.suites {
       implementation("javax.servlet:javax.servlet-api:3.0.1")
     }
   }
+
+  unitTests("servlet31UnitTests") {
+    dependencies {
+      implementation(project(":instrumentation:servlet:servlet-common:bootstrap"))
+      implementation("javax.servlet:javax.servlet-api:3.1.0")
+    }
+  }
 }
 
 tasks {
