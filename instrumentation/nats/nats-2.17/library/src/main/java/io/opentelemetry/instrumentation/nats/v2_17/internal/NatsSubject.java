@@ -17,6 +17,18 @@ final class NatsSubject {
   static final String IN_PROGRESS_OPERATION_NAME = "in-progress";
   static final String TERM_OPERATION_NAME = "term";
 
+  static boolean hasWildcard(String subject) {
+    // Wildcards must occupy an entire dot-separated token.
+    // "*" can appear anywhere, while ">" must be the last token.
+    // https://docs.nats.io/concepts/subjects#wildcards
+    return subject.equals("*")
+        || subject.startsWith("*.")
+        || subject.contains(".*.")
+        || subject.endsWith(".*")
+        || subject.equals(">")
+        || subject.endsWith(".>");
+  }
+
   static boolean isJetStreamSettlement(String subject) {
     return subject.startsWith(JETSTREAM_ACK_SUBJECT + ".");
   }

@@ -59,7 +59,7 @@ class MessageHandlerInstrumentation implements TypeInstrumentation {
       @Nullable
       public static AdviceScope start(Message message) {
         Context parentContext = Context.current();
-        NatsRequest request = NatsRequest.create(message.getConnection(), message);
+        NatsRequest request = NatsRequest.createForProcessing(message);
         if (!consumerProcessInstrumenter().shouldStart(parentContext, request)) {
           return null;
         }

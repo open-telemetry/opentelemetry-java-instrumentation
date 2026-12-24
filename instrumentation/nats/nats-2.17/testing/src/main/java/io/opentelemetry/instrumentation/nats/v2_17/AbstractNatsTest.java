@@ -10,6 +10,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.asser
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_TEMPLATE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 
@@ -17,6 +18,7 @@ import io.nats.client.Connection;
 import io.nats.client.Nats;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import java.io.IOException;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeAll;
@@ -81,7 +83,18 @@ abstract class AbstractNatsTest {
   }
 
   void assertProcessMetrics(String destination, String errorType) {
+    assertProcessMetrics(destination, null, errorType, 1);
+  }
 
+  void assertProcessMetrics(
+      String destination, String destinationTemplate, String errorType, int count) {
+    AttributeAssertion[] attributes = {
+      equalTo(MESSAGING_OPERATION_NAME, "process"),
+      equalTo(stringKey("messaging.system.name"), "nats"),
+      equalTo(ERROR_TYPE, errorType),
+      equalTo(MESSAGING_DESTINATION_NAME, destination),
+      equalTo(MESSAGING_DESTINATION_TEMPLATE, destinationTemplate)
+    };
     testing()
         .waitAndAssertMetrics(
             INSTRUMENTATION_NAME,
@@ -93,12 +106,9 @@ abstract class AbstractNatsTest {
                         .hasDescription("Duration of processing operation.")
                         .hasHistogramPointsSatisfying(point ->
                             point
+                                .hasCount(count)
                                 .hasSumGreaterThan(0)
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGING_OPERATION_NAME, "process"),
-                                    equalTo(stringKey("messaging.system.name"), "nats"),
-                                    equalTo(ERROR_TYPE, errorType),
-                                    equalTo(MESSAGING_DESTINATION_NAME, destination))
+                                .hasAttributesSatisfyingExactly(attributes)
                                 .hasBucketBoundaries(DURATION_BUCKETS))));
     testing()
         .waitAndAssertMetrics(
@@ -111,13 +121,7 @@ abstract class AbstractNatsTest {
                         .hasDescription(
                             "Number of messages that were delivered to the application.")
                         .hasLongSumPointsSatisfying(point ->
-                            point
-                                .hasValue(1)
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGING_OPERATION_NAME, "process"),
-                                    equalTo(stringKey("messaging.system.name"), "nats"),
-                                    equalTo(ERROR_TYPE, errorType),
-                                    equalTo(MESSAGING_DESTINATION_NAME, destination)))));
+                            point.hasValue(count).hasAttributesSatisfyingExactly(attributes))));
   }
 
   @BeforeAll

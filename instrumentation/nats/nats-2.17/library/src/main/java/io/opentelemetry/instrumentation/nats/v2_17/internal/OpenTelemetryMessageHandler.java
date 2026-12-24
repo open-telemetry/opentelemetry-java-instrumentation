@@ -29,7 +29,7 @@ public final class OpenTelemetryMessageHandler implements MessageHandler {
   @Override
   public void onMessage(Message message) throws InterruptedException {
     Context parentContext = Context.current();
-    NatsRequest natsRequest = NatsRequest.create(message.getConnection(), message);
+    NatsRequest natsRequest = NatsRequest.createForProcessing(message);
 
     if (!consumerProcessInstrumenter.shouldStart(parentContext, natsRequest)) {
       delegate.onMessage(message);
