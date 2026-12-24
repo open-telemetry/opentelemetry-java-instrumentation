@@ -24,6 +24,7 @@ import static org.elasticsearch.cluster.ClusterName.CLUSTER_NAME_SETTING;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.javaagent.instrumentation.elasticsearch.transport.common.v5_0.AbstractElasticsearchTransportClientTest;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -180,6 +181,7 @@ class Elasticsearch5TransportClientTest extends AbstractElasticsearchTransportCl
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasKind(SpanKind.CLIENT)
+                .hasStatus(failItem ? StatusData.error() : StatusData.unset())
                 .hasAttributesSatisfyingExactly(
                     equalTo(DB_SYSTEM_NAME, ELASTICSEARCH),
                     equalTo(DB_OPERATION_NAME, operation),

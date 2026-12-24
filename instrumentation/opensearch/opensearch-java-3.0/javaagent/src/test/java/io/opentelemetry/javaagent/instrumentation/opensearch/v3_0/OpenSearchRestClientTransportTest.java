@@ -27,6 +27,7 @@ import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.stream.Stream;
 import javax.net.ssl.SSLContext;
 import org.apache.hc.client5.http.auth.AuthScope;
@@ -105,6 +106,7 @@ class OpenSearchRestClientTransportTest extends AbstractOpenSearchTest {
         trace.hasSpansSatisfyingExactly(
             span ->
                 span.hasKind(SpanKind.CLIENT)
+                    .hasStatus(failItem ? StatusData.error() : StatusData.unset())
                     .hasAttributesSatisfyingExactly(
                         equalTo(DB_SYSTEM_NAME, OPENSEARCH),
                         equalTo(DB_OPERATION_NAME, "POST"),
@@ -115,6 +117,7 @@ class OpenSearchRestClientTransportTest extends AbstractOpenSearchTest {
                 span.hasName("POST")
                     .hasKind(SpanKind.CLIENT)
                     .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset())
                     .hasAttributesSatisfyingExactly(
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(SERVER_ADDRESS, httpHost.getHost()),
