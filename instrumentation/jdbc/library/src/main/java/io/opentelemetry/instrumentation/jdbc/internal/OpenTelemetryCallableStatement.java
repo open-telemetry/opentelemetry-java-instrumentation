@@ -43,7 +43,6 @@ import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.Map;
 
-@SuppressWarnings({"UngroupedOverloads", "OverloadMethodsDeclarationOrder"})
 class OpenTelemetryCallableStatement<S extends CallableStatement>
     extends OpenTelemetryPreparedStatement<S> implements CallableStatement {
 
@@ -297,6 +296,40 @@ class OpenTelemetryCallableStatement<S extends CallableStatement>
   }
 
   @Override
+  public void registerOutParameter(int parameterIndex, SQLType sqlType) throws SQLException {
+    delegate.registerOutParameter(parameterIndex, sqlType);
+  }
+
+  @Override
+  public void registerOutParameter(int parameterIndex, SQLType sqlType, int scale)
+      throws SQLException {
+    delegate.registerOutParameter(parameterIndex, sqlType, scale);
+  }
+
+  @Override
+  public void registerOutParameter(int parameterIndex, SQLType sqlType, String typeName)
+      throws SQLException {
+    delegate.registerOutParameter(parameterIndex, sqlType, typeName);
+  }
+
+  @Override
+  public void registerOutParameter(String parameterName, SQLType sqlType) throws SQLException {
+    delegate.registerOutParameter(parameterName, sqlType);
+  }
+
+  @Override
+  public void registerOutParameter(String parameterName, SQLType sqlType, int scale)
+      throws SQLException {
+    delegate.registerOutParameter(parameterName, sqlType, scale);
+  }
+
+  @Override
+  public void registerOutParameter(String parameterName, SQLType sqlType, String typeName)
+      throws SQLException {
+    delegate.registerOutParameter(parameterName, sqlType, typeName);
+  }
+
+  @Override
   public URL getURL(int parameterIndex) throws SQLException {
     return delegate.getURL(parameterIndex);
   }
@@ -446,6 +479,17 @@ class OpenTelemetryCallableStatement<S extends CallableStatement>
   @Override
   public void setObject(String parameterName, Object x) throws SQLException {
     delegate.setObject(parameterName, x);
+  }
+
+  @Override
+  public void setObject(String parameterName, Object x, SQLType targetSqlType, int scaleOrLength)
+      throws SQLException {
+    delegate.setObject(parameterName, x, targetSqlType, scaleOrLength);
+  }
+
+  @Override
+  public void setObject(String parameterName, Object x, SQLType targetSqlType) throws SQLException {
+    delegate.setObject(parameterName, x, targetSqlType);
   }
 
   @Override
@@ -631,52 +675,5 @@ class OpenTelemetryCallableStatement<S extends CallableStatement>
   @Override
   public Reader getCharacterStream(String parameterName) throws SQLException {
     return delegate.getCharacterStream(parameterName);
-  }
-
-  // JDBC 4.2
-
-  @Override
-  public void setObject(String parameterName, Object x, SQLType targetSqlType, int scaleOrLength)
-      throws SQLException {
-    delegate.setObject(parameterName, x, targetSqlType, scaleOrLength);
-  }
-
-  @Override
-  public void setObject(String parameterName, Object x, SQLType targetSqlType) throws SQLException {
-    delegate.setObject(parameterName, x, targetSqlType);
-  }
-
-  @Override
-  public void registerOutParameter(int parameterIndex, SQLType sqlType) throws SQLException {
-    delegate.registerOutParameter(parameterIndex, sqlType);
-  }
-
-  @Override
-  public void registerOutParameter(int parameterIndex, SQLType sqlType, int scale)
-      throws SQLException {
-    delegate.registerOutParameter(parameterIndex, sqlType, scale);
-  }
-
-  @Override
-  public void registerOutParameter(int parameterIndex, SQLType sqlType, String typeName)
-      throws SQLException {
-    delegate.registerOutParameter(parameterIndex, sqlType, typeName);
-  }
-
-  @Override
-  public void registerOutParameter(String parameterName, SQLType sqlType) throws SQLException {
-    delegate.registerOutParameter(parameterName, sqlType);
-  }
-
-  @Override
-  public void registerOutParameter(String parameterName, SQLType sqlType, int scale)
-      throws SQLException {
-    delegate.registerOutParameter(parameterName, sqlType, scale);
-  }
-
-  @Override
-  public void registerOutParameter(String parameterName, SQLType sqlType, String typeName)
-      throws SQLException {
-    delegate.registerOutParameter(parameterName, sqlType, typeName);
   }
 }
