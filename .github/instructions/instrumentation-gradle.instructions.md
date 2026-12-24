@@ -92,10 +92,6 @@ to shared infrastructure and other projects using the same conventions.
   `testLibrary(...)` for test-only dependencies or a deliberately different test runtime.
   Declaring both for the same coordinate selects one version, not two.
 
-- Use the [baseline dependency report](../../docs/contributing/running-tests.md#checking-baseline-test-dependencies)
-  to diagnose `check` failures. An incomplete report does not establish a gap, and a match verifies
-  dependency resolution, not whether the suite exercises the supported behavior.
-
 - When testing multiple runtimes, put tests that require a newer runtime or a separate latest-deps
   range in dedicated `JvmTestSuite`s with suite-local runtime dependencies. Keep the remaining
   baseline-compatible tests in `src/test` and wire the suites into `check`.
