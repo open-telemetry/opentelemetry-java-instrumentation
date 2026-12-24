@@ -134,7 +134,7 @@ public final class AwsSdkInstrumenterFactory {
 
   private static final AwsSdkHttpAttributesGetter httpAttributesGetter =
       new AwsSdkHttpAttributesGetter();
-  private static final AttributesExtractor<ExecutionAttributes, Response> httpAttributesExtractor =
+  static final AttributesExtractor<ExecutionAttributes, Response> httpAttributesExtractor =
       HttpClientAttributesExtractor.create(httpAttributesGetter);
   private static final AttributesExtractor<ExecutionAttributes, Response>
       lateServerAttributesExtractor =
@@ -205,10 +205,6 @@ public final class AwsSdkInstrumenterFactory {
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
     this.messagingReceiveInstrumentationEnabled = messagingReceiveInstrumentationEnabled;
     this.useXrayPropagator = useXrayPropagator;
-  }
-
-  static AttributesExtractor<ExecutionAttributes, Response> getHttpAttributesExtractor() {
-    return httpAttributesExtractor;
   }
 
   public Instrumenter<ExecutionAttributes, Response> requestInstrumenter() {

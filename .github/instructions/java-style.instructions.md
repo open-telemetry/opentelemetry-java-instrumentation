@@ -8,7 +8,9 @@ Apply these rules to Java code, using the stated exceptions for advice, tests, a
 The null-comparison rules also apply to Kotlin and Scala.
 
 - **Visibility**: use the narrowest access that works. Static fields should be private,
-  except for constant-like fields with uppercase names. For production members exposed solely
+  except for constant-like fields with uppercase names. Keep an existing package-private
+  `static final` helper if making it private would only replace direct production access with a
+  package-private getter returning the same reference. For production members exposed solely
   for direct test access, use `// only used by tests` when the declaration has no production
   callers. Use `// visible for testing` when production code also uses the member, but tests
   require broader visibility. Check usages of the exact overload, not just the method or
