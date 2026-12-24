@@ -127,9 +127,8 @@ class JdbcAttributesGetterTest {
   }
 
   @ParameterizedTest
-  @MethodSource("sqliteFallbackCodes")
-  void extractsSqliteFallbackCodes(
-      SQLException error, String expectedErrorType, String expectedStatusCode) {
+  @MethodSource("sqliteCodes")
+  void extractsSqliteCodes(SQLException error, String expectedErrorType, String expectedStatusCode) {
     DbRequest request =
         DbRequest.create(DbInfo.builder().dbSystemName(SQLITE).build(), "SELECT 1", false);
 
@@ -138,8 +137,23 @@ class JdbcAttributesGetterTest {
         .isEqualTo(expectedStatusCode);
   }
 
-  private static Stream<Arguments> sqliteFallbackCodes() {
+  private static Stream<Arguments> sqliteCodes() {
     return Stream.of(
+        argumentSet(
+            "extended code from an SQLiteException subclass",
+            new SQLiteException("test", SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE) {},
+            "2067",
+            "2067"),
+        argumentSet(
+            "primary code when the result code accessor throws",
+            new SQLiteException("test", SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE) {
+              @Override
+              public SQLiteErrorCode getResultCode() {
+                throw new IllegalStateException("test");
+              }
+            },
+            "19",
+            "19"),
         argumentSet("primary code", new SQLException("test", "23000", 19), "19", "19"),
         argumentSet("SQLSTATE only", new SQLException("test", "23000", 0), "23000", "23000"),
         argumentSet(
