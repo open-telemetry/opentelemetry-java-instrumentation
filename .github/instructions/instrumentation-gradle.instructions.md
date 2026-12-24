@@ -92,11 +92,12 @@ to shared infrastructure and other projects using the same conventions.
   `testLibrary(...)` for test-only dependencies or a deliberately different test runtime.
   Declaring both for the same coordinate selects one version, not two.
 
-- Verify that the baseline suite resolves the fixed `library(...)` versions in normal dependency
-  mode with `./gradlew reportTestDependencyBaseline`, or prefix the task with the project path.
-  The report defaults to `test`; set `testDependencyBaseline { suite.set("suiteName") }` for a
-  dedicated baseline suite. Separately verify that the suite exercises the supported behavior:
-  resolved coordinates alone do not prove behavioral coverage.
+- Use `./gradlew reportTestDependencyBaseline` in normal dependency mode to diagnose fixed
+  `library(...)` declarations, or prefix the task with a project path. Each declaration needs
+  a matching runtime artifact in at least one JVM suite with test sources. Versions with a
+  numeric `major.minor.patch` and the same qualifier, if any, can differ in patch. Other versions
+  must match exactly. The report skips latest-dependency mode. An incomplete report does not
+  establish a gap. Verify supported behavior separately from dependency resolution.
 
 - When testing multiple runtimes, put tests that require a newer runtime or a separate latest-deps
   range in dedicated `JvmTestSuite`s with suite-local runtime dependencies. Keep the remaining

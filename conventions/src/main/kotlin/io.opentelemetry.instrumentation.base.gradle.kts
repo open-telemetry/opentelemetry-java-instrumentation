@@ -2,7 +2,6 @@
 
 import io.opentelemetry.instrumentation.gradle.BaselineDependencyReport
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
-import io.opentelemetry.instrumentation.gradle.TestDependencyBaseline
 import io.opentelemetry.instrumentation.gradle.fixedCoordinate
 import io.opentelemetry.javaagent.muzzle.AcceptableVersions
 import org.eclipse.aether.util.version.GenericVersionScheme
@@ -13,8 +12,6 @@ plugins {
 }
 
 val otelProps = the<OtelPropsExtension>()
-val testDependencyBaseline = extensions.create<TestDependencyBaseline>("testDependencyBaseline")
-testDependencyBaseline.suite.convention("test")
 
 /**
  * We define three dependency configurations to use when adding dependencies to libraries being
@@ -285,7 +282,7 @@ val instrumentationName = computeInstrumentationName()
 tasks {
   register<BaselineDependencyReport>("reportTestDependencyBaseline") {
     group = "verification"
-    description = "Report drift between library dependencies and the baseline test suite's runtime artifacts"
+    description = "Report drift between library dependencies and JVM test suites' runtime artifacts"
     instrumentationProject.set(project.path)
     if (otelProps.testLatestDeps) {
       onlyIf("baseline dependency mode is required (omit -PtestLatestDeps=true)") { false }
@@ -297,13 +294,15 @@ tasks {
       .mapNotNull { it.fixedCoordinate() }
       .toSortedSet()
     expectedCoordinates.set(expected)
-    val suiteName = testDependencyBaseline.suite.get()
-    baselineSuite.set(suiteName)
     if (expected.isNotEmpty()) {
-      val suite = testing.suites.withType<JvmTestSuite>().getByName(suiteName)
       val expectedModules = expected.map { it.substringBeforeLast(':') }.toSet()
-      val incoming = configurations.getByName(suite.sources.runtimeClasspathConfigurationName).incoming
-      useRuntimeArtifacts(incoming, expectedModules)
+      for (suite in testing.suites.withType<JvmTestSuite>()) {
+        val sources = suite.sources.allSource - suite.sources.resources
+        if (!sources.isEmpty) {
+          val incoming = configurations.getByName(suite.sources.runtimeClasspathConfigurationName).incoming
+          useRuntimeArtifacts(suite.name, incoming, expectedModules)
+        }
+      }
     }
   }
 

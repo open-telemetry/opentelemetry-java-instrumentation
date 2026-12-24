@@ -11,16 +11,13 @@ import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
-import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.TaskAction
+import org.gradle.kotlin.dsl.mapProperty
 import org.gradle.work.DisableCachingByDefault
-
-abstract class TestDependencyBaseline {
-  abstract val suite: Property<String>
-}
 
 @DisableCachingByDefault(because = "The report is printed to the console")
 abstract class BaselineDependencyReport : DefaultTask() {
@@ -28,29 +25,24 @@ abstract class BaselineDependencyReport : DefaultTask() {
   abstract val instrumentationProject: Property<String>
 
   @get:Input
-  abstract val baselineSuite: Property<String>
-
-  @get:Input
   abstract val expectedCoordinates: SetProperty<String>
 
-  @get:Input
-  abstract val artifactAliases: MapProperty<String, Set<String>>
+  private val suites = sortedMapOf<String, SuiteRuntime>()
 
-  private lateinit var runtimeArtifacts: ArtifactCollection
-
-  internal fun useRuntimeArtifacts(incoming: ResolvableDependencies, expectedModules: Set<String>) {
-    val aliases = artifactAliases
+  internal fun useRuntimeArtifacts(suite: String, incoming: ResolvableDependencies, expectedModules: Set<String>) {
+    val aliases = project.objects.mapProperty<String, Set<String>>()
     aliases.set(project.providers.provider {
       baselineArtifactAliases(incoming.resolutionResult.allComponents, expectedModules)
     })
     aliases.finalizeValueOnRead()
-    runtimeArtifacts = incoming.artifactView {
+    val artifacts = incoming.artifactView {
       lenient(true)
       componentFilter {
         it is ModuleComponentIdentifier &&
           ("${it.group}:${it.module}" in expectedModules || it.coordinate() in aliases.get())
       }
     }.artifacts
+    suites[suite] = SuiteRuntime(artifacts, aliases)
   }
 
   @TaskAction
@@ -58,41 +50,75 @@ abstract class BaselineDependencyReport : DefaultTask() {
     val expected = expectedCoordinates.get()
     if (expected.isEmpty()) return
 
-    val label = "${instrumentationProject.get()} [${baselineSuite.get()}]"
-    val artifacts = runtimeArtifacts
-    val failures = artifacts.failures
-    if (failures.isNotEmpty()) {
-      logger.lifecycle("$label: baseline report incomplete")
-      failures.map { it.message ?: it.toString() }.toSortedSet().forEach { logger.lifecycle("  $it") }
-      return
+    val label = instrumentationProject.get()
+    val selectedBySuite = mutableMapOf<String, Map<String, List<String>>>()
+    val incomplete = mutableListOf<String>()
+    for ((suite, runtime) in suites) {
+      val failures = runtime.artifacts.failures
+      if (failures.isNotEmpty()) {
+        incomplete.add(suite)
+        logger.lifecycle("$label [$suite]: baseline report incomplete")
+        failures.map { it.message ?: it.toString() }.toSortedSet().forEach { logger.lifecycle("  $it") }
+      } else {
+        selectedBySuite[suite] = runtime.coordinatesByModule()
+      }
     }
 
-    val aliases = artifactAliases.get()
-    val selected = buildSet {
+    for (coordinate in expected.sorted()) {
+      val module = coordinate.substringBeforeLast(':')
+      val version = coordinate.substringAfterLast(':')
+      val selected = selectedBySuite.mapValues { (_, modules) -> modules[module].orEmpty() }
+      val matches = selected.filterValues { coordinates ->
+        coordinates.any { sameBaselineVersion(version, it.substringAfterLast(':')) }
+      }
+      if (matches.isNotEmpty()) {
+        logger.lifecycle("$label: baseline matches $coordinate in ${matches.keys.joinToString()}")
+        continue
+      }
+
+      val actual = selected.filterValues { it.isNotEmpty() }.entries
+        .joinToString { (suite, coordinates) -> "$suite=${coordinates.sorted().joinToString()}" }
+        .ifEmpty { "<missing>" }
+      when {
+        incomplete.isNotEmpty() ->
+          logger.lifecycle("$label: baseline inconclusive for $coordinate, selected $actual; incomplete: ${incomplete.joinToString()}")
+        suites.isEmpty() ->
+          logger.lifecycle("$label: expected $coordinate, selected <missing>; no JVM test suites with sources")
+        else ->
+          logger.lifecycle("$label: expected $coordinate, selected $actual")
+      }
+    }
+  }
+}
+
+private class SuiteRuntime(
+  val artifacts: ArtifactCollection,
+  private val aliases: Provider<Map<String, Set<String>>>,
+) {
+  fun coordinatesByModule(): Map<String, List<String>> {
+    val artifactAliases = aliases.get()
+    return buildSet {
       for (artifact in artifacts) {
         val id = artifact.id.componentIdentifier as? ModuleComponentIdentifier ?: continue
         val coordinate = id.coordinate()
         add(coordinate)
         if (artifact.file.extension == "jar") {
-          for (module in aliases[coordinate].orEmpty()) {
+          for (module in artifactAliases[coordinate].orEmpty()) {
             add("$module:${id.version}")
           }
         }
       }
     }.groupBy { it.substringBeforeLast(':') }
-    var drift = false
-    for (coordinate in expected.sorted()) {
-      val matches = selected[coordinate.substringBeforeLast(':')].orEmpty()
-      if (coordinate !in matches) {
-        drift = true
-        val actual = if (matches.isEmpty()) "<missing>" else matches.sorted().joinToString()
-        logger.lifecycle("$label: expected $coordinate, selected $actual")
-      }
-    }
-    if (!drift) {
-      logger.lifecycle("$label: baseline matches ${expected.sorted().joinToString()}")
-    }
   }
+}
+
+private val patchVersion = Regex("""([0-9]+\.[0-9]+)\.[0-9]+([.-][A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*)?""")
+
+private fun sameBaselineVersion(expected: String, selected: String): Boolean {
+  if (expected == selected) return true
+  val (expectedLine, expectedQualifier) = patchVersion.matchEntire(expected)?.destructured ?: return false
+  val (selectedLine, selectedQualifier) = patchVersion.matchEntire(selected)?.destructured ?: return false
+  return expectedLine == selectedLine && expectedQualifier == selectedQualifier
 }
 
 // Map the artifact owner's selected coordinate to the declared modules whose variants point to it.

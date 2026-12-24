@@ -13,6 +13,7 @@ import kotlin.io.path.outputStream
 import kotlin.io.path.writeText
 import org.assertj.core.api.Assertions.assertThat
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -20,14 +21,23 @@ class BaselineDependencyReportTest {
   @Test
   fun `reports baseline artifacts and incomplete suites without failing the build`(@TempDir dir: Path) {
     val repo = dir.resolve("repo")
-    publishJar(repo, "example", "library", "1.0")
-    publishJar(repo, "example", "library", "2.0")
+    val versions = listOf(
+      "1.0.0", "1.0.7", "1.1.0", "2.0.0",
+      "1.0.0-RC1", "1.0.0-RC2", "1.0.0.Final", "1.0.7.Final", "1.0.0.1", "1.0.7.1",
+    )
+    for (version in versions) {
+      publishJar(repo, "example", "library", version)
+    }
+    publishJar(repo, "example", "other", "1.0")
     publishPom(repo, "example", "unavailable", "1.0")
     publishRedirect(repo, "1.0", "1.0")
     publishRedirect(repo, "2.0", "2.1")
     publishRedirect(repo, "3.0", "3.0", withJar = false)
     publishJar(repo, "junit", "junit", "4.13.2")
-    val projects = listOf("broken", "upgraded", "fixture", "matching", "missing", "redirected", "redirectedUpgrade", "metadataOnly")
+    val projects = listOf(
+      "broken", "minor", "major", "qualifierChanged", "qualifiedPatch", "fourPart", "matching",
+      "missing", "empty", "patch", "redirected", "redirectedUpgrade", "metadataOnly",
+    )
     dir.resolve("settings.gradle").writeText(
       """
       rootProject.name = 'baseline-report'
@@ -43,51 +53,82 @@ class BaselineDependencyReportTest {
 
       subprojects {
         repositories { maven { url = rootProject.file('repo') } }
+        apply plugin: 'io.opentelemetry.instrumentation.base'
       }
-      project(':fixture') {
-        apply plugin: 'java-library'
-        dependencies { api 'example:library:2.0' }
+      [minor: '1.1.0', major: '2.0.0', patch: '1.0.7'].each { name, version ->
+        project(":${'$'}name") {
+          dependencies {
+            library 'example:library:1.0.0'
+            testImplementation "example:library:${'$'}version"
+          }
+        }
       }
-      [project(':upgraded'), project(':matching'), project(':missing')].each {
-        it.apply plugin: 'io.opentelemetry.instrumentation.base'
-        it.dependencies.add('library', 'example:library:1.0')
-        it.dependencies.add('testImplementation', it.dependencies.project(path: ':fixture'))
+      [
+        qualifierChanged: ['1.0.0-RC1', '1.0.0-RC2'],
+        qualifiedPatch: ['1.0.0.Final', '1.0.7.Final'],
+        fourPart: ['1.0.0.1', '1.0.7.1'],
+      ].each { name, versions ->
+        project(":${'$'}name") {
+          dependencies {
+            library "example:library:${'$'}{versions[0]}"
+            testImplementation "example:library:${'$'}{versions[1]}"
+          }
+        }
       }
       project(':matching') {
-        testDependencyBaseline { suite.set('baselineTest') }
-        testing.suites.register('baselineTest', JvmTestSuite) {
+        dependencies {
+          library 'example:library:1.0.0'
+          library 'example:other:1.0'
+          testImplementation 'example:library:2.0.0'
+        }
+        testing.suites.register('versionTest', JvmTestSuite) {
           useJUnit('4.13.2')
-          dependencies { implementation 'example:library:1.0' }
+          dependencies { implementation 'example:library:1.0.0' }
+        }
+        testing.suites.register('filteredTest', JvmTestSuite) {
+          useJUnit('4.13.2')
+          sources.java.exclude('**/Filtered.java')
+          dependencies { implementation 'example:other:1.0' }
         }
       }
       project(':missing') {
-        testDependencyBaseline { suite.set('baselineTest') }
-        testing.suites.register('baselineTest', JvmTestSuite) {
-          useJUnit('4.13.2')
-        }
+        dependencies { library 'example:library:1.0.0' }
+        testing.suites.register('versionTest', JvmTestSuite) { useJUnit('4.13.2') }
       }
-      project(':broken') {
-        apply plugin: 'io.opentelemetry.instrumentation.base'
+      project(':empty') {
         dependencies { library 'example:unavailable:1.0' }
       }
-      [project(':redirected'), project(':redirectedUpgrade')].each {
-        it.apply plugin: 'io.opentelemetry.instrumentation.base'
-        it.dependencies.add('library', 'example:multiplatform:1.0')
+      project(':broken') {
+        dependencies {
+          library 'example:unavailable:1.0'
+          library 'example:other:1.0'
+        }
+        testing.suites.register('versionTest', JvmTestSuite) {
+          useJUnit('4.13.2')
+          dependencies { implementation 'example:other:1.0' }
+        }
+      }
+      ['redirected', 'redirectedUpgrade'].each { name ->
+        project(":${'$'}name") { dependencies { library 'example:multiplatform:1.0' } }
       }
       project(':redirectedUpgrade') {
         dependencies { testImplementation 'example:multiplatform:2.0' }
       }
       project(':metadataOnly') {
-        apply plugin: 'io.opentelemetry.instrumentation.base'
         dependencies { library 'example:multiplatform:3.0' }
       }
       """.trimIndent()
     )
+    (projects - setOf("empty", "missing")).forEach { writeSource(dir, it, "test") }
+    listOf("broken", "matching", "missing").forEach { writeSource(dir, it, "versionTest") }
+    writeSource(dir, "matching", "filteredTest", "Filtered")
+    dir.resolve("empty/src/test/resources").createDirectories().resolve("Fixture.java").writeText("class Fixture {}")
 
+    val arguments = listOf("reportTestDependencyBaseline", "--configuration-cache", "--offline", "--max-workers=1")
     val runner = GradleRunner.create()
       .withProjectDir(dir.toFile())
       .withPluginClasspath()
-      .withArguments("reportTestDependencyBaseline", "--configuration-cache", "--offline", "--max-workers=1")
+      .withArguments(arguments)
 
     val first = runner.build()
     val reused = runner.build()
@@ -96,17 +137,38 @@ class BaselineDependencyReportTest {
       assertThat(result.output).contains(
         ":broken [test]: baseline report incomplete",
         "Could not find unavailable-1.0.jar",
-        ":upgraded [test]: expected example:library:1.0, selected example:library:2.0",
-        ":matching [baselineTest]: baseline matches example:library:1.0",
-        ":missing [baselineTest]: expected example:library:1.0, selected <missing>",
-        ":redirected [test]: baseline matches example:multiplatform:1.0",
-        ":redirectedUpgrade [test]: expected example:multiplatform:1.0, selected example:multiplatform:2.1",
-        ":metadataOnly [test]: expected example:multiplatform:3.0, selected <missing>",
-      ).doesNotContain(":broken [test]: expected", ":broken [test]: baseline matches")
+        ":broken: baseline inconclusive for example:unavailable:1.0",
+        ":broken: baseline matches example:other:1.0 in versionTest",
+        ":minor: expected example:library:1.0.0, selected test=example:library:1.1.0",
+        ":major: expected example:library:1.0.0, selected test=example:library:2.0.0",
+        ":patch: baseline matches example:library:1.0.0 in test",
+        ":qualifierChanged: expected example:library:1.0.0-RC1, selected test=example:library:1.0.0-RC2",
+        ":qualifiedPatch: baseline matches example:library:1.0.0.Final in test",
+        ":fourPart: expected example:library:1.0.0.1, selected test=example:library:1.0.7.1",
+        ":matching: baseline matches example:library:1.0.0 in versionTest",
+        ":matching: baseline matches example:other:1.0 in test",
+        ":missing: expected example:library:1.0.0, selected <missing>",
+        ":empty: expected example:unavailable:1.0, selected <missing>; no JVM test suites with sources",
+        ":redirected: baseline matches example:multiplatform:1.0 in test",
+        ":redirectedUpgrade: expected example:multiplatform:1.0, selected test=example:multiplatform:2.1",
+        ":metadataOnly: expected example:multiplatform:3.0, selected <missing>",
+      ).doesNotContain(":broken: expected", "filteredTest", ":empty [test]")
       assertThat(result.tasks.map { it.path }).containsExactlyInAnyOrderElementsOf(
-        projects.filter { it != "fixture" }.map { ":$it:reportTestDependencyBaseline" },
+        projects.map { ":$it:reportTestDependencyBaseline" },
       )
     }
+
+    writeSource(dir, "missing", "test")
+    assertThat(runner.build().output).contains(":missing: baseline matches example:library:1.0.0 in test")
+
+    val latest = runner.withArguments(arguments + listOf("-PtestLatestDeps=true", "-PresolveLatestDeps=true")).build()
+    assertThat(latest.tasks.map { it.outcome }).containsOnly(TaskOutcome.SKIPPED)
+    assertThat(latest.output).doesNotContain("baseline matches", "baseline report incomplete", "baseline inconclusive")
+  }
+
+  private fun writeSource(dir: Path, project: String, suite: String, name: String = "Sample") {
+    dir.resolve("$project/src/$suite/java").createDirectories()
+      .resolve("$name.java").writeText("class $name {}")
   }
 
   private fun publishJar(repo: Path, group: String, artifact: String, version: String) {
