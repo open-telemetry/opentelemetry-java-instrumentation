@@ -6,7 +6,6 @@ import io.opentelemetry.instrumentation.gradle.TestDependencyBaseline
 import io.opentelemetry.instrumentation.gradle.fixedCoordinate
 import io.opentelemetry.javaagent.muzzle.AcceptableVersions
 import org.eclipse.aether.util.version.GenericVersionScheme
-import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
   `java-library`
@@ -303,17 +302,8 @@ tasks {
     if (expected.isNotEmpty()) {
       val suite = testing.suites.withType<JvmTestSuite>().getByName(suiteName)
       val expectedModules = expected.map { it.substringBeforeLast(':') }.toSet()
-      val runtime = configurations.getByName(suite.sources.runtimeClasspathConfigurationName)
-      selectedCoordinates.set(
-        runtime.incoming.artifactView {
-          componentFilter { it is ModuleComponentIdentifier && "${it.group}:${it.module}" in expectedModules }
-        }.artifacts.resolvedArtifacts.map { artifacts ->
-          artifacts.map { it.id.componentIdentifier }
-            .filterIsInstance<ModuleComponentIdentifier>()
-            .map { "${it.group}:${it.module}:${it.version}" }
-            .toSet()
-        }
-      )
+      val incoming = configurations.getByName(suite.sources.runtimeClasspathConfigurationName).incoming
+      useRuntimeArtifacts(incoming, expectedModules)
     }
   }
 
