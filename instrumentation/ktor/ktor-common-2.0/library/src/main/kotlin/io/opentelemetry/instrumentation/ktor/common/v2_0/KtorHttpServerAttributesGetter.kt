@@ -14,8 +14,12 @@ import io.opentelemetry.instrumentation.ktor.common.v2_0.internal.isIpAddress
 import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
+import java.util.logging.Level.FINE
+import java.util.logging.Logger
 
 internal object KtorHttpServerAttributesGetter : HttpServerAttributesGetter<ApplicationRequest, ApplicationResponse> {
+
+  private val logger = Logger.getLogger(KtorHttpServerAttributesGetter::class.java.name)
 
   private val GET_REMOTE_ADDRESS_METHOD_HANDLE: MethodHandle? = getRemoteAddressMethodHandle()
 
@@ -58,7 +62,8 @@ internal object KtorHttpServerAttributesGetter : HttpServerAttributesGetter<Appl
 
     val remote = try {
       GET_REMOTE_ADDRESS_METHOD_HANDLE.invoke(request.local) as String
-    } catch (ignored: Throwable) {
+    } catch (t: Throwable) {
+      logger.log(FINE, "Failed to get Ktor remote address", t)
       "unknown"
     }
     if ("unknown" != remote && isIpAddress(remote)) {

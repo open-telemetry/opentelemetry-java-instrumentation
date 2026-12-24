@@ -5,10 +5,15 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 final class BodySizeUtil {
+  private static final Logger logger = Logger.getLogger(BodySizeUtil.class.getName());
+
   @Nullable private static final Class<?> messageLiteClass = getMessageLiteClass();
 
   @Nullable
@@ -42,7 +47,8 @@ final class BodySizeUtil {
     }
     try {
       return ((Integer) serializedSizeMethod.invoke(message)).longValue();
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get gRPC message body size", t);
       return null;
     }
   }

@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0;
 
 import static io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.v5_0.VertxSqlClientConstructionState.currentConstructionState;
+import static java.util.logging.Level.FINE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
@@ -20,7 +21,12 @@ import io.vertx.sqlclient.internal.Connection;
 import io.vertx.sqlclient.internal.SqlClientBase;
 import io.vertx.sqlclient.internal.SqlConnectionBase;
 import io.vertx.sqlclient.internal.SqlConnectionInternal;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class VertxSqlClientSingletonsTest {
   private static boolean initialized;
@@ -65,10 +71,27 @@ class VertxSqlClientSingletonsTest {
   @Test
   void ignoresUnwrapFailure() {
     Connection connection = mock(Connection.class);
-    when(connection.unwrap()).thenThrow(new IllegalStateException("unwrap failed"));
+    IllegalStateException failure = new IllegalStateException("unwrap failed");
+    when(connection.unwrap()).thenThrow(failure);
 
-    assertThat(VertxSqlClientSingletons.getClientState(connection)).isNull();
-    verify(connection).unwrap();
+    Logger logger = Logger.getLogger(VertxSqlClientSingletons.class.getName());
+    Level previousLevel = logger.getLevel();
+    Handler handler = mock(Handler.class);
+    logger.addHandler(handler);
+    logger.setLevel(FINE);
+    try {
+      assertThat(VertxSqlClientSingletons.getClientState(connection)).isNull();
+      verify(connection).unwrap();
+
+      ArgumentCaptor<LogRecord> record = ArgumentCaptor.forClass(LogRecord.class);
+      verify(handler).publish(record.capture());
+      assertThat(record.getValue().getLevel()).isEqualTo(FINE);
+      assertThat(record.getValue().getMessage()).isEqualTo("Failed to unwrap Vert.x SQL connection");
+      assertThat(record.getValue().getThrown()).hasCause(failure);
+    } finally {
+      logger.removeHandler(handler);
+      logger.setLevel(previousLevel);
+    }
   }
 
   @Test

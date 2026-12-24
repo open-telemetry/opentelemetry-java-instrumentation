@@ -5,14 +5,19 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 final class RequestAccess {
+  private static final Logger logger = Logger.getLogger(RequestAccess.class.getName());
+
   private static final String LAMBDA_REQUEST_CLASS_PREFIX = "com.amazonaws.services.lambda.model.";
   private static final String SECRETS_MANAGER_REQUEST_CLASS_PREFIX =
       "com.amazonaws.services.secretsmanager.model.";
@@ -148,7 +153,8 @@ final class RequestAccess {
     }
     try {
       return returnType.cast(method.invoke(obj));
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to invoke AWS SDK request accessor", t);
       return null;
     }
   }
@@ -268,7 +274,8 @@ final class RequestAccess {
       }
       try {
         return method.invoke(obj);
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to invoke AWS SDK write request accessor", t);
         return null;
       }
     }

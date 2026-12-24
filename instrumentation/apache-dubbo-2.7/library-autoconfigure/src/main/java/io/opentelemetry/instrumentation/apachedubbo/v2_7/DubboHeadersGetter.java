@@ -5,15 +5,20 @@
 
 package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
+import static java.util.logging.Level.FINE;
+
 import io.opentelemetry.context.propagation.TextMapGetter;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.apache.dubbo.rpc.RpcInvocation;
 
 final class DubboHeadersGetter implements TextMapGetter<DubboRequest> {
+
+  private static final Logger logger = Logger.getLogger(DubboHeadersGetter.class.getName());
 
   private static final MethodHandle GET_OBJECT_ATTACHMENTS;
 
@@ -40,8 +45,8 @@ final class DubboHeadersGetter implements TextMapGetter<DubboRequest> {
       if (GET_OBJECT_ATTACHMENTS != null) {
         return ((Map<String, Object>) GET_OBJECT_ATTACHMENTS.invoke(invocation)).keySet();
       }
-    } catch (Throwable ignored) {
-      // ignore
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get Dubbo object attachments", t);
     }
     return invocation.getAttachments().keySet();
   }

@@ -59,7 +59,7 @@ class BootDelegationInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class LoadClassAdvice {
 
-    @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
+    @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class, suppress = Throwable.class)
     public static Class<?> onEnter(
         @Advice.This ClassLoader classLoader, @Advice.Argument(0) String name) {
       // must be read before call depth is incremented as setting the call depth prevents the class
