@@ -15,6 +15,7 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -22,7 +23,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
 class WebfluxServerHttpAttributesGetterTest {
 
   @Test
-  void unsetStatusCodeDoesNotLogFailure() {
+  void readsStatusCodeWithoutLoggingFailure() {
     MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"));
     WebfluxServerHttpAttributesGetter getter = new WebfluxServerHttpAttributesGetter();
     Logger logger = Logger.getLogger(WebfluxServerHttpAttributesGetter.class.getName());
@@ -32,6 +33,8 @@ class WebfluxServerHttpAttributesGetterTest {
     logger.setLevel(FINE);
     try {
       assertThat(getter.getHttpResponseStatusCode(exchange, exchange, null)).isNull();
+      exchange.getResponse().setStatusCode(HttpStatus.ACCEPTED);
+      assertThat(getter.getHttpResponseStatusCode(exchange, exchange, null)).isEqualTo(202);
       verifyNoInteractions(handler);
     } finally {
       logger.removeHandler(handler);

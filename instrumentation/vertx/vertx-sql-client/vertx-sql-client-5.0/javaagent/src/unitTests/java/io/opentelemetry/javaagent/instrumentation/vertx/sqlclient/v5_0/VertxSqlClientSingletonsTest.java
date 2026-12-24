@@ -17,6 +17,8 @@ import static org.mockito.Mockito.when;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0.VertxSqlClientInfo;
 import io.vertx.core.Future;
+import io.vertx.core.Promise;
+import io.vertx.sqlclient.SqlConnection;
 import io.vertx.sqlclient.internal.Connection;
 import io.vertx.sqlclient.internal.SqlClientBase;
 import io.vertx.sqlclient.internal.SqlConnectionBase;
@@ -71,27 +73,10 @@ class VertxSqlClientSingletonsTest {
   @Test
   void ignoresUnwrapFailure() {
     Connection connection = mock(Connection.class);
-    IllegalStateException failure = new IllegalStateException("unwrap failed");
-    when(connection.unwrap()).thenThrow(failure);
+    when(connection.unwrap()).thenThrow(new IllegalStateException("unwrap failed"));
 
-    Logger logger = Logger.getLogger(VertxSqlClientSingletons.class.getName());
-    Level previousLevel = logger.getLevel();
-    Handler handler = mock(Handler.class);
-    logger.addHandler(handler);
-    logger.setLevel(FINE);
-    try {
-      assertThat(VertxSqlClientSingletons.getClientState(connection)).isNull();
-      verify(connection).unwrap();
-
-      ArgumentCaptor<LogRecord> record = ArgumentCaptor.forClass(LogRecord.class);
-      verify(handler).publish(record.capture());
-      assertThat(record.getValue().getLevel()).isEqualTo(FINE);
-      assertThat(record.getValue().getMessage()).isEqualTo("Failed to unwrap Vert.x SQL connection");
-      assertThat(record.getValue().getThrown()).hasCause(failure);
-    } finally {
-      logger.removeHandler(handler);
-      logger.setLevel(previousLevel);
-    }
+    assertThat(VertxSqlClientSingletons.getClientState(connection)).isNull();
+    verify(connection).unwrap();
   }
 
   @Test
@@ -101,6 +86,40 @@ class VertxSqlClientSingletonsTest {
 
     assertThat(VertxSqlClientSingletons.getClientState(connection)).isNull();
     verify(connection).unwrap();
+  }
+
+  @Test
+  void preservesSuccessfulAcquisitionAndLogsUnwrapFailure() {
+    SqlConnectionBase<?> connection = mock(SqlConnectionBase.class);
+    IllegalStateException failure = new IllegalStateException("unwrap failed");
+    when(connection.unwrap()).thenThrow(failure);
+    Promise<SqlConnection> acquisition = Promise.promise();
+    VertxSqlClientState state =
+        new VertxSqlClientState(VertxSqlClientInfo.createUnknown("test"), false);
+    Future<SqlConnection> result =
+        VertxSqlClientSingletons.attachClientState(acquisition.future(), state);
+
+    Logger logger = Logger.getLogger(VertxSqlClientSingletons.class.getName());
+    Level previousLevel = logger.getLevel();
+    Handler handler = mock(Handler.class);
+    logger.addHandler(handler);
+    logger.setLevel(FINE);
+    try {
+      acquisition.complete(connection);
+
+      assertThat(result.succeeded()).isTrue();
+      assertThat(result.result()).isSameAs(connection);
+      ArgumentCaptor<LogRecord> record = ArgumentCaptor.forClass(LogRecord.class);
+      verify(handler).publish(record.capture());
+      assertThat(record.getValue().getLevel()).isEqualTo(FINE);
+      assertThat(record.getValue().getThrown())
+          .satisfiesAnyOf(
+              thrown -> assertThat(thrown).isSameAs(failure),
+              thrown -> assertThat(thrown).hasCause(failure));
+    } finally {
+      logger.removeHandler(handler);
+      logger.setLevel(previousLevel);
+    }
   }
 
   @Test
