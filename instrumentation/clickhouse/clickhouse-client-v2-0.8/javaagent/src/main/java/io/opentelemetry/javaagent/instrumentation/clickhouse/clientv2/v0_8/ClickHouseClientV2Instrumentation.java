@@ -18,6 +18,7 @@ import com.clickhouse.client.api.ClientException;
 import com.clickhouse.client.api.ServerException;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
+import io.opentelemetry.instrumentation.api.instrumenter.ErrorCauseExtractor;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -151,6 +152,9 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
       if (completion != null) {
         // queryAll wraps both failed futures and response read failures in ClientException.
         Throwable cause = throwable instanceof ClientException ? throwable.getCause() : null;
+        if (cause != null) {
+          cause = ErrorCauseExtractor.getDefault().extract(cause);
+        }
         // A server error from response processing is not a status of the underlying query.
         if (cause instanceof ServerException
             && operation.future != null
