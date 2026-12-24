@@ -38,42 +38,46 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
 
   private static final Logger logger = Logger.getLogger(TracingChannelInterceptor.class.getName());
 
-  @Nullable
-  private static final Class<?> DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS =
-      getDirectWithAttributesChannelClass();
+  private static final ClassValue<Field> integrationChannelExecutorFields =
+      new ClassValue<Field>() {
+        @Override
+        @Nullable
+        protected Field computeValue(Class<?> type) {
+          return getIntegrationChannelExecutorField(
+              getAbstractExecutorChannelClass(type.getClassLoader()));
+        }
+      };
 
-  @Nullable
-  private static final Class<?> ABSTRACT_EXECUTOR_CHANNEL_CLASS = getAbstractExecutorChannelClass();
-
-  @Nullable
-  private static final Field INTEGRATION_CHANNEL_EXECUTOR_FIELD =
-      getIntegrationChannelExecutorField(ABSTRACT_EXECUTOR_CHANNEL_CLASS);
-
-  @Nullable
-  private static final MethodHandle CHANNEL_GET_ATTRIBUTE_MH =
-      getChannelAttributeMh(DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS);
+  private static final ClassValue<MethodHandle> channelAttributeAccessors =
+      new ClassValue<MethodHandle>() {
+        @Override
+        @Nullable
+        protected MethodHandle computeValue(Class<?> type) {
+          return getChannelAttributeMh(getDirectWithAttributesChannelClass(type.getClassLoader()));
+        }
+      };
 
   @Nullable
   private static final MethodHandle INTEGRATION_CHANNEL_GET_INTERCEPTORS_MH =
       getIntegrationChannelInterceptorsMh();
 
   @Nullable
-  private static Class<?> getDirectWithAttributesChannelClass() {
+  private static Class<?> getDirectWithAttributesChannelClass(@Nullable ClassLoader classLoader) {
     try {
       return Class.forName(
-          "org.springframework.cloud.stream.messaging.DirectWithAttributesChannel");
+          "org.springframework.cloud.stream.messaging.DirectWithAttributesChannel",
+          false,
+          classLoader);
     } catch (ClassNotFoundException ignored) {
       return null;
     }
   }
 
   @Nullable
-  private static Class<?> getAbstractExecutorChannelClass() {
+  private static Class<?> getAbstractExecutorChannelClass(@Nullable ClassLoader classLoader) {
     try {
       return Class.forName(
-          "org.springframework.integration.channel.AbstractExecutorChannel",
-          false,
-          TracingChannelInterceptor.class.getClassLoader());
+          "org.springframework.integration.channel.AbstractExecutorChannel", false, classLoader);
     } catch (ClassNotFoundException ignored) {
       return null;
     }
@@ -319,17 +323,14 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
 
   @Nullable
   private static Object getSpringCloudStreamChannelType(MessageChannel messageChannel) {
-    if (DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS == null || CHANNEL_GET_ATTRIBUTE_MH == null) {
-      return null;
-    }
-
     messageChannel = unwrapProxy(messageChannel);
-    if (!DIRECT_WITH_ATTRIBUTES_CHANNEL_CLASS.isInstance(messageChannel)) {
+    MethodHandle getAttribute = channelAttributeAccessors.get(messageChannel.getClass());
+    if (getAttribute == null || !getAttribute.type().parameterType(0).isInstance(messageChannel)) {
       return null;
     }
 
     try {
-      return CHANNEL_GET_ATTRIBUTE_MH.invoke(messageChannel, "type");
+      return getAttribute.invoke(messageChannel, "type");
     } catch (Throwable ignored) {
       return null;
     }
@@ -340,13 +341,12 @@ final class TracingChannelInterceptor implements ExecutorChannelInterceptor {
     if (messageChannel instanceof ExecutorSubscribableChannel) {
       return true;
     }
-    if (ABSTRACT_EXECUTOR_CHANNEL_CLASS == null
-        || INTEGRATION_CHANNEL_EXECUTOR_FIELD == null
-        || !ABSTRACT_EXECUTOR_CHANNEL_CLASS.isInstance(messageChannel)) {
+    Field executorField = integrationChannelExecutorFields.get(messageChannel.getClass());
+    if (executorField == null || !executorField.getDeclaringClass().isInstance(messageChannel)) {
       return false;
     }
     try {
-      return INTEGRATION_CHANNEL_EXECUTOR_FIELD.get(messageChannel) != null;
+      return executorField.get(messageChannel) != null;
     } catch (IllegalAccessException e) {
       logger.log(FINE, "Unable to read the Spring Integration channel executor", e);
       return false;

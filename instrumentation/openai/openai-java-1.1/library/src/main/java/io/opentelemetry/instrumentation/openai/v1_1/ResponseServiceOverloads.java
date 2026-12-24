@@ -30,7 +30,6 @@ final class ResponseServiceOverloads {
 
   static {
     MethodHandles.Lookup lookup = MethodHandles.lookup();
-    ClassLoader classLoader = ResponseServiceOverloads.class.getClassLoader();
 
     MethodHandle none;
     try {
@@ -49,9 +48,14 @@ final class ResponseServiceOverloads {
     try {
       structuredParamsClass =
           Class.forName(
-              "com.openai.models.responses.StructuredResponseCreateParams", false, classLoader);
+              "com.openai.models.responses.StructuredResponseCreateParams",
+              false,
+              ResponseCreateParams.class.getClassLoader());
       Class<?> structuredResponseClass =
-          Class.forName("com.openai.models.responses.StructuredResponse", false, classLoader);
+          Class.forName(
+              "com.openai.models.responses.StructuredResponse",
+              false,
+              Response.class.getClassLoader());
       rawParams =
           lookup.findVirtual(
               structuredParamsClass, "rawParams", methodType(ResponseCreateParams.class));

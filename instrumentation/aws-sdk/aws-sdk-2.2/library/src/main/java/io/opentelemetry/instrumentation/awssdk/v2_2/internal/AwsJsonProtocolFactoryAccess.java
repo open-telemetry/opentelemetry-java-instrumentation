@@ -28,7 +28,10 @@ final class AwsJsonProtocolFactoryAccess {
     MethodHandle invokeCreateProtocolMarshaller = null;
     try {
       Class<?> awsJsonProtocolFactoryClass =
-          Class.forName("software.amazon.awssdk.protocols.json.AwsJsonProtocolFactory");
+          Class.forName(
+              "software.amazon.awssdk.protocols.json.AwsJsonProtocolFactory",
+              false,
+              OperationInfo.class.getClassLoader());
       Object awsJsonProtocolFactoryBuilder =
           awsJsonProtocolFactoryClass.getMethod("builder").invoke(null);
       awsJsonProtocolFactoryBuilder
@@ -42,7 +45,10 @@ final class AwsJsonProtocolFactoryAccess {
                   .build());
       @SuppressWarnings("rawtypes") // fine
       Class<? extends Enum> awsJsonProtocolClass =
-          Class.forName("software.amazon.awssdk.protocols.json.AwsJsonProtocol")
+          Class.forName(
+                  "software.amazon.awssdk.protocols.json.AwsJsonProtocol",
+                  false,
+                  awsJsonProtocolFactoryBuilder.getClass().getClassLoader())
               .asSubclass(Enum.class);
       @SuppressWarnings("unchecked") // fine
       Object awsJsonProtocol = Enum.valueOf(awsJsonProtocolClass, "AWS_JSON");

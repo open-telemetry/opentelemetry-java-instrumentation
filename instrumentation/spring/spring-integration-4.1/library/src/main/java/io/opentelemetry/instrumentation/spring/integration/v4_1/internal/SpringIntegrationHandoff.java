@@ -18,9 +18,14 @@ import org.springframework.messaging.Message;
  */
 public final class SpringIntegrationHandoff {
 
-  @Nullable
-  private static final Class<?> AMQP_INBOUND_CHANNEL_ADAPTER_CLASS =
-      getAmqpInboundChannelAdapterClass();
+  private static final ClassValue<Boolean> amqpInboundChannelAdapters =
+      new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+          Class<?> adapterClass = getAmqpInboundChannelAdapterClass(type.getClassLoader());
+          return adapterClass != null && adapterClass.isAssignableFrom(type);
+        }
+      };
 
   private static final ScopedThreadValue<Context> currentLowerProcessing =
       new ScopedThreadValue<>();
@@ -67,17 +72,16 @@ public final class SpringIntegrationHandoff {
   }
 
   private static boolean isAmqpInboundChannelAdapter(Class<?> type) {
-    return AMQP_INBOUND_CHANNEL_ADAPTER_CLASS != null
-        && AMQP_INBOUND_CHANNEL_ADAPTER_CLASS.isAssignableFrom(type);
+    return amqpInboundChannelAdapters.get(type);
   }
 
   @Nullable
-  private static Class<?> getAmqpInboundChannelAdapterClass() {
+  private static Class<?> getAmqpInboundChannelAdapterClass(@Nullable ClassLoader classLoader) {
     try {
       return Class.forName(
           "org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter",
           false,
-          SpringIntegrationHandoff.class.getClassLoader());
+          classLoader);
     } catch (ClassNotFoundException ignored) {
       return null;
     }

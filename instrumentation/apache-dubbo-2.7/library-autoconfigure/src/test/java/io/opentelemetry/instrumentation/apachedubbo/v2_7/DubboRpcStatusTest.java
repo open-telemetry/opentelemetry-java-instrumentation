@@ -15,15 +15,65 @@ import static org.mockito.Mockito.withSettings;
 
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
 import org.apache.dubbo.rpc.Result;
 import org.apache.dubbo.rpc.RpcInvocation;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockMakers;
 
 class DubboRpcStatusTest {
+
+  @Test
+  void extractsStatusFromDifferentClassLoaders() throws ReflectiveOperationException, IOException {
+    Assumptions.assumeTrue(testLatestDeps(), "StatusRpcException requires Dubbo 3.x");
+
+    Class<?> statusClass = Class.forName("org.apache.dubbo.rpc.TriRpcStatus");
+    URL statusJar = statusClass.getProtectionDomain().getCodeSource().getLocation();
+    try (URLClassLoader firstLoader = newStatusClassLoader(statusJar);
+        URLClassLoader secondLoader = newStatusClassLoader(statusJar)) {
+      assertThat(DubboRpcStatus.getStatusCode(null, new IllegalStateException())).isNull();
+      for (URLClassLoader loader : new URLClassLoader[] {firstLoader, secondLoader}) {
+        Class<?> isolatedStatusClass = loader.loadClass(statusClass.getName());
+        assertThat(isolatedStatusClass).isNotSameAs(statusClass);
+        Class<?> codeClass = loader.loadClass("org.apache.dubbo.rpc.TriRpcStatus$Code");
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        Object code = Enum.valueOf((Class) codeClass, "INTERNAL");
+        Object status = isolatedStatusClass.getMethod("fromCode", codeClass).invoke(null, code);
+        Throwable exception =
+            (Throwable) isolatedStatusClass.getMethod("asException").invoke(status);
+        assertThat(exception.getClass().getClassLoader()).isSameAs(loader);
+        assertThat(DubboRpcStatus.getStatusCode(null, exception)).isEqualTo("INTERNAL");
+      }
+    }
+  }
+
+  private static URLClassLoader newStatusClassLoader(URL statusJar) {
+    return new URLClassLoader(new URL[] {statusJar}, DubboRpcStatusTest.class.getClassLoader()) {
+      @Override
+      protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        synchronized (getClassLoadingLock(name)) {
+          if (name.startsWith("org.apache.dubbo.rpc.TriRpcStatus")
+              || name.equals("org.apache.dubbo.rpc.StatusRpcException")) {
+            Class<?> type = findLoadedClass(name);
+            if (type == null) {
+              type = findClass(name);
+            }
+            if (resolve) {
+              resolveClass(type);
+            }
+            return type;
+          }
+          return super.loadClass(name, resolve);
+        }
+      }
+    };
+  }
 
   @ParameterizedTest
   @ValueSource(strings = {"INVALID_ARGUMENT", "INTERNAL"})
