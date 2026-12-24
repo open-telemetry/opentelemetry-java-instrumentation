@@ -47,7 +47,7 @@ import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
 
-@SuppressWarnings("OverloadMethodsDeclarationOrder")
+@SuppressWarnings({"UngroupedOverloads", "OverloadMethodsDeclarationOrder"})
 class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTelemetryStatement<S>
     implements PreparedStatement {
   private final boolean captureQueryParameters;
@@ -91,13 +91,11 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     return wrapCall(query, delegate::execute);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setNull(int parameterIndex, int sqlType) throws SQLException {
     delegate.setNull(parameterIndex, sqlType);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setNull(int parameterIndex, int sqlType, String typeName) throws SQLException {
     delegate.setNull(parameterIndex, sqlType, typeName);
@@ -162,21 +160,18 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     delegate.setBytes(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setDate(int parameterIndex, Date x) throws SQLException {
     delegate.setDate(parameterIndex, x);
     putParameter(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setDate(int parameterIndex, Date x, Calendar cal) throws SQLException {
     delegate.setDate(parameterIndex, x, cal);
     putParameter(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setTime(int parameterIndex, Time x) throws SQLException {
     delegate.setTime(parameterIndex, x);
@@ -189,33 +184,28 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     putParameter(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setTimestamp(int parameterIndex, Timestamp x) throws SQLException {
     delegate.setTimestamp(parameterIndex, x);
     putParameter(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setTimestamp(int parameterIndex, Timestamp x, Calendar cal) throws SQLException {
     delegate.setTimestamp(parameterIndex, x, cal);
     putParameter(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setAsciiStream(int parameterIndex, InputStream x, int length) throws SQLException {
     delegate.setAsciiStream(parameterIndex, x, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setAsciiStream(int parameterIndex, InputStream x) throws SQLException {
     delegate.setAsciiStream(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setAsciiStream(int parameterIndex, InputStream x, long length) throws SQLException {
     delegate.setAsciiStream(parameterIndex, x, length);
@@ -227,32 +217,27 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     delegate.setUnicodeStream(parameterIndex, x, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setBinaryStream(int parameterIndex, InputStream x, int length) throws SQLException {
     delegate.setBinaryStream(parameterIndex, x, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setBinaryStream(int parameterIndex, InputStream x, long length) throws SQLException {
     delegate.setBinaryStream(parameterIndex, x, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setBinaryStream(int parameterIndex, InputStream x) throws SQLException {
     delegate.setBinaryStream(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setObject(int parameterIndex, Object x, int targetSqlType) throws SQLException {
     delegate.setObject(parameterIndex, x, targetSqlType);
     putParameter(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setObject(int parameterIndex, Object x) throws SQLException {
     delegate.setObject(parameterIndex, x);
@@ -271,7 +256,6 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     batchSize++;
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setCharacterStream(int parameterIndex, Reader reader, int length)
       throws SQLException {
@@ -283,7 +267,6 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     delegate.setCharacterStream(parameterIndex, reader);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setCharacterStream(int parameterIndex, Reader reader, long length)
       throws SQLException {
@@ -300,7 +283,6 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     delegate.setBlob(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setBlob(int parameterIndex, InputStream inputStream) throws SQLException {
     delegate.setBlob(parameterIndex, inputStream);
@@ -312,19 +294,16 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     delegate.setBlob(parameterIndex, inputStream, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setClob(int parameterIndex, Clob x) throws SQLException {
     delegate.setClob(parameterIndex, x);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setClob(int parameterIndex, Reader reader) throws SQLException {
     delegate.setClob(parameterIndex, reader);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setClob(int parameterIndex, Reader reader, long length) throws SQLException {
     delegate.setClob(parameterIndex, reader, length);
@@ -363,14 +342,12 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     putParameter(parameterIndex, value);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setNCharacterStream(int parameterIndex, Reader value, long length)
       throws SQLException {
     delegate.setNCharacterStream(parameterIndex, value, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setNCharacterStream(int parameterIndex, Reader value) throws SQLException {
     delegate.setNCharacterStream(parameterIndex, value);
@@ -386,7 +363,6 @@ class OpenTelemetryPreparedStatement<S extends PreparedStatement> extends OpenTe
     delegate.setNClob(parameterIndex, reader, length);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setNClob(int parameterIndex, Reader reader) throws SQLException {
     delegate.setNClob(parameterIndex, reader);

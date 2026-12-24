@@ -52,6 +52,7 @@ import java.util.concurrent.Executor;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
+@SuppressWarnings("UngroupedOverloads")
 public class OpenTelemetryConnection implements Connection {
 
   private static final boolean HAS_JDBC43 = hasJdbc43();
@@ -353,13 +354,11 @@ public class OpenTelemetryConnection implements Connection {
     return delegate.setSavepoint(name);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void rollback() throws SQLException {
     wrapCall(delegate::rollback, "ROLLBACK");
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void rollback(Savepoint savepoint) throws SQLException {
     wrapCall(() -> delegate.rollback(savepoint), "ROLLBACK");
@@ -395,13 +394,11 @@ public class OpenTelemetryConnection implements Connection {
     return delegate.isValid(timeout);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setClientInfo(String name, String value) throws SQLClientInfoException {
     delegate.setClientInfo(name, value);
   }
 
-  @SuppressWarnings("UngroupedOverloads")
   @Override
   public void setClientInfo(Properties properties) throws SQLClientInfoException {
     delegate.setClientInfo(properties);

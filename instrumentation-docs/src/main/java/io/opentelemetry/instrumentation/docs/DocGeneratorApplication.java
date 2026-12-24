@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.TreeMap;
 import java.util.logging.Logger;
 
+@SuppressWarnings("unused") // temporary helper methods used for project tracking
 public class DocGeneratorApplication {
 
   private static final Logger logger = Logger.getLogger(DocGeneratorApplication.class.getName());
@@ -131,7 +132,6 @@ public class DocGeneratorApplication {
         + "%)";
   }
 
-  @SuppressWarnings("unused") // temporary helper method used for project tracking
   private static String listAllModules(List<InstrumentationModule> modules) {
     return modules.stream()
         .map(InstrumentationModule::getInstrumentationName)
@@ -140,7 +140,6 @@ public class DocGeneratorApplication {
         .collect(joining("\n"));
   }
 
-  @SuppressWarnings("unused") // temporary helper method used for project tracking
   private static String modulesWithDescriptions(List<InstrumentationModule> modules) {
     // checklist of all modules sorted by name, with a check if description is set
     return modules.stream()
@@ -156,7 +155,6 @@ public class DocGeneratorApplication {
         .collect(joining("\n"));
   }
 
-  @SuppressWarnings("unused") // temporary helper method used for project tracking
   private static String modulesWithConfigs(List<InstrumentationModule> modules) {
     // checklist of all modules sorted by name, with a check if config is set
     return modules.stream()
