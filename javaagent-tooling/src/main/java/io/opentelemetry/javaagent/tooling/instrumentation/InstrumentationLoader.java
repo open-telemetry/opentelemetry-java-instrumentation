@@ -41,7 +41,7 @@ public class InstrumentationLoader implements AgentExtension {
             FINE,
             "Loading instrumentation {0} [class {1}]",
             new Object[] {
-              instrumentationModule.getInstrumentationName(),
+              instrumentationModule.instrumentationName(),
               instrumentationModule.getClass().getName()
             });
       }
@@ -53,7 +53,7 @@ public class InstrumentationLoader implements AgentExtension {
         logger.log(
             SEVERE,
             "Unable to load instrumentation "
-                + instrumentationModule.getInstrumentationName()
+                + instrumentationModule.instrumentationName()
                 + " [class "
                 + instrumentationModule.getClass().getName()
                 + "]",

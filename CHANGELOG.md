@@ -785,10 +785,6 @@
 
 ### 🚫 Deprecations
 
-- Deprecate `ClassAndMethod.declaringClass()` and `methodName()` in favor of
-  `getDeclaringClass()` and `getMethodName()`.
-- Deprecate `InstrumentationModule.instrumentationNames()` and `instrumentationName()` in favor of
-  `getInstrumentationNames()` and `getInstrumentationName()`.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.

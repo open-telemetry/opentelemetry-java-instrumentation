@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.ratpack.v1_4.internal;
+package io.opentelemetry.javaagent.instrumentation.ratpack.v1_4;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import ratpack.func.Action;
 
-public class ActionWrapper<T> implements Action<T> {
+class ActionWrapper<T> implements Action<T> {
 
   private final Action<T> delegate;
   private final Context parentContext;
@@ -27,7 +27,7 @@ public class ActionWrapper<T> implements Action<T> {
     }
   }
 
-  public static <T> Action<T> wrapIfNeeded(Action<T> delegate) {
+  static <T> Action<T> wrapIfNeeded(Action<T> delegate) {
     if (delegate instanceof ActionWrapper) {
       return delegate;
     }

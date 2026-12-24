@@ -17,7 +17,7 @@ The null-comparison rules also apply to Kotlin and Scala.
   their callers and class-loader boundaries permit it. A single public class
   in a module may be needed for Javadoc.
 - **Public API**: make public API classes `final` where possible. Declare methods `final`
-  only in non-final public API classes. Name public getters `get*` or `is*` for booleans.
+  only in non-final public API classes. Name new public getters `get*` or `is*` for booleans.
   Javaagent singleton accessors
   directly returning stored fields are an exception to getter naming. Public
   implementation classes that are not API belong in an `.internal` package.

@@ -22,12 +22,12 @@ class MethodSingletons {
         new CodeAttributesGetter<MethodAndType>() {
           @Override
           public Class<?> getCodeClass(MethodAndType methodAndType) {
-            return methodAndType.getClassAndMethod().getDeclaringClass();
+            return methodAndType.getClassAndMethod().declaringClass();
           }
 
           @Override
           public String getCodeMethodName(MethodAndType methodAndType) {
-            return methodAndType.getClassAndMethod().getMethodName();
+            return methodAndType.getClassAndMethod().methodName();
           }
         };
 

@@ -77,10 +77,10 @@ public final class InstrumentationModuleInstaller {
       ConfigProperties config) {
     if (!AgentDistributionConfig.get()
         .isInstrumentationEnabled(
-            instrumentationModule.getInstrumentationNames(),
+            instrumentationModule.instrumentationNames(),
             instrumentationModule.defaultEnabled(config))) {
       logger.log(
-          FINE, "Instrumentation {0} is disabled", instrumentationModule.getInstrumentationName());
+          FINE, "Instrumentation {0} is disabled", instrumentationModule.instrumentationName());
       return parentAgentBuilder;
     }
 
@@ -89,7 +89,7 @@ public final class InstrumentationModuleInstaller {
         FINE,
         "Instrumentation {0} [class {1}] {2} helper classes",
         new Object[] {
-          instrumentationModule.getInstrumentationName(),
+          instrumentationModule.instrumentationName(),
           instrumentationModule.getClass().getName(),
           useIsolatedHelperClasses ? "isolates" : "injects"
         });
@@ -139,7 +139,7 @@ public final class InstrumentationModuleInstaller {
         logger.log(
             WARNING,
             "Helper classes and resources won't be injected if no types are instrumented: {0}",
-            instrumentationModule.getInstrumentationName());
+            instrumentationModule.instrumentationName());
       }
 
       return parentAgentBuilder;
@@ -172,7 +172,7 @@ public final class InstrumentationModuleInstaller {
 
     HelperInjector helperInjector =
         new HelperInjector(
-            instrumentationModule.getInstrumentationName(),
+            instrumentationModule.instrumentationName(),
             helperGenerator,
             helperResourceBuilder.getResources(),
             instrumentationModule.getClass().getClassLoader(),
@@ -217,7 +217,7 @@ public final class InstrumentationModuleInstaller {
         logger.log(
             WARNING,
             "Helper classes and resources won't be injected if no types are instrumented: {0}",
-            instrumentationModule.getInstrumentationName());
+            instrumentationModule.instrumentationName());
       }
 
       return parentAgentBuilder;
@@ -227,7 +227,7 @@ public final class InstrumentationModuleInstaller {
         new MuzzleMatcher(logger, instrumentationModule, UnaryOperator.identity());
     AgentBuilder.Transformer helperInjector =
         new HelperInjector(
-            instrumentationModule.getInstrumentationName(),
+            instrumentationModule.instrumentationName(),
             helperClassNames,
             helperResourceBuilder.getResources(),
             extensionsClassLoader,

@@ -72,7 +72,7 @@ public class ClassLoaderMatcher {
       String className = module.getClass().getName();
       unknownModules.remove(className);
       if (!excludedInstrumentationModules.contains(className)
-          && module.getInstrumentationNames().stream()
+          && module.instrumentationNames().stream()
               .noneMatch(excludedInstrumentationNames::contains)) {
         selected.add(module);
       }
@@ -127,7 +127,7 @@ public class ClassLoaderMatcher {
       instrumentationModule.registerHelperResources(helperResourceBuilder);
       if (!allHelperClasses.isEmpty()) {
         new HelperInjector(
-                instrumentationModule.getInstrumentationName(),
+                instrumentationModule.instrumentationName(),
                 allHelperClasses,
                 helperResourceBuilder.getResources(),
                 ClassLoaderMatcher.class.getClassLoader(),
