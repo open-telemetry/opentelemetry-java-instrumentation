@@ -218,23 +218,23 @@ class ClickHouseQueryAllTest {
   }
 
   public static class TestRow {
-    private int a;
-    private int b;
+    private int columnA;
+    private int columnB;
 
     public int getA() {
-      return a;
+      return columnA;
     }
 
     public void setA(int a) {
-      this.a = a;
+      columnA = a;
     }
 
     public int getB() {
-      return b;
+      return columnB;
     }
 
     public void setB(int b) {
-      this.b = b;
+      columnB = b;
     }
   }
 }
