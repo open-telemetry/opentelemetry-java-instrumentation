@@ -512,9 +512,6 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
-- Rename the Java agent extension API getters `InstrumentationModule#instrumentationName()` and
-  `InstrumentationModule#instrumentationNames()` to `getInstrumentationName()` and
-  `getInstrumentationNames()`, respectively.
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
   respectively. The Maven group IDs and Java packages are unchanged.
@@ -788,6 +785,9 @@
 
 ### 🚫 Deprecations
 
+- Deprecate `InstrumentationModule#instrumentationName()` and
+  `InstrumentationModule#instrumentationNames()` in favor of `getInstrumentationName()` and
+  `getInstrumentationNames()`, respectively.
 - Deprecate `NetworkAttributesGetter.getNetworkLocalInetSocketAddress()` and
   `getNetworkPeerInetSocketAddress()` in favor of `getNetworkLocalSocketAddress()` and
   `getNetworkPeerSocketAddress()`.
