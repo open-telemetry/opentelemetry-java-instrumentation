@@ -19,7 +19,7 @@ public class MyBatisSingletons {
 
   static {
     CodeAttributesGetter<ClassAndMethod> codeAttributesGetter =
-        ClassAndMethod.codeAttributesGetter();
+        ClassAndMethod.getCodeAttributesGetter();
 
     instrumenter =
         Instrumenter.<ClassAndMethod, Void>builder(

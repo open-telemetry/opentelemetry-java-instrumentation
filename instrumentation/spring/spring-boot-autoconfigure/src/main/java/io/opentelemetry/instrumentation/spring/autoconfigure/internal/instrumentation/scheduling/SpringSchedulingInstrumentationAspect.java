@@ -44,7 +44,7 @@ final class SpringSchedulingInstrumentationAspect {
 
   public SpringSchedulingInstrumentationAspect(OpenTelemetry openTelemetry) {
     CodeAttributesGetter<ClassAndMethod> codedAttributesGetter =
-        ClassAndMethod.codeAttributesGetter();
+        ClassAndMethod.getCodeAttributesGetter();
     InstrumenterBuilder<ClassAndMethod, Object> builder =
         Instrumenter.builder(
                 openTelemetry,

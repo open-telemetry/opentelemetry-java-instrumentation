@@ -16,7 +16,7 @@ public class ResponseInstrumenterFactory {
 
   public static Instrumenter<ClassAndMethod, Void> createInstrumenter(String instrumentationName) {
     CodeAttributesGetter<ClassAndMethod> codeAttributesGetter =
-        ClassAndMethod.codeAttributesGetter();
+        ClassAndMethod.getCodeAttributesGetter();
     return Instrumenter.<ClassAndMethod, Void>builder(
             GlobalOpenTelemetry.get(),
             instrumentationName,

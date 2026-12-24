@@ -14,12 +14,12 @@ enum ClassAndMethodAttributesGetter implements CodeAttributesGetter<ClassAndMeth
   @Nullable
   @Override
   public Class<?> getCodeClass(ClassAndMethod classAndMethod) {
-    return classAndMethod.declaringClass();
+    return classAndMethod.getDeclaringClass();
   }
 
   @Nullable
   @Override
   public String getCodeMethodName(ClassAndMethod classAndMethod) {
-    return classAndMethod.methodName();
+    return classAndMethod.getMethodName();
   }
 }

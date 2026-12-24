@@ -11,7 +11,7 @@ import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesGetter;
 @AutoValue
 public abstract class ClassAndMethod {
 
-  public static CodeAttributesGetter<ClassAndMethod> codeAttributesGetter() {
+  public static CodeAttributesGetter<ClassAndMethod> getCodeAttributesGetter() {
     return ClassAndMethodAttributesGetter.INSTANCE;
   }
 
@@ -19,7 +19,7 @@ public abstract class ClassAndMethod {
     return new AutoValue_ClassAndMethod(declaringClass, methodName);
   }
 
-  public abstract Class<?> declaringClass();
+  public abstract Class<?> getDeclaringClass();
 
-  public abstract String methodName();
+  public abstract String getMethodName();
 }

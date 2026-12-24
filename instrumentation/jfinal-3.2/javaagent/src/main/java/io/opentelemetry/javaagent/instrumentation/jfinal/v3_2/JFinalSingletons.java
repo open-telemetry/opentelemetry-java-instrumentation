@@ -29,7 +29,7 @@ public class JFinalSingletons {
     excludeOtAttrs();
 
     CodeAttributesGetter<ClassAndMethod> codeAttributesGetter =
-        ClassAndMethod.codeAttributesGetter();
+        ClassAndMethod.getCodeAttributesGetter();
     instrumenter =
         Instrumenter.<ClassAndMethod, Void>builder(
                 GlobalOpenTelemetry.get(),
