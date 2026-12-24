@@ -20,15 +20,15 @@ public enum Configs {
 
   public final TestConfig config;
 
+  Configs(TestConfig config) {
+    this.config = config;
+  }
+
   public static Stream<TestConfig> all() {
     return Arrays.stream(Configs.values()).map(x -> x.config);
   }
 
   private static TestConfig.Builder petclinic() {
     return TestConfig.builder().warmupSeconds(60);
-  }
-
-  Configs(TestConfig config) {
-    this.config = config;
   }
 }
