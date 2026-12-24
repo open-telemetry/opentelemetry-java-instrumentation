@@ -87,21 +87,25 @@ final class InstrumentationApiContextBridging {
     try {
       agentHttpRouteState =
           Class.forName("io.opentelemetry.instrumentation.api.internal.HttpRouteState");
+      MethodHandles.Lookup agentLookup = lookup.in(agentHttpRouteState);
       agentCreate =
-          lookup.findStatic(
+          agentLookup.findStatic(
               agentHttpRouteState,
               "create",
               MethodType.methodType(
                   agentHttpRouteState, String.class, String.class, int.class, Span.class));
       agentGetMethod =
-          lookup.findVirtual(agentHttpRouteState, "getMethod", MethodType.methodType(String.class));
+          agentLookup.findVirtual(
+              agentHttpRouteState, "getMethod", MethodType.methodType(String.class));
       agentGetRoute =
-          lookup.findVirtual(agentHttpRouteState, "getRoute", MethodType.methodType(String.class));
+          agentLookup.findVirtual(
+              agentHttpRouteState, "getRoute", MethodType.methodType(String.class));
       agentGetUpdatedBySourceOrder =
-          lookup.findVirtual(
+          agentLookup.findVirtual(
               agentHttpRouteState, "getUpdatedBySourceOrder", MethodType.methodType(int.class));
       agentGetSpan =
-          lookup.findVirtual(agentHttpRouteState, "getSpan", MethodType.methodType(Span.class));
+          agentLookup.findVirtual(
+              agentHttpRouteState, "getSpan", MethodType.methodType(Span.class));
 
       applicationHttpRouteState =
           Class.forName("application.io.opentelemetry.instrumentation.api.internal.HttpRouteState");
