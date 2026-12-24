@@ -31,9 +31,9 @@ Apply these rules to reflection-based compatibility code.
   With `ClassValue`, the key class holds a strong reference to the cached value. If the key class
   can outlive the instrumentation helper's loader, the value must not retain that loader, even
   indirectly. An instrumentation-defined holder retains its defining loader even if all its fields
-  hold JDK objects. On OpenJDK 9 through 11, a cached `Method` or `Field` can also retain the
-  caller class after an access check. Prefer a method handle that does not retain the helper's
-  loader through its target, signature, bound arguments, or adapters.
+  hold JDK objects. On OpenJDK 9 through 11, a cached `Method`, `Constructor`, or `Field` can also
+  retain the caller class after an access check. Prefer a method handle that does not retain the
+  helper's loader through its target, signature, bound arguments, or adapters.
 
 ## Choose the mechanism for the job
 
