@@ -128,7 +128,8 @@ class JdbcAttributesGetterTest {
 
   @ParameterizedTest
   @MethodSource("sqliteCodes")
-  void extractsSqliteCodes(SQLException error, String expectedErrorType, String expectedStatusCode) {
+  void extractsSqliteCodes(
+      SQLException error, String expectedErrorType, String expectedStatusCode) {
     DbRequest request =
         DbRequest.create(DbInfo.builder().dbSystemName(SQLITE).build(), "SELECT 1", false);
 
