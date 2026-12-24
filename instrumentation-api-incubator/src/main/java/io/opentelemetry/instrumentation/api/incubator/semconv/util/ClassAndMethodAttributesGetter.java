@@ -8,18 +8,20 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.util;
 import io.opentelemetry.instrumentation.api.semconv.code.CodeAttributesGetter;
 import javax.annotation.Nullable;
 
-enum ClassAndMethodAttributesGetter implements CodeAttributesGetter<ClassAndMethod> {
-  INSTANCE;
+/** Gets code attributes from a {@link ClassAndMethod} request. */
+public final class ClassAndMethodAttributesGetter implements CodeAttributesGetter<ClassAndMethod> {
+
+  public ClassAndMethodAttributesGetter() {}
 
   @Nullable
   @Override
   public Class<?> getCodeClass(ClassAndMethod classAndMethod) {
-    return classAndMethod.declaringClass();
+    return classAndMethod.getDeclaringClass();
   }
 
   @Nullable
   @Override
   public String getCodeMethodName(ClassAndMethod classAndMethod) {
-    return classAndMethod.methodName();
+    return classAndMethod.getMethodName();
   }
 }

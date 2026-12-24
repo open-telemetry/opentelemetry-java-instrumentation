@@ -512,6 +512,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- In `ClassAndMethod`, rename `declaringClass()` to `getDeclaringClass()` and `methodName()` to
+  `getMethodName()`. Replace `ClassAndMethod.codeAttributesGetter()` with
+  `new ClassAndMethodAttributesGetter()`.
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
   respectively. The Maven group IDs and Java packages are unchanged.
