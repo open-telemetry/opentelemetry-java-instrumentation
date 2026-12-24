@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -213,9 +212,6 @@ public class OpenTelemetryHandlerMappingFilter implements Filter, Ordered {
     try {
       parseAndCacheMethod.invoke(null, request);
       return true;
-    } catch (InvocationTargetException e) {
-      logger.log(FINE, "Failed calling parseAndCache", e.getCause());
-      return false;
     } catch (Throwable t) {
       logger.log(FINE, "Failed calling parseAndCache", t);
       return false;
