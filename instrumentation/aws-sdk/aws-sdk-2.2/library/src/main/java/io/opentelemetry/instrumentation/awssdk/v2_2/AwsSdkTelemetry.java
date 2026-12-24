@@ -49,7 +49,7 @@ import software.amazon.awssdk.services.sqs.SqsClient;
  *     .build();
  * }</pre>
  */
-public class AwsSdkTelemetry {
+public final class AwsSdkTelemetry {
   private final Instrumenter<ExecutionAttributes, Response> requestInstrumenter;
   private final Instrumenter<SqsReceiveRequest, Response> consumerReceiveInstrumenter;
   private final Instrumenter<SqsProcessRequest, Response> consumerProcessInstrumenter;

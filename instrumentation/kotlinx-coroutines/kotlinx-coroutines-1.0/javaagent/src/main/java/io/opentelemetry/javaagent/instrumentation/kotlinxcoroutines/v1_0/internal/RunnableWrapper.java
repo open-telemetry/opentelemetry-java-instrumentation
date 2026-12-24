@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0;
+package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.internal;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;

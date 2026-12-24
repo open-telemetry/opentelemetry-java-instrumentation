@@ -19,7 +19,24 @@ public abstract class ClassAndMethod {
     return new AutoValue_ClassAndMethod(declaringClass, methodName);
   }
 
+  public Class<?> getDeclaringClass() {
+    // Keep dispatching to the original property for existing subclasses.
+    return declaringClass();
+  }
+
+  public String getMethodName() {
+    return methodName();
+  }
+
+  /**
+   * @deprecated Use {@link #getDeclaringClass()} instead. May be removed in the next minor release.
+   */
+  @Deprecated
   public abstract Class<?> declaringClass();
 
+  /**
+   * @deprecated Use {@link #getMethodName()} instead. May be removed in the next minor release.
+   */
+  @Deprecated
   public abstract String methodName();
 }
