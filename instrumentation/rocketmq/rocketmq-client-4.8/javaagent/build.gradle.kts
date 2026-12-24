@@ -25,10 +25,9 @@ dependencies {
   testLibrary("org.apache.rocketmq:rocketmq-test:4.8.0")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.executions {
+  suite("test") {
+    allExecutions {
 
       // required on jdk17
       jvmArgs("--add-opens=java.base/sun.nio.ch=ALL-UNNAMED")
@@ -40,11 +39,11 @@ testing.suites {
       jvmArgs("-Drocketmq.broker.diskSpaceWarningLevelRatio=1.0")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.rocketmq-client.experimental-span-attributes", "true")
     }
 
-    register("CreateSpansDisabled") {
+    execution("CreateSpansDisabled") {
       systemProperty("testBatchCreateSpansDisabled", "true")
       telemetryConfig(
         "otel.instrumentation.rocketmq-client.message-create-spans.enabled",
@@ -52,14 +51,14 @@ testing.suites {
       )
     }
 
-    register("BatchSendSuppression") {
+    execution("BatchSendSuppression") {
       filter {
         includeTestsMatching(
-          "io.opentelemetry.instrumentation.rocketmqclient.v4_8.RocketMqClientTest.testBatchSendSuppression",
+          "io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8.RocketMqClientTest.testBatchSendSuppression",
         )
       }
       systemProperty("testBatchSendSuppression", "true")
-      telemetryConfig("otel.instrumentation.common.span-suppression-strategy", "span-kind")
+      systemProperty("otel.instrumentation.common.span-suppression-strategy", "span-kind")
     }
   }
 }

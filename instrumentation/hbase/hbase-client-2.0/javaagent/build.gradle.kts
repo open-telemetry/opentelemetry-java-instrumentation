@@ -43,9 +43,11 @@ testing.suites {
       implementation(project(":instrumentation:hbase:hbase-client-common-1.0:testing"))
     }
   }
+}
 
-  executions("test") {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  suite("test") {
+    execution("ExceptionSignalLogs") {
       filter {
         includeTestsMatching("*HbaseClient20Test.testGetTimeout")
       }
@@ -64,7 +66,6 @@ gradle.sharedServices.registerIfAbsent("hbaseBuildService", HbaseBuildService::c
 tasks {
   withType<Test>().configureEach {
     usesService(gradle.sharedServices.registrations["hbaseBuildService"].service)
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
   }
 
   check {

@@ -157,61 +157,60 @@ testing.suites {
       implementation("software.amazon.awssdk:rdsdata:$version")
     }
   }
+}
 
-  executions("test") {
-    register("ExperimentalSqs") {
+testing.executions {
+  suite("test") {
+    execution("ExperimentalSqs") {
       filter.includeTestsMatching("Aws2SqsTracingTest")
       systemProperty("otel.instrumentation.aws-sdk.experimental-use-propagator-for-messaging", "true")
       systemProperty("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
 
-    register("ReceiveSpansDisabled") {
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("Aws2SqsSuppressReceiveSpansTest")
       }
       include("**/Aws2SqsSuppressReceiveSpansTest.*")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("Aws2SqsSuppressReceiveSpansTest")
       }
     }
 
-    register("ExperimentalAttributes") {
+    execution("ExperimentalAttributes") {
       filter.excludeTestsMatching("Aws2SqsSuppressReceiveSpansTest")
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
     }
 
-    register("IndividualHttpErrors") {
+    execution("IndividualHttpErrors") {
       filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
     }
 
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       filter.includeTestsMatching("Aws2SqsTracingTest")
       telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
       telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
     }
   }
 
-  executions("testBedrockRuntime") {
-    register("CaptureMessageContent") {
+  suite("testBedrockRuntime") {
+    execution("CaptureMessageContent") {
       telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
     }
   }
 
-  executions("testRdsData") {
-    register("ExperimentalAttributes") {
+  suite("testRdsData") {
+    execution("ExperimentalAttributes") {
       systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

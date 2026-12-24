@@ -65,33 +65,31 @@ dependencies {
   testLibrary("org.springframework.boot:spring-boot-starter-test:2.0.0.RELEASE")
   testLibrary("org.springframework.boot:spring-boot-starter-reactor-netty:2.0.0.RELEASE")
 
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-webflux:3.+") // see testing-webflux7 module
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:3.+") // see testing-webflux7 module
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-reactor-netty:3.+") // see testing-webflux7 module
+  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-webflux:3.+") // see test-webflux7-helper module
+  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:3.+") // see test-webflux7-helper module
+  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-reactor-netty:3.+") // see test-webflux7-helper module
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // required on jdk17
       jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
       jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
-    configureDefault {
+    defaultExecution {
       // server tests require controller-telemetry, which is off by default
       exclude("**/server/**")
     }
-    register("ControllerTelemetry") {
+    execution("ControllerTelemetry") {
       include("**/server/**")
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
-    register("Experimental") {
+    execution("Experimental") {
       include("**/client/**")
       telemetryConfig("otel.instrumentation.http.client.emit-experimental-telemetry", "true")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }

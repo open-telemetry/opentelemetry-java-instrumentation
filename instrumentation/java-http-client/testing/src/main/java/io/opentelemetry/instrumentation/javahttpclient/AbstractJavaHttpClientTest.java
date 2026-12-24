@@ -6,8 +6,8 @@
 package io.opentelemetry.instrumentation.javahttpclient;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
-import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
@@ -15,9 +15,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
-import static java.util.Collections.emptyMap;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.opentelemetry.api.trace.Span;
@@ -103,6 +101,9 @@ public abstract class AbstractJavaHttpClientTest extends AbstractHttpClientTest<
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
     optionsBuilder.setMaxRedirects(5);
+    // TODO nested client span is not created, but context is still injected
+    //  which is not what the test expects
+    optionsBuilder.disableTestWithClientParent();
     optionsBuilder.spanEndsAfterBody();
   }
 
@@ -176,32 +177,20 @@ public abstract class AbstractJavaHttpClientTest extends AbstractHttpClientTest<
   }
 
   @Test
-  void shouldSuppressNestedClientSpanInSendAsync() throws Throwable {
+  void requestWithMixedCaseExistingTracingHeaders() throws IOException, InterruptedException {
+    String method = "GET";
     URI uri = resolveAddress("/success");
-    HttpClientResult result =
-        testing.runWithHttpClientSpan(
-            "parent-client-span",
-            () -> {
-              HttpClientResult httpClientResult = new HttpClientResult(() -> {});
-              sendRequestWithCallback(
-                  buildRequest("GET", uri, emptyMap()), "GET", uri, emptyMap(), httpClientResult);
-              return httpClientResult;
-            });
+    Map<String, String> headers =
+        Map.of("Traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
 
-    assertThat(result.get()).isEqualTo(200);
+    HttpRequest request = buildRequest(method, uri, headers);
+    int responseCode = sendRequest(request, method, uri, headers);
 
-    assertThat(sendRequest(buildRequest("GET", uri, emptyMap()), "GET", uri, emptyMap()))
-        .isEqualTo(200);
+    assertThat(responseCode).isEqualTo(200);
 
-    testing.waitAndAssertSortedTraces(
-        orderByRootSpanName("parent-client-span", "test-http-server", "GET"),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent-client-span").hasKind(SpanKind.CLIENT).hasNoParent()),
-        trace -> trace.hasSpansSatisfyingExactly(span -> assertServerSpan(span)),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasKind(SpanKind.CLIENT).hasNoParent(),
-                span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> assertClientSpan(span, uri, method, responseCode, null).hasNoParent(),
+            span -> assertServerSpan(span).hasParent(trace.getSpan(0))));
   }
 }

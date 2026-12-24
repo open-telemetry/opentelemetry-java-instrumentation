@@ -24,9 +24,9 @@ dependencies {
   latestDepTestLibrary("org.apache.logging.log4j:log4j-core:2.16.+") // see log4j-context-data-2.17 module
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("Log4j27BaggageTest")
         excludeTestsMatching("Log4j27LoggingKeysTest")
@@ -34,14 +34,15 @@ testing.suites {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       jvmArgs("-Dotel.resource.attributes=log4j.test.unselected=resource-value")
     }
-    register("AddBaggage") {
+    execution("AddBaggage") {
       filter {
         includeTestsMatching("Log4j27BaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
-    register("LoggingKeys") {
+    execution("LoggingKeys") {
       filter {
         includeTestsMatching("Log4j27LoggingKeysTest")
       }

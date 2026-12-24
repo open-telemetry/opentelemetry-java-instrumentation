@@ -322,10 +322,14 @@ testing.suites {
       implementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
     }
   }
+}
 
-  executions("testSpring2", "testSpring3", "testSpring4") {
-    configureEach {
-      enabled = testSpring3
+testing.executions {
+  suites("testSpring2", "testSpring3", "testSpring4") {
+    allExecutions {
+      if (!testSpring3) {
+        enabled = false
+      }
     }
   }
 }
@@ -338,7 +342,6 @@ configurations.configureEach {
 
 tasks {
   withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
 
     // required on jdk17
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")

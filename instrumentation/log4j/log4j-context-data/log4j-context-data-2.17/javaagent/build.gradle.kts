@@ -24,21 +24,16 @@ dependencies {
   testImplementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
 }
 
-testing.suites {
-  register<JvmTestSuite>("testLoggingKeys") {
-    dependencies {
-      implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
-    }
-  }
-
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
+        excludeTestsMatching("AutoLog4jLoggingKeysTest")
       }
       // Threadlocals are always false if is.webapp is true, so we make sure to override it because as of
       // now testing-common includes jetty / servlet.
@@ -47,41 +42,46 @@ testing.suites {
 
     // Very different codepaths when threadlocals are enabled or not so we check both.
     // Regression test for https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/2403
-    register("DisableThreadLocals") {
+    execution("DisableThreadLocals") {
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
+        excludeTestsMatching("AutoLog4jLoggingKeysTest")
       }
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
 
-    register("AddBaggage") {
+    execution("AddBaggage") {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
 
-    register("AddBaggageDisableThreadLocals") {
+    execution("AddBaggageDisableThreadLocals") {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=tenant.*,new,shared,request.?")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.excluded=request.x")
       jvmArgs("-Dlog4j2.enable.threadlocals=false")
     }
 
-    register("AddBaggageGarbageFree") {
+    execution("AddBaggageGarbageFree") {
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
+        excludeTestsMatching("AutoLog4jBaggageTest.filtersBaggageByKey")
       }
-      jvmArgs("-Dotel.instrumentation.log4j-context-data.add-baggage=true")
+      jvmArgs("-Dotel.instrumentation.log4j-context-data.baggage.included=*")
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
       jvmArgs("-Dlog4j2.garbagefreeThreadContextMap=true")
     }
-  }
 
-  executions("testLoggingKeys") {
-    configureEach {
+    execution("LoggingKeys") {
+      filter {
+        includeTestsMatching("AutoLog4jLoggingKeysTest")
+      }
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=trace_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=span_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=trace_flags_test")
@@ -93,9 +93,5 @@ testing.suites {
 tasks {
   withType<Test>().configureEach {
     jvmArgs("-Dlog4j2.is.webapp=false")
-  }
-
-  named("check") {
-    dependsOn(testing.suites)
   }
 }

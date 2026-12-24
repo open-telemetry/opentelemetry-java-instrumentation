@@ -19,19 +19,19 @@ public class GatewayRouteHelper {
 
   /** Route ID attribute key. */
   public static final AttributeKey<String> ROUTE_ID_ATTRIBUTE =
-      AttributeKey.stringKey("spring-cloud-gateway.route.id");
+      AttributeKey.stringKey("spring.cloud.gateway.route.id");
 
   /** Route URI attribute key. */
   public static final AttributeKey<String> ROUTE_URI_ATTRIBUTE =
-      AttributeKey.stringKey("spring-cloud-gateway.route.uri");
+      AttributeKey.stringKey("spring.cloud.gateway.route.uri");
 
   /** Route order attribute key. */
   public static final AttributeKey<Long> ROUTE_ORDER_ATTRIBUTE =
-      AttributeKey.longKey("spring-cloud-gateway.route.order");
+      AttributeKey.longKey("spring.cloud.gateway.route.order");
 
   /** Route filter size attribute key. */
   public static final AttributeKey<Long> ROUTE_FILTER_SIZE_ATTRIBUTE =
-      AttributeKey.longKey("spring-cloud-gateway.route.filter.size");
+      AttributeKey.longKey("spring.cloud.gateway.route.filter.size");
 
   private static final boolean CAPTURE_EXPERIMENTAL_SPAN_ATTRIBUTES;
 

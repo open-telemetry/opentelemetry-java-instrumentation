@@ -20,7 +20,10 @@ class SqsMessageSystemAttributeAccess {
     Accessors localAccessors = null;
     try {
       Class<?> valueClass =
-          Class.forName("com.amazonaws.services.sqs.model.MessageSystemAttributeValue");
+          Class.forName(
+              "com.amazonaws.services.sqs.model.MessageSystemAttributeValue",
+              false,
+              SendMessageBatchRequestEntry.class.getClassLoader());
       localAccessors =
           new Accessors(
               valueClass.getConstructor(),

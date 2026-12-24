@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.library-instrumentation")
@@ -35,14 +36,26 @@ testing.suites {
       implementation("software.amazon.awssdk:rdsdata:$version")
     }
   }
+}
 
-  executions {
-    configureEach {
-      systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", true)
-      systemProperty("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", true)
+testing.executions {
+  suite("test") {
+    allExecutions {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-*")
       systemProperty("otel.instrumentation.common.messaging.headers.excluded", "*-Excluded-Header")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+    }
+  }
+
+  allSuites {
+    execution("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+    }
+  }
+
+  suite("test") {
+    execution("IndividualHttpErrors") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-record-individual-http-error", "true")
+      filter.includeTestsMatching("Aws2ClientRecordHttpErrorTest")
     }
   }
 }

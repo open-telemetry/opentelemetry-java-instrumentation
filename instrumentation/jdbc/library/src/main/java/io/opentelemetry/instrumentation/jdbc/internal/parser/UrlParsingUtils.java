@@ -15,6 +15,7 @@ import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -71,15 +72,19 @@ public final class UrlParsingUtils {
   private UrlParsingUtils() {}
 
   /**
-   * Split a query string into key-value pairs.
+   * Split a JDBC URL parameter string into key-value pairs.
    *
    * @param query the query string
    * @param separator the separator between pairs (e.g., "&amp;" or ";")
-   * @return a map of key-value pairs
+   * @return a map of key-value pairs with lowercase keys
    */
+  public static Map<String, String> splitQuery(String query, String separator) {
+    return splitQuery(query, separator, /* exactKeys= */ false);
+  }
+
   // Source: https://stackoverflow.com/a/13592567
   @SuppressWarnings("PreferCharsetOverload") // URLDecoder.decode accepts Charset since 10
-  public static Map<String, String> splitQuery(String query, String separator) {
+  static Map<String, String> splitQuery(String query, String separator, boolean exactKeys) {
     if (query == null || query.isEmpty()) {
       return emptyMap();
     }
@@ -88,19 +93,26 @@ public final class UrlParsingUtils {
     for (String pair : pairs) {
       try {
         int idx = pair.indexOf("=");
-        String key = idx > 0 ? URLDecoder.decode(pair.substring(0, idx), "UTF-8") : pair;
+        String key = idx > 0 ? pair.substring(0, idx) : pair;
+        if (!exactKeys) {
+          if (idx > 0) {
+            key = URLDecoder.decode(key, "UTF-8");
+          }
+          key = key.toLowerCase(Locale.ROOT);
+        }
         if (!queryPairs.containsKey(key)) {
-          String value =
-              idx > 0 && pair.length() > idx + 1
-                  ? URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
-                  : null;
-          queryPairs.put(key, value);
+          String value = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx + 1) : null;
+          queryPairs.put(key, value == null ? null : URLDecoder.decode(value, "UTF-8"));
         }
       } catch (UnsupportedEncodingException ignored) {
         // Ignore.
       }
     }
     return queryPairs;
+  }
+
+  static boolean startsWithIgnoreCase(String value, String prefix) {
+    return value.regionMatches(true, 0, prefix, 0, prefix.length());
   }
 
   /**
@@ -192,14 +204,20 @@ public final class UrlParsingUtils {
    * returns "oracle".
    *
    * @param jdbcUrl the JDBC URL
-   * @return the subtype, or null if no subtype is present
+   * @return the lowercase subtype, or null if no subtype is present
    */
   @Nullable
   public static String extractSubtype(String jdbcUrl) {
-    int protoLoc = jdbcUrl.indexOf("://");
+    return extractSubtype(jdbcUrl, /* requireAuthority= */ true);
+  }
+
+  @Nullable
+  static String extractSubtype(String jdbcUrl, boolean requireAuthority) {
     int typeEndLoc = jdbcUrl.indexOf(':');
-    if (protoLoc > 0 && typeEndLoc > 0 && typeEndLoc < protoLoc) {
-      return jdbcUrl.substring(typeEndLoc + 1, protoLoc);
+    int subtypeEndLoc =
+        requireAuthority ? jdbcUrl.indexOf("://") : jdbcUrl.indexOf(':', typeEndLoc + 1);
+    if (typeEndLoc > 0 && typeEndLoc < subtypeEndLoc) {
+      return jdbcUrl.substring(typeEndLoc + 1, subtypeEndLoc).toLowerCase(Locale.ROOT);
     }
     return null;
   }

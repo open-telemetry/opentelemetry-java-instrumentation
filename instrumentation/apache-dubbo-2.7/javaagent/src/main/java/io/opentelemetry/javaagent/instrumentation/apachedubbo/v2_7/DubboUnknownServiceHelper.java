@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7;
 
 import static io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.DubboSingletons.serverInstrumenter;
+import static java.lang.invoke.MethodType.methodType;
 import static java.util.Collections.emptyList;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -343,11 +344,11 @@ public class DubboUnknownServiceHelper {
 
     private HttpRequestAccess(Class<?> clazz) throws ReflectiveOperationException {
       MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-      uri = lookup.unreflect(clazz.getMethod("uri"));
-      header = lookup.unreflect(clazz.getMethod("header", CharSequence.class));
-      headerNames = lookup.unreflect(clazz.getMethod("headerNames"));
-      remoteAddr = lookup.unreflect(clazz.getMethod("remoteAddr"));
-      remotePort = lookup.unreflect(clazz.getMethod("remotePort"));
+      uri = lookup.findVirtual(clazz, "uri", methodType(String.class));
+      header = lookup.findVirtual(clazz, "header", methodType(String.class, CharSequence.class));
+      headerNames = lookup.findVirtual(clazz, "headerNames", methodType(Collection.class));
+      remoteAddr = lookup.findVirtual(clazz, "remoteAddr", methodType(String.class));
+      remotePort = lookup.findVirtual(clazz, "remotePort", methodType(int.class));
     }
 
     @Nullable
