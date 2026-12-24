@@ -72,7 +72,9 @@ Apply these rules to reflection-based compatibility code.
 
 - First determine how the code may access the member. Then choose how to invoke it. Use a
   target-associated or class-loader-specific lookup when package, module, or class-loader boundaries
-  require one. Use the least-privileged lookup that works.
+  require one. Escalate access, such as with `privateLookupIn`, only when ordinary access checks
+  would deny it. Do not narrow a caller lookup solely to reduce privileges unless the lookup object
+  itself is shared with other code.
 
 - Use `setAccessible(true)` only when the code needs access that ordinary Java access checks would
   deny.
@@ -87,6 +89,7 @@ Apply these rules to reflection-based compatibility code.
   `MethodHandle.invoke` and `invokeExact` propagate the target throwable directly. Choose the form
   that matches the caller's catching, unwrapping, logging, and fallback behavior.
 
-- Lookup and invocation failures in javaagent advice or helpers called by advice must not escape into
-  application code. Executable advice with fallible bodies suppresses unexpected failures; helpers
-  log them where they occur unless they are expected optional probes.
+- Lookup and invocation failures in javaagent advice and its helpers, including work they defer to
+  registered instrumentation callbacks, must not escape into application code. Executable advice
+  with fallible bodies suppresses unexpected failures; helpers log them where they occur unless they
+  are expected optional probes.
