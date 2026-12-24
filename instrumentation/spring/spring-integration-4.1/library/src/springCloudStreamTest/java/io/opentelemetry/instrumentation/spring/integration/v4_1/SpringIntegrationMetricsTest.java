@@ -31,8 +31,11 @@ import io.opentelemetry.javaagent.instrumentation.spring.integration.v4_1.Captur
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.cloud.stream.messaging.DirectWithAttributesChannel;
 import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageBuilder;
 
 class SpringIntegrationMetricsTest {
@@ -72,6 +75,29 @@ class SpringIntegrationMetricsTest {
             }));
 
     assertSendMetrics(testing, "output");
+  }
+
+  @Test
+  void tracesProxiedOutputChannelSubclassAsProducer() {
+    DirectWithAttributesChannel target = new DirectWithAttributesChannel() {};
+    target.setAttribute("type", "output");
+    ProxyFactory proxyFactory = new ProxyFactory(target);
+    proxyFactory.setInterfaces(MessageChannel.class);
+    MessageChannel channel = (MessageChannel) proxyFactory.getProxy();
+    ChannelInterceptor interceptor =
+        SpringIntegrationTelemetry.builder(GlobalOpenTelemetry.get())
+            .setProducerSpanEnabled(true)
+            .build()
+            .createChannelInterceptor();
+
+    Message<?> message = interceptor.preSend(MessageBuilder.withPayload("test").build(), channel);
+    interceptor.afterSendCompletion(message, channel, true, null);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span -> {
+          span.hasKind(SpanKind.PRODUCER);
+          verifyCorrectSpanWasPropagated(message, trace.getSpan(0));
+        }));
   }
 
   @Test

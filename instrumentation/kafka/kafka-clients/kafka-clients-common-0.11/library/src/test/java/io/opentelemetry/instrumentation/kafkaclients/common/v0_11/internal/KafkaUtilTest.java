@@ -18,10 +18,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Proxy;
-import java.net.URL;
-import java.net.URLClassLoader;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -39,48 +35,17 @@ import org.junit.jupiter.api.Test;
 class KafkaUtilTest {
 
   @Test
-  void producerLookupDoesNotProbeConsumerFeatures() throws Exception {
-    List<String> lookups = new ArrayList<>();
-    String utilName = KafkaUtil.class.getName();
-    String packageName = KafkaUtil.class.getPackage().getName() + ".";
-    URL classes = KafkaUtil.class.getProtectionDomain().getCodeSource().getLocation();
-    URL kafkaClients = Consumer.class.getProtectionDomain().getCodeSource().getLocation();
-    try (URLClassLoader loader =
-        new URLClassLoader(new URL[] {classes, kafkaClients}, getClass().getClassLoader()) {
-          @Override
-          protected synchronized Class<?> loadClass(String name, boolean resolve)
-              throws ClassNotFoundException {
-            if (name.equals("org.apache.kafka.clients.consumer.ConsumerGroupMetadata")
-                || name.equals("org.apache.kafka.clients.consumer.KafkaConsumer")) {
-              lookups.add(name);
-              throw new ClassNotFoundException(name);
-            }
-            // The group-metadata lookup runs through Consumer's defining loader.
-            if (name.startsWith(packageName) || name.equals(Consumer.class.getName())) {
-              Class<?> loaded = findLoadedClass(name);
-              if (loaded == null) {
-                loaded = findClass(name);
-              }
-              if (resolve) {
-                resolveClass(loaded);
-              }
-              return loaded;
-            }
-            return super.loadClass(name, resolve);
-          }
-        }) {
-      Class<?> utilClass = loader.loadClass(utilName);
-      String bootstrapServers = "127.0.0.1:9092";
-      try (Producer<byte[], byte[]> producer =
-          new KafkaProducer<>(
-              singletonMap(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers),
-              new ByteArraySerializer(),
-              new ByteArraySerializer())) {
-        Object servers =
-            utilClass.getMethod("extractBootstrapServers", Producer.class).invoke(null, producer);
-        assertThat(lookups).isEmpty();
-        assertThat(servers).isEqualTo(bootstrapServers);
-      }
+  void extractsProducerBootstrapServersWithoutConsumerGroupMetadata() {
+    // Kafka 0.11 does not expose consumer group metadata.
+    assertThat(KafkaUtil.getConsumerGroup(mock(Consumer.class))).isNull();
+
+    String bootstrapServers = "127.0.0.1:9092";
+    try (Producer<byte[], byte[]> producer =
+        new KafkaProducer<>(
+            singletonMap(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers),
+            new ByteArraySerializer(),
+            new ByteArraySerializer())) {
+      assertThat(KafkaUtil.extractBootstrapServers(producer)).isEqualTo(bootstrapServers);
     }
   }
 

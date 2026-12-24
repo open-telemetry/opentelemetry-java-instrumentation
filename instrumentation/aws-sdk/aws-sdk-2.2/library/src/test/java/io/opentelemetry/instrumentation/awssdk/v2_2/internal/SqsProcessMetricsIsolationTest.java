@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
@@ -28,6 +29,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.net.URI;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import software.amazon.awssdk.awscore.DefaultAwsResponseMetadata;
@@ -63,6 +65,15 @@ class SqsProcessMetricsIsolationTest {
   @Test
   void processDurationIsolatedFromOuterProcessWhenReceiveTelemetryEnabled() {
     assertProcessDurationIsolated(true);
+  }
+
+  @Test
+  void processesReceivedMessagesWithoutServiceName() {
+    receiveMessage(false, null).messages().forEach(message -> {});
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("process testSdkSqs").hasKind(SpanKind.CONSUMER)));
   }
 
   @Test
@@ -115,7 +126,7 @@ class SqsProcessMetricsIsolationTest {
 
     AtomicReference<SpanContext> processSpanContext = new AtomicReference<>();
     try (Scope ignored = outerContext.makeCurrent()) {
-      ReceiveMessageResponse response = receiveMessage(receiveTelemetryEnabled);
+      ReceiveMessageResponse response = receiveMessage(receiveTelemetryEnabled, "Sqs");
 
       response
           .messages()
@@ -174,7 +185,8 @@ class SqsProcessMetricsIsolationTest {
         .buildInstrumenter(SpanKindExtractor.alwaysConsumer());
   }
 
-  private static ReceiveMessageResponse receiveMessage(boolean receiveTelemetryEnabled) {
+  private static ReceiveMessageResponse receiveMessage(
+      boolean receiveTelemetryEnabled, @Nullable String serviceName) {
     AwsSdkTelemetry telemetry =
         AwsSdkTelemetry.builder(testing.getOpenTelemetry())
             .setMessagingReceiveTelemetryEnabled(receiveTelemetryEnabled)
@@ -183,17 +195,22 @@ class SqsProcessMetricsIsolationTest {
     SqsClient sdkClient = mock(SqsClient.class);
     when(sdkClient.receiveMessage(any(ReceiveMessageRequest.class)))
         .thenAnswer(invocation ->
-            executeReceive(interceptor, invocation.getArgument(0, ReceiveMessageRequest.class)));
+            executeReceive(
+                interceptor, invocation.getArgument(0, ReceiveMessageRequest.class), serviceName));
 
     SqsClient client = telemetry.instrument(sdkClient);
     return client.receiveMessage(ReceiveMessageRequest.builder().queueUrl(QUEUE_URL).build());
   }
 
   private static ReceiveMessageResponse executeReceive(
-      ExecutionInterceptor interceptor, ReceiveMessageRequest request) {
+      ExecutionInterceptor interceptor,
+      ReceiveMessageRequest request,
+      @Nullable String serviceName) {
     ExecutionAttributes executionAttributes = new ExecutionAttributes();
     executionAttributes.putAttribute(SdkExecutionAttribute.CLIENT_TYPE, ClientType.SYNC);
-    executionAttributes.putAttribute(SdkExecutionAttribute.SERVICE_NAME, "Sqs");
+    if (serviceName != null) {
+      executionAttributes.putAttribute(SdkExecutionAttribute.SERVICE_NAME, serviceName);
+    }
     executionAttributes.putAttribute(SdkExecutionAttribute.OPERATION_NAME, "ReceiveMessage");
 
     ModifyRequest modifyRequest = mock(ModifyRequest.class);
