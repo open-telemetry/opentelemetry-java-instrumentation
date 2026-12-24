@@ -7,12 +7,22 @@ package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import javax.annotation.Nullable;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
 class SpringAiRequest {
+  private static final Set<String> TOP_K_OPTIONS =
+      Set.of(
+          "org.springframework.ai.anthropic.AnthropicChatOptions",
+          "org.springframework.ai.google.genai.GoogleGenAiChatOptions",
+          "org.springframework.ai.oci.cohere.OCICohereChatOptions",
+          "org.springframework.ai.ollama.api.OllamaChatOptions",
+          "org.springframework.ai.ollama.api.OllamaOptions",
+          "org.springframework.ai.vertexai.gemini.VertexAiGeminiChatOptions");
+
   private final Prompt prompt;
   @Nullable private final ChatOptions defaultOptions;
   private final String provider;
@@ -89,9 +99,22 @@ class SpringAiRequest {
 
   @Nullable
   Integer topK() {
+    if (defaultOptions == null || !supportsTopK(defaultOptions)) {
+      return null;
+    }
     ChatOptions options = prompt.getOptions();
     Integer value = options == null ? null : options.getTopK();
-    return value != null || defaultOptions == null ? value : defaultOptions.getTopK();
+    return value != null ? value : defaultOptions.getTopK();
+  }
+
+  private static boolean supportsTopK(ChatOptions modelOptions) {
+    // Generic prompt options can carry topK even when the model cannot send it.
+    for (Class<?> type = modelOptions.getClass(); type != null; type = type.getSuperclass()) {
+      if (TOP_K_OPTIONS.contains(type.getName())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Nullable

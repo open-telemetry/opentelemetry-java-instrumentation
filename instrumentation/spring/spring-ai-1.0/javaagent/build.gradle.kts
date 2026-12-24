@@ -22,6 +22,7 @@ muzzle {
 
 dependencies {
   library("org.springframework.ai:spring-ai-model:1.0.0")
+  testLibrary("org.springframework.ai:spring-ai-anthropic:1.0.0")
   testLibrary("org.springframework.ai:spring-ai-openai:1.0.0")
 
   implementation(project(":instrumentation:reactor:reactor-3.1:library"))
@@ -30,8 +31,9 @@ dependencies {
   testInstrumentation(project(":instrumentation:http-url-connection:javaagent"))
   testInstrumentation(project(":instrumentation:okhttp:okhttp-3.0:javaagent"))
 
-  // The default suite uses the Spring AI 1.x OpenAI client API.
+  // The default suite uses the Spring AI 1.x provider APIs.
   latestDepTestLibrary("org.springframework.ai:spring-ai-model:1.+") // documented limitation
+  latestDepTestLibrary("org.springframework.ai:spring-ai-anthropic:1.+") // documented limitation
   latestDepTestLibrary("org.springframework.ai:spring-ai-openai:1.+") // documented limitation
 }
 
@@ -51,8 +53,8 @@ testing.suites {
 
     sources {
       java.srcDir("src/test/java")
-      // OpenAI client construction uses different APIs in Spring AI 1.x and 2.x.
-      java.exclude("**/OpenAiChatModelTest.java")
+      // These tests construct providers using Spring AI 1.x APIs.
+      java.exclude("**/AnthropicChatModelTest.java", "**/OpenAiChatModelTest.java")
       resources.srcDir("src/test/resources")
     }
   }
