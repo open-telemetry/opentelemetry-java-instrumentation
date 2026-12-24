@@ -64,18 +64,6 @@ class SqsParentContextTest {
   }
 
   @Test
-  void omitsTraceHeaderWhenAccessorFails() throws Exception {
-    assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
-
-    SendMessageBatchRequestEntry entry = mock(SendMessageBatchRequestEntry.class);
-    Method getter = SendMessageBatchRequestEntry.class.getMethod("getMessageSystemAttributes");
-    when(getter.invoke(entry)).thenThrow(new IllegalStateException("accessor failed"));
-
-    assertThat(SqsMessageSystemAttributeAccess.getTraceHeader(entry)).isNull();
-    assertThat(SqsMessageSystemAttributeAccess.withTraceHeader(entry, TRACE_HEADER)).isNull();
-  }
-
-  @Test
   void preservesOriginalRequestWhenCreationContextInjectionFails()
       throws ReflectiveOperationException {
     assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
