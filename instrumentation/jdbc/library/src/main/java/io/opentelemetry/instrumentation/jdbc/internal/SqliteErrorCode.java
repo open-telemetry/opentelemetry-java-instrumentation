@@ -56,22 +56,13 @@ final class SqliteErrorCode {
   @Nullable
   private static MethodHandle findExtendedCodeGetter(Class<?> exceptionType) {
     MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-    Method resultCodeMethod;
-    MethodHandle resultCodeGetter;
     try {
-      resultCodeMethod = exceptionType.getMethod("getResultCode");
-      resultCodeGetter = lookup.unreflect(resultCodeMethod);
+      Method getResultCode = exceptionType.getMethod("getResultCode");
+      return MethodHandles.filterReturnValue(
+          lookup.unreflect(getResultCode),
+          lookup.unreflectGetter(getResultCode.getReturnType().getField("code")));
     } catch (ReflectiveOperationException | SecurityException | LinkageError e) {
       logger.log(FINE, "Unable to find the SQLite extended result code accessor", e);
-      return null;
-    }
-
-    try {
-      MethodHandle codeGetter =
-          lookup.unreflectGetter(resultCodeMethod.getReturnType().getField("code"));
-      return MethodHandles.filterReturnValue(resultCodeGetter, codeGetter);
-    } catch (ReflectiveOperationException | SecurityException | LinkageError e) {
-      logger.log(FINE, "Unable to find the SQLite extended result code field", e);
       return null;
     }
   }
