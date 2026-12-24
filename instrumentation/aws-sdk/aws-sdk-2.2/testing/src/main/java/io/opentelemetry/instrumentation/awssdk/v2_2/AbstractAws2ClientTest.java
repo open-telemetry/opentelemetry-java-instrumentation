@@ -1078,18 +1078,19 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             throw nestedError;
           }
         });
-    Ec2Client client =
+    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
+
+    Throwable thrown;
+    try (Ec2Client client =
         Ec2Client.builder()
             .overrideConfiguration(
                 overrideConfiguration.toBuilder().executionInterceptors(interceptors).build())
             .endpointOverride(clientUri)
             .region(Region.AP_NORTHEAST_1)
             .credentialsProvider(CREDENTIALS_PROVIDER)
-            .build();
-
-    server.enqueue(HttpResponse.of(HttpStatus.OK, MediaType.PLAIN_TEXT_UTF_8, EC2_BODY_CONTENT));
-
-    Throwable thrown = catchThrowable(client::allocateAddress);
+            .build()) {
+      thrown = catchThrowable(client::allocateAddress);
+    }
 
     // the SDK wraps an exception thrown while it handles the response
     assertThat(failingHook.equals("modifyResponse") ? thrown.getCause() : thrown)
@@ -1153,7 +1154,8 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                 + "<Message>service failure</Message>"
                 + "<RequestId>retry-request-id</RequestId>"
                 + "</Error>"));
-    S3Client client =
+    Throwable thrown;
+    try (S3Client client =
         S3Client.builder()
             .overrideConfiguration(
                 createOverrideConfigurationBuilder()
@@ -1166,12 +1168,12 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .endpointOverride(clientUri)
             .region(Region.AP_NORTHEAST_1)
             .credentialsProvider(CREDENTIALS_PROVIDER)
-            .build();
-
-    Throwable thrown =
-        catchThrowable(() ->
-            client.getObjectAsBytes(
-                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+            .build()) {
+      thrown =
+          catchThrowable(() ->
+              client.getObjectAsBytes(
+                  GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+    }
 
     assertThat(thrown).isInstanceOf(S3Exception.class);
 
@@ -1219,7 +1221,8 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
   void testRetryTimeoutIgnoresEarlierResponse() {
     server.enqueue(truncatedOkResponse());
     server.enqueue(HttpResponse.delayed(HttpResponse.of(HttpStatus.OK), Duration.ofSeconds(5)));
-    S3Client client =
+    Throwable thrown;
+    try (S3Client client =
         S3Client.builder()
             .overrideConfiguration(
                 createOverrideConfigurationBuilder()
@@ -1229,12 +1232,12 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .region(Region.AP_NORTHEAST_1)
             .credentialsProvider(CREDENTIALS_PROVIDER)
             .httpClientBuilder(ApacheHttpClient.builder().socketTimeout(Duration.ofSeconds(1)))
-            .build();
-
-    Throwable thrown =
-        catchThrowable(() ->
-            client.getObjectAsBytes(
-                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+            .build()) {
+      thrown =
+          catchThrowable(() ->
+              client.getObjectAsBytes(
+                  GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+    }
 
     assertThat(thrown).isInstanceOf(SdkClientException.class);
 
@@ -1285,7 +1288,8 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
                 .add("x-amz-request-id", "retry-request-id")
                 .build(),
             HttpData.ofUtf8("12345")));
-    S3Client client =
+    Throwable thrown;
+    try (S3Client client =
         S3Client.builder()
             .overrideConfiguration(
                 createOverrideConfigurationBuilder()
@@ -1311,12 +1315,12 @@ public abstract class AbstractAws2ClientTest extends AbstractAws2ClientCoreTest 
             .endpointOverride(clientUri)
             .region(Region.AP_NORTHEAST_1)
             .credentialsProvider(CREDENTIALS_PROVIDER)
-            .build();
-
-    Throwable thrown =
-        catchThrowable(() ->
-            client.getObjectAsBytes(
-                GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+            .build()) {
+      thrown =
+          catchThrowable(() ->
+              client.getObjectAsBytes(
+                  GetObjectRequest.builder().bucket("somebucket").key("somekey").build()));
+    }
 
     assertThat(thrown).isInstanceOf(SdkClientException.class);
 

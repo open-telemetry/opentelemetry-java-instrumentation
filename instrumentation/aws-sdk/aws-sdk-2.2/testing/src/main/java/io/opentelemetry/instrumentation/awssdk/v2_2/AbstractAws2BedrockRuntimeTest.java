@@ -1677,7 +1677,6 @@ public abstract class AbstractAws2BedrockRuntimeTest {
     builder.overrideConfiguration(overrideConfiguration.build());
     configureClient(builder);
     builder.endpointOverride(server.httpUri());
-    BedrockRuntimeClient client = builder.build();
     // the instrumentation can't parse an empty body, so handling the response throws and is logged
     server.enqueue(
         HttpResponse.of(
@@ -1692,11 +1691,13 @@ public abstract class AbstractAws2BedrockRuntimeTest {
             .modelId("amazon.titan-text-lite-v1")
             .body(SdkBytes.fromUtf8String("{}"))
             .build();
-    if (interceptorThrows) {
-      assertThatThrownBy(() -> client.invokeModel(request))
-          .isInstanceOf(IllegalStateException.class);
-    } else {
-      assertThatCode(() -> client.invokeModel(request)).doesNotThrowAnyException();
+    try (BedrockRuntimeClient client = builder.build()) {
+      if (interceptorThrows) {
+        assertThatThrownBy(() -> client.invokeModel(request))
+            .isInstanceOf(IllegalStateException.class);
+      } else {
+        assertThatCode(() -> client.invokeModel(request)).doesNotThrowAnyException();
+      }
     }
 
     getTesting()
