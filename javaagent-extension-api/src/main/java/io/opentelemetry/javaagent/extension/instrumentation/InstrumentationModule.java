@@ -91,7 +91,7 @@ public abstract class InstrumentationModule implements Ordered {
    * Returns all instrumentation names assigned to this module. See {@link
    * #InstrumentationModule(String, String...)} for more details about instrumentation names.
    */
-  public final Set<String> instrumentationNames() {
+  public final Set<String> getInstrumentationNames() {
     return instrumentationNames;
   }
 
@@ -99,7 +99,7 @@ public abstract class InstrumentationModule implements Ordered {
    * Returns the main instrumentation name. See {@link #InstrumentationModule(String, String...)}
    * for more details about instrumentation names.
    */
-  public final String instrumentationName() {
+  public final String getInstrumentationName() {
     return instrumentationNames.iterator().next();
   }
 
