@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.sqlclient.common.v4_0;
 
 import static java.util.Collections.singleton;
+import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlResponseStatusCodeUtil;
@@ -13,10 +14,14 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.function.Function;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 class VertxSqlClientAttributesGetter
     implements SqlClientAttributesGetter<VertxSqlClientRequest, Void> {
+
+  private static final Logger logger =
+      Logger.getLogger(VertxSqlClientAttributesGetter.class.getName());
 
   private static final Function<Throwable, String> sqlStateExtractor = createSqlStateExtractor();
   private static final Function<Throwable, String> vendorCodeExtractor =
@@ -176,7 +181,8 @@ class VertxSqlClientAttributesGetter
         if (exClass.isInstance(error)) {
           try {
             return method.invoke(error);
-          } catch (IllegalAccessException | InvocationTargetException ignored) {
+          } catch (IllegalAccessException | InvocationTargetException e) {
+            logger.log(FINE, "Failed to get Vert.x SQL exception value", e);
             return null;
           }
         }
