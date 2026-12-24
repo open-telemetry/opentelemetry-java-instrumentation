@@ -10,6 +10,7 @@ import static java.util.Collections.singletonList;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -88,8 +89,8 @@ class SpringRabbitMessageAttributesGetter
     }
     try {
       return (String) getConsumerQueue.invoke(properties);
-    } catch (Throwable t) {
-      logger.log(FINE, "Failed to get Spring Rabbit consumer queue", t);
+    } catch (IllegalAccessException | InvocationTargetException e) {
+      logger.log(FINE, "Failed to get Spring Rabbit consumer queue", e);
       return null;
     }
   }

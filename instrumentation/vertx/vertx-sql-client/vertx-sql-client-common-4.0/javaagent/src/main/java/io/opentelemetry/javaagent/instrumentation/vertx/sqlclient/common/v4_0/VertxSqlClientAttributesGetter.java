@@ -10,6 +10,7 @@ import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlResponseStatusCodeUtil;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.function.Function;
@@ -180,8 +181,8 @@ class VertxSqlClientAttributesGetter
         if (exClass.isInstance(error)) {
           try {
             return method.invoke(error);
-          } catch (Throwable t) {
-            logger.log(FINE, "Failed to get Vert.x SQL exception value", t);
+          } catch (IllegalAccessException | InvocationTargetException e) {
+            logger.log(FINE, "Failed to get Vert.x SQL exception value", e);
             return null;
           }
         }

@@ -40,16 +40,16 @@ final class ElasticsearchActionNames {
 
   @Nullable
   static String wireName(Object action) {
-    try {
-      Method method = nameMethod.get(action.getClass());
-      if (method != null) {
+    Method method = nameMethod.get(action.getClass());
+    if (method != null) {
+      try {
         Object name = method.invoke(action);
         if (name instanceof String && !((String) name).isEmpty()) {
           return (String) name;
         }
+      } catch (ReflectiveOperationException e) {
+        logger.log(FINE, "Failed to get Elasticsearch action name", e);
       }
-    } catch (Throwable t) {
-      logger.log(FINE, "Failed to get Elasticsearch action name", t);
     }
     return null;
   }

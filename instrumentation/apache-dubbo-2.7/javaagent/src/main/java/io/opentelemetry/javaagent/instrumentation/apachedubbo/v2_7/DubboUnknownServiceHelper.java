@@ -259,8 +259,8 @@ public class DubboUnknownServiceHelper {
     try {
       Object status = statusCodeMethod.invoke(throwable);
       return status instanceof Integer && (Integer) status == 404;
-    } catch (Throwable t) {
-      logger.log(FINE, "Failed to get Dubbo response status code", t);
+    } catch (ReflectiveOperationException e) {
+      logger.log(FINE, "Failed to get Dubbo response status code", e);
       return false;
     }
   }

@@ -37,8 +37,8 @@ public class HbaseClientUtil {
       if (method != null) {
         return (String) method.invoke(methodDescriptor);
       }
-    } catch (Throwable t) {
-      logger.log(FINE, "Failed to get HBase method descriptor name", t);
+    } catch (ReflectiveOperationException e) {
+      logger.log(FINE, "Failed to get HBase method descriptor name", e);
     }
     return null;
   }
