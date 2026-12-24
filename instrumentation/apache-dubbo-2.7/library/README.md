@@ -54,5 +54,33 @@ ClientFilterExtension.delegate = DubboTelemetry.create(openTelemetry).newClientF
 referenceConfig.setFilter("otelClient");
 ```
 
-For providers, register a wrapper around `newServerFilter()` and set its extension name with
-`ServiceConfig.setFilter(...)` before exporting the service.
+For providers, wrap `newServerFilter()` and use `@Activate` with an application-defined service
+parameter:
+
+```java
+@Activate(group = "provider", value = "example.otel.tracing", order = -1)
+public final class ServerFilterExtension implements Filter {
+  static volatile Filter delegate;
+
+  @Override
+  public Result invoke(Invoker<?> invoker, Invocation invocation) {
+    return delegate.invoke(invoker, invocation);
+  }
+}
+```
+
+Add the provider wrapper to `META-INF/services/org.apache.dubbo.rpc.Filter`:
+
+```text
+otelServer=com.example.ServerFilterExtension
+```
+
+Initialize the delegate and add the parameter to each service you want to trace before exporting it:
+
+```java
+ServerFilterExtension.delegate = DubboTelemetry.create(openTelemetry).newServerFilter();
+serviceConfig.setParameters(Collections.singletonMap("example.otel.tracing", "true"));
+```
+
+Do not list the wrapper in `ServiceConfig.setFilter(...)`. Dubbo orders the activated wrapper after
+its RPC context filter and before its concurrency limit filter, so tracing includes rejected calls.
