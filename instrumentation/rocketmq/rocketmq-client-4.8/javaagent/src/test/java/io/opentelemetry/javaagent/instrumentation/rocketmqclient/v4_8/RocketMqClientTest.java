@@ -48,6 +48,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.client.hook.SendMessageContext;
+import org.apache.rocketmq.client.hook.SendMessageHook;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.MQProducer;
 import org.apache.rocketmq.client.producer.SendCallback;
@@ -63,6 +65,7 @@ import org.apache.rocketmq.remoting.protocol.RemotingCommand;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class RocketMqClientTest extends AbstractRocketMqClientTest {
@@ -146,7 +149,6 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
         .allSatisfy(message -> assertThat(message.getProperty("traceparent")).isNull());
   }
 
-  @SuppressWarnings("deprecation") // Assertions use incubating messaging attributes.
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void testBatchSendReportsTerminalStatus(boolean retry) throws Exception {
@@ -192,7 +194,69 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
       producer.shutdown();
     }
 
-    String errorType = retry ? null : "FLUSH_DISK_TIMEOUT";
+    assertBatchSendTelemetry(topic, expectedStatus);
+  }
+
+  @SuppressWarnings("deprecation")
+  @ParameterizedTest
+  @EnumSource(
+      value = SendStatus.class,
+      names = {"FLUSH_DISK_TIMEOUT", "SEND_OK"})
+  void testAsyncBatchSendReportsCallbackStatus(SendStatus expectedStatus) throws Exception {
+    String topic = BaseConf.initTopic();
+    DefaultMQProducer producer = BaseConf.getProducer(BaseConf.NS_ADDR);
+    CompletableFuture<SendResult> result = new CompletableFuture<>();
+    try {
+      // Run after the agent's send hook so only the callback sees the final status.
+      producer
+          .getDefaultMQProducerImpl()
+          .registerSendMessageHook(
+              new SendMessageHook() {
+                @Override
+                public String hookName() {
+                  return "testSendStatus";
+                }
+
+                @Override
+                public void sendMessageBefore(SendMessageContext context) {}
+
+                @Override
+                public void sendMessageAfter(SendMessageContext context) {
+                  SendResult sendResult = context.getSendResult();
+                  if (sendResult != null && sendResult.getSendStatus() == SendStatus.SEND_OK) {
+                    sendResult.setSendStatus(expectedStatus);
+                  }
+                }
+              });
+      testing.runWithSpan(
+          "parent",
+          () ->
+              producer.send(
+                  asList(
+                      new Message(topic, "one".getBytes(UTF_8)),
+                      new Message(topic, "two".getBytes(UTF_8))),
+                  new SendCallback() {
+                    @Override
+                    public void onSuccess(SendResult sendResult) {
+                      result.complete(sendResult);
+                    }
+
+                    @Override
+                    public void onException(Throwable e) {
+                      result.completeExceptionally(e);
+                    }
+                  }));
+      assertThat(result.get(10, SECONDS).getSendStatus()).isEqualTo(expectedStatus);
+    } finally {
+      producer.shutdown();
+    }
+
+    assertBatchSendTelemetry(topic, expectedStatus);
+  }
+
+  @SuppressWarnings("deprecation") // Assertions use incubating messaging attributes.
+  private void assertBatchSendTelemetry(String topic, SendStatus status) {
+    String errorType = status == SendStatus.SEND_OK ? null : "FLUSH_DISK_TIMEOUT";
     testing.waitAndAssertTraces(trace -> {
       List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
       assertions.add(span -> span.hasName("parent"));
