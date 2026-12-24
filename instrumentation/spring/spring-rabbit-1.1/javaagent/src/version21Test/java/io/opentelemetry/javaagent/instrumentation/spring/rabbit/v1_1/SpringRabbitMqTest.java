@@ -192,11 +192,13 @@ class SpringRabbitMqTest {
     return assertions;
   }
 
-  private static List<AttributeAssertion> getAnonymousQueueAssertions(
-      String queueName, String operation) {
+  private static List<AttributeAssertion> getQueueAssertions(
+      String queueName, String operation, boolean anonymous) {
     List<AttributeAssertion> assertions =
         getAssertions(queueName, operation, ip, true, true, false, null);
-    assertions.add(equalTo(MESSAGING_DESTINATION_ANONYMOUS, true));
+    if (anonymous) {
+      assertions.add(equalTo(MESSAGING_DESTINATION_ANONYMOUS, true));
+    }
     return assertions;
   }
 
@@ -674,34 +676,33 @@ class SpringRabbitMqTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"anonymousQueue", "legacyAnonymousQueue", "anonymousGroupQueue"})
-  void testAnonymousQueueSpanName(String queueBeanName) throws Exception {
+  @CsvSource({"anonymousQueue, true", "namedUuidQueue, false", "anonymousGroupQueue, true"})
+  void testQueueDestination(String queueBeanName, boolean anonymous) throws Exception {
     Connection connection = connectionFactory.newConnection();
     cleanup.deferCleanup(connection);
     Channel channel = connection.createChannel();
     cleanup.deferCleanup(channel);
 
-    String anonymousQueueName = applicationContext.getBean(queueBeanName, Queue.class).getName();
-    applicationContext.getBean(AmqpTemplate.class).convertAndSend(anonymousQueueName, "test");
-    applicationContext.getBean(AmqpTemplate.class).receive(anonymousQueueName, 5000);
+    String queueName = applicationContext.getBean(queueBeanName, Queue.class).getName();
+    applicationContext.getBean(AmqpTemplate.class).convertAndSend(queueName, "test");
+    applicationContext.getBean(AmqpTemplate.class).receive(queueName, 5000);
 
     testing.waitAndAssertTraces(
         trace ->
             trace.hasSpansSatisfyingExactly(
                 span ->
-                    span.hasName("publish")
+                    span.hasName(anonymous ? "publish" : "publish " + queueName)
                         .hasAttributesSatisfyingExactly(
-                            getAnonymousQueueAssertions(anonymousQueueName, "publish")),
-                // Verify that a constant span name is used instead of the randomly generated
-                // anonymous queue name
+                            getQueueAssertions(queueName, "publish", anonymous)),
                 span ->
-                    span.hasName("process")
+                    span.hasName(anonymous ? "process" : "process " + queueName)
                         .hasAttributesSatisfyingExactly(
-                            getAnonymousQueueAssertions(anonymousQueueName, "process"))),
+                            getQueueAssertions(queueName, "process", anonymous))),
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("basic.qos")),
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("basic.consume")),
         trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("basic.cancel")),
         trace -> trace.hasSpansSatisfyingExactly(SpringRabbitMqTest::verifyAckSpan));
+    assertRabbitProcessDuration(testing, anonymous ? null : queueName);
   }
 
   private static void verifyAckSpan(SpanDataAssert span) {
@@ -749,11 +750,10 @@ class SpringRabbitMqTest {
   static class ConsumerConfig {
 
     static final String TEST_QUEUE = "testQueue";
-    static final String METRICS_QUEUE = "metricsQueue";
+    static final String METRICS_QUEUE = "123e4567-e89b-12d3-a456-426614174000";
     static final String ERROR_QUEUE = "errorQueue";
     static final String DIRECT_QUEUE = "directQueue";
     static final String DIRECT_ERROR_QUEUE = "directErrorQueue";
-    static final String LEGACY_ANONYMOUS_QUEUE = "123e4567-e89b-12d3-a456-426614174000";
     // the name that spring-cloud-stream's rabbit binder generates for a consumer without a group
     static final String ANONYMOUS_GROUP_QUEUE = "testDestination.anonymous.Q_bA0sGiTcyXMWXZMyOHwA";
     private static final CountDownLatch metricsMessageConsumed = new CountDownLatch(1);
@@ -791,8 +791,8 @@ class SpringRabbitMqTest {
     }
 
     @Bean
-    Queue legacyAnonymousQueue() {
-      return new Queue(LEGACY_ANONYMOUS_QUEUE);
+    Queue namedUuidQueue() {
+      return new Queue("123e4567-e89b-42d3-a456-426614174000");
     }
 
     @Bean

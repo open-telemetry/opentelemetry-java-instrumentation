@@ -116,39 +116,10 @@ class SpringRabbitMessageAttributesGetter
   }
 
   private static boolean isGeneratedQueueName(@Nullable String queue) {
-    if (queue == null) {
-      return false;
-    }
-    if (queue.startsWith("amq.gen-") || queue.startsWith("spring.gen-")) {
-      return true;
-    }
-    if (ANONYMOUS_GROUP_QUEUE_NAME.matcher(queue).find()) {
-      return true;
-    }
-    return isCanonicalUuid(queue);
-  }
-
-  /**
-   * Spring AMQP names anonymous queues with a bare UUID, which would blow up the cardinality of the
-   * destination name and of every span name derived from it. The known false positive is a queue
-   * that an application deliberately declared under a stable name that happens to be a canonical
-   * UUID: it is reported as anonymous and loses its name.
-   */
-  private static boolean isCanonicalUuid(String value) {
-    if (value.length() != 36) {
-      return false;
-    }
-    for (int i = 0; i < value.length(); i++) {
-      char ch = value.charAt(i);
-      if (i == 8 || i == 13 || i == 18 || i == 23) {
-        if (ch != '-') {
-          return false;
-        }
-      } else if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) {
-        return false;
-      }
-    }
-    return true;
+    return queue != null
+        && (queue.startsWith("amq.gen-")
+            || queue.startsWith("spring.gen-")
+            || ANONYMOUS_GROUP_QUEUE_NAME.matcher(queue).find());
   }
 
   @Override

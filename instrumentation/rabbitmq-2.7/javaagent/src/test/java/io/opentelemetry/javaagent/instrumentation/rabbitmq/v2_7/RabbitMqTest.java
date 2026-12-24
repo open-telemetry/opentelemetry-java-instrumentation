@@ -27,6 +27,7 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_ANONYMOUS;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
@@ -134,19 +135,39 @@ class RabbitMqTest extends AbstractRabbitMqTest {
     assertNoMessagingMetrics(testing);
   }
 
-  @Test
-  void testMessagingClientMetrics() throws IOException {
-    String queueName = channel.queueDeclare("metrics", false, true, true, null).getQueue();
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void testDefaultExchangeDestination(boolean anonymous) throws IOException {
+    String queueName =
+        anonymous
+            ? channel.queueDeclare().getQueue()
+            : channel
+                .queueDeclare("123e4567-e89b-42d3-a456-426614174000", true, false, false, null)
+                .getQueue();
+    testing.waitForTraces(1);
+    testing.clearData();
 
     channel.basicPublish("", queueName, null, "Hello, world!".getBytes(Charset.defaultCharset()));
 
-    assertProducerMetrics(testing, queueName, null);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(anonymous ? "publish" : "publish " + queueName)
+                .hasAttributesSatisfying(
+                    equalTo(MESSAGING_DESTINATION_NAME, queueName),
+                    equalTo(MESSAGING_DESTINATION_ANONYMOUS, anonymous ? true : null))));
+    assertProducerMetrics(testing, anonymous ? null : queueName, null);
 
     testing.clearData();
     GetResponse response = channel.basicGet(queueName, true);
 
     assertThat(response).isNotNull();
-    assertReceiveMetrics(testing, queueName, null, 1);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName(anonymous ? "receive" : "receive " + queueName)
+                .hasAttributesSatisfying(
+                    equalTo(MESSAGING_DESTINATION_NAME, queueName),
+                    equalTo(MESSAGING_DESTINATION_ANONYMOUS, anonymous ? true : null))));
+    assertReceiveMetrics(testing, anonymous ? null : queueName, null, 1);
   }
 
   @Test
