@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.tooling.field;
 import static io.opentelemetry.javaagent.tooling.field.GeneratedVirtualFieldNames.getVirtualFieldImplementationClassName;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Map;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.dynamic.DynamicType;
@@ -35,6 +36,6 @@ final class VirtualFieldImplementations {
   }
 
   Collection<DynamicType.Unloaded<?>> getAllClasses() {
-    return virtualFieldImplementations.values();
+    return Collections.unmodifiableCollection(virtualFieldImplementations.values());
   }
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Map;
 import javax.annotation.Nullable;
 
@@ -38,6 +39,6 @@ public class SqsCreateRequest {
   }
 
   Collection<String> getMessageAttributeNames() {
-    return messageAttributes.keySet();
+    return Collections.unmodifiableSet(messageAttributes.keySet());
   }
 }

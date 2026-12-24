@@ -9,6 +9,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.javaagent.tooling.Constants;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 public class BootstrapPackagesBuilderImpl implements BootstrapPackagesBuilder {
@@ -31,6 +32,6 @@ public class BootstrapPackagesBuilderImpl implements BootstrapPackagesBuilder {
   }
 
   public List<String> build() {
-    return packages;
+    return Collections.unmodifiableList(packages);
   }
 }

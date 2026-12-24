@@ -24,6 +24,7 @@ package io.quarkus.gradle.dependency;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -101,7 +102,7 @@ public class ConditionalDependenciesEnabler {
   }
 
   public Collection<ExtensionDependency> getAllExtensions() {
-    return allExtensions.values();
+    return Collections.unmodifiableCollection(allExtensions.values());
   }
 
   private void reset() {

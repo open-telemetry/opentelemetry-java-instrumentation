@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.tooling.muzzle.generation;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Function;
@@ -29,6 +30,6 @@ final class AdviceClassNameCollector implements TypeTransformer {
   public void applyTransformer(AgentBuilder.Transformer transformer) {}
 
   Set<String> getAdviceClassNames() {
-    return adviceClassNames;
+    return Collections.unmodifiableSet(adviceClassNames);
   }
 }

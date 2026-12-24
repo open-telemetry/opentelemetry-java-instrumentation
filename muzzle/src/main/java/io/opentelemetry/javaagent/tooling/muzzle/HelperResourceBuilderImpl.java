@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.tooling.muzzle;
 
 import io.opentelemetry.javaagent.extension.instrumentation.HelperResourceBuilder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class HelperResourceBuilderImpl implements HelperResourceBuilder {
@@ -28,6 +29,6 @@ public class HelperResourceBuilderImpl implements HelperResourceBuilder {
   }
 
   public List<HelperResource> getResources() {
-    return resources;
+    return Collections.unmodifiableList(resources);
   }
 }

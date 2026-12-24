@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.api.incubator.semconv.db;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import javax.annotation.Nullable;
@@ -25,7 +26,7 @@ class MultiQuery {
       @Nullable String operationName,
       @Nullable String collectionName) {
     this.storedProcedureName = storedProcedureName;
-    this.queryTexts = queryTexts;
+    this.queryTexts = Collections.unmodifiableSet(queryTexts);
     this.querySummary = querySummary;
     this.operationName = operationName;
     this.collectionName = collectionName;
