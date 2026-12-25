@@ -595,6 +595,10 @@
 - Replace `SpringWebfluxClientTelemetry.addFilter(list)` and
   `addFilterAndRegisterReactorHook(list)` with `createFilter()` and
   `createFilterAndRegisterReactorHook()`, used with `WebClient.Builder.filter(...)`.
+- In `opentelemetry-reactor-3.1`, a stored `Context.root()` or an explicit root fallback passed to
+  `TracingSubscriber` clears the active context for wrapped callbacks. To preserve the signal-time
+  context without capturing the subscription context, use `withoutSubscriptionContextCapture`
+  instead of storing root.
 - The alpha `opentelemetry-javaagent-xxl-job-*` artifacts drop the patch version from their
   artifact IDs. Use suffixes `1.9`, `2.1`, `2.3`, and `common-1.9`.
 - With `otel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true`, replace

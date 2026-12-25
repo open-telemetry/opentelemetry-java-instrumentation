@@ -10,6 +10,7 @@ import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equal
 import static java.lang.invoke.MethodType.methodType;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
@@ -127,6 +128,48 @@ class ContextPropagationOperatorInstrumentationTest {
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("signal").hasNoParent(),
                 span -> span.hasName("TracedWithSpan.mono").hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void storedRootClearsContextForUpstreamCallback() throws Throwable {
+    AtomicReference<MonoSink<String>> sink = new AtomicReference<>();
+    Mono<String> source =
+        Mono.<String>create(sink::set)
+            .doOnNext(value -> {
+              assertThat(Context.current().get(APPLICATION_KEY)).isNull();
+              assertThat(Baggage.current().getEntryValue("test")).isNull();
+              testing.runWithSpan("callback", () -> {});
+            });
+    Function<reactor.util.context.Context, reactor.util.context.Context> storeRoot =
+        context -> ContextPropagationOperator.storeOpenTelemetryContext(context, Context.root());
+    @SuppressWarnings("unchecked")
+    Mono<String> publisher = (Mono<String>) MONO_CONTEXT_WRITE_METHOD.invoke(source, storeRoot);
+
+    testing.runWithSpan("subscription", () -> publisher.subscribe());
+    testing.runWithSpan(
+        "signal",
+        () -> {
+          Context signal =
+              Baggage.builder()
+                  .put("test", "baggage")
+                  .build()
+                  .storeInContext(Context.current().with(APPLICATION_KEY, "signal"));
+          try (Scope ignored = signal.makeCurrent()) {
+            sink.get().success("value");
+            assertThat(Context.current().get(APPLICATION_KEY)).isEqualTo("signal");
+            assertThat(Baggage.current().getEntryValue("test")).isEqualTo("baggage");
+            testing.runWithSpan("after callback", () -> {});
+          }
+        });
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("signal").hasNoParent(),
+                span -> span.hasName("after callback").hasParent(trace.getSpan(0))),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("callback").hasNoParent()));
   }
 
   @Test

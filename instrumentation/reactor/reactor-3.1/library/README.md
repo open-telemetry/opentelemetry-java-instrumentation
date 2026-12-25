@@ -61,3 +61,15 @@ flux.doOnNext(this::handleValue)
 ```
 
 On Reactor versions before 3.4, use `subscriberContext` instead of `contextWrite`.
+
+### Run a callback with the root context
+
+Store `Context.root()` to clear the active OpenTelemetry context for wrapped callbacks that see
+the updated Reactor context. Put the callback upstream of `contextWrite`:
+
+```java
+flux.doOnNext(this::handleValue)
+    .contextWrite(reactorContext ->
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactorContext, io.opentelemetry.context.Context.root()));
+```
