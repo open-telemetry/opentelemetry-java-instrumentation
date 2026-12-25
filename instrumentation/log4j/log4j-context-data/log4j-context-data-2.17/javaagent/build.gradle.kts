@@ -17,11 +17,18 @@ muzzle {
 dependencies {
   library("org.apache.logging.log4j:log4j-core:2.17.0")
 
-  implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-2.17:library-autoconfigure"))
-
   testInstrumentation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-2.7:javaagent"))
 
   testImplementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
+}
+
+testing.suites {
+  register<JvmTestSuite>("testCustomInjector") {
+    dependencies {
+      implementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
+      implementation("org.apache.logging.log4j:log4j-core:${baseVersion("2.17.0").orLatest("+")}")
+    }
+  }
 }
 
 testing.executions {
@@ -88,10 +95,20 @@ testing.executions {
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
   }
+
+  suite("testCustomInjector") {
+    allExecutions {
+      jvmArgs("-Dlog4j2.ContextDataInjector=io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17.CustomInjectorTest\$CustomContextDataInjector")
+    }
+  }
 }
 
 tasks {
   withType<Test>().configureEach {
     jvmArgs("-Dlog4j2.is.webapp=false")
+  }
+
+  named("check") {
+    dependsOn(testing.suites)
   }
 }
