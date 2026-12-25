@@ -12,17 +12,24 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 
 class JettyServlet5MappingTest extends AbstractServlet5MappingTest<Server, ServletContextHandler> {
 
   @Override
+  protected boolean useEphemeralPort() {
+    return true;
+  }
+
+  @Override
   protected Server setupServer() throws Exception {
-    Server server = new Server(port);
+    Server server = new Server(0);
     ServletContextHandler handler = new ServletContextHandler(null, getContextPath());
     setupServlets(handler);
     server.setHandler(handler);
     server.start();
+    port = ((ServerConnector) server.getConnectors()[0]).getLocalPort();
     return server;
   }
 

@@ -33,20 +33,31 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
 
   protected abstract void stopServer(SERVER server) throws Exception;
 
+  /**
+   * Override to bind to port {@code 0}. {@link #setupServer()} must wait for binding to complete
+   * and set {@link #port} to the actual bound port before returning. Addresses are then built after
+   * setup, rather than being available during setup.
+   */
+  protected boolean useEphemeralPort() {
+    return false;
+  }
+
   protected InstrumentationTestRunner testing() {
     return testing;
   }
 
   protected void startServer() {
-    if (address == null) {
-      address = buildAddress();
+    if (!useEphemeralPort()) {
+      updateAddress(address == null ? buildAddress() : address);
     }
-    h1Address = toUri(address.toString().replace("http://", "h1c://"));
 
     try {
       server = setupServer();
     } catch (Exception e) {
       throw new IllegalStateException("Failed to start server", e);
+    }
+    if (useEphemeralPort()) {
+      updateAddress(buildAddress());
     }
     if (server != null) {
       logger.info(
@@ -55,6 +66,11 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
               + port
               + getContextPath());
     }
+  }
+
+  private void updateAddress(URI address) {
+    this.address = address;
+    h1Address = toUri(address.toString().replace("http://", "h1c://"));
   }
 
   protected abstract String getContextPath();
