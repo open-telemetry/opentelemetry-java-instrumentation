@@ -20,10 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
+@SuppressWarnings("unchecked")
 class EmbeddedConfigFileTest {
 
   @Test
-  @SuppressWarnings("unchecked")
   void convertFlatPropsToNested_simpleProperties() {
     Map<String, String> flatProps = new HashMap<>();
     flatProps.put("resource.service.name", "my-service");
@@ -55,7 +55,6 @@ class EmbeddedConfigFileTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void convertFlatPropsToNested_arrayProperties() {
     Map<String, String> flatProps = new HashMap<>();
     flatProps.put("instrumentation.java.list[0]", "one");
@@ -83,7 +82,6 @@ class EmbeddedConfigFileTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void convertFlatPropsToNested_mixedPropertiesAndArrays() {
     Map<String, String> flatProps = new HashMap<>();
     flatProps.put("resource.service.name", "test-service");
@@ -142,14 +140,12 @@ class EmbeddedConfigFileTest {
     assertThat(result)
         .containsOnlyKeys("list")
         .satisfies(map -> {
-          @SuppressWarnings("unchecked")
           List<Object> list = (List<Object>) map.get("list");
           assertThat(list).containsExactly("first", null, "third");
         });
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void convertFlatPropsToNested_deeplyNestedProperties() {
     Map<String, String> flatProps = new HashMap<>();
     flatProps.put("a.b.c.d.e", "deep-value");
@@ -168,7 +164,6 @@ class EmbeddedConfigFileTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void convertFlatPropsToNested_nestedArrays() {
     Map<String, String> flatProps = new HashMap<>();
     flatProps.put("outer[0].inner[0]", "value1");
