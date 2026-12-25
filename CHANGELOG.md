@@ -654,6 +654,10 @@
 - In `opentelemetry-instrumentation-api-incubator`, remove calls to
   `RpcMetricsContextCustomizers.dualEmitContextCustomizer`. RPC metrics no longer require this
   context customizer.
+- Exemplars on the RPC call duration metrics no longer carry `rpc.request.size` and
+  `rpc.response.size`. In `opentelemetry-instrumentation-api-incubator`, remove
+  `RpcSizeAttributesExtractor` and the `getRequestSize` and `getResponseSize` methods of
+  `RpcAttributesGetter`. In the gRPC library, `GrpcRequest` no longer has these sizes.
 - Replace `GrpcRequest.getLogicalHost()` and `getLogicalPort()` with `getServerAddress()` and
   `getServerPort()`. Unavailable ports are now `null` instead of `-1`.
   ([#16161](https://github.com/open-telemetry/opentelemetry-java-instrumentation/pull/16161))

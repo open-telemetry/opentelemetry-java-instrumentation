@@ -59,7 +59,6 @@ class RpcServerMetricsTest {
         Attributes.builder()
             .put(RPC_SYSTEM_NAME, "grpc")
             .put(RPC_METHOD, "myservice.EchoService/exampleMethod")
-            .put(RpcSizeAttributesExtractor.RPC_REQUEST_SIZE, 10)
             .build();
 
     Attributes requestAttributes2 =
@@ -77,7 +76,6 @@ class RpcServerMetricsTest {
             .put(NETWORK_LOCAL_ADDRESS, "127.0.0.1")
             .put(NETWORK_TRANSPORT, "tcp")
             .put(NETWORK_TYPE, "ipv4")
-            .put(RpcSizeAttributesExtractor.RPC_RESPONSE_SIZE, 20)
             .build();
 
     Attributes responseAttributes2 =

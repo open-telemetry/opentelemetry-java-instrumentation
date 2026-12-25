@@ -26,9 +26,6 @@ public final class GrpcRequest {
   @Nullable private volatile SocketAddress peerSocketAddress;
   @Nullable private volatile SocketAddress localSocketAddress;
 
-  @Nullable private volatile Long requestSize;
-  @Nullable private volatile Long responseSize;
-
   /**
    * Creates a client-side gRPC request.
    *
@@ -181,23 +178,5 @@ public final class GrpcRequest {
     return address instanceof UnixSocketAddress
         ? ((UnixSocketAddress) address).getOriginalAddress()
         : address;
-  }
-
-  @Nullable
-  public Long getRequestSize() {
-    return requestSize;
-  }
-
-  public void setRequestSize(@Nullable Long requestSize) {
-    this.requestSize = requestSize;
-  }
-
-  @Nullable
-  public Long getResponseSize() {
-    return responseSize;
-  }
-
-  public void setResponseSize(@Nullable Long responseSize) {
-    this.responseSize = responseSize;
   }
 }
