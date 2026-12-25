@@ -24,10 +24,3 @@ dependencies {
 
   latestDepTestLibrary("org.apache.wicket:wicket-core:9.+") // see wicket10-testing module
 }
-
-tasks.test {
-  // Wicket 9 requires Java 11.
-  if (otelProps.testLatestDeps && otelProps.testJavaVersion?.isJava8 == true) {
-    enabled = false
-  }
-}
