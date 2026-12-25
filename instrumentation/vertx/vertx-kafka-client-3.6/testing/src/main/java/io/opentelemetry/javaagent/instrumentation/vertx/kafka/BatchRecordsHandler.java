@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.instrumentation.testing.GlobalTraceUtil;
 import io.vertx.core.Handler;
+import io.vertx.core.Vertx;
 import io.vertx.kafka.client.consumer.KafkaConsumerRecord;
 import io.vertx.kafka.client.consumer.KafkaConsumerRecords;
 import java.util.concurrent.CountDownLatch;
@@ -19,13 +20,10 @@ import java.util.stream.IntStream;
 
 class BatchRecordsHandler implements Handler<KafkaConsumerRecords<String, String>> {
 
-  static final BatchRecordsHandler INSTANCE = new BatchRecordsHandler();
-
-  private static final AtomicInteger lastBatchSize = new AtomicInteger();
-  private static final AtomicInteger remainingRecords = new AtomicInteger();
-  private static volatile CountDownLatch messageReceived = new CountDownLatch(0);
-
-  private BatchRecordsHandler() {}
+  private final AtomicInteger lastBatchSize = new AtomicInteger();
+  private final AtomicInteger remainingRecords = new AtomicInteger();
+  private volatile CountDownLatch recordsProcessed = new CountDownLatch(0);
+  private volatile CountDownLatch messageReceived = new CountDownLatch(0);
 
   @Override
   public void handle(KafkaConsumerRecords<String, String> records) {
@@ -42,21 +40,32 @@ class BatchRecordsHandler implements Handler<KafkaConsumerRecords<String, String
     }
   }
 
-  static void reset(int expectedBatchSize) {
+  void reset(int expectedBatchSize) {
     messageReceived = new CountDownLatch(expectedBatchSize);
     lastBatchSize.set(0);
     remainingRecords.set(expectedBatchSize);
+    recordsProcessed = new CountDownLatch(1);
   }
 
-  static void waitForMessages() throws InterruptedException {
+  void waitForMessages() throws InterruptedException {
     assertThat(messageReceived.await(30, SECONDS)).isTrue();
   }
 
-  static int getLastBatchSize() {
+  int getLastBatchSize() {
     return lastBatchSize.get();
   }
 
-  static boolean recordProcessed() {
-    return remainingRecords.decrementAndGet() == 0;
+  boolean recordProcessed() {
+    if (remainingRecords.decrementAndGet() != 0) {
+      return false;
+    }
+    CountDownLatch processed = recordsProcessed;
+    // Notify after the instrumentation wrapping the current handler has returned.
+    Vertx.currentContext().runOnContext(ignored -> processed.countDown());
+    return true;
+  }
+
+  void waitForProcessedRecords() throws InterruptedException {
+    assertThat(recordsProcessed.await(30, SECONDS)).isTrue();
   }
 }

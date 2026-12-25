@@ -11,7 +11,6 @@ import static io.opentelemetry.instrumentation.testing.junit.messaging.KafkaMess
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanKind;
 import static io.opentelemetry.javaagent.bootstrap.kafka.KafkaClientsConsumerProcessTracing.processSpanEnabledSupplier;
-import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.trace.SpanKind;
@@ -19,7 +18,8 @@ import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.vertx.kafka.client.producer.KafkaProducerRecord;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
@@ -31,29 +31,26 @@ import org.junit.jupiter.api.TestMethodOrder;
 // is possible and tolerated, but it messes up the internal state of the vertx kafka consumer
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
-    extends AbstractVertxKafkaTest {
-
-  private final CountDownLatch consumerReady = new CountDownLatch(1);
+    extends AbstractVertxKafkaBatchTest {
 
   @BeforeAll
   void setUpTopicAndConsumer() {
     // in Vertx, a batch handler is something that runs in addition to the regular single record
     // handler -- the KafkaConsumer won't start polling unless you set the regular handler
-    kafkaConsumer.batchHandler(BatchRecordsHandler.INSTANCE);
+    kafkaConsumer.batchHandler(batchRecordsHandler);
     kafkaConsumer.handler(record -> {
       assertThat(processSpanEnabledSupplier().getAsBoolean()).isTrue();
       testing().runWithSpan("process " + record.value(), () -> {});
+      batchRecordsHandler.recordProcessed();
     });
 
-    kafkaConsumer.partitionsAssignedHandler(partitions -> consumerReady.countDown());
-    subscribe("testBatchTopic");
+    subscribeToBatchTopic();
   }
 
   @Order(1)
   @Test
-  void shouldCreateSpansForBatchReceiveAndProcess() throws InterruptedException {
-    assertThat(consumerReady.await(30, SECONDS)).isTrue();
-
+  void shouldCreateSpansForBatchReceiveAndProcess()
+      throws InterruptedException, ExecutionException, TimeoutException {
     KafkaProducerRecord<String, String> record1 =
         KafkaProducerRecord.create("testBatchTopic", "10", "testSpan1");
     KafkaProducerRecord<String, String> record2 =
@@ -133,9 +130,8 @@ public abstract class AbstractBatchRecordsNoReceiveTelemetryVertxKafkaTest
 
   @Order(2)
   @Test
-  void shouldHandleFailureInKafkaBatchListener() throws InterruptedException {
-    assertThat(consumerReady.await(30, SECONDS)).isTrue();
-
+  void shouldHandleFailureInKafkaBatchListener()
+      throws InterruptedException, ExecutionException, TimeoutException {
     KafkaProducerRecord<String, String> record =
         KafkaProducerRecord.create("testBatchTopic", "10", "error");
     sendBatchMessages(record);

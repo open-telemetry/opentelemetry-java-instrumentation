@@ -9,6 +9,7 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -31,8 +32,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.MessageListenerContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -46,6 +49,8 @@ public abstract class AbstractSpringKafkaTest {
   protected static KafkaContainer kafka;
 
   protected KafkaTemplate<String, String> kafkaTemplate;
+
+  private MessageListenerContainer batchListenerContainer;
 
   @BeforeAll
   static void setUpKafka() {
@@ -83,6 +88,10 @@ public abstract class AbstractSpringKafkaTest {
     ConfigurableApplicationContext applicationContext = app.run();
     cleanup.deferCleanup(applicationContext);
     kafkaTemplate = applicationContext.getBean("kafkaTemplate", KafkaTemplate.class);
+    batchListenerContainer =
+        applicationContext
+            .getBean(KafkaListenerEndpointRegistry.class)
+            .getListenerContainer("testBatchListener");
   }
 
   private static final MethodHandle send;
@@ -161,9 +170,11 @@ public abstract class AbstractSpringKafkaTest {
       if (BatchRecordListener.getLastBatchSize() == keyToData.size()) {
         break;
       } else if (i < maxAttempts) {
-        testing().waitForTraces(2);
-        Thread.sleep(1_000); // sleep a bit to give time for all the spans to arrive
+        // The consumer thread acknowledges the pause after the listener and its advice return.
+        batchListenerContainer.pause();
+        await().atMost(Duration.ofSeconds(30)).until(batchListenerContainer::isContainerPaused);
         testing().clearData();
+        batchListenerContainer.resume();
         logger.info("Messages weren't received as batch, retrying");
       }
     }

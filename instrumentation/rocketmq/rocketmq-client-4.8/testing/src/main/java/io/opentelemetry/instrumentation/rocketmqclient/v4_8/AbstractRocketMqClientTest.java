@@ -53,6 +53,7 @@ import java.util.function.Consumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeReturnType;
 import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.client.impl.consumer.DefaultMQPushConsumerImpl;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.MQProducer;
 import org.apache.rocketmq.client.producer.SendCallback;
@@ -126,6 +127,9 @@ public abstract class AbstractRocketMqClientTest {
     sendingProducer = configureMqProducer(producer);
     consumer = BaseConf.getConsumer(BaseConf.NS_ADDR, sharedTopic, "*", tracingMessageListener);
     configureMqPushConsumer(consumer);
+    @SuppressWarnings("deprecation") // RocketMQ 4.8 exposes hook registration on the impl only.
+    DefaultMQPushConsumerImpl consumerImpl = consumer.getDefaultMQPushConsumerImpl();
+    consumerImpl.registerConsumeMessageHook(tracingMessageListener);
 
     // for RocketMQ 5.x wait a bit to ensure that consumer is properly started up
     if (testLatestDeps()) {
@@ -388,7 +392,7 @@ public abstract class AbstractRocketMqClientTest {
     // a batch.
     int maxAttempts = 5;
     for (int i = 0; i < maxAttempts; i++) {
-      tracingMessageListener.reset();
+      tracingMessageListener.reset(msgs.size());
       if (failConsumption) {
         tracingMessageListener.failNextMessage();
       }
@@ -435,9 +439,6 @@ public abstract class AbstractRocketMqClientTest {
       if (tracingMessageListener.getLastBatchSize() == 2) {
         break;
       } else if (i < maxAttempts - 1) {
-        // if messages weren't received as a batch we get 1 trace instead of 2
-        testing().waitForTraces(1);
-        Thread.sleep(2_000);
         testing().clearData();
         logger.error("Messages weren't received as batch, retrying");
       }
