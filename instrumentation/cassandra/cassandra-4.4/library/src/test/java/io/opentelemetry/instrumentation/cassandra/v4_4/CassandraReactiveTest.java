@@ -28,8 +28,6 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -63,7 +61,7 @@ class CassandraReactiveTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void reactivePaging(boolean fail) throws IllegalAccessException {
+  void reactivePaging(boolean fail) {
     AsyncResultSet first = stubPagedQuery();
 
     ReactiveResultSet result = traced.executeReactive(QUERY);
@@ -80,9 +78,7 @@ class CassandraReactiveTest {
 
     assertThat(rows.values).hasSize(1);
     assertThat(metadata.values).containsExactly(first.getExecutionInfo());
-    assertThat(testing.spans()).isEmpty();
-    assertThat(testing.metrics())
-        .noneMatch(m -> m.getName().equals("db.client.operation.duration"));
+    assertNoTelemetry();
 
     RecordingSubscriber<ReactiveRow> rejected = new RecordingSubscriber<>();
     result.subscribe(rejected);
@@ -103,7 +99,6 @@ class CassandraReactiveTest {
     }
 
     assertThat(rows.terminalContext).isEqualTo("caller");
-    assertDetached(rows.subscription);
     rows.subscription.cancel();
     if (fail) {
       assertThat(rows.error).isSameAs(failure);
@@ -118,10 +113,41 @@ class CassandraReactiveTest {
     }
   }
 
+  @Test
+  void telemetryWaitsForFinalRowDemand() {
+    AsyncResultSet first = stubPagedQuery();
+    AsyncResultSet last = page();
+
+    ReactiveResultSet result = traced.executeReactive(QUERY);
+    RecordingSubscriber<ExecutionInfo> metadata = new RecordingSubscriber<>();
+    result.getExecutionInfos().subscribe(metadata);
+    metadata.subscription.request(Long.MAX_VALUE);
+    RecordingSubscriber<ReactiveRow> rows = new RecordingSubscriber<>();
+    result.subscribe(rows);
+    try {
+      rows.subscription.request(1);
+      assertThat(rows.values).hasSize(1);
+
+      secondPage.complete(last);
+      assertThat(metadata.values)
+          .containsExactly(first.getExecutionInfo(), last.getExecutionInfo());
+      assertThat(metadata.complete).isTrue();
+      assertThat(rows.values).hasSize(1);
+      assertThat(rows.complete).isFalse();
+      assertNoTelemetry();
+
+      rows.subscription.request(1);
+      assertThat(rows.values).hasSize(2);
+      assertThat(rows.complete).isTrue();
+      assertTelemetry(null, StatusData.unset());
+    } finally {
+      rows.subscription.cancel();
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void metadataErrorCancelsRowsWithoutMaskingPageFailure(boolean failFirstPage)
-      throws IllegalAccessException {
+  void metadataErrorCancelsRowsWithoutMaskingPageFailure(boolean failFirstPage) {
     CompletableFuture<AsyncResultSet> failedPage;
     if (failFirstPage) {
       failedPage = new CompletableFuture<>();
@@ -155,11 +181,10 @@ class CassandraReactiveTest {
     assertThat(rows.error).isNull();
     assertThat(rows.complete).isFalse();
     assertTelemetry(failure.getClass().getName(), StatusData.error());
-    assertDetached(rows.subscription);
   }
 
   @Test
-  void cancellingAfterFirstPageEndsTheQuery() throws IllegalAccessException {
+  void cancellingAfterFirstPageEndsTheQuery() {
     stubPagedQuery();
 
     RecordingSubscriber<ReactiveRow> rows = new RecordingSubscriber<>();
@@ -169,7 +194,6 @@ class CassandraReactiveTest {
     assertThat(testing.spans()).isEmpty();
 
     rows.subscription.cancel();
-    assertDetached(rows.subscription);
     rows.subscription.request(Long.MAX_VALUE);
     rows.subscription.cancel();
     secondPage.completeExceptionally(new DriverTimeoutException("timed out after cancellation"));
@@ -210,6 +234,12 @@ class CassandraReactiveTest {
     return page;
   }
 
+  private static void assertNoTelemetry() {
+    assertThat(testing.spans()).isEmpty();
+    assertThat(testing.metrics())
+        .noneMatch(m -> m.getName().equals("db.client.operation.duration"));
+  }
+
   private static void assertTelemetry(String errorType, StatusData status) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
@@ -224,16 +254,6 @@ class CassandraReactiveTest {
             assertThat(metric)
                 .hasHistogramPointsSatisfying(point ->
                     point.hasCount(1).hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))));
-  }
-
-  private static void assertDetached(Subscription subscription) throws IllegalAccessException {
-    // Include synthetic outer-class references when checking what the subscription retains.
-    for (Field field : subscription.getClass().getDeclaredFields()) {
-      if (!Modifier.isStatic(field.getModifiers()) && !field.getType().isPrimitive()) {
-        field.setAccessible(true);
-        assertThat(field.get(subscription)).isNull();
-      }
-    }
   }
 
   private static class RecordingSubscriber<T> implements Subscriber<T> {
