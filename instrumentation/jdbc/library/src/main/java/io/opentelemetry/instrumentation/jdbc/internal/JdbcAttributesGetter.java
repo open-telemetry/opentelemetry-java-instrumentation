@@ -22,8 +22,6 @@ import javax.annotation.Nullable;
 public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
 
   private static final String POLARDB = "polardb";
-  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
-  private static final String SQLITE = "sqlite";
   private static final String OCEANBASE = "oceanbase";
 
   // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
@@ -32,6 +30,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   private static final String HSQLDB = "hsqldb";
   private static final String IBM_DB2 = "ibm.db2";
   private static final String IBM_INFORMIX = "ibm.informix";
+  private static final String SQLITE = "sqlite";
 
   @Override
   public String getDbSystemName(DbRequest request) {
