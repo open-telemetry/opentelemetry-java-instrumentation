@@ -1,0 +1,14 @@
+display_name: Apache Tomcat lifecycle
+description: >
+  This instrumentation emits internal spans covering the startup and the shutdown of the Tomcat
+  server, and the deployment and undeployment of web applications.
+library_link: https://tomcat.apache.org/
+disabled_by_default: true
+configurations:
+  - name: otel.instrumentation.tomcat-lifecycle.experimental-span-attributes
+    declarative_name: java.tomcat_lifecycle.experimental_span_attributes/development
+    description: >
+      Adds the `tomcat.context` application identifier to deploy and undeploy spans, for a
+      per-application breakdown.
+    type: boolean
+    default: false
