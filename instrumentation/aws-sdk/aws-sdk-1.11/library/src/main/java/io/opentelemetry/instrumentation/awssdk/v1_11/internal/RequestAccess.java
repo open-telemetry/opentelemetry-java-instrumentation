@@ -11,10 +11,8 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
@@ -130,7 +128,7 @@ final class RequestAccess {
         Object error = invokeOrNull(access.error, statement, Object.class);
         if (error != null) {
           String code = invokeOrNull(access.code, error);
-          return access.knownCodes.contains(code) ? code : "_OTHER";
+          return code == null || code.trim().isEmpty() ? "_OTHER" : code;
         }
       }
     }
@@ -285,21 +283,15 @@ final class RequestAccess {
     @Nullable private final MethodHandle responses;
     @Nullable private final MethodHandle error;
     @Nullable private final MethodHandle code;
-    private final Set<String> knownCodes = new HashSet<>();
 
     DynamoDbBatchResponseAccess(Class<?> type) throws ClassNotFoundException {
       ClassLoader loader = type.getClassLoader();
       Class<?> statementType =
           Class.forName(MODEL_PREFIX + "BatchStatementResponse", false, loader);
       Class<?> errorType = Class.forName(MODEL_PREFIX + "BatchStatementError", false, loader);
-      Class<?> codeType =
-          Class.forName(MODEL_PREFIX + "BatchStatementErrorCodeEnum", false, loader);
       responses = findAccessorOrNull(type, "getResponses", List.class);
       error = findAccessorOrNull(statementType, "getError", errorType);
       code = findAccessorOrNull(errorType, "getCode");
-      for (Object knownCode : codeType.getEnumConstants()) {
-        knownCodes.add(knownCode.toString());
-      }
     }
   }
 

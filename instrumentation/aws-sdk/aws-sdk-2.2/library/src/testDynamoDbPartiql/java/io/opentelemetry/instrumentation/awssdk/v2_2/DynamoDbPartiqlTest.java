@@ -49,14 +49,20 @@ class DynamoDbPartiqlTest {
 
   @ParameterizedTest
   @CsvSource(
-      value = {"ConditionalCheckFailed|ConditionalCheckFailed", "FutureServiceCode|_OTHER", "|"},
+      value = {
+        "{\"Code\":\"ConditionalCheckFailed\"}|ConditionalCheckFailed",
+        "{\"Code\":\"FutureServiceCode\"}|FutureServiceCode",
+        "{}|_OTHER",
+        "{\"Code\":\"   \"}|_OTHER",
+        "|"
+      },
       delimiter = '|')
   @SuppressWarnings("deprecation") // using deprecated semconv
-  void batchStatementOutcome(@Nullable String code, @Nullable String errorType) {
+  void batchStatementOutcome(@Nullable String firstError, @Nullable String errorType) {
     String remaining =
-        code == null
+        firstError == null
             ? "{},{}"
-            : "{\"Error\":{\"Code\":\"" + code + "\"}},{\"Error\":{\"Code\":\"ValidationError\"}}";
+            : "{\"Error\":" + firstError + "},{\"Error\":{\"Code\":\"ValidationError\"}}";
     server.enqueue(
         HttpResponse.of(
             HttpStatus.OK, MediaType.JSON_UTF_8, "{\"Responses\":[{}," + remaining + "]}"));

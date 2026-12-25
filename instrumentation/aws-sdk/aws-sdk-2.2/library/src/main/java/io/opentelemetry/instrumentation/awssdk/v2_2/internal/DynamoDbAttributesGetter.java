@@ -113,16 +113,14 @@ class DynamoDbAttributesGetter implements DbClientAttributesGetter<ExecutionAttr
       return null;
     }
     SdkResponse result = response.getSdkResponse();
-    Object statements =
-        result == null ? null : result.getValueForField("Responses", Object.class).orElse(null);
-    if (statements instanceof List) {
-      for (Object statement : (List<?>) statements) {
+    List<?> statements =
+        result == null ? null : result.getValueForField("Responses", List.class).orElse(null);
+    if (statements != null) {
+      for (Object statement : statements) {
         Object error = next(statement, "Error");
         if (error != null) {
-          Object code = next(error, "Code");
-          return code instanceof Enum && !((Enum<?>) code).name().equals("UNKNOWN_TO_SDK_VERSION")
-              ? code.toString()
-              : "_OTHER";
+          String code = (String) next(error, "CodeAsString");
+          return code == null || code.trim().isEmpty() ? "_OTHER" : code;
         }
       }
     }
