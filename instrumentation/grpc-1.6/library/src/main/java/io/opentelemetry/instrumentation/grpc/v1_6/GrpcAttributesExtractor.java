@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.grpc.v1_6;
 import static io.opentelemetry.instrumentation.grpc.v1_6.CapturedGrpcRequestHeadersUtil.createLiteralRequestHeaderAttributeKeys;
 import static io.opentelemetry.instrumentation.grpc.v1_6.CapturedGrpcRequestHeadersUtil.lowercase;
 import static io.opentelemetry.instrumentation.grpc.v1_6.CapturedGrpcRequestHeadersUtil.requestHeaderAttributeKey;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static java.util.Collections.emptyMap;
 
 import io.grpc.Metadata;
@@ -24,9 +25,6 @@ import javax.annotation.Nullable;
 
 final class GrpcAttributesExtractor implements AttributesExtractor<GrpcRequest, Status> {
 
-  // copied from RpcIncubatingAttributes
-  private static final AttributeKey<String> RPC_STATUS_CODE =
-      AttributeKey.stringKey("rpc.status_code");
   private final GrpcRpcAttributesGetter getter;
   @Nullable private final IncludeExclude requestHeaders;
 
