@@ -21,6 +21,7 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import java.lang.ref.WeakReference;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
@@ -33,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.JRE;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OpenTelemetryConnectionTest {
 
@@ -52,7 +55,8 @@ class OpenTelemetryConnectionTest {
   @Test
   void testVerifyCreateStatementReturnsOtelWrapper() throws SQLException {
     OpenTelemetry openTelemetry = OpenTelemetry.propagating(ContextPropagators.noop());
-    OpenTelemetryConnection connection = getConnection(openTelemetry, false);
+    OpenTelemetryConnection connection =
+        getConnection(openTelemetry, new TestConnection(executedSql::add), false);
     cleanup.deferCleanup(connection);
 
     assertThat(connection.createStatement()).isInstanceOf(OpenTelemetryStatement.class);
@@ -66,7 +70,8 @@ class OpenTelemetryConnectionTest {
   @Test
   void testVerifyPrepareStatementReturnsOtelWrapper() throws SQLException {
     OpenTelemetry openTelemetry = OpenTelemetry.propagating(ContextPropagators.noop());
-    OpenTelemetryConnection connection = getConnection(openTelemetry, false);
+    OpenTelemetryConnection connection =
+        getConnection(openTelemetry, new TestConnection(executedSql::add), false);
     cleanup.deferCleanup(connection);
 
     String query = "SELECT * FROM users";
@@ -92,7 +97,8 @@ class OpenTelemetryConnectionTest {
   @Test
   void testVerifyPrepareCallReturnsOtelWrapper() throws SQLException {
     OpenTelemetry openTelemetry = OpenTelemetry.propagating(ContextPropagators.noop());
-    OpenTelemetryConnection connection = getConnection(openTelemetry, false);
+    OpenTelemetryConnection connection =
+        getConnection(openTelemetry, new TestConnection(executedSql::add), false);
     cleanup.deferCleanup(connection);
 
     String query = "SELECT * FROM users";
@@ -113,7 +119,8 @@ class OpenTelemetryConnectionTest {
   @EnabledForJreRange(min = JRE.JAVA_21)
   void testCollectedSpanRemovedOnVirtualThread() throws Exception {
     OpenTelemetry openTelemetry = OpenTelemetry.propagating(ContextPropagators.noop());
-    OpenTelemetryConnection connection = getConnection(openTelemetry, true);
+    OpenTelemetryConnection connection =
+        getConnection(openTelemetry, new TestConnection(executedSql::add), true);
     cleanup.deferCleanup(connection);
     ExecutorService executor =
         (ExecutorService) Executors.class.getMethod("newVirtualThreadPerTaskExecutor").invoke(null);
@@ -134,12 +141,29 @@ class OpenTelemetryConnectionTest {
         .get();
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void testAbortWhenIsClosedFails(boolean captureResponseReturnedRows) throws SQLException {
+    OpenTelemetry openTelemetry = OpenTelemetry.propagating(ContextPropagators.noop());
+    Connection delegate =
+        new TestConnection() {
+          @Override
+          public boolean isClosed() throws SQLException {
+            throw new SQLException("test");
+          }
+        };
+    OpenTelemetryConnection connection =
+        getConnection(openTelemetry, delegate, captureResponseReturnedRows);
+
+    connection.abort(Runnable::run);
+  }
+
   private static DbInfo getDbInfo() {
     return DbInfo.builder().dbSystemName("my_system").dbNamespace("my_name").build();
   }
 
   private static OpenTelemetryConnection getConnection(
-      OpenTelemetry openTelemetry, boolean captureResponseReturnedRows) {
+      OpenTelemetry openTelemetry, Connection delegate, boolean captureResponseReturnedRows) {
     Instrumenter<DbRequest, Long> statementInstrumenter =
         createStatementInstrumenter(
             openTelemetry,
@@ -150,7 +174,7 @@ class OpenTelemetryConnectionTest {
         createTransactionInstrumenter(openTelemetry, true);
     DbInfo dbInfo = getDbInfo();
     return new OpenTelemetryConnection(
-        new TestConnection(executedSql::add),
+        delegate,
         dbInfo,
         statementInstrumenter,
         transactionInstrumenter,

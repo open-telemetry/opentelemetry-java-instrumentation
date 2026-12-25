@@ -464,10 +464,19 @@ public class OpenTelemetryConnection implements Connection {
       ResultSetSpan.endOnConnectionClose(resultSetSpans, t);
       throw t;
     }
-    // a driver can return from abort() without closing the connection, as sqlite does
-    if (delegate.isClosed()) {
-      ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
+    if (resultSetSpans == null) {
+      return;
     }
+    try {
+      // a driver can return from abort() without closing the connection, as sqlite does
+      if (!delegate.isClosed()) {
+        return;
+      }
+    } catch (SQLException ignored) {
+      // the spans then end when their result set, statement or connection is closed
+      return;
+    }
+    ResultSetSpan.endOnConnectionClose(resultSetSpans, null);
   }
 
   @Override
