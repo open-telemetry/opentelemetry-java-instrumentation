@@ -58,7 +58,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("deprecation") // using deprecated semconv
-public abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClientTest {
+abstract class AbstractLettuceSyncClientTest extends AbstractLettuceClientTest {
 
   private String dbUriNonExistent;
 
