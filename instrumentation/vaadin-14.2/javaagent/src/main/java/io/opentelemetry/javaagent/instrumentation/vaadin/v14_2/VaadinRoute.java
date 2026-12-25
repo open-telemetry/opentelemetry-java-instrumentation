@@ -29,6 +29,9 @@ final class VaadinRoute {
   @Nullable
   private static final MethodHandle GET_ROUTE_TARGET = findGetRouteTarget(NavigationState.class);
 
+  @Nullable
+  private static final MethodHandle GET_MATCHED_ROUTE_TARGET = findGetMatchedRouteTarget();
+
   @Nullable private static final VirtualField<Object, String> TEMPLATE = findTemplateField();
 
   static void register(Object target, String template) {
@@ -39,11 +42,10 @@ final class VaadinRoute {
   }
 
   static void recoverTemplate(Object match, Map<String, ?> routes) throws Throwable {
-    MethodHandle accessor = MatchedTarget.ACCESSOR;
-    if (accessor == null || TEMPLATE == null) {
+    if (GET_MATCHED_ROUTE_TARGET == null || TEMPLATE == null) {
       return;
     }
-    Object target = accessor.invoke(match);
+    Object target = GET_MATCHED_ROUTE_TARGET.invoke(match);
     if (target == null || TEMPLATE.get(target) != null) {
       return;
     }
@@ -103,22 +105,21 @@ final class VaadinRoute {
     try {
       return MethodHandles.publicLookup()
           .findVirtual(receiver, "getRouteTarget", MethodType.methodType(ROUTE_TARGET_TYPE));
-    } catch (NoSuchMethodException | IllegalAccessException ignored) {
+    } catch (NoSuchMethodException | IllegalAccessException | LinkageError ignored) {
       return null;
     }
   }
 
-  private static final class MatchedTarget {
-    @Nullable private static final MethodHandle ACCESSOR = findAccessor();
-
-    @Nullable
-    private static MethodHandle findAccessor() {
-      try {
-        return findGetRouteTarget(
-            Class.forName(NAVIGATION_ROUTE_TARGET, false, NavigationState.class.getClassLoader()));
-      } catch (ClassNotFoundException ignored) {
-        return null;
-      }
+  @Nullable
+  private static MethodHandle findGetMatchedRouteTarget() {
+    if (ROUTE_TARGET_TYPE == null) {
+      return null;
+    }
+    try {
+      return findGetRouteTarget(
+          Class.forName(NAVIGATION_ROUTE_TARGET, false, NavigationState.class.getClassLoader()));
+    } catch (ClassNotFoundException | LinkageError ignored) {
+      return null;
     }
   }
 
