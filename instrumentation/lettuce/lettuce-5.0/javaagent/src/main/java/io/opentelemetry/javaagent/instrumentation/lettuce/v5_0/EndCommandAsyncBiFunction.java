@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.lettuce.v5_0;
 
 import static io.opentelemetry.javaagent.instrumentation.lettuce.v5_0.LettuceSingletons.instrumenter;
 
+import io.lettuce.core.protocol.AsyncCommand;
 import io.lettuce.core.protocol.RedisCommand;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -31,14 +32,25 @@ public class EndCommandAsyncBiFunction<T, R> implements BiFunction<T, Throwable,
 
   private final Context context;
   private final RedisCommand<?, ?, ?> command;
+  private final AsyncCommand<?, ?, ?> asyncCommand;
 
-  public EndCommandAsyncBiFunction(Context context, RedisCommand<?, ?, ?> command) {
+  public EndCommandAsyncBiFunction(
+      Context context, RedisCommand<?, ?, ?> command, AsyncCommand<?, ?, ?> asyncCommand) {
     this.context = context;
     this.command = command;
+    this.asyncCommand = asyncCommand;
   }
 
   @Override
   public R apply(T t, Throwable throwable) {
+    if (throwable instanceof CancellationException) {
+      LettuceSyncWait syncWait = LettuceSyncWait.get(asyncCommand);
+      if (syncWait != null) {
+        // the sync API cancels the command when it times out, report the timeout in that case
+        syncWait.onEnd(timeout -> end(context, command, timeout != null ? timeout : throwable));
+        return null;
+      }
+    }
     end(context, command, throwable);
     return null;
   }

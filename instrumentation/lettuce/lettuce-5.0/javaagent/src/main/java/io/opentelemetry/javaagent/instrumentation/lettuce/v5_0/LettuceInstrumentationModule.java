@@ -27,6 +27,7 @@ public class LettuceInstrumentationModule extends InstrumentationModule {
         new LettuceAsyncCommandsInstrumentation(),
         new LettuceCommandEncoderInstrumentation(),
         new LettuceEndpointInstrumentation(),
+        new LettuceFuturesInstrumentation(),
         new LettuceClientInstrumentation(),
         new LettuceClusterClientInstrumentation(),
         new LettuceMasterSlaveInstrumentation(),
