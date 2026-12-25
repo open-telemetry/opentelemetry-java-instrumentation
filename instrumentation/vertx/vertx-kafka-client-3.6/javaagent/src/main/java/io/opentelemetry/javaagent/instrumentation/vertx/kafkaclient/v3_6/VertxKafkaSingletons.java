@@ -26,9 +26,7 @@ public class VertxKafkaSingletons {
             .setHeaders(ExperimentalConfig.get().getMessagingHeaders())
             .setCaptureExperimentalSpanAttributes(
                 DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "kafka")
-                    .getBoolean("experimental_span_attributes/development", false))
-            .setMessagingReceiveTelemetryEnabled(
-                ExperimentalConfig.get().messagingReceiveInstrumentationEnabled());
+                    .getBoolean("experimental_span_attributes/development", false));
     batchProcessInstrumenter = factory.createBatchProcessInstrumenter();
     processInstrumenter = factory.createConsumerProcessInstrumenter();
   }
