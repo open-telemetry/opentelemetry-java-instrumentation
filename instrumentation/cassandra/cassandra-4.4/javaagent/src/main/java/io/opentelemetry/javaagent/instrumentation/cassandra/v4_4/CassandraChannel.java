@@ -8,9 +8,6 @@ package io.opentelemetry.javaagent.instrumentation.cassandra.v4_4;
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.net.SocketAddress;
@@ -27,35 +24,40 @@ public class CassandraChannel {
 
   private static final Logger logger = Logger.getLogger(CassandraChannel.class.getName());
 
-  private static final MethodType ACCESSOR_TYPE = MethodType.methodType(Object.class, Object.class);
-  private static final MethodHandle MISSING_ACCESSOR =
-      MethodHandles.dropArguments(MethodHandles.constant(Object.class, null), 0, Object.class);
-
-  private static final ClassValue<MethodHandle> channelMethods =
-      new ClassValue<MethodHandle>() {
+  private static final ClassValue<Method> channelMethods =
+      new ClassValue<Method>() {
+        @Nullable
         @Override
-        protected MethodHandle computeValue(Class<?> type) {
-          return createAccessor(type, "channel");
+        protected Method computeValue(Class<?> type) {
+          return findPublicInterfaceMethod(type, "channel");
         }
       };
 
-  private static final ClassValue<MethodHandle> remoteAddressMethods =
-      new ClassValue<MethodHandle>() {
+  private static final ClassValue<Method> remoteAddressMethods =
+      new ClassValue<Method>() {
+        @Nullable
         @Override
-        protected MethodHandle computeValue(Class<?> type) {
-          return createAccessor(type, "remoteAddress");
+        protected Method computeValue(Class<?> type) {
+          return findPublicInterfaceMethod(type, "remoteAddress");
         }
       };
 
   @Nullable
   public static SocketAddress getRemoteAddress(Object context) {
     try {
-      Object channel = (Object) channelMethods.get(context.getClass()).invokeExact(context);
+      Method channelMethod = channelMethods.get(context.getClass());
+      if (channelMethod == null) {
+        return null;
+      }
+      Object channel = channelMethod.invoke(context);
       if (channel == null) {
         return null;
       }
-      Object remoteAddress =
-          (Object) remoteAddressMethods.get(channel.getClass()).invokeExact(channel);
+      Method remoteAddressMethod = remoteAddressMethods.get(channel.getClass());
+      if (remoteAddressMethod == null) {
+        return null;
+      }
+      Object remoteAddress = remoteAddressMethod.invoke(channel);
       if (!(remoteAddress instanceof SocketAddress)) {
         return null;
       }
@@ -67,23 +69,10 @@ public class CassandraChannel {
     }
   }
 
-  private static MethodHandle createAccessor(Class<?> type, String name) {
-    // A public method declared by a package-private implementation is not accessible through
-    // publicLookup(). Resolve the method from a public interface to get an accessible declaring
-    // type.
-    Method method = findPublicInterfaceMethod(type, name);
-    if (method == null) {
-      return MISSING_ACCESSOR;
-    }
-    try {
-      return MethodHandles.publicLookup().unreflect(method).asType(ACCESSOR_TYPE);
-    } catch (IllegalAccessException ignored) {
-      return MISSING_ACCESSOR;
-    }
-  }
-
   @Nullable
   private static Method findPublicInterfaceMethod(Class<?> type, String name) {
+    // A public method declared by a package-private implementation is not accessible through
+    // reflection. Resolve the method from a public interface to get an accessible declaring type.
     for (Class<?> interfaceType : type.getInterfaces()) {
       if (Modifier.isPublic(interfaceType.getModifiers())) {
         try {
