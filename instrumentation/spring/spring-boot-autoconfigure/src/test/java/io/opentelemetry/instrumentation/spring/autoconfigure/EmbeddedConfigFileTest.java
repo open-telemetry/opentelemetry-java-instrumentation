@@ -132,7 +132,6 @@ class EmbeddedConfigFileTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void convertFlatPropsToNested_arrayWithGaps() {
     Map<String, String> flatProps = new HashMap<>();
     flatProps.put("list[0]", "first");
@@ -143,6 +142,7 @@ class EmbeddedConfigFileTest {
     assertThat(result)
         .containsOnlyKeys("list")
         .satisfies(map -> {
+          @SuppressWarnings("unchecked")
           List<Object> list = (List<Object>) map.get("list");
           assertThat(list).containsExactly("first", null, "third");
         });

@@ -77,24 +77,24 @@ public abstract class JavaxServletAccessor<R> implements ServletAccessor<HttpSer
   }
 
   @Override
-  @SuppressWarnings("unchecked") // servlet api uses Enumeration without generic type
   public List<String> getRequestHeaderValues(HttpServletRequest request, String name) {
+    @SuppressWarnings("unchecked") // servlet api uses Enumeration without generic type
     Enumeration<String> values = request.getHeaders(name);
     return values == null ? emptyList() : Collections.list(values);
   }
 
   @Override
-  @SuppressWarnings("unchecked") // servlet api uses Enumeration without generic type
   public Iterable<String> getRequestHeaderNames(HttpServletRequest httpServletRequest) {
     return () -> {
+      @SuppressWarnings("unchecked") // servlet api uses Enumeration without generic type
       Enumeration<String> names = httpServletRequest.getHeaderNames();
       return EnumerationUtil.asIterator(names);
     };
   }
 
   @Override
-  @SuppressWarnings("unchecked") // servlet api uses Enumeration without generic type
   public Iterable<String> getRequestParameterNames(HttpServletRequest httpServletRequest) {
+    @SuppressWarnings("unchecked") // servlet api uses Enumeration without generic type
     Enumeration<String> names = httpServletRequest.getParameterNames();
     return names == null ? emptyList() : Collections.list(names);
   }
