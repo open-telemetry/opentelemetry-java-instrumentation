@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.cassandra.v4_0;
 
+import static java.util.logging.Level.FINE;
+
 import io.opentelemetry.instrumentation.api.semconv.network.internal.SocketAddressUtil;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -12,6 +14,7 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.net.SocketAddress;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 /**
@@ -21,6 +24,8 @@ import javax.annotation.Nullable;
  * ChannelHandlerContext} or {@code Channel} by type.
  */
 public class CassandraChannel {
+
+  private static final Logger logger = Logger.getLogger(CassandraChannel.class.getName());
 
   private static final MethodType ACCESSOR_TYPE = MethodType.methodType(Object.class, Object.class);
   private static final MethodHandle MISSING_ACCESSOR =
@@ -56,7 +61,8 @@ public class CassandraChannel {
       }
       SocketAddress socketAddress = (SocketAddress) remoteAddress;
       return SocketAddressUtil.hasAddress(socketAddress) ? socketAddress : null;
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get the Cassandra channel remote address", t);
       return null;
     }
   }

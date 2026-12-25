@@ -18,8 +18,6 @@ final class GeneratedVirtualFieldNames {
   static final String DYNAMIC_CLASSES_PACKAGE =
       VirtualFieldAccessorMarker.class.getPackage().getName() + ".";
 
-  private GeneratedVirtualFieldNames() {}
-
   public static boolean isVirtualFieldInterfaceName(String className) {
     return className.startsWith(DYNAMIC_CLASSES_PACKAGE + "VirtualFieldAccessor$");
   }
@@ -44,20 +42,20 @@ final class GeneratedVirtualFieldNames {
         + sanitizeClassName(fieldTypeName);
   }
 
-  static String getRealFieldName(String typeName, String fieldTypeName, String fieldName) {
-    return "__opentelemetryVirtualField$"
-        + (!fieldName.isEmpty() ? fieldName + "$" : "")
-        + sanitizeClassName(typeName)
-        + "$"
-        + sanitizeClassName(fieldTypeName);
-  }
-
   static String getRealGetterName(String typeName, String fieldTypeName, String fieldName) {
     return "__get" + getRealFieldName(typeName, fieldTypeName, fieldName);
   }
 
   static String getRealSetterName(String typeName, String fieldTypeName, String fieldName) {
     return "__set" + getRealFieldName(typeName, fieldTypeName, fieldName);
+  }
+
+  static String getRealFieldName(String typeName, String fieldTypeName, String fieldName) {
+    return "__opentelemetryVirtualField$"
+        + (!fieldName.isEmpty() ? fieldName + "$" : "")
+        + sanitizeClassName(typeName)
+        + "$"
+        + sanitizeClassName(fieldTypeName);
   }
 
   private static String sanitizeClassName(String className) {
@@ -67,4 +65,6 @@ final class GeneratedVirtualFieldNames {
     }
     return className;
   }
+
+  private GeneratedVirtualFieldNames() {}
 }

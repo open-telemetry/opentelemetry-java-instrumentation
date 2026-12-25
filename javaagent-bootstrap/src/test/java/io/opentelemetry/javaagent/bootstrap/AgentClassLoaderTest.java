@@ -119,7 +119,6 @@ class AgentClassLoaderTest {
     // class was loaded by agent loader used in this test
     assertThat(clazz.getClassLoader()).isEqualTo(loader);
     Method method = clazz.getDeclaredMethod("getProcessArguments");
-    method.setAccessible(true);
     String[] result = (String[]) method.invoke(null);
     // jdk8 versions returns empty array, jdk9 version does not
     assertThat(result.length > 0).isNotEqualTo(jdk8);

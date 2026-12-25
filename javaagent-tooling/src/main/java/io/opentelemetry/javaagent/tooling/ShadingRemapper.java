@@ -11,6 +11,29 @@ import java.util.TreeMap;
 import org.objectweb.asm.commons.Remapper;
 
 public class ShadingRemapper extends Remapper {
+  private final TreeMap<String, String> map = new TreeMap<>();
+
+  public ShadingRemapper(Rule... rules) {
+    super(AsmApi.VERSION);
+
+    for (Rule rule : rules) {
+      map.put(rule.from, rule.to);
+    }
+  }
+
+  public static Rule rule(String from, String to) {
+    return new Rule(from, to);
+  }
+
+  @Override
+  public String map(String internalName) {
+    Map.Entry<String, String> e = map.floorEntry(internalName);
+    if (e != null && internalName.startsWith(e.getKey())) {
+      return e.getValue() + internalName.substring(e.getKey().length());
+    }
+    return super.map(internalName);
+  }
+
   public static class Rule {
     private final String from;
     private final String to;
@@ -26,28 +49,5 @@ public class ShadingRemapper extends Remapper {
       this.from = from.replace('.', '/');
       this.to = to.replace('.', '/');
     }
-  }
-
-  public static Rule rule(String from, String to) {
-    return new Rule(from, to);
-  }
-
-  private final TreeMap<String, String> map = new TreeMap<>();
-
-  public ShadingRemapper(Rule... rules) {
-    super(AsmApi.VERSION);
-
-    for (Rule rule : rules) {
-      map.put(rule.from, rule.to);
-    }
-  }
-
-  @Override
-  public String map(String internalName) {
-    Map.Entry<String, String> e = map.floorEntry(internalName);
-    if (e != null && internalName.startsWith(e.getKey())) {
-      return e.getValue() + internalName.substring(e.getKey().length());
-    }
-    return super.map(internalName);
   }
 }

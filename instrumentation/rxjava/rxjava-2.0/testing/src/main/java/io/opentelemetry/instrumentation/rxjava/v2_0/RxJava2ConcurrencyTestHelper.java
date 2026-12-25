@@ -24,8 +24,6 @@ import java.util.concurrent.CountDownLatch;
  * from different traces.
  */
 class RxJava2ConcurrencyTestHelper {
-  private RxJava2ConcurrencyTestHelper() {}
-
   static void launchAndWait(
       Scheduler scheduler, int iterations, long timeoutMillis, InstrumentationExtension runner) {
     CountDownLatch latch = new CountDownLatch(iterations);
@@ -86,6 +84,8 @@ class RxJava2ConcurrencyTestHelper {
           return null;
         });
   }
+
+  private RxJava2ConcurrencyTestHelper() {}
 
   private static class Iteration {
     final Scheduler scheduler;

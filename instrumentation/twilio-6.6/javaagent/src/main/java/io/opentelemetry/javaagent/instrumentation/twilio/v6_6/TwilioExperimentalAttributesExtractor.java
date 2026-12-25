@@ -106,8 +106,8 @@ class TwilioExperimentalAttributesExtractor implements AttributesExtractor<Strin
         attributes.put(tag, value.toString());
       }
 
-    } catch (Exception ignored) {
-      // Expected that this won't work for all result types
+    } catch (Exception e) {
+      logger.log(FINE, "Failed to invoke Twilio result accessor", e);
     }
   }
 }

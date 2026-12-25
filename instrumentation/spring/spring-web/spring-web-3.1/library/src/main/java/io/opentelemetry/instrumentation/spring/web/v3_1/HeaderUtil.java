@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.spring.web.v3_1;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
+import static java.util.logging.Level.FINE;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -15,10 +16,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.springframework.http.HttpHeaders;
 
 class HeaderUtil {
+  private static final Logger logger = Logger.getLogger(HeaderUtil.class.getName());
+
   @Nullable private static final MethodHandle GET_HEADERS;
   @Nullable private static final MethodHandle HEADER_NAMES;
 
@@ -66,8 +70,8 @@ class HeaderUtil {
         if (result != null) {
           return result;
         }
-      } catch (Throwable ignored) {
-        // ignore
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to get Spring Web header", t);
       }
     }
     return emptyList();
@@ -81,8 +85,8 @@ class HeaderUtil {
         if (result != null) {
           return result;
         }
-      } catch (Throwable ignored) {
-        // ignore
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to get Spring Web header names", t);
       }
       return emptySet();
     }
