@@ -57,7 +57,7 @@ class CacheXmlTargetTest {
         new ClientCacheFactory().set("cache-xml-file", cacheXml.toString()).create()) {
       Region<Object, Object> region =
           cache
-              .<Object, Object>createClientRegionFactory(ClientRegionShortcut.PROXY)
+              .createClientRegionFactory(ClientRegionShortcut.PROXY)
               .setPoolName("xml-pool")
               .create("xml-region");
 

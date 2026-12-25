@@ -350,7 +350,7 @@ public abstract class AbstractRedissonAsyncClientTest {
             "blocking-command",
             () ->
                 redisson
-                    .<Object>getBlockingQueue("permit-leak-blocker")
+                    .getBlockingQueue("permit-leak-blocker")
                     .pollAsync(10, SECONDS)
                     .toCompletableFuture());
     await()
@@ -364,7 +364,7 @@ public abstract class AbstractRedissonAsyncClientTest {
             "cancelled-command",
             () ->
                 redisson
-                    .<Object>getBucket("cancelled-while-waiting-for-connection")
+                    .getBucket("cancelled-while-waiting-for-connection")
                     .getAsync()
                     .toCompletableFuture());
     assertThat(cancelled).isNotDone();
@@ -378,7 +378,7 @@ public abstract class AbstractRedissonAsyncClientTest {
     assertThat(blocker).succeedsWithin(Duration.ofSeconds(5)).isEqualTo("release");
 
     CompletableFuture<Object> probe =
-        redisson.<Object>getBucket("probe-after-cancellation").getAsync().toCompletableFuture();
+        redisson.getBucket("probe-after-cancellation").getAsync().toCompletableFuture();
 
     assertThat(probe).succeedsWithin(Duration.ofSeconds(5));
   }

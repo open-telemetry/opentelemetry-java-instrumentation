@@ -378,7 +378,7 @@ class ChatModelTest {
     List<SpanContext> requestContexts = new ArrayList<>();
     List<SpanContext> cancellationContexts = new ArrayList<>();
     chatModel.setStreamPublisher(
-        Flux.concat(Flux.just(response), Flux.<ChatResponse>never())
+        Flux.concat(Flux.just(response), Flux.never())
             .doOnRequest(n -> requestContexts.add(Span.current().getSpanContext()))
             .doOnCancel(() -> cancellationContexts.add(Span.current().getSpanContext())));
 
