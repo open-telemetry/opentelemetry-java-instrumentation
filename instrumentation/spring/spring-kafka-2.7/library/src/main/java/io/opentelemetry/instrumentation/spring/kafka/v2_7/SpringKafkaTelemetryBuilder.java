@@ -19,7 +19,6 @@ public final class SpringKafkaTelemetryBuilder {
   private final OpenTelemetry openTelemetry;
   private IncludeExclude headers = IncludeExclude.builder().build();
   private boolean captureExperimentalSpanAttributes = false;
-  private boolean messagingReceiveInstrumentationEnabled = false;
 
   SpringKafkaTelemetryBuilder(OpenTelemetry openTelemetry) {
     this.openTelemetry = openTelemetry;
@@ -51,19 +50,6 @@ public final class SpringKafkaTelemetryBuilder {
   }
 
   /**
-   * Set whether to capture the consumer message receive telemetry in messaging instrumentation.
-   *
-   * <p>Note that this will cause the consumer side to start a new trace, with only a span link
-   * connecting it to the producer trace.
-   */
-  @CanIgnoreReturnValue
-  public SpringKafkaTelemetryBuilder setMessagingReceiveTelemetryEnabled(
-      boolean messagingReceiveInstrumentationEnabled) {
-    this.messagingReceiveInstrumentationEnabled = messagingReceiveInstrumentationEnabled;
-    return this;
-  }
-
-  /**
    * Returns a new {@link SpringKafkaTelemetry} with the settings of this {@link
    * SpringKafkaTelemetryBuilder}.
    */
@@ -72,7 +58,6 @@ public final class SpringKafkaTelemetryBuilder {
         new KafkaInstrumenterFactory(openTelemetry, INSTRUMENTATION_NAME)
             .setHeaders(headers)
             .setCaptureExperimentalSpanAttributes(captureExperimentalSpanAttributes)
-            .setMessagingReceiveTelemetryEnabled(messagingReceiveInstrumentationEnabled)
             .setErrorCauseExtractor(new SpringKafkaErrorCauseExtractor());
 
     return new SpringKafkaTelemetry(

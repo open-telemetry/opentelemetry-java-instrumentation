@@ -328,12 +328,6 @@
       "defaultValue": false
     },
     {
-      "name": "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
-      "type": "java.lang.Boolean",
-      "description": "Enables experimental receive telemetry, which will cause consumers to start a new trace, with only a span link connecting it to the producer trace.",
-      "defaultValue": false
-    },
-    {
       "name": "otel.instrumentation.common.messaging.headers.included",
       "type": "java.util.List<java.lang.String>",
       "description": "A comma-separated list of case-sensitive message header name glob patterns to capture as span attributes. Captured attribute keys preserve the header name's original spelling, including dashes. `?` matches one character and `*` matches zero or more characters. Excluded patterns take precedence over included patterns. An absent or empty selector captures no headers; an exclude-only selector captures every header not excluded."

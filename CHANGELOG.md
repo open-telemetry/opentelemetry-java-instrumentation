@@ -512,6 +512,7 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- Remove `SpringKafkaTelemetryBuilder.setMessagingReceiveTelemetryEnabled(boolean)`; it had no effect.
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
   respectively. The Maven group IDs and Java packages are unchanged.
