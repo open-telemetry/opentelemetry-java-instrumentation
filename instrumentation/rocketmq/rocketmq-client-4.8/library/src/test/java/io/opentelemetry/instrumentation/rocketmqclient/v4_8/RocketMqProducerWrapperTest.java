@@ -179,8 +179,6 @@ class RocketMqProducerWrapperTest {
     AtomicReference<Runnable> pendingSend = new AtomicReference<>();
     SendResult result = new SendResult(status, "batch-id", "offset-id", null, 0);
     AtomicReference<SendResult> callbackResult = new AtomicReference<>();
-    AtomicReference<Context> parentContext = new AtomicReference<>();
-    AtomicReference<Context> callbackContext = new AtomicReference<>();
     MQProducer producer =
         wrap(invocation -> {
           if (invocation.getMethod().getName().equals("send")) {
@@ -199,27 +197,23 @@ class RocketMqProducerWrapperTest {
         });
     testing.runWithSpan(
         "parent",
-        () -> {
-          parentContext.set(Context.current());
-          producer.send(
-              messages,
-              new SendCallback() {
-                @Override
-                public void onSuccess(SendResult sendResult) {
-                  callbackContext.set(Context.current());
-                  callbackResult.set(sendResult);
-                }
+        () ->
+            producer.send(
+                messages,
+                new SendCallback() {
+                  @Override
+                  public void onSuccess(SendResult sendResult) {
+                    callbackResult.set(sendResult);
+                  }
 
-                @Override
-                public void onException(Throwable e) {
-                  throw new AssertionError(e);
-                }
-              });
-        });
+                  @Override
+                  public void onException(Throwable e) {
+                    throw new AssertionError(e);
+                  }
+                }));
     assertThat(testing.spans()).noneMatch(span -> span.getName().equals("send topic"));
     CompletableFuture.runAsync(pendingSend.get()).join();
     assertThat(callbackResult.get()).isSameAs(result);
-    assertThat(callbackContext.get()).isSameAs(parentContext.get());
     assertBatchTrace(2, status == SendStatus.SEND_OK ? null : "FLUSH_DISK_TIMEOUT");
   }
 

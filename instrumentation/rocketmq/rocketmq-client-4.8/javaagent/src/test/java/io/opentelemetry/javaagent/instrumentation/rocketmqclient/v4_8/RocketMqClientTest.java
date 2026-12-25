@@ -38,7 +38,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -57,10 +56,7 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageBatch;
-import org.apache.rocketmq.remoting.RPCHook;
 import org.apache.rocketmq.remoting.exception.RemotingTooMuchRequestException;
-import org.apache.rocketmq.remoting.protocol.RemotingCommand;
-import org.apache.rocketmq.remoting.protocol.RemotingSysResponseCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -68,10 +64,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class RocketMqClientTest extends AbstractRocketMqClientTest {
-
-  // RocketMQ wire codes shared by the supported client versions.
-  private static final int SEND_BATCH_MESSAGE = 320;
-  private static final int FLUSH_DISK_TIMEOUT = 10;
 
   @RegisterExtension
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
@@ -156,33 +148,20 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
   @ValueSource(booleans = {false, true})
   void testBatchSendReportsTerminalStatus(boolean retry) throws Exception {
     String topic = BaseConf.initTopic();
-    String instanceName = UUID.randomUUID().toString();
     AtomicInteger attempts = new AtomicInteger();
-    DefaultMQProducer producer =
-        new DefaultMQProducer(
-            instanceName,
-            new RPCHook() {
-              @Override
-              public void doBeforeRequest(String remoteAddr, RemotingCommand request) {}
-
-              @Override
-              public void doAfterResponse(
-                  String remoteAddr, RemotingCommand request, RemotingCommand response) {
-                if (request.getCode() == SEND_BATCH_MESSAGE
-                    && attempts.incrementAndGet() == 1
-                    && response.getCode() == RemotingSysResponseCode.SUCCESS) {
-                  response.setCode(FLUSH_DISK_TIMEOUT);
-                }
-              }
-            });
-    producer.setInstanceName(instanceName);
-    producer.setNamesrvAddr(BaseConf.NS_ADDR);
-    producer.setNamespace(BaseConf.NAMESPACE);
-    producer.setRetryAnotherBrokerWhenNotStoreOK(retry);
-    producer.setRetryTimesWhenSendFailed(1);
     SendStatus expectedStatus = retry ? SendStatus.SEND_OK : SendStatus.FLUSH_DISK_TIMEOUT;
+    DefaultMQProducer producer = BaseConf.getProducer(BaseConf.NS_ADDR);
     try {
-      producer.start();
+      producer.setRetryAnotherBrokerWhenNotStoreOK(retry);
+      producer.setRetryTimesWhenSendFailed(1);
+      onSuccessfulSend(
+          producer,
+          result -> {
+            if (attempts.incrementAndGet() == 1) {
+              // RocketMQ checks this result to decide whether to retry.
+              result.setSendStatus(SendStatus.FLUSH_DISK_TIMEOUT);
+            }
+          });
       SendResult result =
           testing.runWithSpan(
               "parent",
@@ -200,7 +179,6 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     assertBatchSendTelemetry(topic, expectedStatus);
   }
 
-  @SuppressWarnings("deprecation")
   @ParameterizedTest
   @EnumSource(
       value = SendStatus.class,
@@ -210,27 +188,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     DefaultMQProducer producer = BaseConf.getProducer(BaseConf.NS_ADDR);
     CompletableFuture<SendResult> result = new CompletableFuture<>();
     try {
-      // Run after the agent's send hook so only the callback sees the final status.
-      producer
-          .getDefaultMQProducerImpl()
-          .registerSendMessageHook(
-              new SendMessageHook() {
-                @Override
-                public String hookName() {
-                  return "testSendStatus";
-                }
-
-                @Override
-                public void sendMessageBefore(SendMessageContext context) {}
-
-                @Override
-                public void sendMessageAfter(SendMessageContext context) {
-                  SendResult sendResult = context.getSendResult();
-                  if (sendResult != null && sendResult.getSendStatus() == SendStatus.SEND_OK) {
-                    sendResult.setSendStatus(expectedStatus);
-                  }
-                }
-              });
+      onSuccessfulSend(producer, sendResult -> sendResult.setSendStatus(expectedStatus));
       testing.runWithSpan(
           "parent",
           () ->
@@ -255,6 +213,31 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
     }
 
     assertBatchSendTelemetry(topic, expectedStatus);
+  }
+
+  @SuppressWarnings("deprecation")
+  private static void onSuccessfulSend(DefaultMQProducer producer, Consumer<SendResult> consumer) {
+    // The already-started producer runs the agent hook before this one.
+    producer
+        .getDefaultMQProducerImpl()
+        .registerSendMessageHook(
+            new SendMessageHook() {
+              @Override
+              public String hookName() {
+                return "testSendStatus";
+              }
+
+              @Override
+              public void sendMessageBefore(SendMessageContext context) {}
+
+              @Override
+              public void sendMessageAfter(SendMessageContext context) {
+                SendResult result = context.getSendResult();
+                if (result != null && result.getSendStatus() == SendStatus.SEND_OK) {
+                  consumer.accept(result);
+                }
+              }
+            });
   }
 
   @SuppressWarnings("deprecation") // Assertions use incubating messaging attributes.
