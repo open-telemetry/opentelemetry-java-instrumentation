@@ -73,7 +73,7 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
       HttpEntity<String> request, String method, URI uri, Map<String, String> headers)
       throws Exception {
     try {
-      RestTemplate client = readTimeoutCheck(uri) ? readTimeoutRestTemplate : restTemplate;
+      RestTemplate client = readTimeoutCheck(uri);
       return client
           .exchange(uri, HttpMethod.valueOf(method), request, String.class)
           .getStatusCode()
@@ -91,7 +91,7 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
       Map<String, String> headers,
       HttpClientResult httpClientResult) {
     try {
-      RestTemplate client = readTimeoutCheck(uri) ? readTimeoutRestTemplate : restTemplate;
+      RestTemplate client = readTimeoutCheck(uri);
       client.execute(
           uri,
           HttpMethod.valueOf(method),
@@ -105,9 +105,8 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
     }
   }
 
-  private static boolean readTimeoutCheck(URI uri) {
-    boolean isReadTimeout = "/read-timeout".equals(uri.getPath());
-    return isReadTimeout;
+  private static RestTemplate readTimeoutCheck(URI uri) {
+    return "/read-timeout".equals(uri.getPath()) ? readTimeoutRestTemplate : restTemplate;
   }
 
   @Override
