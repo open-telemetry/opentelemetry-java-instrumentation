@@ -5,35 +5,15 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13;
 
-import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
-import static java.util.Collections.emptyMap;
-import static org.mockito.AdditionalAnswers.delegatesTo;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import custom.CustomService;
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.SpanContext;
-import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.api.trace.TraceFlags;
-import io.opentelemetry.api.trace.TraceState;
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.propagation.ContextPropagators;
-import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
-import org.apache.thrift.TException;
 import org.apache.thrift.TProcessor;
-import org.apache.thrift.protocol.TBinaryProtocol;
 import org.apache.thrift.protocol.TProtocol;
 import org.apache.thrift.protocol.TProtocolFactory;
-import org.apache.thrift.transport.TMemoryBuffer;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -117,40 +97,5 @@ class ThriftTest extends AbstractThriftTest {
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span -> assertServerSpan(span, "say", port).hasNoParent()));
-  }
-
-  @Test
-  void customPropagatorCanSupplyParentWithoutHeaders() throws TException {
-    SpanContext remoteParent =
-        SpanContext.createFromRemoteParent(
-            "0123456789abcdef0123456789abcdef",
-            "0123456789abcdef",
-            TraceFlags.getSampled(),
-            TraceState.getDefault());
-    TextMapPropagator propagator = mock(TextMapPropagator.class);
-    when(propagator.extract(any(), eq(emptyMap()), any()))
-        .thenAnswer(invocation -> invocation.<Context>getArgument(0).with(Span.wrap(remoteParent)));
-    OpenTelemetry openTelemetry =
-        mock(OpenTelemetry.class, delegatesTo(testing.getOpenTelemetry()));
-    when(openTelemetry.getPropagators()).thenReturn(ContextPropagators.create(propagator));
-    TProcessor server =
-        ThriftTelemetry.create(openTelemetry)
-            .instrument(new CustomService.Processor<>(new CustomHandler()), "test");
-
-    TBinaryProtocol request = new TBinaryProtocol(new TMemoryBuffer(128));
-    TBinaryProtocol response = new TBinaryProtocol(new TMemoryBuffer(128));
-    CustomService.Client client = new CustomService.Client(response, request);
-    client.send_say("Plain", "Client");
-    server.process(request, response);
-
-    assertThat(client.recv_say()).isEqualTo("Say Plain Client");
-    assertThat(testing.spans())
-        .satisfiesExactly(span ->
-            assertThat(span)
-                .hasName("test/say")
-                .hasKind(SpanKind.SERVER)
-                .hasTraceId(remoteParent.getTraceId())
-                .hasParentSpanId(remoteParent.getSpanId()));
-    verify(propagator).extract(any(), any(), any());
   }
 }

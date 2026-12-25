@@ -10,8 +10,8 @@ import static java.util.Collections.emptyMap;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import io.opentelemetry.instrumentation.api.internal.ContextPropagationDebug;
 import io.opentelemetry.instrumentation.thrift.v0_13.ThriftRequest;
 import io.opentelemetry.instrumentation.thrift.v0_13.ThriftResponse;
 import java.net.Socket;
@@ -134,11 +134,8 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
       return;
     }
 
-    ContextPropagationDebug.debugContextLeakIfEnabled();
     Context extracted =
-        propagators
-            .getTextMapPropagator()
-            .extract(parentContext, headers, ThriftPropagationGetter.INSTANCE);
+        propagators.getTextMapPropagator().extract(parentContext, headers, MapGetter.INSTANCE);
     serverRequest = request;
     serverContext = instrumenter.start(extracted, request);
   }
@@ -208,6 +205,21 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
     public TProtocol getProtocol(TTransport transport) {
       TProtocol protocol = protocolFactory.getProtocol(transport);
       return new ServerInProtocolDecorator(protocol, null, instrumenter, propagators);
+    }
+  }
+
+  private enum MapGetter implements TextMapGetter<Map<String, String>> {
+    INSTANCE;
+
+    @Override
+    public Iterable<String> keys(Map<String, String> headers) {
+      return headers.keySet();
+    }
+
+    @Override
+    @Nullable
+    public String get(@Nullable Map<String, String> headers, String key) {
+      return headers == null ? null : headers.get(key);
     }
   }
 }
