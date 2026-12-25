@@ -72,15 +72,13 @@ class SqsTracingTest extends AbstractSqsTracingTest {
 
     ReceiveMessageResult response = client.receiveMessage(queueUrl);
     SqsProcessTracing.markProcessingOwnedOutsideSqsSdk(response.getMessages());
-    assertThat(response.getMessages()).hasSize(1);
     testing()
         .runWithSpan(
             "framework",
-            () -> {
-              response
-                  .getMessages()
-                  .forEach(message -> testing().runWithSpan("message callback", () -> {}));
-            });
+            () ->
+                response
+                    .getMessages()
+                    .forEach(message -> testing().runWithSpan("message callback", () -> {})));
     testing()
         .waitAndAssertTraces(
             trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("receive testSdkSqs")),

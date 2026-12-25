@@ -1507,7 +1507,7 @@ public abstract class AbstractGrpcTest {
                               StreamObserver<Helloworld.Response> responseObserver) {
                             startLatch.countDown();
 
-                            io.grpc.Context context = io.grpc.Context.current();
+                            Context context = Context.current();
                             context.addListener(
                                 context1 -> cancelCalled.set(true), MoreExecutors.directExecutor());
                             try {

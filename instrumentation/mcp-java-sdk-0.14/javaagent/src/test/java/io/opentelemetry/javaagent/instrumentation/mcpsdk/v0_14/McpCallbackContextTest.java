@@ -73,14 +73,12 @@ class McpCallbackContextTest {
     }
     testing.runWithSpan("after block", () -> {});
     List<Consumer<TraceAssert>> assertions = new ArrayList<>();
-    assertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("tools/call first").hasKind(CLIENT).hasNoParent()));
-    assertions.add(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("tools/call second").hasKind(CLIENT).hasNoParent()));
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("tools/call first").hasKind(CLIENT).hasNoParent()));
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("tools/call second").hasKind(CLIENT).hasNoParent()));
     List<String> callbacks = new ArrayList<>();
     callbacks.add("subscribe callback");
     if (response == TestMcpClientTransport.ToolResponse.SUCCESS) {
@@ -93,8 +91,7 @@ class McpCallbackContextTest {
     callbacks.add("after block");
     for (String callback : callbacks) {
       assertions.add(
-          trace ->
-              trace.hasSpansSatisfyingExactly(span -> span.hasName(callback).hasNoParent()));
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName(callback).hasNoParent()));
     }
     testing.waitAndAssertSortedTraces(
         orderByRootSpanName(

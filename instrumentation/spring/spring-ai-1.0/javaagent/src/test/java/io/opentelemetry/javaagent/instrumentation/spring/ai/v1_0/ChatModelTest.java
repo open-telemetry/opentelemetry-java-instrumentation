@@ -846,25 +846,24 @@ class ChatModelTest {
     testing.waitAndAssertTraces(trace -> {
       List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
       assertions.add(span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent());
-      assertions.add(
-          span ->
-              span.hasName("chat " + MODEL)
-                  .hasKind(CLIENT)
-                  .hasParent(trace.getSpan(0))
-                  .hasStatus(StatusData.unset())
-                  .hasAttributesSatisfyingExactly(
-                      equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                      equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                      equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                      equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                      equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                      equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                      equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                      equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
-                      equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                      equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                      equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                      equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons)));
+      assertions.add(span ->
+          span.hasName("chat " + MODEL)
+              .hasKind(CLIENT)
+              .hasParent(trace.getSpan(0))
+              .hasStatus(StatusData.unset())
+              .hasAttributesSatisfyingExactly(
+                  equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                  equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                  equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                  equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                  equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                  equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                  equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                  equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                  equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                  equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                  equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                  equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons)));
       for (String callback : chatCallbacks) {
         assertions.add(span -> span.hasName(callback).hasParent(trace.getSpan(1)));
       }

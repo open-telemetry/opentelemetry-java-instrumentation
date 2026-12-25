@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
+import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
 import static java.util.Collections.emptySet;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ import io.vertx.core.http.HttpClient;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
@@ -38,7 +40,6 @@ import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.RequestOptions;
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -201,35 +202,17 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
 
     HttpClientRequest request = newHttp2Request("/first");
     HttpClientRequest followupRequest = newHttp2Request("/followup");
-    CompletableFuture<HttpClientResponse> responseFuture = new CompletableFuture<>();
-
-    testing.runWithSpan(
-        "parent",
-        () -> {
-          request
-              .response()
-              .onComplete(asyncResult -> {
-                if (asyncResult.succeeded()) {
-                  responseFuture.complete(asyncResult.result());
-                } else {
-                  responseFuture.completeExceptionally(asyncResult.cause());
-                }
-              });
-          request.end();
-        });
-
-    HttpClientResponse response = responseFuture.get(30, SECONDS);
+    HttpClientResponse response = endRequestWithParent(request, "parent").get(30, SECONDS);
     AtomicInteger bodyInvocations = new AtomicInteger();
-    CompletableFuture<Void> bodyReceived = new CompletableFuture<>();
     CompletableFuture<Void> responseEnded = new CompletableFuture<>();
     CompletableFuture<Void> frameReceived = new CompletableFuture<>();
     CompletableFuture<Void> followupCompleted = new CompletableFuture<>();
 
-    testing.runWithSpan("register handlers", () -> {});
+    testing.runWithSpan("before registering handlers", () -> {});
     response.handler(body -> {
-      bodyInvocations.incrementAndGet();
+      int invocation = bodyInvocations.incrementAndGet();
       testing.runWithSpan("body callback", () -> {});
-      if (bodyReceived.complete(null)) {
+      if (invocation == 1) {
         followupRequest
             .response()
             .onComplete(asyncResult -> {
@@ -266,10 +249,10 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       serverResponse.end("end");
     });
 
-    bodyReceived.get(30, SECONDS);
     responseEnded.get(30, SECONDS);
     frameReceived.get(30, SECONDS);
     followupCompleted.get(30, SECONDS);
+    int bodyCallbackCount = bodyInvocations.get();
 
     testing.waitAndAssertTraces(
         trace -> {
@@ -277,7 +260,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
           assertions.add(span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent());
           assertions.add(span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)));
           assertions.add(span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)));
-          for (int i = 0; i < bodyInvocations.get(); i++) {
+          for (int i = 0; i < bodyCallbackCount; i++) {
             assertions.add(span -> span.hasName("body callback").hasParent(trace.getSpan(0)));
           }
           assertions.add(span -> span.hasName("end callback").hasParent(trace.getSpan(0)));
@@ -286,7 +269,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
         },
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("register handlers").hasNoParent()));
+                span -> span.hasName("before registering handlers").hasNoParent()));
   }
 
   @Test
@@ -323,37 +306,10 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
 
     HttpClientRequest firstRequest = newHttp2Request("/first");
     HttpClientRequest secondRequest = newHttp2Request("/second");
-    CompletableFuture<HttpClientResponse> firstResponseFuture = new CompletableFuture<>();
-    CompletableFuture<HttpClientResponse> secondResponseFuture = new CompletableFuture<>();
-
-    testing.runWithSpan(
-        "parent-one",
-        () -> {
-          firstRequest
-              .response()
-              .onComplete(asyncResult -> {
-                if (asyncResult.succeeded()) {
-                  firstResponseFuture.complete(asyncResult.result());
-                } else {
-                  firstResponseFuture.completeExceptionally(asyncResult.cause());
-                }
-              });
-          firstRequest.end();
-        });
-    testing.runWithSpan(
-        "parent-two",
-        () -> {
-          secondRequest
-              .response()
-              .onComplete(asyncResult -> {
-                if (asyncResult.succeeded()) {
-                  secondResponseFuture.complete(asyncResult.result());
-                } else {
-                  secondResponseFuture.completeExceptionally(asyncResult.cause());
-                }
-              });
-          secondRequest.end();
-        });
+    CompletableFuture<HttpClientResponse> firstResponseFuture =
+        endRequestWithParent(firstRequest, "parent-one");
+    CompletableFuture<HttpClientResponse> secondResponseFuture =
+        endRequestWithParent(secondRequest, "parent-two");
 
     HttpClientResponse firstResponse = firstResponseFuture.get(30, SECONDS);
     HttpClientResponse secondResponse = secondResponseFuture.get(30, SECONDS);
@@ -362,7 +318,7 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     CompletableFuture<Void> firstEnded = new CompletableFuture<>();
     CompletableFuture<Void> secondEnded = new CompletableFuture<>();
 
-    testing.runWithSpan("register handlers", () -> {});
+    testing.runWithSpan("before registering handlers", () -> {});
     firstResponse.handler(ignored -> {
       firstInvocations.incrementAndGet();
       testing.runWithSpan("first body callback", () -> {});
@@ -378,20 +334,22 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
 
     firstEnded.get(30, SECONDS);
     secondEnded.get(30, SECONDS);
-    assertThat(firstInvocations.get()).isPositive();
-    assertThat(secondInvocations.get()).isPositive();
+    int firstCallbackCount = firstInvocations.get();
+    int secondCallbackCount = secondInvocations.get();
+    assertThat(firstCallbackCount).isPositive();
+    assertThat(secondCallbackCount).isPositive();
 
     testing.waitAndAssertSortedTraces(
-        Comparator.comparing(trace -> trace.get(0).getName()),
+        orderByRootSpanName("parent-one", "parent-two", "before registering handlers"),
         trace ->
             assertResponseCallbackTrace(
-                trace, "parent-one", "first body callback", firstInvocations.get()),
+                trace, "parent-one", "first body callback", firstCallbackCount),
         trace ->
             assertResponseCallbackTrace(
-                trace, "parent-two", "second body callback", secondInvocations.get()),
+                trace, "parent-two", "second body callback", secondCallbackCount),
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("register handlers").hasNoParent()));
+                span -> span.hasName("before registering handlers").hasNoParent()));
   }
 
   private static void assertResponseCallbackTrace(
@@ -407,39 +365,22 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
 
   @Test
   void responseExceptionHandlerRetainsCallerContext() throws Exception {
-    CompletableFuture<HttpServerResponse> pendingResponse = new CompletableFuture<>();
+    CompletableFuture<HttpConnection> pendingConnection = new CompletableFuture<>();
     startHttp2Server(request -> {
-      HttpServerResponse response = request.response().setChunked(true);
-      response.write("partial");
-      pendingResponse.complete(response);
+      request.response().setChunked(true).write("partial");
+      pendingConnection.complete(request.connection());
     });
 
-    HttpClientRequest request = newHttp2Request("/failure");
-    CompletableFuture<HttpClientResponse> responseFuture = new CompletableFuture<>();
-    testing.runWithSpan(
-        "parent",
-        () -> {
-          request
-              .response()
-              .onComplete(asyncResult -> {
-                if (asyncResult.succeeded()) {
-                  responseFuture.complete(asyncResult.result());
-                } else {
-                  responseFuture.completeExceptionally(asyncResult.cause());
-                }
-              });
-          request.end();
-        });
-
-    HttpClientResponse response = responseFuture.get(30, SECONDS);
+    HttpClientResponse response =
+        endRequestWithParent(newHttp2Request("/failure"), "parent").get(30, SECONDS);
     CompletableFuture<Void> failureHandled = new CompletableFuture<>();
-    testing.runWithSpan("register handlers", () -> {});
+    testing.runWithSpan("before registering handlers", () -> {});
     response.exceptionHandler(ignored -> {
       testing.runWithSpan("exception callback", () -> {});
       failureHandled.complete(null);
     });
-    HttpServerResponse serverResponse = pendingResponse.get(30, SECONDS);
-    vertx.runOnContext(ignored -> serverResponse.reset(8));
+    HttpConnection connection = pendingConnection.get(30, SECONDS);
+    vertx.runOnContext(ignored -> connection.close());
 
     failureHandled.get(30, SECONDS);
     testing.waitAndAssertTraces(
@@ -450,7 +391,18 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
                 span -> span.hasName("exception callback").hasParent(trace.getSpan(0))),
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("register handlers").hasNoParent()));
+                span -> span.hasName("before registering handlers").hasNoParent()));
+  }
+
+  private static CompletableFuture<HttpClientResponse> endRequestWithParent(
+      HttpClientRequest request, String parent) {
+    return testing.runWithSpan(
+        parent,
+        () -> {
+          Future<HttpClientResponse> response = request.response();
+          request.end();
+          return response.toCompletionStage().toCompletableFuture();
+        });
   }
 
   private void startHttp2Server(Handler<HttpServerRequest> requestHandler) throws Exception {
