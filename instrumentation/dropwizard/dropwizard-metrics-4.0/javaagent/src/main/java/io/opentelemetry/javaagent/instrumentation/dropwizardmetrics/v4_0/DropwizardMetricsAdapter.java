@@ -179,18 +179,20 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
   public void onGaugeRemoved(String name) {
     GaugeRegistration registration = gaugeRegistrations.get(name);
     // A removal notification carries only the name and may refer to an older gauge.
-    while (registration != null
-        && registry.getMetrics().get(name) != registration.callback.dropwizardGauge) {
-      if (gaugeRegistrations.remove(name, registration)) {
-        registration.close();
-        return;
-      }
-      GaugeRegistration current = gaugeRegistrations.get(name);
-      // Retry if SDK registration completed, but leave a different registration alone.
-      if (current == null || current.callback != registration.callback) {
-        return;
-      }
-      registration = current;
+    if (registration == null
+        || registry.getMetrics().get(name) == registration.callback.dropwizardGauge) {
+      return;
+    }
+    if (gaugeRegistrations.remove(name, registration)) {
+      registration.close();
+      return;
+    }
+    // The only transition for the same callback is from pending to completed.
+    GaugeRegistration current = gaugeRegistrations.get(name);
+    if (current != null
+        && current.callback == registration.callback
+        && gaugeRegistrations.remove(name, current)) {
+      current.close();
     }
   }
 
