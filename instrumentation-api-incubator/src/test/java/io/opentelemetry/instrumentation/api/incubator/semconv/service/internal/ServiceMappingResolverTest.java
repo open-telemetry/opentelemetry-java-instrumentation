@@ -10,6 +10,8 @@ import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SER
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -55,34 +57,75 @@ class ServiceMappingResolverTest {
     assertNamespace(expectedNamespace, result);
   }
 
-  static Stream<Arguments> resolutionCases() {
+  private static Stream<Arguments> resolutionCases() {
     return Stream.of(
-        // basic host-only match returns both name and namespace
-        Arguments.of("example.com", null, null, "baseSvc", "baseNs"),
-        // host+port mapping wins over host-only; namespace is null for this mapping
-        Arguments.of("example.com", 8080, null, "portSvc", null),
-        // host+port+path is the most specific; name is null, namespace set
-        Arguments.of("example.com", 8080, "/api", null, "apiNs"),
-        // non-matching port falls back to host-only
-        Arguments.of("example.com", 9090, null, "baseSvc", "baseNs"),
-        // matching port but non-matching path falls back to port-only match
-        Arguments.of("example.com", 8080, "/other", "portSvc", null),
-        // unknown host produces no attributes
-        Arguments.of("unknown.com", null, null, null, null),
-        // mapping with namespace only (no name)
-        Arguments.of("nsonly.com", null, null, null, "nsOnly"),
-        // host+path match without port
-        Arguments.of("1.2.3.4", null, "/api", "ipApiSvc", null),
-        // host+port+path is the most specific match for IP
-        Arguments.of("1.2.3.4", 8080, "/api", "ipPortApi", "ipPortApiNs"),
-        // port present but no port-only mapping exists; path-only matcher rejects due to port
-        // mismatch, falls back to host-only
-        Arguments.of("1.2.3.4", 8080, null, "ipSvc", "ipNs"),
-        // path-only matcher rejects when query port differs from matcher port
-        Arguments.of("1.2.3.4", 9000, "/api", "ipSvc", "ipNs"),
-        // bracketed IPv6 mapping matches the IPv6 address and port
-        Arguments.of("::1", 8080, null, "ipv6PortSvc", null),
-        Arguments.of("::1", 9090, null, null, null));
+        arguments("example.com", null, null, "baseSvc", "baseNs"),
+        argumentSet(
+            "port match wins without inheriting the host-only namespace",
+            "example.com",
+            8080,
+            null,
+            "portSvc",
+            null),
+        argumentSet(
+            "path match wins without inheriting a service name",
+            "example.com",
+            8080,
+            "/api",
+            null,
+            "apiNs"),
+        argumentSet(
+            "port mismatch falls back to host-only mapping",
+            "example.com",
+            9090,
+            null,
+            "baseSvc",
+            "baseNs"),
+        argumentSet(
+            "path mismatch falls back to host and port mapping",
+            "example.com",
+            8080,
+            "/other",
+            "portSvc",
+            null),
+        arguments("unknown.com", null, null, null, null),
+        arguments("nsonly.com", null, null, null, "nsOnly"),
+        argumentSet(
+            "path-only mapping matches when no port is supplied",
+            "1.2.3.4",
+            null,
+            "/api",
+            "ipApiSvc",
+            null),
+        argumentSet(
+            "matching port and path take precedence over the IP host mapping",
+            "1.2.3.4",
+            8080,
+            "/api",
+            "ipPortApi",
+            "ipPortApiNs"),
+        argumentSet(
+            "host fallback when the path is absent and no port-only mapping exists",
+            "1.2.3.4",
+            8080,
+            null,
+            "ipSvc",
+            "ipNs"),
+        argumentSet(
+            "supplying a port rules out the path-only mapping",
+            "1.2.3.4",
+            9000,
+            "/api",
+            "ipSvc",
+            "ipNs"),
+        argumentSet(
+            "bracketed IPv6 mapping matches the unbracketed address and port",
+            "::1",
+            8080,
+            null,
+            "ipv6PortSvc",
+            null),
+        argumentSet("IPv6 port mismatch has no host-only fallback", "::1", 9090, null, null, null));
   }
 
   @Test
