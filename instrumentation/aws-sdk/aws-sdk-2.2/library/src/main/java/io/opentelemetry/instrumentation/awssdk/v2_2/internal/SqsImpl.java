@@ -314,7 +314,12 @@ public final class SqsImpl {
       io.opentelemetry.context.Context otelContext,
       TextMapPropagator messagingPropagator) {
     Map<String, MessageAttributeValue> candidate = new HashMap<>(messageAttributes);
-    messagingPropagator.inject(otelContext, candidate, SqsImpl::setMessageAttributeIfAbsent);
+    messagingPropagator.inject(
+        otelContext,
+        candidate,
+        (carrier, k, v) ->
+            carrier.putIfAbsent(
+                k, MessageAttributeValue.builder().stringValue(v).dataType("String").build()));
     SpanContext sourceSpanContext = Span.fromContext(otelContext).getSpanContext();
     SpanContext extractedSpanContext =
         Span.fromContext(SqsParentContext.ofMessageAttributes(candidate, messagingPropagator))
@@ -329,14 +334,6 @@ public final class SqsImpl {
       return true;
     }
     return false;
-  }
-
-  private static void setMessageAttributeIfAbsent(
-      @Nullable Map<String, MessageAttributeValue> carrier, String key, String value) {
-    if (carrier != null) {
-      carrier.putIfAbsent(
-          key, MessageAttributeValue.builder().stringValue(value).dataType("String").build());
-    }
   }
 
   private static SdkRequest injectIntoSendMessageBatchRequest(
@@ -378,20 +375,17 @@ public final class SqsImpl {
       Map<String, MessageAttributeValue> messageAttributes,
       io.opentelemetry.context.Context otelContext,
       TextMapPropagator messagingPropagator) {
-    messagingPropagator.inject(otelContext, messageAttributes, SqsImpl::setMessageAttribute);
+    messagingPropagator.inject(
+        otelContext,
+        messageAttributes,
+        (carrier, k, v) -> {
+          carrier.put(k, MessageAttributeValue.builder().stringValue(v).dataType("String").build());
+        });
 
     // Return whether the injection resulted in an attribute count that is still supported.
     // See
     // https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-message-metadata.html#sqs-message-attributes
     return messageAttributes.size() <= 10;
-  }
-
-  private static void setMessageAttribute(
-      @Nullable Map<String, MessageAttributeValue> carrier, String key, String value) {
-    if (carrier != null) {
-      carrier.put(
-          key, MessageAttributeValue.builder().stringValue(value).dataType("String").build());
-    }
   }
 
   private static SdkRequest modifyReceiveMessageRequest(

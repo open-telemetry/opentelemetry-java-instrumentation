@@ -9,7 +9,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import java.util.HashMap;
 import java.util.Map;
-import javax.annotation.Nullable;
 import software.amazon.awssdk.core.SdkRequest;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sns.model.MessageAttributeValue;
@@ -61,7 +60,12 @@ public class SnsImpl {
       Map<String, MessageAttributeValue> messageAttributes,
       Context otelContext,
       TextMapPropagator messagingPropagator) {
-    messagingPropagator.inject(otelContext, messageAttributes, SnsImpl::setMessageAttribute);
+    messagingPropagator.inject(
+        otelContext,
+        messageAttributes,
+        (carrier, k, v) -> {
+          carrier.put(k, MessageAttributeValue.builder().stringValue(v).dataType("String").build());
+        });
 
     // Return whether the injection resulted in an attribute count that is still supported.
     // See https://docs.aws.amazon.com/sns/latest/dg/sns-message-attributes.html
@@ -69,13 +73,5 @@ public class SnsImpl {
     // the subscription, and adding more attributes might result in odd behavior (e.g. we might
     // push out other attributes)
     return messageAttributes.size() <= 10;
-  }
-
-  private static void setMessageAttribute(
-      @Nullable Map<String, MessageAttributeValue> carrier, String key, String value) {
-    if (carrier != null) {
-      carrier.put(
-          key, MessageAttributeValue.builder().stringValue(value).dataType("String").build());
-    }
   }
 }

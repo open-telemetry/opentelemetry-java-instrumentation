@@ -114,11 +114,13 @@ The null-comparison rules also apply to Kotlin and Scala.
 
 ## Nullable carriers and attribute overloads
 
-- **Nullable carriers**: Under the upstream SDK contract, the carrier is nullable in
-  `TextMapGetter.get`, `TextMapGetter.getAll`, and `TextMapSetter.set`, but not in
-  `TextMapGetter.keys`. Annotate nullable carriers and guard carrier-specific logic. Pure delegation
-  to another getter or setter needs the annotation but not another guard. Test code needs neither
-  the annotation nor the guard.
+- **Nullable carriers**: When overriding `TextMapGetter.get`, `TextMapGetter.getAll`, or
+  `TextMapSetter.set`, annotate the carrier with `@Nullable` and guard carrier-specific logic.
+  Pure delegation to another getter or setter needs the annotation but not another guard.
+  `TextMapGetter.keys` takes a non-null carrier.
+
+  Inline lambdas and method references need neither the annotation nor the guard when the caller
+  supplies a non-null carrier. Do not add `@Nullable` in test code.
 
   ```java
   @Override

@@ -50,7 +50,7 @@ public final class KafkaPropagation {
             TraceFlags.getSampled(),
             TraceState.getDefault());
     Map<String, String> carrier = new HashMap<>();
-    propagator.inject(Context.root().with(Span.wrap(expected)), carrier, KafkaPropagation::put);
+    propagator.inject(Context.root().with(Span.wrap(expected)), carrier, Map::put);
     Context extracted =
         propagator.extract(
             Context.root(),
@@ -70,12 +70,6 @@ public final class KafkaPropagation {
     SpanContext actual = Span.fromContext(extracted).getSpanContext();
     return expected.getTraceId().equals(actual.getTraceId())
         && expected.getSpanId().equals(actual.getSpanId());
-  }
-
-  private static void put(@Nullable Map<String, String> carrier, String key, String value) {
-    if (carrier != null) {
-      carrier.put(key, value);
-    }
   }
 
   @NoMuzzle
