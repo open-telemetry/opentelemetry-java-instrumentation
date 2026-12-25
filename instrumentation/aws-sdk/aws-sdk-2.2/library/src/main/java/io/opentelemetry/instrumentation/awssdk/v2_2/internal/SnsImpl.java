@@ -44,10 +44,10 @@ public class SnsImpl {
     }
   }
 
+  // Note: Code is 1:1 copy & paste from SQS, but due to different types (packages) cannot be
+  // reused.
   private static SdkRequest injectIntoPublishRequest(
       PublishRequest request, Context otelContext, TextMapPropagator messagingPropagator) {
-    // Note: Code is 1:1 copy & paste from SQS, but due to different types (packages) cannot be
-    // reused.
     Map<String, MessageAttributeValue> messageAttributes =
         new HashMap<>(request.messageAttributes());
     if (!injectIntoMessageAttributes(messageAttributes, otelContext, messagingPropagator)) {
@@ -56,12 +56,12 @@ public class SnsImpl {
     return request.toBuilder().messageAttributes(messageAttributes).build();
   }
 
+  // Note: Code is 1:1 copy & paste from SQS, but due to different types (packages) cannot be
+  // reused.
   private static boolean injectIntoMessageAttributes(
       Map<String, MessageAttributeValue> messageAttributes,
       Context otelContext,
       TextMapPropagator messagingPropagator) {
-    // Note: Code is 1:1 copy & paste from SQS, but due to different types (packages) cannot be
-    // reused.
     messagingPropagator.inject(
         otelContext,
         messageAttributes,
