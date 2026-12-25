@@ -12,8 +12,6 @@ import io.opentelemetry.context.Scope;
 
 public class Main {
 
-  private Main() {}
-
   @SuppressWarnings("SystemOut")
   public static void main(String[] args) {
     Tracer tracer = GlobalOpenTelemetry.get().getTracer("test-tracer");
@@ -25,4 +23,6 @@ public class Main {
     }
     System.out.println("completed successfully");
   }
+
+  private Main() {}
 }

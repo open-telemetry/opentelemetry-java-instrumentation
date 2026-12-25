@@ -21,8 +21,6 @@ import javax.annotation.Nullable;
 
 public class ByteArrayUrl {
 
-  private ByteArrayUrl() {}
-
   private static final String URL_SCHEMA = "x-otel-binary";
 
   @SuppressWarnings("removal")
@@ -48,6 +46,8 @@ public class ByteArrayUrl {
       throw new IllegalStateException(e);
     }
   }
+
+  private ByteArrayUrl() {}
 
   // Based on net.bytebuddy.dynamic.loading.ByteArrayClassLoader.PersistenceHandler.
   private static class ByteArrayUrlStreamHandler extends URLStreamHandler {

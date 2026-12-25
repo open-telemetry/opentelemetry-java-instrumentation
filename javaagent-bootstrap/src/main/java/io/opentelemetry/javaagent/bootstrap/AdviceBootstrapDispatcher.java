@@ -27,8 +27,6 @@ public class AdviceBootstrapDispatcher {
 
   private static volatile MethodHandle bootstrap;
 
-  private AdviceBootstrapDispatcher() {}
-
   /**
    * Initialized the invokedynamic bootstrapping method to which this class will delegate.
    *
@@ -85,4 +83,6 @@ public class AdviceBootstrapDispatcher {
       return null; // null is the default value for reference types
     }
   }
+
+  private AdviceBootstrapDispatcher() {}
 }

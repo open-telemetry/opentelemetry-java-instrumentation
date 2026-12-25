@@ -14,8 +14,6 @@ import javax.annotation.Nullable;
 
 /** Helper class for reflecting over annotations at runtime. */
 public final class AnnotationReflectionHelper {
-  private AnnotationReflectionHelper() {}
-
   /**
    * Returns the {@link Class Class&lt;? extends Annotation&gt;} for the name of the {@link
    * Annotation} at runtime, otherwise returns {@code null}.
@@ -82,4 +80,6 @@ public final class AnnotationReflectionHelper {
       }
     };
   }
+
+  private AnnotationReflectionHelper() {}
 }
