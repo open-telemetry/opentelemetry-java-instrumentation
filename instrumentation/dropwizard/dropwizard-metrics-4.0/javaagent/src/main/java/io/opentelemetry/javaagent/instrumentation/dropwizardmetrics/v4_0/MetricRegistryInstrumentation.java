@@ -34,7 +34,8 @@ class MetricRegistryInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void onExit(@Advice.This MetricRegistry metricRegistry) {
-      metricRegistry.addListener(new DropwizardMetricsAdapter(GlobalOpenTelemetry.get()));
+      metricRegistry.addListener(
+          new DropwizardMetricsAdapter(GlobalOpenTelemetry.get(), metricRegistry));
     }
   }
 }
