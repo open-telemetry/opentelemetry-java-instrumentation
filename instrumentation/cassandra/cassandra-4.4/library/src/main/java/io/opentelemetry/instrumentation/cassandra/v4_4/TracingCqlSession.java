@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.cassandra.v4_4;
 import static java.util.Arrays.asList;
 
 import com.datastax.dse.driver.api.core.cql.reactive.ReactiveResultSet;
-import com.datastax.dse.driver.internal.core.cql.reactive.DefaultReactiveResultSet;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.DriverException;
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet;
@@ -162,15 +161,21 @@ final class TracingCqlSession {
 
   private ReactiveResultSet executeReactive(
       CqlSession session, @Nullable ServerTarget serverTarget, String query) {
-    return new DefaultReactiveResultSet(() -> executeAsync(session, serverTarget, query));
+    return new TracingReactiveResultSet(
+        instrumenter,
+        () -> CassandraRequest.create(session, serverTarget, query),
+        () -> session.executeAsync(query));
   }
 
   private ReactiveResultSet executeReactive(
       CqlSession session, @Nullable ServerTarget serverTarget, Statement<?> statement) {
-    return new DefaultReactiveResultSet(() -> executeAsync(session, serverTarget, statement));
+    return new TracingReactiveResultSet(
+        instrumenter,
+        () -> CassandraRequest.create(session, serverTarget, statement),
+        () -> session.executeAsync(statement));
   }
 
-  private static <T> CompletableFuture<T> wrap(CompletionStage<T> future, Context context) {
+  static <T> CompletableFuture<T> wrap(CompletionStage<T> future, Context context) {
     CompletableFuture<T> result = new CompletableFuture<>();
     future.whenComplete((T value, Throwable throwable) -> {
       try (Scope ignored = context.makeCurrent()) {
@@ -196,7 +201,7 @@ final class TracingCqlSession {
   }
 
   @Nullable
-  private static ExecutionInfo getExecutionInfo(@Nullable Throwable throwable) {
+  static ExecutionInfo getExecutionInfo(@Nullable Throwable throwable) {
     if (throwable instanceof DriverException) {
       return ((DriverException) throwable).getExecutionInfo();
     } else if (throwable != null && throwable.getCause() instanceof DriverException) {

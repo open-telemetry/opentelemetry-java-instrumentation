@@ -13,11 +13,15 @@ import com.datastax.oss.driver.api.core.metadata.Node;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import javax.annotation.Nullable;
 
 final class CassandraAttributesExtractor
     implements AttributesExtractor<CassandraRequest, ExecutionInfo> {
+
+  static final ContextKey<Long> REACTIVE_SPECULATIVE_EXECUTION_COUNT =
+      ContextKey.named("cassandra-reactive-speculative-execution-count");
 
   // copied from CassandraIncubatingAttributes
   private static final AttributeKey<String> CASSANDRA_CONSISTENCY_LEVEL =
@@ -56,8 +60,10 @@ final class CassandraAttributesExtractor
         attributes.put(CASSANDRA_COORDINATOR_ID, coordinator.getHostId().toString());
       }
     }
+    Long reactiveCount = context.get(REACTIVE_SPECULATIVE_EXECUTION_COUNT);
     attributes.put(
-        CASSANDRA_SPECULATIVE_EXECUTION_COUNT, executionInfo.getSpeculativeExecutionCount());
+        CASSANDRA_SPECULATIVE_EXECUTION_COUNT,
+        reactiveCount == null ? executionInfo.getSpeculativeExecutionCount() : reactiveCount);
 
     Statement<?> statement = (Statement<?>) executionInfo.getRequest();
     String consistencyLevel;
