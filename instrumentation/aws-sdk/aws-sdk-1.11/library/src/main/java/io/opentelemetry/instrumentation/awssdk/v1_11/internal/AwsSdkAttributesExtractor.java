@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 
 import com.amazonaws.AmazonWebServiceResult;
 import com.amazonaws.Request;
@@ -24,8 +25,6 @@ class AwsSdkAttributesExtractor implements AttributesExtractor<Request<?>, Respo
   // copied from RpcIncubatingAttributes
   private static final AttributeKey<String> RPC_SYSTEM = stringKey("rpc.system");
   private static final AttributeKey<String> RPC_SERVICE = stringKey("rpc.service");
-  // copied from RpcAttributes
-  private static final AttributeKey<String> RPC_METHOD = stringKey("rpc.method");
   // copied from AwsIncubatingAttributes
   private static final AttributeKey<String> AWS_REQUEST_ID = stringKey("aws.request_id");
   private static final AttributeKey<String> AWS_SECRETSMANAGER_SECRET_ARN =

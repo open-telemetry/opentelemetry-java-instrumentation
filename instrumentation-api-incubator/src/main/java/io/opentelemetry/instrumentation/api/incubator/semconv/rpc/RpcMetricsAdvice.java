@@ -6,6 +6,9 @@
 package io.opentelemetry.instrumentation.api.incubator.semconv.rpc;
 
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Arrays.asList;
@@ -24,15 +27,11 @@ final class RpcMetricsAdvice {
               0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0,
               2.5, 5.0, 10.0, 30.0, 60.0));
 
-  // copied from RpcAttributes
-  private static final AttributeKey<String> RPC_STATUS_CODE =
-      AttributeKey.stringKey("rpc.status_code");
-
   private static final List<AttributeKey<?>> RPC_METRICS_ATTRIBUTE_KEYS =
       unmodifiableList(
           asList(
-              RpcCommonAttributesExtractor.RPC_SYSTEM_NAME,
-              RpcCommonAttributesExtractor.RPC_METHOD,
+              RPC_SYSTEM_NAME,
+              RPC_METHOD,
               RPC_STATUS_CODE,
               ERROR_TYPE,
               SERVER_ADDRESS,
