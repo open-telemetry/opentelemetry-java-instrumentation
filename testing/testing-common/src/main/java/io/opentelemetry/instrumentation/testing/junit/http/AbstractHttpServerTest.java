@@ -509,12 +509,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     CountDownLatch latch = new CountDownLatch(count);
 
     TextMapPropagator propagator = GlobalOpenTelemetry.getPropagators().getTextMapPropagator();
-    TextMapSetter<HttpRequestBuilder> setter =
-        (carrier, key, value) -> {
-          if (carrier != null) {
-            carrier.header(key, value);
-          }
-        };
+    TextMapSetter<HttpRequestBuilder> setter = HttpRequestBuilder::header;
 
     List<String> responses = new ArrayList<>();
     for (int i = 0; i < count; i++) {
@@ -561,7 +556,8 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
     CountDownLatch countDownLatch = new CountDownLatch(count);
     ServerEndpoint endpoint = INDEXED_CHILD;
     TextMapPropagator propagator = GlobalOpenTelemetry.getPropagators().getTextMapPropagator();
-    TextMapSetter<DefaultFullHttpRequest> setter = AbstractHttpServerTest::setHeader;
+    TextMapSetter<DefaultFullHttpRequest> setter =
+        (request, key, value) -> request.headers().set(key, value);
 
     EventLoopGroup eventLoopGroup = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
     try {
@@ -662,14 +658,7 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
       boolean closeConnection)
       throws IOException {
     Map<String, String> headers = new HashMap<>();
-    propagator.inject(
-        Context.current(),
-        headers,
-        (carrier, key, value) -> {
-          if (carrier != null) {
-            carrier.put(key, value);
-          }
-        });
+    propagator.inject(Context.current(), headers, Map::put);
 
     StringBuilder requestBuilder = new StringBuilder();
     requestBuilder
@@ -813,7 +802,10 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
           .getOpenTelemetry()
           .getPropagators()
           .getTextMapPropagator()
-          .inject(Context.current(), request, AbstractHttpServerTest::setHeader);
+          .inject(
+              Context.current(),
+              request,
+              (carrier, key, value) -> carrier.headers().set(key, value));
       channel.writeAndFlush(request);
 
       // TODO: add stricter assertions; could be difficult with the groovy code still in place
@@ -828,12 +820,6 @@ public abstract class AbstractHttpServerTest<SERVER> extends AbstractHttpServerU
                   .hasAttribute(HTTP_REQUEST_METHOD_ORIGINAL, method)));
     } finally {
       eventLoopGroup.shutdownGracefully().await(10, SECONDS);
-    }
-  }
-
-  private static void setHeader(DefaultFullHttpRequest carrier, String key, String value) {
-    if (carrier != null) {
-      carrier.headers().set(key, value);
     }
   }
 
