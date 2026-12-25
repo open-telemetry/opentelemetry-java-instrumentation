@@ -18,9 +18,20 @@ import org.springframework.messaging.Message;
  */
 public final class SpringIntegrationHandoff {
 
-  @Nullable
-  private static final Class<?> AMQP_INBOUND_CHANNEL_ADAPTER_CLASS =
-      getAmqpInboundChannelAdapterClass();
+  private static final ClassValue<Boolean> amqpInboundChannelAdapters =
+      new ClassValue<Boolean>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+          for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (current
+                .getName()
+                .equals("org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter")) {
+              return true;
+            }
+          }
+          return false;
+        }
+      };
 
   private static final ScopedThreadValue<Context> currentLowerProcessing =
       new ScopedThreadValue<>();
@@ -28,7 +39,8 @@ public final class SpringIntegrationHandoff {
 
   @Nullable
   public static Object enter(Object endpoint, Message<?> message) {
-    if (currentLowerProcessing.get() == null || !isAmqpInboundChannelAdapter(endpoint.getClass())) {
+    if (currentLowerProcessing.get() == null
+        || !amqpInboundChannelAdapters.get(endpoint.getClass())) {
       return null;
     }
     return new MessageState(currentMessage.set(message));
@@ -63,23 +75,6 @@ public final class SpringIntegrationHandoff {
   public static void forward(Message<?> inputMessage, Message<?> outputMessage) {
     if (isCurrent(inputMessage)) {
       currentMessage.set(outputMessage);
-    }
-  }
-
-  private static boolean isAmqpInboundChannelAdapter(Class<?> type) {
-    return AMQP_INBOUND_CHANNEL_ADAPTER_CLASS != null
-        && AMQP_INBOUND_CHANNEL_ADAPTER_CLASS.isAssignableFrom(type);
-  }
-
-  @Nullable
-  private static Class<?> getAmqpInboundChannelAdapterClass() {
-    try {
-      return Class.forName(
-          "org.springframework.integration.amqp.inbound.AmqpInboundChannelAdapter",
-          false,
-          SpringIntegrationHandoff.class.getClassLoader());
-    } catch (ClassNotFoundException ignored) {
-      return null;
     }
   }
 
