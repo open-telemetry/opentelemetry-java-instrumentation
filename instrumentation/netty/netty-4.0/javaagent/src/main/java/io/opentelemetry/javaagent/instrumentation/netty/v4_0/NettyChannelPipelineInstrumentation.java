@@ -86,7 +86,7 @@ public class NettyChannelPipelineInstrumentation
         ourHandler = new HttpServerResponseTracingHandler();
         // Client pipeline handlers
       } else if (handler instanceof HttpClientCodec) {
-        ourHandler = new HttpClientTracingHandler();
+        ourHandler = new HttpClientTracingHandler((HttpClientCodec) handler);
       } else if (handler instanceof HttpRequestEncoder) {
         ourHandler = new HttpClientRequestTracingHandler();
       } else if (handler instanceof HttpResponseDecoder) {
