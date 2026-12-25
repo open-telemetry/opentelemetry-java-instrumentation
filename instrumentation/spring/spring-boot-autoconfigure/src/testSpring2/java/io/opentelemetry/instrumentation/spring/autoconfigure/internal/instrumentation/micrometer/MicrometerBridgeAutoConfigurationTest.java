@@ -46,11 +46,6 @@ class MicrometerBridgeAutoConfigurationTest extends AbstractMicrometerBridgeAuto
     return CompositeMeterRegistryAutoConfiguration.class;
   }
 
-  @Override
-  protected Class<?> getMeterRegistryClass() {
-    return MeterRegistry.class;
-  }
-
   @Test
   void bridgeConfiguredAfterOpenTelemetryWhenWebFluxAndLettuceArePresent() {
     // WebFlux's early order pulls the bridge forward through Session, Redis, Lettuce, and the

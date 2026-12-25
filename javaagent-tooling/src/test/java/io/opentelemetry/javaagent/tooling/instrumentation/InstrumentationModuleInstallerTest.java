@@ -30,16 +30,20 @@ class InstrumentationModuleInstallerTest {
 
   @ParameterizedTest(
       name =
-          "isInstrumentationEnabled(firstEnabled={0}, secondEnabled={1}, defaultEnabled={2}) = {3}")
+          "isInstrumentationEnabled(first={0}, second={1}, common={2}, default={3}) = {4}")
   @MethodSource("instrumentationEnabledParams")
   void testIsInstrumentationEnabled(
-      Boolean firstEnabled, Boolean secondEnabled, boolean defaultEnabled, boolean expected) {
+      Boolean firstEnabled,
+      Boolean secondEnabled,
+      boolean commonDefaultEnabled,
+      boolean defaultEnabled,
+      boolean expected) {
 
     ConfigProperties config = mock(ConfigProperties.class);
     when(config.getBoolean("otel.instrumentation.first.enabled")).thenReturn(firstEnabled);
     when(config.getBoolean("otel.instrumentation.second.enabled")).thenReturn(secondEnabled);
     when(config.getBoolean("otel.instrumentation.common.default-enabled", true))
-        .thenReturn(defaultEnabled);
+        .thenReturn(commonDefaultEnabled);
     when(config.getBoolean("otel.javaagent.experimental.force-synchronous-agent-listeners", false))
         .thenReturn(false);
     when(config.getList("otel.javaagent.exclude-classes")).thenReturn(emptyList());
@@ -57,19 +61,21 @@ class InstrumentationModuleInstallerTest {
 
   private static Stream<Arguments> instrumentationEnabledParams() {
     return Stream.of(
-        Arguments.of(false, false, true, false),
-        Arguments.of(true, null, true, true),
-        Arguments.of(null, true, true, true),
-        Arguments.of(true, true, true, true),
-        Arguments.of(false, true, true, false),
-        Arguments.of(true, false, true, true),
-        Arguments.of(null, null, true, true),
-        Arguments.of(false, false, false, false),
-        Arguments.of(true, null, false, true),
-        Arguments.of(null, true, false, true),
-        Arguments.of(true, true, false, true),
-        Arguments.of(false, true, false, false),
-        Arguments.of(true, false, false, true),
-        Arguments.of(null, null, false, false));
+        Arguments.of(false, false, true, true, false),
+        Arguments.of(true, null, true, true, true),
+        Arguments.of(null, true, true, true, true),
+        Arguments.of(true, true, true, true, true),
+        Arguments.of(false, true, true, true, false),
+        Arguments.of(true, false, true, true, true),
+        Arguments.of(null, null, true, true, true),
+        Arguments.of(false, false, false, false, false),
+        Arguments.of(true, null, false, false, true),
+        Arguments.of(null, true, false, false, true),
+        Arguments.of(true, true, false, false, true),
+        Arguments.of(false, true, false, false, false),
+        Arguments.of(true, false, false, false, true),
+        Arguments.of(null, null, false, false, false),
+        Arguments.of(null, null, false, true, true),
+        Arguments.of(null, false, false, true, false));
   }
 }
