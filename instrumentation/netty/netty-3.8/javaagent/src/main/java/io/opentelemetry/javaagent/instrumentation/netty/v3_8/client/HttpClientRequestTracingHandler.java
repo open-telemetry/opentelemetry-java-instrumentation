@@ -10,19 +10,16 @@ import static io.opentelemetry.javaagent.instrumentation.netty.v3_8.client.Netty
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.util.VirtualField;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyConnectionContext;
 import io.opentelemetry.javaagent.instrumentation.netty.v3_8.NettyRequest;
 import org.jboss.netty.channel.Channel;
+import org.jboss.netty.channel.ChannelFuture;
 import org.jboss.netty.channel.ChannelHandlerContext;
 import org.jboss.netty.channel.MessageEvent;
 import org.jboss.netty.channel.SimpleChannelDownstreamHandler;
 import org.jboss.netty.handler.codec.http.HttpRequest;
 
 public class HttpClientRequestTracingHandler extends SimpleChannelDownstreamHandler {
-
-  private static final VirtualField<Channel, NettyClientRequestAndContexts> REQUEST_AND_CONTEXTS =
-      VirtualField.find(Channel.class, NettyClientRequestAndContexts.class);
 
   @Override
   public void writeRequested(ChannelHandlerContext ctx, MessageEvent event) throws Exception {
@@ -32,8 +29,9 @@ public class HttpClientRequestTracingHandler extends SimpleChannelDownstreamHand
       return;
     }
 
+    Channel channel = ctx.getChannel();
     Context parentContext = null;
-    NettyConnectionContext connectionContext = CONNECTION_CONTEXT.get(ctx.getChannel());
+    NettyConnectionContext connectionContext = CONNECTION_CONTEXT.get(channel);
     if (connectionContext != null) {
       parentContext = connectionContext.remove();
     }
@@ -41,20 +39,24 @@ public class HttpClientRequestTracingHandler extends SimpleChannelDownstreamHand
       parentContext = Context.current();
     }
 
-    NettyRequest request = NettyRequest.create((HttpRequest) message, ctx.getChannel());
+    ChannelFuture writeFuture = event.getFuture();
+    NettyRequest request = NettyRequest.create((HttpRequest) message, channel);
     if (!instrumenter().shouldStart(parentContext, request)) {
+      NettyClientRequestAndContexts.onWrite(channel, writeFuture, null);
       super.writeRequested(ctx, event);
       return;
     }
 
     Context context = instrumenter().start(parentContext, request);
-    REQUEST_AND_CONTEXTS.set(
-        ctx.getChannel(), NettyClientRequestAndContexts.create(parentContext, context, request));
+    NettyClientRequestAndContexts requestAndContexts =
+        new NettyClientRequestAndContexts(parentContext, context, request, writeFuture);
+    NettyClientRequestAndContexts.onWrite(channel, writeFuture, requestAndContexts);
 
     try (Scope ignored = context.makeCurrent()) {
+      writeFuture.addListener(requestAndContexts::writeComplete);
       super.writeRequested(ctx, event);
     } catch (Throwable t) {
-      instrumenter().end(context, request, null, t);
+      requestAndContexts.end(channel, null, t);
       throw t;
     }
     // span is ended normally in HttpClientResponseTracingHandler
