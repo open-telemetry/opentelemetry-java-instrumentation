@@ -4,6 +4,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.declarativeconfig.bridge")
+
 group = "io.opentelemetry.instrumentation"
 
 dependencies {

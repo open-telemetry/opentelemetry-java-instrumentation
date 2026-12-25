@@ -4,6 +4,16 @@
 
 ### ⚠️ Breaking changes
 
+- JARs published under `io.opentelemetry.instrumentation` use explicit Java module names instead
+  of names derived from Gradle paths.
+  Update affected `requires` directives and JPMS flags using the name reported by
+  `jar --describe-module --file <jar>`. For example, the Micrometer library now uses
+  `io.opentelemetry.instrumentation.micrometer.v1_5` instead of
+  `io.opentelemetry.instrumentation.micrometer_1_5`.
+
+- The Java agent JAR no longer declares `Automatic-Module-Name`. Use it with `-javaagent`,
+  not on the module path.
+
 - Rename `otel.instrumentation.finatra-2.9.enabled` to `otel.instrumentation.finatra-18.9.enabled`
   and update controller span filters to use the scope `io.opentelemetry.finatra-18.9`.
 
@@ -511,6 +521,11 @@
   Set `otel.instrumentation.mongo.capture-query-text=true` to enable capture.
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
+
+- Java agent support JARs published under `io.opentelemetry.javaagent` or
+  `io.opentelemetry.javaagent.instrumentation` no longer declare `Automatic-Module-Name`.
+  This includes `opentelemetry-testing-common`. If a JAR can be used as an automatic module,
+  JPMS derives its name from the filename. Use `jar --describe-module --file <jar>` to check.
 
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,

@@ -4,6 +4,8 @@ plugins {
   id("org.graalvm.buildtools.native")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.logback.appender.v1_0")
+
 otelJava {
   // Logstash support is optional; the encoder is a compileOnly dependency and may be absent at
   // runtime in an OSGi container.

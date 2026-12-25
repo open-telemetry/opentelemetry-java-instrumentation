@@ -1,4 +1,6 @@
 import io.opentelemetry.instrumentation.gradle.CheckMavenPublicationCoordinatesTask
+import io.opentelemetry.instrumentation.gradle.CheckModuleNamesTask
+import io.opentelemetry.instrumentation.gradle.OtelJavaExtension
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -71,6 +73,7 @@ if (project.findProperty("skipTests") as String? == "true") {
 }
 
 val mavenPublicationCoordinates = objects.listProperty<String>()
+val publishedModuleNames = objects.mapProperty<String, String>()
 
 subprojects {
   val projectPath = path
@@ -83,6 +86,19 @@ subprojects {
           "${publication.groupId}:${publication.artifactId}:${publication.version}=$projectPath:${publication.name}"
         })
       }
+  }
+  pluginManager.withPlugin("otel.publish-conventions") {
+    pluginManager.withPlugin("otel.java-conventions") {
+      val moduleName = extensions.getByType<OtelJavaExtension>().moduleName
+      val publication = extensions.getByType<PublishingExtension>().publications.named<MavenPublication>("maven")
+      publishedModuleNames.putAll(publication.map {
+        if (it.groupId == "io.opentelemetry.instrumentation") {
+          mapOf(projectPath to moduleName.getOrElse(""))
+        } else {
+          emptyMap()
+        }
+      })
+    }
   }
 }
 
@@ -154,12 +170,21 @@ tasks {
     publicationCoordinates.set(mavenPublicationCoordinates)
   }
 
+  val checkModuleNames = register<CheckModuleNamesTask>("checkModuleNames") {
+    group = "Verification"
+    description = "Checks that Java publications in io.opentelemetry.instrumentation have valid, unique module names"
+    moduleNames.set(publishedModuleNames)
+  }
+
   subprojects {
     tasks.matching { it.name == "check" }.configureEach {
-      dependsOn(checkMavenPublicationCoordinates)
+      dependsOn(checkMavenPublicationCoordinates, checkModuleNames)
     }
     tasks.withType<PublishToMavenRepository>().configureEach {
-      dependsOn(checkMavenPublicationCoordinates)
+      dependsOn(checkMavenPublicationCoordinates, checkModuleNames)
+    }
+    tasks.withType<PublishToMavenLocal>().configureEach {
+      dependsOn(checkModuleNames)
     }
   }
 

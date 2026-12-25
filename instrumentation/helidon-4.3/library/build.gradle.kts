@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.helidon.v4_3")
+
 otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_21)
 }

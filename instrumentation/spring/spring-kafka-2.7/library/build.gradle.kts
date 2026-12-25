@@ -4,6 +4,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.kafka.v2_7")
+
 dependencies {
   compileOnly(project(":muzzle"))
 

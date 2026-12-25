@@ -17,6 +17,8 @@ import org.gradle.kotlin.dsl.the
 import org.gradle.kotlin.dsl.withType
 
 abstract class OtelJavaExtension {
+  abstract val moduleName: Property<String>
+
   abstract val minJavaVersionSupported: Property<JavaVersion>
 
   abstract val maxJavaVersionForTests: Property<JavaVersion>

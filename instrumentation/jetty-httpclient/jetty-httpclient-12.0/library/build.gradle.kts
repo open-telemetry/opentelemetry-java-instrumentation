@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.jetty.httpclient.v12_0")
+
 otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
 }

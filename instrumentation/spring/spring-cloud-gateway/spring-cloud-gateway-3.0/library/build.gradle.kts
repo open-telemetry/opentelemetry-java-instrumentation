@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.cloud.gateway.v3_0")
+
 dependencies {
   library("org.springframework.cloud:spring-cloud-starter-gateway:3.0.0")
 

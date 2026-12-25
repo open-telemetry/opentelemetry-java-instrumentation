@@ -72,7 +72,13 @@ tasks {
     }
 
     doFirst {
-      manifest.from(manifestFileProvider.get().asFile)
+      manifest.from(manifestFileProvider.get().asFile) {
+        eachEntry {
+          if (key.equals("Automatic-Module-Name", ignoreCase = true)) {
+            exclude()
+          }
+        }
+      }
     }
   }
 

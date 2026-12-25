@@ -3,6 +3,8 @@ plugins {
   id("otel.osgi-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.resources")
+
 val mrJarVersions = listOf(9, 11)
 
 dependencies {

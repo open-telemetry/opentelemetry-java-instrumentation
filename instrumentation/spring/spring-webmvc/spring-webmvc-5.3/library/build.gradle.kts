@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.spring.webmvc.v5_3")
+
 val springBootVersion = "2.6.15"
 
 dependencies {

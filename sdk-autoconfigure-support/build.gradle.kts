@@ -4,6 +4,8 @@ plugins {
   id("otel.publish-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.sdk.autoconfigure.support")
+
 group = "io.opentelemetry.instrumentation"
 
 dependencies {

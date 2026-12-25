@@ -5,6 +5,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.quartz.v2_0")
+
 dependencies {
   library("org.quartz-scheduler:quartz:2.0.0")
 

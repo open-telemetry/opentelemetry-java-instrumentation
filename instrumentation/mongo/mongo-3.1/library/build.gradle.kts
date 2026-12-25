@@ -6,6 +6,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.mongo.v3_1")
+
 dependencies {
   library("org.mongodb:mongo-java-driver:3.1.0")
 

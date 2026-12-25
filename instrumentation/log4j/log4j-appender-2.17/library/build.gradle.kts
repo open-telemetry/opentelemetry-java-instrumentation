@@ -4,6 +4,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.log4j.appender.v2_17")
+
 dependencies {
   compileOnly(project(":muzzle"))
 

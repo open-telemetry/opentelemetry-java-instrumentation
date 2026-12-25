@@ -4,6 +4,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.rocketmqclient.v4_8")
+
 dependencies {
   library("org.apache.rocketmq:rocketmq-client:4.8.0")
 

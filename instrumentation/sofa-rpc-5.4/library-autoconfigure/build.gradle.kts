@@ -2,6 +2,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.sofarpc.v5_4.autoconfigure")
+
 base.archivesName.set("${base.archivesName.get()}-autoconfigure")
 
 dependencies {

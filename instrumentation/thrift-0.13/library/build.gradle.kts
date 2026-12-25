@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.thrift.v0_13")
+
 dependencies {
   compileOnly(project(":muzzle")) // For @NoMuzzle
   compileOnly("org.apache.thrift:libthrift:0.21.0")

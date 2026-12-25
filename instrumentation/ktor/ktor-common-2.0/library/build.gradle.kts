@@ -5,6 +5,8 @@ plugins {
   id("otel.library-instrumentation")
   id("org.jetbrains.kotlin.jvm")
 }
+
+otelJava.moduleName.set("io.opentelemetry.instrumentation.ktor.common.v2_0")
 dependencies {
   implementation("io.opentelemetry:opentelemetry-extension-kotlin")
   compileOnly("org.jetbrains.kotlin:kotlin-stdlib-jdk8")

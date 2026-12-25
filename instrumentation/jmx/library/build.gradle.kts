@@ -6,6 +6,8 @@ plugins {
   id("otel.testcontainers-testing")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.jmx")
+
 val baseAgent = configurations.create("baseAgent") {
   isCanBeConsumed = false
   isCanBeResolved = true

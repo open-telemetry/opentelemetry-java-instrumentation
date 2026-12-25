@@ -3,6 +3,8 @@ plugins {
   id("otel.nullaway-conventions")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.armeria.v1_3")
+
 dependencies {
   library("com.linecorp.armeria:armeria:1.3.0")
 

@@ -4,6 +4,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.awslambdaevents.v3_11")
+
 dependencies {
   implementation(project(":instrumentation:aws-lambda:aws-lambda-events-common-2.2:library"))
 

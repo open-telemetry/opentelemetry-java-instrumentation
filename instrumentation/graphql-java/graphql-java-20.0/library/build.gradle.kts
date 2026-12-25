@@ -4,6 +4,8 @@ plugins {
   id("otel.library-instrumentation")
 }
 
+otelJava.moduleName.set("io.opentelemetry.instrumentation.graphql.v20_0")
+
 dependencies {
   library("com.graphql-java:graphql-java:20.0")
   implementation(project(":instrumentation:graphql-java:graphql-java-common-12.0:library"))
