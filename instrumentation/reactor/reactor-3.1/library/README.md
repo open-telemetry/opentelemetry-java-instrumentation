@@ -46,3 +46,18 @@ public class ReactorExample {
   }
 }
 ```
+
+### Opt out of subscription context capture
+
+Use `withoutSubscriptionContextCapture` when callbacks should run with the OpenTelemetry context
+active when a signal arrives instead of the context active at subscription time. Place the callback
+upstream of `contextWrite`.
+
+This does not prevent downstream operators from retaining the subscription-time context.
+
+```java
+flux.doOnNext(this::handleValue)
+    .contextWrite(ContextPropagationOperator::withoutSubscriptionContextCapture);
+```
+
+On Reactor versions before 3.4, use `subscriberContext` instead of `contextWrite`.

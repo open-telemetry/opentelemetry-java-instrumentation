@@ -70,4 +70,19 @@ class ContextPropagationOperatorContextViewInstrumentationTest {
 
     assertThat(context).isSameAs(fallback);
   }
+
+  @Test
+  void getContextWithoutSubscriptionCaptureReturnsFallback() {
+    Context fallback = Context.root();
+    reactor.util.context.Context noCapture =
+        ContextPropagationOperator.withoutSubscriptionContextCapture(
+            ContextPropagationOperator.storeOpenTelemetryContext(
+                reactor.util.context.Context.empty(), fallback));
+
+    assertThat(ContextPropagationOperator.getOpenTelemetryContextFromContextView(noCapture, null))
+        .isNull();
+    assertThat(
+            ContextPropagationOperator.getOpenTelemetryContextFromContextView(noCapture, fallback))
+        .isSameAs(fallback);
+  }
 }

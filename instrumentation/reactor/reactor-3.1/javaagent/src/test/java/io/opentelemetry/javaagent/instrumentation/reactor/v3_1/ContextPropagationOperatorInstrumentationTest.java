@@ -13,17 +13,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
+import io.opentelemetry.instrumentation.reactor.v3_1.TracingSubscriber;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import reactor.core.publisher.BaseSubscriber;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.MonoSink;
+import reactor.core.publisher.Operators;
 import reactor.test.StepVerifier;
 
 class ContextPropagationOperatorInstrumentationTest {
@@ -35,6 +42,7 @@ class ContextPropagationOperatorInstrumentationTest {
           .build();
 
   private static final MethodHandle MONO_CONTEXT_WRITE_METHOD = getContextWriteMethod(Mono.class);
+  private static final ContextKey<String> APPLICATION_KEY = ContextKey.named("application-value");
 
   private static MethodHandle getContextWriteMethod(Class<?> type) {
     MethodHandles.Lookup lookup = MethodHandles.publicLookup();
@@ -95,6 +103,74 @@ class ContextPropagationOperatorInstrumentationTest {
                 .hasKind(SpanKind.INTERNAL)
                 .hasNoParent()
                 .hasAttributesSatisfyingExactly(equalTo(stringKey("foo"), "bar"))));
+  }
+
+  @Test
+  void withoutSubscriptionContextCaptureDoesNotCaptureAgentContext() throws Throwable {
+    AtomicReference<MonoSink<String>> sink = new AtomicReference<>();
+    Mono<String> source =
+        Mono.<String>create(sink::set)
+            .flatMap(value -> new ExtensionAnnotationsTracedWithSpan().mono(Mono.just(value)));
+    Function<reactor.util.context.Context, reactor.util.context.Context> disableCapture =
+        ContextPropagationOperator::withoutSubscriptionContextCapture;
+    @SuppressWarnings("unchecked")
+    Mono<String> publisher =
+        (Mono<String>) MONO_CONTEXT_WRITE_METHOD.invoke(source, disableCapture);
+
+    testing.runWithSpan("subscription", () -> publisher.subscribe());
+    testing.runWithSpan("signal", () -> sink.get().success("value"));
+
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("subscription").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("signal").hasNoParent(),
+                span -> span.hasName("TracedWithSpan.mono").hasParent(trace.getSpan(0))));
+  }
+
+  @Test
+  void mergedCaptureChoicesAreSharedWithApplicationTracingSubscriber() {
+    Context subscription = Context.root().with(APPLICATION_KEY, "subscription");
+    Context signal = Context.root().with(APPLICATION_KEY, "signal");
+    Context explicit = Context.root().with(APPLICATION_KEY, "explicit");
+    reactor.util.context.Context stored =
+        ContextPropagationOperator.storeOpenTelemetryContext(
+            reactor.util.context.Context.of("unrelated", "value"), explicit);
+    reactor.util.context.Context noCapture =
+        ContextPropagationOperator.withoutSubscriptionContextCapture(stored);
+
+    reactor.util.context.Context optedOut = stored.putAll(noCapture);
+    assertThat(optedOut.<String>get("unrelated")).isEqualTo("value");
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedOut, null)).isNull();
+    assertThat(ContextPropagationOperator.getOpenTelemetryContext(optedOut, subscription))
+        .isSameAs(subscription);
+    assertApplicationSubscriberContext(optedOut, subscription, signal, "signal");
+    assertApplicationSubscriberContext(noCapture.putAll(stored), subscription, signal, "explicit");
+  }
+
+  private static void assertApplicationSubscriberContext(
+      reactor.util.context.Context reactorContext,
+      Context subscriptionContext,
+      Context signalContext,
+      String expectedValue) {
+    AtomicReference<String> observed = new AtomicReference<>();
+    BaseSubscriber<String> actual =
+        new BaseSubscriber<String>() {
+          @Override
+          protected void hookOnNext(String value) {
+            observed.set(Context.current().get(APPLICATION_KEY));
+          }
+        };
+    TracingSubscriber<String> subscriber;
+    try (Scope ignored = subscriptionContext.makeCurrent()) {
+      subscriber = new TracingSubscriber<>(actual, reactorContext);
+      subscriber.onSubscribe(Operators.emptySubscription());
+    }
+    try (Scope ignored = signalContext.makeCurrent()) {
+      subscriber.onNext("value");
+    }
+    assertThat(observed).hasValue(expectedValue);
   }
 
   @Test
