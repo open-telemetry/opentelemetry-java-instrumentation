@@ -582,7 +582,7 @@ class CassandraClientTest {
             "named values",
             new SimpleStatement(
                 "INSERT INTO simple_values_test.users (name, age) values ('bob', :age)",
-                ImmutableMap.<String, Object>of("age", 2)),
+                ImmutableMap.of("age", 2)),
             "INSERT INTO simple_values_test.users (name, age) values ('bob', :age)"));
   }
 

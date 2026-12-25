@@ -312,7 +312,7 @@ class TracedOnSubscribeTest {
   void restoresParentContextWhenErroredAfterCancellation() {
     IllegalStateException exception = new IllegalStateException();
     AtomicReference<Subscriber<? super String>> sourceSubscriber = new AtomicReference<>();
-    Observable<String> source = Observable.<String>create(sourceSubscriber::set);
+    Observable<String> source = Observable.create(sourceSubscriber::set);
     Context parentContext = Context.root().with(CONTEXT_KEY, "parent");
     Context context = parentContext.with(CONTEXT_KEY, "operation");
     Context emitterContext = Context.root().with(CONTEXT_KEY, "emitter");

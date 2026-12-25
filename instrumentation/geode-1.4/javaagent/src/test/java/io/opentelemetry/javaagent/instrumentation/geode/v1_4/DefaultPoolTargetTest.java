@@ -54,9 +54,7 @@ class DefaultPoolTargetTest {
   @SuppressWarnings("deprecation") // using deprecated semconv
   void theServerTheCacheConfiguredItsPoolWithIsReported() {
     Region<Object, Object> region =
-        cache
-            .<Object, Object>createClientRegionFactory(ClientRegionShortcut.PROXY)
-            .create("default-pool-region");
+        cache.createClientRegionFactory(ClientRegionShortcut.PROXY).create("default-pool-region");
 
     region.putAll(emptyMap());
 
