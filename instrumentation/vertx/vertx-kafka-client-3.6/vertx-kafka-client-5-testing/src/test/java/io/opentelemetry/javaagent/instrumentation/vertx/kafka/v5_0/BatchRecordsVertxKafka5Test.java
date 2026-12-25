@@ -11,10 +11,12 @@ import io.opentelemetry.javaagent.instrumentation.vertx.kafka.AbstractBatchRecor
 import io.vertx.core.AsyncResult;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
+import io.vertx.kafka.client.common.TopicPartition;
 import io.vertx.kafka.client.consumer.KafkaConsumer;
 import io.vertx.kafka.client.producer.KafkaProducer;
 import io.vertx.kafka.client.producer.KafkaProducerRecord;
 import io.vertx.kafka.client.producer.RecordMetadata;
+import java.util.Set;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 class BatchRecordsVertxKafka5Test extends AbstractBatchRecordsVertxKafkaTest {
@@ -61,7 +63,9 @@ class BatchRecordsVertxKafka5Test extends AbstractBatchRecordsVertxKafkaTest {
   }
 
   @Override
-  protected void consumerBarrier(Handler<AsyncResult<?>> handler) {
-    kafkaConsumer.assignment().onComplete(handler::handle);
+  protected void setFetchPaused(
+      Set<TopicPartition> partitions, boolean paused, Handler<AsyncResult<Void>> handler) {
+    (paused ? kafkaConsumer.pause(partitions) : kafkaConsumer.resume(partitions))
+        .onComplete(handler);
   }
 }

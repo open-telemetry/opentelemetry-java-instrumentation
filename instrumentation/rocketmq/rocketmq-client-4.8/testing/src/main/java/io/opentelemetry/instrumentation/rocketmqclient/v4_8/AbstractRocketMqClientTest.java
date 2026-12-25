@@ -53,6 +53,7 @@ import java.util.function.Consumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeReturnType;
 import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.client.impl.consumer.DefaultMQPushConsumerImpl;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.MQProducer;
 import org.apache.rocketmq.client.producer.SendCallback;
@@ -126,7 +127,9 @@ public abstract class AbstractRocketMqClientTest {
     sendingProducer = configureMqProducer(producer);
     consumer = BaseConf.getConsumer(BaseConf.NS_ADDR, sharedTopic, "*", tracingMessageListener);
     configureMqPushConsumer(consumer);
-    consumer.getDefaultMQPushConsumerImpl().registerConsumeMessageHook(tracingMessageListener);
+    @SuppressWarnings("deprecation") // RocketMQ 4.8 exposes hook registration on the impl only.
+    DefaultMQPushConsumerImpl consumerImpl = consumer.getDefaultMQPushConsumerImpl();
+    consumerImpl.registerConsumeMessageHook(tracingMessageListener);
 
     // for RocketMQ 5.x wait a bit to ensure that consumer is properly started up
     if (testLatestDeps()) {

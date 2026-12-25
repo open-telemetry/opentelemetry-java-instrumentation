@@ -20,8 +20,6 @@ import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MessagingSystemIncubatingValues.KAFKA;
 import static java.util.Arrays.asList;
-import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -40,8 +38,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.assertj.core.api.AbstractLongAssert;
@@ -82,28 +78,6 @@ public abstract class AbstractVertxKafkaTest {
 
   protected abstract void subscribe(String topic);
 
-  protected abstract void consumerBarrier(Handler<AsyncResult<?>> handler);
-
-  protected void pauseAndAwaitConsumer() throws InterruptedException {
-    kafkaConsumer.pause();
-    CountDownLatch idle = new CountDownLatch(1);
-    AtomicReference<Throwable> failure = new AtomicReference<>();
-    // Reach the event loop first, then drain polls it scheduled before the pause.
-    consumerBarrier(first -> {
-      if (first.failed()) {
-        failure.set(first.cause());
-        idle.countDown();
-        return;
-      }
-      consumerBarrier(result -> {
-        failure.set(result.cause());
-        idle.countDown();
-      });
-    });
-    assertThat(idle.await(30, SECONDS)).isTrue();
-    assertThat(failure.get()).isNull();
-  }
-
   @BeforeAll
   void setUpAll() {
     kafka =
@@ -143,44 +117,6 @@ public abstract class AbstractVertxKafkaTest {
     props.put("key.deserializer", StringDeserializer.class);
     props.put("value.deserializer", StringDeserializer.class);
     return props;
-  }
-
-  @SafeVarargs
-  protected final void sendBatchMessages(KafkaProducerRecord<String, String>... records)
-      throws InterruptedException {
-    // This test assumes that messages are sent and received as a batch. Occasionally it happens
-    // that the messages are not received as a batch, but one by one. This doesn't match what the
-    // assertion expects. To reduce flakiness we retry the test when messages weren't received as
-    // a batch.
-    int maxAttempts = 5;
-    for (int i = 1; i <= maxAttempts; i++) {
-      BatchRecordsHandler.reset(records.length);
-      pauseAndAwaitConsumer();
-      testing().clearData();
-
-      CountDownLatch sent = new CountDownLatch(records.length);
-      testing()
-          .runWithSpan(
-              "producer",
-              () -> {
-                for (KafkaProducerRecord<String, String> record : records) {
-                  sendRecord(record, result -> sent.countDown());
-                }
-              });
-      assertThat(sent.await(30, SECONDS)).isTrue();
-
-      kafkaConsumer.resume();
-      BatchRecordsHandler.waitForMessages();
-
-      if (BatchRecordsHandler.getLastBatchSize() == records.length) {
-        break;
-      } else if (i < maxAttempts) {
-        BatchRecordsHandler.waitForProcessedRecords();
-        pauseAndAwaitConsumer();
-        testing().clearData();
-        logger.info("Messages weren't received as batch, retrying");
-      }
-    }
   }
 
   protected abstract void sendRecord(

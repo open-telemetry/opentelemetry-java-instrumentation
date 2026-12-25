@@ -8,8 +8,8 @@ package io.opentelemetry.testing;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
-import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -171,12 +170,11 @@ public abstract class AbstractSpringKafkaTest {
       if (BatchRecordListener.getLastBatchSize() == keyToData.size()) {
         break;
       } else if (i < maxAttempts) {
-        // Stop the listener so every poll and listener invocation finishes before the reset.
-        CountDownLatch stopped = new CountDownLatch(1);
-        batchListenerContainer.stop(stopped::countDown);
-        assertThat(stopped.await(30, SECONDS)).isTrue();
+        // The consumer thread acknowledges the pause after the listener and its advice return.
+        batchListenerContainer.pause();
+        await().atMost(Duration.ofSeconds(30)).until(batchListenerContainer::isContainerPaused);
         testing().clearData();
-        batchListenerContainer.start();
+        batchListenerContainer.resume();
         logger.info("Messages weren't received as batch, retrying");
       }
     }

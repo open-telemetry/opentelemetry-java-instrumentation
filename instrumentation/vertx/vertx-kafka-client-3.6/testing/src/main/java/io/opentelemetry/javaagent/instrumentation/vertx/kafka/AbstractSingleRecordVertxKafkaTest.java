@@ -155,9 +155,6 @@ public abstract class AbstractSingleRecordVertxKafkaTest extends AbstractVertxKa
 
   private void sendSingleRecord(KafkaProducerRecord<String, String> record)
       throws InterruptedException {
-    pauseAndAwaitConsumer();
-    testing().clearData();
-
     CountDownLatch sent = new CountDownLatch(1);
     testing().runWithSpan("producer", () -> sendRecord(record, result -> sent.countDown()));
     assertThat(sent.await(30, SECONDS)).isTrue();
