@@ -21,11 +21,11 @@ final class InstrumentedRecordInterceptor<K, V> implements RecordInterceptor<K, 
   private final Instrumenter<KafkaProcessRequest, Void> processInstrumenter;
   @Nullable private final RecordInterceptor<K, V> decorated;
 
-  @SuppressWarnings("ThreadLocalUsage") // callback state belongs to this interceptor instance
+  @SuppressWarnings("ThreadLocalUsage") // track pending invocations for this interceptor
   private final ThreadLocal<ProcessingInvocation<KafkaProcessRequest>> currentInvocation =
       new ThreadLocal<>();
 
-  @SuppressWarnings("ThreadLocalUsage") // callback state belongs to this interceptor instance
+  @SuppressWarnings("ThreadLocalUsage") // restore this interceptor's enclosing state on cleanup
   private final ThreadLocal<ThreadState> currentThreadState = new ThreadLocal<>();
 
   InstrumentedRecordInterceptor(

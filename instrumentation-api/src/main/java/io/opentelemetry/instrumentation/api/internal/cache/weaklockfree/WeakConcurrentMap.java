@@ -161,7 +161,6 @@ public class WeakConcurrentMap<K, V>
     }
 
     @Override
-    @SuppressWarnings("ReferenceEquality") // map keys use identity equality
     public boolean equals(Object other) {
       if (other instanceof WeakConcurrentMap.LookupKey<?>) {
         return ((LookupKey<?>) other).key == key;
