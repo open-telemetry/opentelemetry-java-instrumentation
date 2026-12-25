@@ -28,6 +28,12 @@ final class UnsafeAttributes extends HashMap<AttributeKey<?>, Object>
 
   private static final long serialVersionUID = 1L;
 
+  UnsafeAttributes() {}
+
+  UnsafeAttributes(UnsafeAttributes source) {
+    super(source);
+  }
+
   // Attributes
 
   @SuppressWarnings("unchecked") // safe because of the AttributeKey<T> typing

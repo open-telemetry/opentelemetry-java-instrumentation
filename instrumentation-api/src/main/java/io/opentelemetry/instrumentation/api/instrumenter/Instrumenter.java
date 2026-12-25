@@ -233,8 +233,7 @@ public class Instrumenter<REQUEST, RESPONSE> {
 
     if (operationListeners.length != 0) {
       if (operationListenerAttributesExtractors.length != 0) {
-        UnsafeAttributes operationAttributes = new UnsafeAttributes();
-        operationAttributes.putAll(attributes.asMap());
+        UnsafeAttributes operationAttributes = new UnsafeAttributes(attributes);
         for (AttributesExtractor<? super REQUEST, ? super RESPONSE> extractor :
             operationListenerAttributesExtractors) {
           extractor.onStart(operationAttributes, parentContext, request);
@@ -321,8 +320,7 @@ public class Instrumenter<REQUEST, RESPONSE> {
 
     if (operationListeners.length != 0) {
       if (operationListenerAttributesExtractors.length != 0) {
-        UnsafeAttributes operationAttributes = new UnsafeAttributes();
-        operationAttributes.putAll(attributes.asMap());
+        UnsafeAttributes operationAttributes = new UnsafeAttributes(attributes);
         for (AttributesExtractor<? super REQUEST, ? super RESPONSE> extractor :
             operationListenerAttributesExtractors) {
           extractor.onEnd(operationAttributes, context, request, response, error);

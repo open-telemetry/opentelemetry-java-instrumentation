@@ -24,9 +24,11 @@ import javax.annotation.Nullable;
 public final class ConfiguredResourceAttributesHolder {
 
   private static final Map<String, String> resourceAttributes = new HashMap<>();
+  private static final Map<String, String> unmodifiableResourceAttributes =
+      unmodifiableMap(resourceAttributes);
 
   public static Map<String, String> getResourceAttributes() {
-    return unmodifiableMap(resourceAttributes);
+    return unmodifiableResourceAttributes;
   }
 
   public static void initialize(Attributes resourceAttribute) {
