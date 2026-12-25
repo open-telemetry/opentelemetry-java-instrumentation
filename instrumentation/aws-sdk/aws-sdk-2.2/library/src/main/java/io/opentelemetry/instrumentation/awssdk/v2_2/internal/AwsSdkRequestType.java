@@ -14,7 +14,6 @@ import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.FieldMapping
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.FieldMapping.responseExperimental;
 
 import io.opentelemetry.api.common.AttributeKey;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -45,12 +44,11 @@ enum AwsSdkRequestType {
       request(AttributeKeys.AWS_STEP_FUNCTIONS_STATE_MACHINE_ARN, "stateMachineArn"),
       request(AttributeKeys.AWS_STEP_FUNCTIONS_ACTIVITY_ARN, "activityArn"));
 
-  // Wrapping in unmodifiableMap
   @SuppressWarnings("ImmutableEnumChecker")
   private final Map<FieldMapping.Type, List<FieldMapping>> fields;
 
   AwsSdkRequestType(FieldMapping... fieldMappings) {
-    this.fields = Collections.unmodifiableMap(FieldMapping.groupByType(fieldMappings));
+    this.fields = FieldMapping.groupByType(fieldMappings);
   }
 
   List<FieldMapping> fields(FieldMapping.Type type) {

@@ -29,6 +29,7 @@ import java.io.BufferedWriter;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -53,9 +54,7 @@ public class YamlHelper {
   public static void generateInstrumentationYaml(
       List<InstrumentationModule> list, BufferedWriter writer) {
     generateInstrumentationYaml(
-        list,
-        List.copyOf(SharedConfigurationRegistry.getInstance().globalConfigurations().values()),
-        writer);
+        list, SharedConfigurationRegistry.getInstance().globalConfigurations().values(), writer);
   }
 
   /**
@@ -66,7 +65,7 @@ public class YamlHelper {
   // Visible for testing
   static void generateInstrumentationYaml(
       List<InstrumentationModule> list,
-      List<ConfigurationOption> globalConfigurations,
+      Collection<ConfigurationOption> globalConfigurations,
       BufferedWriter writer) {
     DumperOptions options = new DumperOptions();
     options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
@@ -439,7 +438,7 @@ public class YamlHelper {
    * reference these ids.
    */
   private static DefinitionCatalog buildDefinitionCatalog(
-      List<InstrumentationModule> list, List<ConfigurationOption> globalConfigurations) {
+      List<InstrumentationModule> list, Collection<ConfigurationOption> globalConfigurations) {
     DefinitionCatalog catalog = new DefinitionCatalog();
 
     // Global configurations are registry-backed, so they are cataloged under their registry id.

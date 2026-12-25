@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
-import static java.util.Collections.unmodifiableList;
-import static java.util.Collections.unmodifiableMap;
 import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.api.common.AttributeKey;
@@ -20,7 +18,7 @@ final class CapturedGrpcRequestHeadersUtil {
   private static final String RPC_REQUEST_HEADER_KEY_ATTRIBUTE_PREFIX = "rpc.request.header.";
 
   static List<String> lowercase(List<String> names) {
-    return unmodifiableList(names.stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(toList()));
+    return names.stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(toList());
   }
 
   static IncludeExclude lowercase(IncludeExclude selector) {
@@ -50,7 +48,7 @@ final class CapturedGrpcRequestHeadersUtil {
         result.put(pattern, AttributeKey.stringArrayKey(prefix + pattern));
       }
     }
-    return unmodifiableMap(result);
+    return result;
   }
 
   private static AttributeKey<List<String>> attributeKey(
