@@ -283,6 +283,30 @@ class JdbcAttributesGetterTest {
             -217,
             "IX000/-217"),
         argumentSet(
+            "SAP HANA prefers the native code for HY000",
+            "jdbc:sap://localhost:30015",
+            "HY000",
+            257,
+            "257"),
+        argumentSet(
+            "SAP HANA falls back to HY000 without a native code",
+            "jdbc:sap://localhost:30015",
+            "HY000",
+            0,
+            "HY000"),
+        argumentSet(
+            "SAP HANA retains both codes for other SQLSTATEs",
+            "jdbc:sap://localhost:30015",
+            "42000",
+            257,
+            "42000/257"),
+        argumentSet(
+            "Generic JDBC retains both codes for HY000",
+            "jdbc:unknown://localhost/db",
+            "HY000",
+            257,
+            "HY000/257"),
+        argumentSet(
             "OceanBase in MySQL mode prefers the native code",
             "jdbc:oceanbase://localhost/db",
             "HY000",

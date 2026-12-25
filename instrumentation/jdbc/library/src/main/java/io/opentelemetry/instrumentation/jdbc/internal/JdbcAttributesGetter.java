@@ -31,6 +31,7 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
   private static final String HSQLDB = "hsqldb";
   private static final String IBM_DB2 = "ibm.db2";
   private static final String IBM_INFORMIX = "ibm.informix";
+  private static final String SAP_HANA = "sap.hana";
 
   @Override
   public String getDbSystemName(DbRequest request) {
@@ -115,6 +116,10 @@ public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbR
     }
     // IX000 identifies Informix as the source, not the specific error.
     if (vendorCode != null && IBM_INFORMIX.equals(dbSystemName) && "IX000".equals(sqlState)) {
+      return vendorCode;
+    }
+    // SAP HANA reports distinct native errors under the generic SQLSTATE HY000.
+    if (vendorCode != null && SAP_HANA.equals(dbSystemName) && "HY000".equals(sqlState)) {
       return vendorCode;
     }
     if (vendorCode != null
