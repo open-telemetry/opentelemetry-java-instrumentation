@@ -42,15 +42,15 @@ The null-comparison rules also apply to Kotlin and Scala.
   or `f` if nested under an `e`; use `t` for a used `Throwable`. `error`
   is acceptable for a specific `*Error` subtype. Unused catch parameters
   are `ignored`, or `ignore` when `ignored` would shadow an outer catch.
-- **Suppressions**: place `@SuppressWarnings` on the one member that needs
-  it, or on the class when multiple members need the same warning
-  suppressed. Byte Buddy advice classes are an exception:
+- **Suppressions**: place `@SuppressWarnings` on the affected members,
+  or on the class when multiple members need the same warning suppressed
+  for a class-wide reason. Byte Buddy advice classes are an exception:
   `@SuppressWarnings("unused")` belongs on the class. Use
   `"deprecation"` rather than `"OtelDeprecatedApiUsage"` for verified
   intentional deprecated API use.
 - **Class organization**: order static fields (final before non-final),
   static initializers, instance fields (final before non-final),
-  constructors, methods, then nested classes. Place callers before
+  constructors, methods, then nested types. Place callers before
   callees. A private static initializer helper or `static` block may
   immediately follow its field. Place public static factory entry points
   immediately above constructors; in static utility classes, place the

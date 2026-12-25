@@ -46,8 +46,6 @@ public final class Experimental {
   private static volatile BiConsumer<InstrumenterBuilder<?, ?>, String>
       spanSuppressionStrategySetter;
 
-  private Experimental() {}
-
   public static void setSensitiveQueryParameters(
       HttpClientAttributesExtractorBuilder<?, ?> builder, Set<String> sensitiveQueryParameters) {
     if (clientSensitiveQueryParameters != null) {
@@ -148,4 +146,6 @@ public final class Experimental {
       BiConsumer<InstrumenterBuilder<?, ?>, String> spanSuppressionStrategySetter) {
     Experimental.spanSuppressionStrategySetter = spanSuppressionStrategySetter;
   }
+
+  private Experimental() {}
 }

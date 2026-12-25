@@ -5,14 +5,19 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.webflux.v5_0.client;
 
+import static java.util.logging.Level.FINE;
+
 import io.opentelemetry.instrumentation.api.internal.HttpProtocolUtil;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.springframework.http.client.reactive.ClientHttpResponse;
 import org.springframework.web.reactive.function.client.ClientResponse;
 
 public class HttpProtocolVersion {
+
+  private static final Logger logger = Logger.getLogger(HttpProtocolVersion.class.getName());
 
   private static final VirtualField<ClientHttpResponse, String>
       CLIENT_HTTP_RESPONSE_PROTOCOL_VERSION =
@@ -53,8 +58,8 @@ public class HttpProtocolVersion {
       try {
         CLIENT_HTTP_RESPONSE_PROTOCOL_VERSION.set(
             response, accessor.getProtocolVersion(reactorClientHttpResponse));
-      } catch (ReflectiveOperationException ignored) {
-        // ignored
+      } catch (ReflectiveOperationException e) {
+        logger.log(FINE, "Failed to get the Reactor Netty HTTP protocol version", e);
       }
     }
   }

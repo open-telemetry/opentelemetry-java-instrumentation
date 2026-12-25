@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3;
 
+import static java.util.logging.Level.FINE;
+
 import io.opentelemetry.instrumentation.api.semconv.http.HttpErrorType;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpServerAttributesGetter;
 import io.opentelemetry.instrumentation.spring.webflux.v5_3.internal.HeaderUtil;
@@ -14,6 +16,7 @@ import java.lang.invoke.MethodType;
 import java.net.InetSocketAddress;
 import java.util.Collection;
 import java.util.List;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.web.reactive.HandlerMapping;
@@ -22,6 +25,9 @@ import org.springframework.web.util.pattern.PathPattern;
 
 final class WebfluxServerHttpAttributesGetter
     implements HttpServerAttributesGetter<ServerWebExchange, ServerWebExchange> {
+  private static final Logger logger =
+      Logger.getLogger(WebfluxServerHttpAttributesGetter.class.getName());
+
   @Nullable private static final MethodHandle GET_RAW_STATUS_CODE;
   @Nullable private static final MethodHandle GET_STATUS_CODE;
   @Nullable private static final MethodHandle STATUS_CODE_VALUE;
@@ -70,16 +76,16 @@ final class WebfluxServerHttpAttributesGetter
     if (GET_RAW_STATUS_CODE != null) {
       try {
         return (Integer) GET_RAW_STATUS_CODE.invoke(response);
-      } catch (Throwable ignored) {
-        // ignore
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to get Spring WebFlux raw status code", t);
       }
     }
     if (GET_STATUS_CODE != null && STATUS_CODE_VALUE != null) {
       try {
         Object statusCode = GET_STATUS_CODE.invoke(response);
-        return (Integer) STATUS_CODE_VALUE.invoke(statusCode);
-      } catch (Throwable ignored) {
-        // ignore
+        return statusCode != null ? (Integer) STATUS_CODE_VALUE.invoke(statusCode) : null;
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to get Spring WebFlux status code", t);
       }
     }
     return null;

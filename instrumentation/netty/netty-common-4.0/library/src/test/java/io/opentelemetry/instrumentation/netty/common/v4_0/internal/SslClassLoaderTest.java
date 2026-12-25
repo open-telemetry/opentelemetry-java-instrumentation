@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -27,6 +28,7 @@ import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.ssl.SslHandler;
 import io.netty.handler.ssl.SslHandshakeCompletionEvent;
+import io.netty.util.Signal;
 import io.netty.util.concurrent.ImmediateEventExecutor;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettySslInstrumentationHandler;
@@ -53,16 +55,18 @@ class SslClassLoaderTest {
         new ClassLoader(getClass().getClassLoader()) {
           @Override
           protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (name.startsWith("io.netty.channel.")
-                || name.startsWith("io.netty.handler.")
-                || name.startsWith(helperPackage)) {
+            if (name.startsWith("io.netty.") || name.startsWith(helperPackage)) {
               throw new ClassNotFoundException(name);
             }
             return super.loadClass(name, resolve);
           }
         };
     try (URLClassLoader transportLoader =
-            new URLClassLoader(new URL[] {locationOf(Channel.class)}, sharedDependencies);
+            new URLClassLoader(
+                new URL[] {
+                  locationOf(Channel.class), locationOf(ByteBuf.class), locationOf(Signal.class)
+                },
+                sharedDependencies);
         URLClassLoader codecLoader =
             new URLClassLoader(
                 new URL[] {

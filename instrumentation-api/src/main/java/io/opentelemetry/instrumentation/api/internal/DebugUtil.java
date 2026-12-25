@@ -7,16 +7,6 @@ package io.opentelemetry.instrumentation.api.internal;
 
 final class DebugUtil {
 
-  static boolean isAgentDebugEnabled() {
-    String value = System.getProperty("otel.javaagent.debug");
-    if (value == null) {
-      value = System.getenv("OTEL_JAVAAGENT_DEBUG");
-    }
-    return Boolean.parseBoolean(value);
-  }
-
-  private DebugUtil() {}
-
   static boolean isThreadPropagationDebugEnabled() {
     String enabled =
         System.getProperty("otel.javaagent.experimental.thread-propagation-debugger.enabled");
@@ -28,4 +18,14 @@ final class DebugUtil {
     }
     return isAgentDebugEnabled();
   }
+
+  static boolean isAgentDebugEnabled() {
+    String value = System.getProperty("otel.javaagent.debug");
+    if (value == null) {
+      value = System.getenv("OTEL_JAVAAGENT_DEBUG");
+    }
+    return Boolean.parseBoolean(value);
+  }
+
+  private DebugUtil() {}
 }

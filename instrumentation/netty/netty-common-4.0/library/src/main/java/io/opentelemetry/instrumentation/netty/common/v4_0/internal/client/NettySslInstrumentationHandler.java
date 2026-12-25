@@ -5,6 +5,8 @@
 
 package io.opentelemetry.instrumentation.netty.common.v4_0.internal.client;
 
+import static java.util.logging.Level.FINE;
+
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -15,6 +17,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.net.SocketAddress;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 /**
@@ -23,6 +26,9 @@ import javax.annotation.Nullable;
  */
 // inspired by reactor-netty SslProvider.SslReadHandler
 public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
+
+  private static final Logger logger =
+      Logger.getLogger(NettySslInstrumentationHandler.class.getName());
 
   private static final ClassValue<HandshakeCompletionEvent> handshakeCompletionEvents =
       new ClassValue<HandshakeCompletionEvent>() {
@@ -146,7 +152,8 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
       }
       try {
         return (Throwable) getCause.invoke(evt);
-      } catch (Throwable ignored) {
+      } catch (Throwable t) {
+        logger.log(FINE, "Failed to get Netty SSL handshake failure", t);
         return null;
       }
     }
