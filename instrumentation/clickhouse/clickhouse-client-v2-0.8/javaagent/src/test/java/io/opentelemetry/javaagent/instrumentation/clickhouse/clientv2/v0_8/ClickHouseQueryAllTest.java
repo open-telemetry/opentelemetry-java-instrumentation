@@ -5,9 +5,18 @@
 
 package io.opentelemetry.javaagent.instrumentation.clickhouse.clientv2.v0_8;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues.CLICKHOUSE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -45,6 +54,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ClickHouseQueryAllTest {
 
+  private static final String HOST = "localhost";
   private static final String QUERY = "select a, b from test_table";
   private static final String REJECTED_QUERY = "select * from missing_table";
   private static final String SERVER_ERROR_CODE = "60";
@@ -64,6 +74,8 @@ class ClickHouseQueryAllTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
+  private int port;
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void queryAllRecordsResponseReadFailure(boolean async) throws Exception {
@@ -73,7 +85,7 @@ class ClickHouseQueryAllTest {
           .hasCauseInstanceOf(EOFException.class);
     }
 
-    assertQueryTelemetry("select test_table", EOFException.class.getName(), null);
+    assertQueryTelemetry(QUERY, "select test_table", EOFException.class.getName(), null);
   }
 
   @ParameterizedTest
@@ -85,7 +97,8 @@ class ClickHouseQueryAllTest {
           .hasRootCauseInstanceOf(ServerException.class);
     }
 
-    assertQueryTelemetry("select missing_table", SERVER_ERROR_CODE, SERVER_ERROR_CODE);
+    assertQueryTelemetry(
+        REJECTED_QUERY, "select missing_table", SERVER_ERROR_CODE, SERVER_ERROR_CODE);
   }
 
   @ParameterizedTest
@@ -113,8 +126,8 @@ class ClickHouseQueryAllTest {
     String allocatorError = ClientException.class.getName();
     testing.waitAndAssertSortedTraces(
         Comparator.comparing(trace -> trace.get(0).getName()),
-        queryTrace("select missing_table", SERVER_ERROR_CODE, SERVER_ERROR_CODE),
-        queryTrace("select test_table", allocatorError, null));
+        queryTrace(REJECTED_QUERY, "select missing_table", SERVER_ERROR_CODE, SERVER_ERROR_CODE),
+        queryTrace(QUERY, "select test_table", allocatorError, null));
     assertDurationMetric(
         asList(
             durationPoint("select missing_table", SERVER_ERROR_CODE, SERVER_ERROR_CODE),
@@ -130,7 +143,7 @@ class ClickHouseQueryAllTest {
           .satisfies(record -> assertThat(record.getInteger("b")).isEqualTo(43));
     }
 
-    assertQueryTelemetry("select test_table", null, null);
+    assertQueryTelemetry(QUERY, "select test_table", null, null);
   }
 
   @Test
@@ -138,12 +151,12 @@ class ClickHouseQueryAllTest {
     try (Client client = clientWithResponse(TRUNCATED_ROW, false);
         QueryResponse response = client.query(QUERY).get()) {
       assertThat(response.getResultRows()).isEqualTo(1);
-      assertQueryTelemetry("select test_table", null, null);
+      assertQueryTelemetry(QUERY, "select test_table", null, null);
     }
   }
 
-  private static Client clientWithResponse(byte[] body, boolean async) throws IOException {
-    HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+  private Client clientWithResponse(byte[] body, boolean async) throws IOException {
+    HttpServer server = HttpServer.create(new InetSocketAddress(HOST, 0), 0);
     cleanup.deferCleanup(() -> server.stop(0));
     server.createContext(
         "/",
@@ -171,8 +184,9 @@ class ClickHouseQueryAllTest {
           }
         });
     server.start();
+    port = server.getAddress().getPort();
     return new Client.Builder()
-        .addEndpoint(Protocol.HTTP, "localhost", server.getAddress().getPort(), false)
+        .addEndpoint(Protocol.HTTP, HOST, port, false)
         .setUsername("default")
         .setPassword("")
         .useAsyncRequests(async)
@@ -180,22 +194,30 @@ class ClickHouseQueryAllTest {
         .build();
   }
 
-  private static void assertQueryTelemetry(String summary, String errorType, String statusCode) {
-    testing.waitAndAssertTraces(queryTrace(summary, errorType, statusCode));
+  private void assertQueryTelemetry(
+      String query, String summary, String errorType, String statusCode) {
+    testing.waitAndAssertTraces(queryTrace(query, summary, errorType, statusCode));
     assertDurationMetric(singletonList(durationPoint(summary, errorType, statusCode)));
   }
 
-  private static Consumer<TraceAssert> queryTrace(
-      String name, String errorType, String statusCode) {
+  private Consumer<TraceAssert> queryTrace(
+      String query, String summary, String errorType, String statusCode) {
     return trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasName(name)
+            span.hasName(summary)
                 .hasKind(SpanKind.CLIENT)
                 .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
-                .hasAttributesSatisfying(attributes -> {
-                  assertThat(attributes.get(ERROR_TYPE)).isEqualTo(errorType);
-                  assertThat(attributes.get(DB_RESPONSE_STATUS_CODE)).isEqualTo(statusCode);
-                }));
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                    equalTo(DB_NAMESPACE, "default"),
+                    equalTo(SERVER_ADDRESS, HOST),
+                    equalTo(SERVER_PORT, port),
+                    equalTo(NETWORK_PEER_ADDRESS, HOST),
+                    equalTo(NETWORK_PEER_PORT, port),
+                    equalTo(DB_QUERY_TEXT, query),
+                    equalTo(DB_QUERY_SUMMARY, summary),
+                    equalTo(ERROR_TYPE, errorType),
+                    equalTo(DB_RESPONSE_STATUS_CODE, statusCode)));
   }
 
   private static void assertDurationMetric(List<Consumer<HistogramPointAssert>> points) {
@@ -205,16 +227,21 @@ class ClickHouseQueryAllTest {
             metric.hasName("db.client.operation.duration").hasHistogramPointsSatisfying(points));
   }
 
-  private static Consumer<HistogramPointAssert> durationPoint(
+  private Consumer<HistogramPointAssert> durationPoint(
       String summary, String errorType, String statusCode) {
     return point ->
         point
             .hasCount(1)
-            .hasAttributesSatisfying(attributes -> {
-              assertThat(attributes.get(DB_QUERY_SUMMARY)).isEqualTo(summary);
-              assertThat(attributes.get(ERROR_TYPE)).isEqualTo(errorType);
-              assertThat(attributes.get(DB_RESPONSE_STATUS_CODE)).isEqualTo(statusCode);
-            });
+            .hasAttributesSatisfyingExactly(
+                equalTo(DB_SYSTEM_NAME, CLICKHOUSE),
+                equalTo(DB_NAMESPACE, "default"),
+                equalTo(SERVER_ADDRESS, HOST),
+                equalTo(SERVER_PORT, port),
+                equalTo(NETWORK_PEER_ADDRESS, HOST),
+                equalTo(NETWORK_PEER_PORT, port),
+                equalTo(DB_QUERY_SUMMARY, summary),
+                equalTo(ERROR_TYPE, errorType),
+                equalTo(DB_RESPONSE_STATUS_CODE, statusCode));
   }
 
   public static class TestRow {
