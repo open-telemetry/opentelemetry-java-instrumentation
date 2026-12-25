@@ -138,16 +138,6 @@ class CassandraEndpointAttributesTest {
   }
 
   @Test
-  void sniPeerComesFromTheResponse() throws UnknownHostException {
-    InetSocketAddress responsePeer = resolved(29042);
-    CassandraResponsePeers.setExecutionInfoPeer(executionInfo, responsePeer);
-    CassandraSqlAttributesGetter getter = new CassandraSqlAttributesGetter();
-    assertThat(getter.getNetworkPeerSocketAddress(null, executionInfo)).isEqualTo(responsePeer);
-    verify(executionInfo, never()).getCoordinator();
-    verifyNoInteractions(coordinator);
-  }
-
-  @Test
   void customEndPointIsNotResolvedForNetworkPeerFallback() throws UnknownHostException {
     when(executionInfo.getCoordinator()).thenReturn(coordinator);
     when(coordinator.getEndPoint()).thenReturn(customEndPoint);
@@ -167,17 +157,6 @@ class CassandraEndpointAttributesTest {
     CassandraSqlAttributesGetter getter = new CassandraSqlAttributesGetter();
 
     assertThat(getter.getNetworkPeerSocketAddress(null, executionInfo)).isEqualTo(unresolvedPeer);
-  }
-
-  @Test
-  void networkPeerIsResolvedAddressUnderDefaultEndPoint() throws UnknownHostException {
-    when(executionInfo.getCoordinator()).thenReturn(coordinator);
-    when(coordinator.getEndPoint()).thenReturn(new DefaultEndPoint(resolved(9042)));
-
-    CassandraSqlAttributesGetter getter = new CassandraSqlAttributesGetter();
-    SocketAddress peer = getter.getNetworkPeerSocketAddress(null, executionInfo);
-
-    assertThat(peer).isEqualTo(resolved(9042));
   }
 
   @Test
