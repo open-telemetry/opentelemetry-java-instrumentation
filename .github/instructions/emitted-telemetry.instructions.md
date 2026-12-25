@@ -133,6 +133,9 @@ OpenTelemetry log export.
   `Recommended` is not permission to expose sensitive values. Do not invent universal normalization
   or redaction rules where the domain has its own.
 
+- When a service defines a low-cardinality set of response codes, record them without filtering
+  against an SDK enum or local allowlist. Older SDKs may not recognize newer codes.
+
 ## Constants
 
 - Reuse semconv constants only when both key name and type match. Javaagent production code and
