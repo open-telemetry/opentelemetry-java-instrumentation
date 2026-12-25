@@ -300,6 +300,7 @@ public final class AwsSdkInstrumenterFactory {
           builder
               .addAttributesExtractor(new DynamoDbAttributesExtractor())
               .addOperationMetrics(DbClientMetrics.get())
+              .setSpanStatusExtractor(DynamoDbAttributesExtractor::extractSpanStatus)
               .setSchemaUrl(DbSchemaUrls.SCHEMA_URL);
           setDbClientExceptionEventExtractor(builder);
         },

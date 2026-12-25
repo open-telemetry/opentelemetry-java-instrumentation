@@ -5,14 +5,18 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttributesGetter;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.core.SdkRequest;
+import software.amazon.awssdk.core.SdkResponse;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.core.interceptor.SdkExecutionAttribute;
 
@@ -85,7 +89,42 @@ class DynamoDbAttributesGetter implements DbClientAttributesGetter<ExecutionAttr
     if (serviceErrorCode != null) {
       return serviceErrorCode;
     }
-    return error == null ? null : error.getClass().getName();
+    return error != null
+        ? error.getClass().getName()
+        : getBatchErrorType(executionAttributes, response);
+  }
+
+  void extractSpanStatus(
+      SpanStatusBuilder status,
+      ExecutionAttributes executionAttributes,
+      @Nullable Response response,
+      @Nullable Throwable error) {
+    if (getErrorType(executionAttributes, response, error) != null) {
+      status.setStatus(StatusCode.ERROR);
+    }
+  }
+
+  @Nullable
+  private String getBatchErrorType(
+      ExecutionAttributes executionAttributes, @Nullable Response response) {
+    if (response == null
+        || !"BatchExecuteStatement"
+            .equals(executionAttributes.getAttribute(SdkExecutionAttribute.OPERATION_NAME))) {
+      return null;
+    }
+    SdkResponse result = response.getSdkResponse();
+    List<?> statements =
+        result == null ? null : result.getValueForField("Responses", List.class).orElse(null);
+    if (statements != null) {
+      for (Object statement : statements) {
+        Object error = next(statement, "Error");
+        if (error != null) {
+          String code = (String) next(error, "CodeAsString");
+          return code == null || code.trim().isEmpty() ? "_OTHER" : code;
+        }
+      }
+    }
+    return null;
   }
 
   @Nullable

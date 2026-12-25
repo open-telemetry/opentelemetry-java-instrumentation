@@ -67,6 +67,14 @@ testing.suites {
     }
   }
 
+  register<JvmTestSuite>("testDynamoDbPartiql") {
+    dependencies {
+      implementation(project())
+      val version = baseVersion("2.25.63").orLatest()
+      implementation("software.amazon.awssdk:dynamodb:$version")
+    }
+  }
+
   register<JvmTestSuite>("testRdsData") {
     dependencies {
       implementation(project())

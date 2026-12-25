@@ -430,6 +430,7 @@ public final class AwsSdkInstrumenterFactory {
           builder
               .addAttributesExtractor(DbClientAttributesExtractor.create(getter))
               .addOperationMetrics(DbClientMetrics.get())
+              .setSpanStatusExtractor(getter::extractSpanStatus)
               .setSchemaUrl(DbSchemaUrls.SCHEMA_URL);
           setDbClientExceptionEventExtractor(builder);
         },

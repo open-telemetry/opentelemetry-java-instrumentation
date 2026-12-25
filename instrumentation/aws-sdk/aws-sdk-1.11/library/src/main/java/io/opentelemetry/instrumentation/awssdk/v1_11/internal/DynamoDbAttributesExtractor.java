@@ -9,14 +9,17 @@ import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static java.util.Collections.singletonList;
 
 import com.amazonaws.Request;
 import com.amazonaws.Response;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -192,7 +195,27 @@ class DynamoDbAttributesExtractor implements AttributesExtractor<Request<?>, Res
       Context context,
       Request<?> request,
       @Nullable Response<?> response,
-      @Nullable Throwable error) {}
+      @Nullable Throwable error) {
+    if (error == null) {
+      attributes.put(ERROR_TYPE, getBatchErrorType(response));
+    }
+  }
+
+  static void extractSpanStatus(
+      SpanStatusBuilder status,
+      Request<?> request,
+      @Nullable Response<?> response,
+      @Nullable Throwable error) {
+    if (error != null || getBatchErrorType(response) != null) {
+      status.setStatus(StatusCode.ERROR);
+    }
+  }
+
+  @Nullable
+  private static String getBatchErrorType(@Nullable Response<?> response) {
+    Object result = response == null ? null : response.getAwsResponse();
+    return result == null ? null : RequestAccess.getDynamoDbBatchErrorType(result);
+  }
 
   private enum WriteOperationType {
     NONE,
