@@ -69,8 +69,6 @@ public abstract class AbstractGrpcStreamingTest {
 
   protected abstract ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client);
 
-  protected abstract boolean messageEventsEnabled();
-
   protected abstract InstrumentationExtension testing();
 
   protected ExperimentalAttributeAssertions experimental() {
@@ -78,6 +76,13 @@ public abstract class AbstractGrpcStreamingTest {
         testing() instanceof AgentInstrumentationExtension
             ? EXPERIMENTAL_ATTRIBUTES
             : Boolean.getBoolean("test.captureExperimentalSpanAttributes"));
+  }
+
+  protected boolean messageEventsEnabled() {
+    return Boolean.getBoolean(
+        testing() instanceof AgentInstrumentationExtension
+            ? "otel.instrumentation.grpc.emit-message-events"
+            : "test.emitMessageEvents");
   }
 
   @CartesianTest

@@ -71,7 +71,7 @@ class GrpcTest extends AbstractGrpcTest {
     GrpcTelemetry telemetry =
         GrpcTelemetry.builder(testing.getOpenTelemetry())
             .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
-            .setEmitMessageEvents(true)
+            .setEmitMessageEvents(messageEventsEnabled())
             .setServerRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(SERVER_REQUEST_HEADER_KEY))
@@ -88,7 +88,7 @@ class GrpcTest extends AbstractGrpcTest {
     Experimental.addClientInterceptor(
         GrpcTelemetry.builder(testing.getOpenTelemetry())
             .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
-            .setEmitMessageEvents(true)
+            .setEmitMessageEvents(messageEventsEnabled())
             .setClientRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(CLIENT_REQUEST_HEADER_KEY))
@@ -101,11 +101,6 @@ class GrpcTest extends AbstractGrpcTest {
   @Override
   protected boolean targetCaptureSupported() {
     return testLatestDeps();
-  }
-
-  @Override
-  protected boolean messageEventsEnabled() {
-    return true;
   }
 
   @Override

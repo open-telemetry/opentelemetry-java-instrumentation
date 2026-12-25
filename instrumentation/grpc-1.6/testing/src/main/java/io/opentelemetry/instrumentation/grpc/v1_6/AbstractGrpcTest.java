@@ -117,8 +117,6 @@ public abstract class AbstractGrpcTest {
 
   protected abstract boolean targetCaptureSupported();
 
-  protected abstract boolean messageEventsEnabled();
-
   protected abstract InstrumentationExtension testing();
 
   protected ExperimentalAttributeAssertions experimental() {
@@ -126,6 +124,13 @@ public abstract class AbstractGrpcTest {
         testing() instanceof AgentInstrumentationExtension
             ? EXPERIMENTAL_ATTRIBUTES
             : Boolean.getBoolean("test.captureExperimentalSpanAttributes"));
+  }
+
+  protected boolean messageEventsEnabled() {
+    return Boolean.getBoolean(
+        testing() instanceof AgentInstrumentationExtension
+            ? "otel.instrumentation.grpc.emit-message-events"
+            : "test.emitMessageEvents");
   }
 
   @Test
