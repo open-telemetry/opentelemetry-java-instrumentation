@@ -129,6 +129,20 @@ class WithSpanInstrumentationTest {
     assertThat(testing.spans()).isEmpty();
   }
 
+  static class ExtendedTracedWithSpan extends TracedWithSpan {
+    @Override
+    String ignored() {
+      return "extended";
+    }
+  }
+
+  @Test
+  void excludedMethodOverriddenInSubclass() {
+    new ExtendedTracedWithSpan().ignored();
+
+    assertThat(testing.spans()).isEmpty();
+  }
+
   @Test
   void annotationTargetsMethodsOnly() {
     assertThat(WithSpan.class.getAnnotation(Target.class).value())
