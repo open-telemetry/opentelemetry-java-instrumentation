@@ -17,6 +17,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -51,7 +52,7 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
 
     @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static Scope onEnter(
+    public static AdviceScope onEnter(
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
       Context parentContext = Context.current();
       RequestContext requestContext = new RequestContext(parentContext, request);
@@ -75,16 +76,37 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
       // 2.1, so the instrumentation module will need to be essentially duplicated (or a common
       // module introduced)
 
-      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, requestContext);
-      return context.makeCurrent();
+      AtomicReference<RequestContext> state = new AtomicReference<>(requestContext);
+      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, state);
+      return new AdviceScope(state, context);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
-    public static void onExit(@Advice.Enter @Nullable Scope scope) {
+    public static void onExit(
+        @Advice.Enter @Nullable AdviceScope scope, @Advice.Thrown @Nullable Throwable throwable) {
       if (scope != null) {
-        scope.close();
+        scope.end(throwable);
       }
-      // span ended in ResponseAdvice or ResponseFailureAdvice
+    }
+
+    public static class AdviceScope {
+      private final AtomicReference<RequestContext> state;
+      private final Scope scope;
+
+      private AdviceScope(AtomicReference<RequestContext> state, Context context) {
+        this.state = state;
+        this.scope = context.makeCurrent();
+      }
+
+      private void end(@Nullable Throwable throwable) {
+        scope.close();
+        if (throwable != null) {
+          RequestContext requestContext = state.getAndSet(null);
+          if (requestContext != null) {
+            instrumenter().end(requestContext.getContext(), requestContext, null, throwable);
+          }
+        }
+      }
     }
   }
 }

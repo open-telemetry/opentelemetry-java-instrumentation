@@ -16,6 +16,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -55,11 +56,11 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      AtomicReference<RequestContext> state = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      RequestContext requestContext = state == null ? null : state.getAndSet(null);
       if (requestContext == null) {
         return null;
       }
-      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, null);
       instrumenter().end(requestContext.getContext(), requestContext, response, null);
       return requestContext.getParentContext().makeCurrent();
     }
@@ -80,11 +81,11 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
-      RequestContext requestContext = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      AtomicReference<RequestContext> state = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      RequestContext requestContext = state == null ? null : state.getAndSet(null);
       if (requestContext == null) {
         return null;
       }
-      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, null);
       instrumenter().end(requestContext.getContext(), requestContext, null, throwable);
       return requestContext.getParentContext().makeCurrent();
     }
