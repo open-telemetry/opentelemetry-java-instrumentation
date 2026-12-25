@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -17,6 +17,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -75,8 +76,8 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
       // 2.1, so the instrumentation module will need to be essentially duplicated (or a common
       // module introduced)
 
-      AsyncHandlerRequestState state = new AsyncHandlerRequestState(requestContext);
-      ASYNC_HANDLER_REQUEST_STATE.set(handler, state);
+      AtomicReference<RequestContext> state = new AtomicReference<>(requestContext);
+      ASYNC_HANDLER_REQUEST_CONTEXT.set(handler, state);
       return new AdviceScope(state, context);
     }
 
@@ -89,10 +90,10 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
     }
 
     public static class AdviceScope {
-      private final AsyncHandlerRequestState state;
+      private final AtomicReference<RequestContext> state;
       private final Scope scope;
 
-      private AdviceScope(AsyncHandlerRequestState state, Context context) {
+      private AdviceScope(AtomicReference<RequestContext> state, Context context) {
         this.state = state;
         this.scope = context.makeCurrent();
       }
@@ -100,7 +101,7 @@ class AsyncHttpClientInstrumentation implements TypeInstrumentation {
       private void end(@Nullable Throwable throwable) {
         scope.close();
         if (throwable != null) {
-          RequestContext requestContext = state.take();
+          RequestContext requestContext = state.getAndSet(null);
           if (requestContext != null) {
             instrumenter().end(requestContext.getContext(), requestContext, null, throwable);
           }

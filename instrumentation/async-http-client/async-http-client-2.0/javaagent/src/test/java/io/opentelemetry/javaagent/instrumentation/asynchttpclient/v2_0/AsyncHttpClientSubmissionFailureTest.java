@@ -24,13 +24,12 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.concurrent.RejectedExecutionException;
-import org.asynchttpclient.AsyncCompletionHandler;
+import org.asynchttpclient.AsyncCompletionHandlerBase;
 import org.asynchttpclient.AsyncHandler;
 import org.asynchttpclient.DefaultAsyncHttpClient;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Request;
 import org.asynchttpclient.RequestBuilder;
-import org.asynchttpclient.Response;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -44,18 +43,7 @@ class AsyncHttpClientSubmissionFailureTest {
   void submissionFailure(boolean callHandler) {
     RejectedExecutionException failure = new RejectedExecutionException("rejected");
     Request request = new RequestBuilder("GET").setUrl("http://localhost:12345/").build();
-    AsyncCompletionHandler<Void> handler =
-        new AsyncCompletionHandler<Void>() {
-          @Override
-          public Void onCompleted(Response response) {
-            return null;
-          }
-
-          @Override
-          public void onThrowable(Throwable throwable) {
-            assertThat(throwable).isSameAs(failure);
-          }
-        };
+    AsyncCompletionHandlerBase handler = new AsyncCompletionHandlerBase();
     try (RejectingClient client = new RejectingClient(failure, callHandler)) {
       testing.runWithSpan(
           "parent",

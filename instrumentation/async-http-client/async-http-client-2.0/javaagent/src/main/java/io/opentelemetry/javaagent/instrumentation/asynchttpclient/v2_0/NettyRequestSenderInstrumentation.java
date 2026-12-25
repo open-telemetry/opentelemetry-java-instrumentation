@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.REQUEST_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
 import static net.bytebuddy.matcher.ElementMatchers.named;
@@ -16,6 +16,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -60,7 +61,7 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void attachContext(
         @Advice.Argument(0) Request request, @Advice.Argument(1) AsyncHandler<?> handler) {
-      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
+      AtomicReference<RequestContext> state = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
       RequestContext requestContext = state == null ? null : state.get();
       Context context = requestContext != null ? requestContext.getContext() : Context.current();
       REQUEST_CONTEXT.set(request, context);
@@ -91,8 +92,8 @@ class NettyRequestSenderInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
     public static void rememberNettyRequest(@Advice.Return NettyResponseFuture<?> responseFuture) {
-      AsyncHandlerRequestState state =
-          ASYNC_HANDLER_REQUEST_STATE.get(responseFuture.getAsyncHandler());
+      AtomicReference<RequestContext> state =
+          ASYNC_HANDLER_REQUEST_CONTEXT.get(responseFuture.getAsyncHandler());
       RequestContext requestContext = state == null ? null : state.get();
       if (requestContext != null) {
         requestContext.setNettyRequest(responseFuture.getNettyRequest());

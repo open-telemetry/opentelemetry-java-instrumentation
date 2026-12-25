@@ -6,7 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
-import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_STATE;
+import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.ASYNC_HANDLER_REQUEST_CONTEXT;
 import static io.opentelemetry.javaagent.instrumentation.asynchttpclient.v2_0.AsyncHttpClientSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.hasSuperClass;
 import static net.bytebuddy.matcher.ElementMatchers.isPublic;
@@ -16,6 +16,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -55,8 +56,8 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
-      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
-      RequestContext requestContext = state == null ? null : state.take();
+      AtomicReference<RequestContext> state = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      RequestContext requestContext = state == null ? null : state.getAndSet(null);
       if (requestContext == null) {
         return null;
       }
@@ -80,8 +81,8 @@ class AsyncCompletionHandlerInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
-      AsyncHandlerRequestState state = ASYNC_HANDLER_REQUEST_STATE.get(handler);
-      RequestContext requestContext = state == null ? null : state.take();
+      AtomicReference<RequestContext> state = ASYNC_HANDLER_REQUEST_CONTEXT.get(handler);
+      RequestContext requestContext = state == null ? null : state.getAndSet(null);
       if (requestContext == null) {
         return null;
       }
