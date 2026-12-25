@@ -96,16 +96,15 @@ final class RocketMqProducerAttributeGetter
   @Override
   public String getErrorType(
       SendMessageContext request, @Nullable Void unused, @Nullable Throwable error) {
-    if (error != null) {
-      return error.getClass().getName();
-    }
     SendResult result = request.getSendResult();
     // The raw send hook can observe individual retry attempts.
-    if (result == null || !isManagedBatch(request)) {
-      return null;
+    if (result != null && isManagedBatch(request)) {
+      SendStatus status = result.getSendStatus();
+      if (status != null && status != SendStatus.SEND_OK) {
+        return status.name();
+      }
     }
-    SendStatus status = result.getSendStatus();
-    return status == null || status == SendStatus.SEND_OK ? null : status.name();
+    return error == null ? null : error.getClass().getName();
   }
 
   @Nullable

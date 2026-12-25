@@ -30,6 +30,7 @@ import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -214,7 +215,7 @@ class RocketMqProducerWrapperTest {
     assertThat(testing.spans()).noneMatch(span -> span.getName().equals("send topic"));
     CompletableFuture.runAsync(pendingSend.get()).join();
     assertThat(callbackResult.get()).isSameAs(result);
-    assertBatchTrace(2, status == SendStatus.SEND_OK ? null : "FLUSH_DISK_TIMEOUT");
+    assertBatchTrace(2, status == SendStatus.SEND_OK ? null : status.name());
   }
 
   @Test
@@ -265,8 +266,12 @@ class RocketMqProducerWrapperTest {
     assertThatThrownBy(() -> producer.send(messages)).isSameAs(error);
     assertStateCleared();
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("send topic").hasKind(PRODUCER).hasException(error)));
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("send topic")
+                .hasKind(PRODUCER)
+                .hasStatus(StatusData.error())
+                .hasAttribute(ERROR_TYPE, MQClientException.class.getName())
+                .hasException(error)));
   }
 
   @Test
@@ -479,6 +484,7 @@ class RocketMqProducerWrapperTest {
                 span.hasName("send topic")
                     .hasKind(PRODUCER)
                     .hasParent(trace.getSpan(0))
+                    .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
                     .hasAttributesSatisfyingExactly(
                         equalTo(stringKey("messaging.system.name"), "rocketmq"),
                         equalTo(MESSAGING_DESTINATION_NAME, "topic"),

@@ -62,6 +62,7 @@ class RocketMqInstrumenterFactory {
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(getter, operationType, SEND_OPERATION_NAME))
             .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
+            .setSpanStatusExtractor(sendStatusExtractor(getter))
             .addAttributesExtractor(
                 buildMessagingAttributesExtractor(
                     getter, operationType, SEND_OPERATION_NAME, headers))
@@ -88,6 +89,7 @@ class RocketMqInstrumenterFactory {
                 INSTRUMENTATION_NAME,
                 MessagingSpanNameExtractor.create(getter, operationType, SEND_OPERATION_NAME))
             .setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL)
+            .setSpanStatusExtractor(sendStatusExtractor(getter))
             .addAttributesExtractor(
                 buildMessagingAttributesExtractor(
                     getter, operationType, SEND_OPERATION_NAME, headers))
@@ -105,6 +107,15 @@ class RocketMqInstrumenterFactory {
             operationType,
             request ->
                 !RocketMqBatchSendSpanLinksExtractor.allMessagesHaveCreationContext(request)));
+  }
+
+  private static SpanStatusExtractor<SendMessageContext, Void> sendStatusExtractor(
+      RocketMqProducerAttributeGetter getter) {
+    return (spanStatusBuilder, request, unused, error) -> {
+      if (getter.getErrorType(request, null, error) != null) {
+        spanStatusBuilder.setStatus(StatusCode.ERROR);
+      }
+    };
   }
 
   static Instrumenter<SendMessageContext, Void> createMessageCreateInstrumenter(

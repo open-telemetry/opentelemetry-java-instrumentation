@@ -242,7 +242,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
 
   @SuppressWarnings("deprecation") // Assertions use incubating messaging attributes.
   private void assertBatchSendTelemetry(String topic, SendStatus status) {
-    String errorType = status == SendStatus.SEND_OK ? null : "FLUSH_DISK_TIMEOUT";
+    String errorType = status == SendStatus.SEND_OK ? null : status.name();
     testing.waitAndAssertTraces(trace -> {
       List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
       assertions.add(span -> span.hasName("parent"));
@@ -251,7 +251,9 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
         assertions.add(span -> span.hasName("create " + topic));
       }
       assertions.add(span ->
-          span.hasName("send " + topic).hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)));
+          span.hasName("send " + topic)
+              .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
+              .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)));
       trace.hasSpansSatisfyingExactly(assertions);
     });
 
