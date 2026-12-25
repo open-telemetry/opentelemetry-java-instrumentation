@@ -6,7 +6,9 @@
 package io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7;
 
 import static io.opentelemetry.javaagent.instrumentation.apachedubbo.v2_7.DubboSingletons.serverInstrumenter;
+import static java.lang.invoke.MethodType.methodType;
 import static java.util.Collections.emptyList;
+import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.context.Context;
@@ -24,6 +26,7 @@ import java.net.InetSocketAddress;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.apache.dubbo.remoting.Channel;
 import org.apache.dubbo.remoting.RemotingException;
@@ -31,6 +34,8 @@ import org.apache.dubbo.rpc.Result;
 import org.apache.dubbo.rpc.RpcInvocation;
 
 public class DubboUnknownServiceHelper {
+
+  private static final Logger logger = Logger.getLogger(DubboUnknownServiceHelper.class.getName());
 
   private static final TextMapGetter<Map<String, String>> mapGetter =
       new TextMapGetter<Map<String, String>>() {
@@ -57,7 +62,8 @@ public class DubboUnknownServiceHelper {
           }
           try {
             return (Collection<String>) access.headerNames.invoke(carrier);
-          } catch (Throwable ignored) {
+          } catch (Throwable t) {
+            logger.log(FINE, "Failed to get Dubbo request header names", t);
             return emptyList();
           }
         }
@@ -74,7 +80,8 @@ public class DubboUnknownServiceHelper {
           }
           try {
             return (String) access.header.invoke(carrier, (CharSequence) key);
-          } catch (Throwable ignored) {
+          } catch (Throwable t) {
+            logger.log(FINE, "Failed to get Dubbo request header", t);
             return null;
           }
         }
@@ -195,7 +202,8 @@ public class DubboUnknownServiceHelper {
     String uri;
     try {
       uri = (String) access.uri.invoke(requestObj);
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get Dubbo request URI", t);
       return;
     }
     if (uri == null) {
@@ -251,7 +259,8 @@ public class DubboUnknownServiceHelper {
     try {
       Object status = statusCodeMethod.invoke(throwable);
       return status instanceof Integer && (Integer) status == 404;
-    } catch (ReflectiveOperationException ignored) {
+    } catch (ReflectiveOperationException e) {
+      logger.log(FINE, "Failed to get Dubbo response status code", e);
       return false;
     }
   }
@@ -290,8 +299,8 @@ public class DubboUnknownServiceHelper {
       if (addr != null && port > 0) {
         return new InetSocketAddress(addr, port);
       }
-    } catch (Throwable ignored) {
-      // address extraction is best-effort
+    } catch (Throwable t) {
+      logger.log(FINE, "Failed to get Dubbo remote address", t);
     }
     return null;
   }
@@ -343,11 +352,11 @@ public class DubboUnknownServiceHelper {
 
     private HttpRequestAccess(Class<?> clazz) throws ReflectiveOperationException {
       MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-      uri = lookup.unreflect(clazz.getMethod("uri"));
-      header = lookup.unreflect(clazz.getMethod("header", CharSequence.class));
-      headerNames = lookup.unreflect(clazz.getMethod("headerNames"));
-      remoteAddr = lookup.unreflect(clazz.getMethod("remoteAddr"));
-      remotePort = lookup.unreflect(clazz.getMethod("remotePort"));
+      uri = lookup.findVirtual(clazz, "uri", methodType(String.class));
+      header = lookup.findVirtual(clazz, "header", methodType(String.class, CharSequence.class));
+      headerNames = lookup.findVirtual(clazz, "headerNames", methodType(Collection.class));
+      remoteAddr = lookup.findVirtual(clazz, "remoteAddr", methodType(String.class));
+      remotePort = lookup.findVirtual(clazz, "remotePort", methodType(int.class));
     }
 
     @Nullable

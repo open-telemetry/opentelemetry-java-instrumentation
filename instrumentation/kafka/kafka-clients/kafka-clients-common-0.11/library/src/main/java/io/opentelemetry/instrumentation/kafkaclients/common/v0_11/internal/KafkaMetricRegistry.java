@@ -52,7 +52,9 @@ final class KafkaMetricRegistry {
 
     for (Map.Entry<String, String> entry : classNameToType.entrySet()) {
       try {
-        measurableToInstrumentType.put(Class.forName(entry.getKey()), entry.getValue());
+        measurableToInstrumentType.put(
+            Class.forName(entry.getKey(), false, Measurable.class.getClassLoader()),
+            entry.getValue());
       } catch (ClassNotFoundException ignored) {
         // Class doesn't exist in this version of kafka client - skip
       }

@@ -19,8 +19,6 @@ import net.bytebuddy.utility.JavaModule;
 
 public class InstrumentationClassLoaderRegistry {
 
-  private InstrumentationClassLoaderRegistry() {}
-
   private static final ConcurrentHashMap<String, InstrumentationModule> modulesByClassName =
       new ConcurrentHashMap<>();
 
@@ -142,4 +140,6 @@ public class InstrumentationClassLoaderRegistry {
 
     instrumentationClassLoader.installModule(module);
   }
+
+  private InstrumentationClassLoaderRegistry() {}
 }

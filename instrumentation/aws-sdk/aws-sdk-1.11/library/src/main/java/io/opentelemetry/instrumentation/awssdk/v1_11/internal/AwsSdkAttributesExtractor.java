@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 
 import com.amazonaws.AmazonServiceException;
 import com.amazonaws.AmazonWebServiceResult;
@@ -23,9 +24,9 @@ import javax.annotation.Nullable;
 
 class AwsSdkAttributesExtractor implements AttributesExtractor<Request<?>, Response<?>> {
   private static final boolean CAN_GET_RESPONSE_METADATA = canGetResponseMetadata();
+  // copied from RpcIncubatingAttributes
   private static final AttributeKey<String> RPC_SYSTEM = stringKey("rpc.system");
   private static final AttributeKey<String> RPC_SERVICE = stringKey("rpc.service");
-  private static final AttributeKey<String> RPC_METHOD = stringKey("rpc.method");
   // copied from AwsIncubatingAttributes
   private static final AttributeKey<String> AWS_REQUEST_ID = stringKey("aws.request_id");
   private static final AttributeKey<String> AWS_SECRETSMANAGER_SECRET_ARN =

@@ -3,14 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.instrumentation.apachedubbo.v2_7.internal;
+package io.opentelemetry.instrumentation.apachedubbo.v2_7;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Field;
+import io.opentelemetry.instrumentation.apachedubbo.v2_7.internal.DubboRegistryUtil;
 import java.util.stream.Stream;
 import org.apache.dubbo.common.URL;
+import org.apache.dubbo.registry.Registry;
+import org.apache.dubbo.registry.support.AbstractRegistry;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.Result;
@@ -58,28 +60,31 @@ class DubboRegistryUtilTest {
     assertThat(DubboRegistryUtil.extractRegistryAddress(invocation)).isNull();
   }
 
-  /** Tests the field-based reflection fallback when no {@code getDirectory()} method exists. */
   @Test
-  void extractRegistryAddressFieldFallback() throws Exception {
-    Directory<?> dir = mockDirectoryWithRegistry(new FakeZkRegistry());
-    FieldOnlyClusterInvoker invoker = new FieldOnlyClusterInvoker(dir, DUMMY_URL);
-    RpcInvocation invocation = new RpcInvocation();
-    invocation.setInvoker(invoker);
-    assertThat(DubboRegistryUtil.extractRegistryAddress(invocation))
-        .isEqualTo("zookeeper://10.0.0.1:2181");
+  void extractRegistryAddressThroughFieldsWithNonPublicRegistry() {
+    // Use a non-public implementation outside DubboRegistryUtil's package.
+    Registry registry =
+        new AbstractRegistry(URL.valueOf("zookeeper://10.0.0.1:2181?file=false&file-cache=false")) {
+          @Override
+          public boolean isAvailable() {
+            return true;
+          }
+        };
+    try {
+      MockableRegistryDirectory directory = mock(MockableRegistryDirectory.class);
+      directory.registry = registry;
+      RpcInvocation invocation = new RpcInvocation();
+      invocation.setInvoker(new FieldOnlyClusterInvoker(directory, DUMMY_URL));
+      assertThat(DubboRegistryUtil.extractRegistryAddress(invocation))
+          .isEqualTo("zookeeper://10.0.0.1:2181");
+    } finally {
+      registry.destroy();
+    }
   }
 
   @SuppressWarnings("UnusedVariable")
   abstract static class MockableRegistryDirectory implements Directory<Object> {
-    Object registry;
-  }
-
-  private static Directory<?> mockDirectoryWithRegistry(Object registry) throws Exception {
-    MockableRegistryDirectory dir = mock(MockableRegistryDirectory.class);
-    Field f = MockableRegistryDirectory.class.getDeclaredField("registry");
-    f.setAccessible(true);
-    f.set(dir, registry);
-    return dir;
+    Registry registry;
   }
 
   @SuppressWarnings({"unused", "EffectivelyPrivate"})
@@ -114,12 +119,5 @@ class DubboRegistryUtilTest {
 
     @Override
     public void destroy() {}
-  }
-
-  static class FakeZkRegistry {
-    @SuppressWarnings("unused")
-    public URL getUrl() {
-      return URL.valueOf("zookeeper://10.0.0.1:2181/org.apache.dubbo.registry.RegistryService");
-    }
   }
 }

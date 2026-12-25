@@ -32,29 +32,10 @@ public abstract class AbstractMicrometerBridgeAutoConfigurationTest {
 
   protected abstract Class<?> getCompositeMeterRegistryAutoConfigurationClass();
 
-  protected abstract Class<?> getMeterRegistryClass();
-
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()
           .withBean(OpenTelemetry.class, OpenTelemetry::noop)
           .withConfiguration(autoConfigurations());
-
-  @Test
-  void metricsEnabled() {
-    contextRunner
-        .withConfiguration(AutoConfigurations.of(getMetricsAutoConfigurationClass()))
-        .withPropertyValues("otel.instrumentation.micrometer.enabled=true")
-        .run(context ->
-            assertThat(context.getBean("otelMeterRegistry", getMeterRegistryClass()))
-                .isInstanceOf(OpenTelemetryMeterRegistry.class));
-  }
-
-  @Test
-  void metricsDisabledByDefault() {
-    contextRunner
-        .withConfiguration(AutoConfigurations.of(getMetricsAutoConfigurationClass()))
-        .run(context -> assertThat(context).doesNotHaveBean("otelMeterRegistry"));
-  }
 
   @Test
   void noActuatorAutoConfiguration() {

@@ -368,8 +368,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       SdkHttpResponse httpResponse) {
     // For the httpAttributesExtractor dance, see afterMarshalling
     AttributesBuilder builder = Attributes.builder(); // NB: UnsafeAttributes are package-private
-    AwsSdkInstrumenterFactory.httpAttributesExtractor.onEnd(
-        builder, otelContext, executionAttributes, new Response(httpResponse), null);
+    AwsSdkInstrumenterFactory.getHttpAttributesExtractor()
+        .onEnd(builder, otelContext, executionAttributes, new Response(httpResponse), null);
     span.setAllAttributes(builder.build());
   }
 
@@ -378,8 +378,8 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       io.opentelemetry.context.Context parentContext,
       Span span) {
     AttributesBuilder builder = Attributes.builder(); // NB: UnsafeAttributes are package-private
-    AwsSdkInstrumenterFactory.httpAttributesExtractor.onStart(
-        builder, parentContext, executionAttributes);
+    AwsSdkInstrumenterFactory.getHttpAttributesExtractor()
+        .onStart(builder, parentContext, executionAttributes);
     span.setAllAttributes(builder.build());
   }
 

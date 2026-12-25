@@ -18,7 +18,8 @@ final class SqsParentContext {
   static final String AWS_TRACE_SYSTEM_ATTRIBUTE = "AWSTraceHeader";
   private static final String AWS_TRACE_HEADER = "X-Amzn-Trace-Id";
 
-  private static class MapGetter implements TextMapGetter<Map<String, String>> {
+  private enum MapGetter implements TextMapGetter<Map<String, String>> {
+    INSTANCE;
 
     @Override
     public Iterable<String> keys(Map<String, String> map) {
@@ -50,7 +51,7 @@ final class SqsParentContext {
 
   private static Context ofTraceHeader(Context parentContext, @Nullable String traceHeader) {
     return AwsXrayPropagator.getInstance()
-        .extract(parentContext, singletonMap(AWS_TRACE_HEADER, traceHeader), new MapGetter());
+        .extract(parentContext, singletonMap(AWS_TRACE_HEADER, traceHeader), MapGetter.INSTANCE);
   }
 
   static String toTraceHeader(Context context) {

@@ -31,7 +31,8 @@ public class SpringRabbitRequest {
     this.batchMessageCount = 0;
   }
 
-  public SpringRabbitRequest(Channel channel, List<Message> messages) {
+  // The caller transfers ownership of its validated ArrayList for indexed traversal.
+  SpringRabbitRequest(Channel channel, List<Message> messages) {
     this.channel = channel;
     this.messages = messages;
     this.batchMessageCount = messages.size();
@@ -42,18 +43,22 @@ public class SpringRabbitRequest {
   }
 
   Message getMessage() {
-    return messages.get(0);
+    return getMessage(0);
   }
 
-  List<Message> getMessages() {
-    return messages;
+  Message getMessage(int index) {
+    return messages.get(index);
+  }
+
+  int getMessageCount() {
+    return messages.size();
   }
 
   boolean isBatch() {
     return batchMessageCount > 0 || deliveredMessageCount > 1;
   }
 
-  int getBatchMessageCount() {
+  int getBatchSize() {
     return batchMessageCount > 0 ? batchMessageCount : deliveredMessageCount;
   }
 
@@ -66,7 +71,8 @@ public class SpringRabbitRequest {
 
   void installProcessingContext(Context context) {
     ProcessingContextInstallation installation = null;
-    for (Message message : messages) {
+    for (int i = 0, size = messages.size(); i < size; i++) {
+      Message message = messages.get(i);
       installation =
           new ProcessingContextInstallation(message, PROCESSING_CONTEXT.get(message), installation);
       PROCESSING_CONTEXT.set(message, context);

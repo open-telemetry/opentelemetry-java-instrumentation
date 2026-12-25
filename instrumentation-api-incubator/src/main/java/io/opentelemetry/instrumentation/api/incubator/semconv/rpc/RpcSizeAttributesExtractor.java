@@ -30,7 +30,7 @@ public final class RpcSizeAttributesExtractor<REQUEST, RESPONSE>
     return new RpcSizeAttributesExtractor<>(attributesGetter);
   }
 
-  RpcSizeAttributesExtractor(RpcAttributesGetter<REQUEST, RESPONSE> getter) {
+  private RpcSizeAttributesExtractor(RpcAttributesGetter<REQUEST, RESPONSE> getter) {
     this.getter = getter;
   }
 

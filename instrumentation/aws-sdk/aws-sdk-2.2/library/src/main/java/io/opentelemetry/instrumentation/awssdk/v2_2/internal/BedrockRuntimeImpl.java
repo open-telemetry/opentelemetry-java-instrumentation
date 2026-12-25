@@ -86,8 +86,8 @@ public final class BedrockRuntimeImpl {
 
   private BedrockRuntimeImpl() {}
 
-  // copied from GenAiIncubatingAttributes
   private static final class GenAiOperationNameIncubatingValues {
+    // copied from GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues
     static final String CHAT = "chat";
     static final String EMBEDDINGS = "embeddings";
     static final String TEXT_COMPLETION = "text_completion";
@@ -801,7 +801,7 @@ public final class BedrockRuntimeImpl {
       if (count >= 0) {
         return count;
       }
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException ignored) {
       logger.log(FINE, "Invalid Bedrock token count in {0}", field);
       return null;
     }

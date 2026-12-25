@@ -11,8 +11,6 @@ import io.opentelemetry.sdk.resources.Resource;
 import javax.annotation.Nullable;
 
 public final class SdkAutoconfigureAccess {
-  private SdkAutoconfigureAccess() {}
-
   public static Resource getResource(AutoConfiguredOpenTelemetrySdk sdk) {
     return sdk.getResource();
   }
@@ -21,4 +19,6 @@ public final class SdkAutoconfigureAccess {
       OpenTelemetrySdk sdk, Resource resource, @Nullable ConfigProperties config) {
     return AutoConfiguredOpenTelemetrySdk.create(sdk, resource, config);
   }
+
+  private SdkAutoconfigureAccess() {}
 }

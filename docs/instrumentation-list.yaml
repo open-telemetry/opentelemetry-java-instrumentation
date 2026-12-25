@@ -1360,9 +1360,9 @@ definitions:
     otel.jmx.discovery.delay:
       name: otel.jmx.discovery.delay
       declarative_name: java.jmx.discovery.delay
-      description: Time in milliseconds between JMX MBean detection attempts.
+      description: |
+        Time in milliseconds between JMX MBean detection attempts. If unset, flat configuration uses otel.metric.export.interval when that is set; otherwise the delay is 60000 ms.
       type: int
-      default: 60000
     otel.jmx.metrics.excluded:
       name: otel.jmx.metrics.excluded
       declarative_name: java.jmx.metrics.excluded
@@ -2169,13 +2169,15 @@ definitions:
         type: STRING
       - name: gen_ai.response.model
         type: STRING
-    gen_ai.client.operation.duration-d420df10:
+    gen_ai.client.operation.duration-c495eceb:
       name: gen_ai.client.operation.duration
       description: GenAI operation duration.
       instrument: histogram
       data_type: HISTOGRAM
       unit: s
       attributes:
+      - name: error.type
+        type: STRING
       - name: gen_ai.operation.name
         type: STRING
       - name: gen_ai.provider.name
@@ -4906,7 +4908,7 @@ definitions:
         type: STRING
       - name: kafka.cluster.id
         type: STRING
-    mcp.client.operation.duration-3691ba75:
+    mcp.client.operation.duration-ecc89a9e:
       name: mcp.client.operation.duration
       description: The duration of the MCP request or notification as observed on
         the sender from the time it was sent until the response or ack is received.
@@ -4924,7 +4926,7 @@ definitions:
         type: STRING
       - name: mcp.protocol.version
         type: STRING
-      - name: rpc.response.status_code
+      - name: rpc.status_code
         type: STRING
     messaging.client.consumed.messages-28ee0337:
       name: messaging.client.consumed.messages
@@ -5706,6 +5708,16 @@ definitions:
       name: gen_ai.choice
       attributes:
       - name: gen_ai.provider.name
+        type: STRING
+    gen_ai.client.inference.exception-b947d7fa:
+      name: gen_ai.client.inference.exception
+      severity: WARN
+      attributes:
+      - name: exception.message
+        type: STRING
+      - name: exception.stacktrace
+        type: STRING
+      - name: exception.type
         type: STRING
     gen_ai.client.operation.exception-44609dc2:
       name: gen_ai.client.operation.exception
@@ -8029,7 +8041,7 @@ libraries:
   - when: default
     metric_refs:
     - db.client.operation.duration-c5800c2e
-    - gen_ai.client.operation.duration-d420df10
+    - gen_ai.client.operation.duration-c495eceb
     - gen_ai.client.token.usage-03c2baed
     - messaging.client.consumed.messages-a3a9fe80
     - messaging.client.operation.duration-7bc8c876
@@ -8516,7 +8528,7 @@ libraries:
         type: STRING
   - when: otel.instrumentation.genai.capture-message-content=true
     metric_refs:
-    - gen_ai.client.operation.duration-d420df10
+    - gen_ai.client.operation.duration-c495eceb
     - gen_ai.client.token.usage-03c2baed
     spans:
     - span_kind: CLIENT
@@ -8524,6 +8536,8 @@ libraries:
       - name: aws.bedrock.guardrail.id
         type: STRING
       - name: aws.request_id
+        type: STRING
+      - name: error.type
         type: STRING
       - name: gen_ai.operation.name
         type: STRING
@@ -8568,6 +8582,39 @@ libraries:
     - gen_ai.choice-c87a79de
     - gen_ai.tool.message-ebf6809d
     - gen_ai.user.message-443462e0
+  - when: otel.semconv.exception.signal.preview=logs
+    metric_refs:
+    - gen_ai.client.operation.duration-c495eceb
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: gen_ai.operation.name
+        type: STRING
+      - name: gen_ai.provider.name
+        type: STRING
+      - name: gen_ai.request.model
+        type: STRING
+      - name: gen_ai.request.stream
+        type: BOOLEAN
+      - name: http.request.method
+        type: STRING
+      - name: rpc.method
+        type: STRING
+      - name: rpc.service
+        type: STRING
+      - name: rpc.system
+        type: STRING
+      - name: server.address
+        type: STRING
+      - name: server.port
+        type: LONG
+      - name: url.full
+        type: STRING
+    event_refs:
+    - gen_ai.client.inference.exception-b947d7fa
+    - gen_ai.client.operation.exception-44609dc2
 - name: azure-core-1.14
   display_name: Azure Core
   description: This instrumentation enables context propagation for the Azure Core
@@ -8931,6 +8978,8 @@ libraries:
         type: STRING
       - name: db.system.name
         type: STRING
+      - name: error.type
+        type: STRING
       - name: network.peer.address
         type: STRING
       - name: network.peer.port
@@ -8992,6 +9041,8 @@ libraries:
       - name: db.query.text
         type: STRING
       - name: db.system.name
+        type: STRING
+      - name: error.type
         type: STRING
       - name: network.peer.address
         type: STRING
@@ -9318,6 +9369,8 @@ libraries:
         type: STRING
       - name: db.system.name
         type: STRING
+      - name: error.type
+        type: STRING
       - name: server.address
         type: STRING
       - name: server.port
@@ -9341,6 +9394,8 @@ libraries:
       - name: db.namespace
         type: STRING
       - name: db.system.name
+        type: STRING
+      - name: error.type
         type: STRING
       - name: network.peer.address
         type: STRING
@@ -9864,7 +9919,7 @@ libraries:
   javaagent_target_versions:
   - com.twitter:finagle-http_2.12:[23.11.0,]
   - com.twitter:finagle-http_2.13:[23.11.0,]
-- name: finatra-2.9
+- name: finatra-18.9
   display_name: Finatra
   description: |
     This instrumentation enriches HTTP server spans with route information, and enables controller spans for the Finatra web framework (controller spans are disabled by default).
@@ -9872,13 +9927,15 @@ libraries:
   features:
   - HTTP_ROUTE
   - CONTROLLER_SPANS
-  source_path: instrumentation/finatra-2.9
+  source_path: instrumentation/finatra-18.9
   scope:
-    name: io.opentelemetry.finatra-2.9
+    name: io.opentelemetry.finatra-18.9
   has_javaagent: true
   javaagent_target_versions:
-  - com.twitter:finatra-http_2.11:[2.9.0,]
-  - com.twitter:finatra-http_2.12:[2.9.0,]
+  - com.twitter:finatra-http-server_2.12:[21.3.0,]
+  - com.twitter:finatra-http-server_2.13:[21.3.0,]
+  - com.twitter:finatra-http_2.11:[18.9.1,]
+  - com.twitter:finatra-http_2.12:[18.9.1,]
   configuration_refs:
   - common.controller-telemetry.enabled
   telemetry:
@@ -14006,13 +14063,14 @@ libraries:
   minimum_java_version: 17
   scope:
     name: io.opentelemetry.mcp-java-sdk-0.14
+    schema_url: https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev
   has_javaagent: true
   javaagent_target_versions:
   - io.modelcontextprotocol.sdk:mcp-core:[0.14.1,)
   telemetry:
   - when: default
     metric_refs:
-    - mcp.client.operation.duration-3691ba75
+    - mcp.client.operation.duration-ecc89a9e
     spans:
     - span_kind: CLIENT
       attributes:
@@ -14028,7 +14086,7 @@ libraries:
         type: STRING
       - name: mcp.protocol.version
         type: STRING
-      - name: rpc.response.status_code
+      - name: rpc.status_code
         type: STRING
 - name: micrometer-1.5
   display_name: Micrometer
@@ -14891,8 +14949,12 @@ libraries:
         type: STRING
       - name: gen_ai.operation.name
         type: STRING
+      - name: gen_ai.output.type
+        type: STRING
       - name: gen_ai.provider.name
         type: STRING
+      - name: gen_ai.request.choice.count
+        type: LONG
       - name: gen_ai.request.encoding_formats
         type: STRING_ARRAY
       - name: gen_ai.request.frequency_penalty
@@ -14903,6 +14965,10 @@ libraries:
         type: STRING
       - name: gen_ai.request.presence_penalty
         type: DOUBLE
+      - name: gen_ai.request.previous_response.id
+        type: STRING
+      - name: gen_ai.request.reasoning.level
+        type: STRING
       - name: gen_ai.request.seed
         type: LONG
       - name: gen_ai.request.stop_sequences
@@ -14927,6 +14993,8 @@ libraries:
         type: LONG
       - name: gen_ai.usage.reasoning.output_tokens
         type: LONG
+      - name: openai.api.type
+        type: STRING
       - name: server.address
         type: STRING
       - name: server.port
@@ -14948,8 +15016,12 @@ libraries:
         type: STRING
       - name: gen_ai.operation.name
         type: STRING
+      - name: gen_ai.output.type
+        type: STRING
       - name: gen_ai.provider.name
         type: STRING
+      - name: gen_ai.request.choice.count
+        type: LONG
       - name: gen_ai.request.encoding_formats
         type: STRING_ARRAY
       - name: gen_ai.request.frequency_penalty
@@ -14960,6 +15032,10 @@ libraries:
         type: STRING
       - name: gen_ai.request.presence_penalty
         type: DOUBLE
+      - name: gen_ai.request.previous_response.id
+        type: STRING
+      - name: gen_ai.request.reasoning.level
+        type: STRING
       - name: gen_ai.request.seed
         type: LONG
       - name: gen_ai.request.stop_sequences
@@ -14984,6 +15060,8 @@ libraries:
         type: LONG
       - name: gen_ai.usage.reasoning.output_tokens
         type: LONG
+      - name: openai.api.type
+        type: STRING
       - name: server.address
         type: STRING
       - name: server.port
@@ -14991,6 +15069,7 @@ libraries:
     event_refs:
     - gen_ai.assistant.message-186a3e5f
     - gen_ai.choice-c87a79de
+    - gen_ai.client.inference.exception-b947d7fa
     - gen_ai.client.operation.exception-44609dc2
     - gen_ai.system.message-88bf24ac
     - gen_ai.tool.message-ebf6809d
@@ -17722,6 +17801,37 @@ libraries:
     - gen_ai.choice-c87a79de
     - gen_ai.tool.message-ebf6809d
     - gen_ai.user.message-443462e0
+  - when: otel.semconv.exception.signal.preview=logs
+    spans:
+    - span_kind: CLIENT
+      attributes:
+      - name: error.type
+        type: STRING
+      - name: gen_ai.operation.name
+        type: STRING
+      - name: gen_ai.provider.name
+        type: STRING
+      - name: gen_ai.request.frequency_penalty
+        type: DOUBLE
+      - name: gen_ai.request.max_tokens
+        type: LONG
+      - name: gen_ai.request.model
+        type: STRING
+      - name: gen_ai.request.presence_penalty
+        type: DOUBLE
+      - name: gen_ai.request.stop_sequences
+        type: STRING_ARRAY
+      - name: gen_ai.request.stream
+        type: BOOLEAN
+      - name: gen_ai.request.temperature
+        type: DOUBLE
+      - name: gen_ai.request.top_k
+        type: DOUBLE
+      - name: gen_ai.request.top_p
+        type: DOUBLE
+    event_refs:
+    - gen_ai.client.inference.exception-b947d7fa
+    - gen_ai.user.message-443462e0
 - name: spring-batch-3.0
   display_name: Spring Batch
   description: |
@@ -19814,13 +19924,13 @@ custom:
   configuration_refs:
   - otel.instrumentation.external-annotations.exclude-methods
   - otel.instrumentation.external-annotations.include
-- name: jmx-metrics
+- name: jmx
   display_name: JMX Metrics
   description: |
     Collects and reports metrics exposed through Java Management Extensions (JMX). It can be configured to extract JVM and application-level telemetry data from JMX MBeans such as memory usage, thread counts, and garbage collection statistics, and translate these measurements into OpenTelemetry metrics. Collected metrics can be filtered by name using include and exclude patterns.
-  source_path: instrumentation/jmx-metrics
+  source_path: instrumentation/jmx
   scope:
-    name: io.opentelemetry.jmx-metrics
+    name: io.opentelemetry.jmx
   has_standalone_library: true
   has_javaagent: true
   configuration_refs:
