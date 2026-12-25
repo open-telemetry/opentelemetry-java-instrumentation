@@ -38,7 +38,7 @@ class ChannelPipelineTest {
   private ChannelPipeline channelPipeline;
   private ChannelHandler handler;
 
-  static Stream<Arguments> removeMethodProvider() {
+  private static Stream<Arguments> removeMethodProvider() {
     return Stream.of(
         argumentSet(
             "by instance",
@@ -94,7 +94,7 @@ class ChannelPipelineTest {
     assertThat(channelPipeline.toMap()).isEmpty();
   }
 
-  static Stream<Arguments> replaceMethodProvider() {
+  private static Stream<Arguments> replaceMethodProvider() {
     return Stream.of(
         argumentSet(
             "by instance",
