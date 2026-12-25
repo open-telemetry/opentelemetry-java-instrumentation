@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.thrift.v0_13;
 
+import static io.opentelemetry.javaagent.instrumentation.thrift.v0_13.ThriftSingletons.propagators;
 import static io.opentelemetry.javaagent.instrumentation.thrift.v0_13.ThriftSingletons.serverInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
@@ -52,7 +53,8 @@ class ThriftTBaseProcessorInstrumentation implements TypeInstrumentation {
       String serviceName = ThriftSingletons.getServerServiceName(processor, iface);
 
       ServerInProtocolDecorator serverInProtocolDecorator =
-          new ServerInProtocolDecorator(inProtocol, serviceName, serverInstrumenter());
+          new ServerInProtocolDecorator(
+              inProtocol, serviceName, serverInstrumenter(), propagators());
       ServerOutProtocolDecorator serverOutProtocolDecorator =
           new ServerOutProtocolDecorator(outProtocol);
 

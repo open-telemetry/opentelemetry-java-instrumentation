@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13.internal;
 
-import static java.util.Collections.emptyMap;
-
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
@@ -55,8 +53,7 @@ public final class ClientCallContext {
     try {
       Context parentContext = Context.current();
       ThriftRequest request =
-          new ThriftRequest(
-              name, thriftServiceName(clientClass), localAddress, remoteAddress, emptyMap());
+          new ThriftRequest(name, thriftServiceName(clientClass), localAddress, remoteAddress);
       if (instrumenter.shouldStart(parentContext, request)) {
         callContext.request = request;
         callContext.context = instrumenter.start(parentContext, request);

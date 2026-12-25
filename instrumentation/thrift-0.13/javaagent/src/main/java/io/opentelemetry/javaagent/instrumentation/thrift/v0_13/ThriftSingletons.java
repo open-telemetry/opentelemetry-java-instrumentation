@@ -98,7 +98,8 @@ public final class ThriftSingletons {
       AsyncFrameBuffer frameBuffer, TProtocol protocol) {
     ServerInProtocolDecorator decorator = INPUT_DECORATOR.get(frameBuffer);
     if (decorator == null) {
-      decorator = new ServerInProtocolDecorator(protocol, null, serverInstrumenter());
+      decorator =
+          new ServerInProtocolDecorator(protocol, null, serverInstrumenter(), propagators());
       INPUT_DECORATOR.set(frameBuffer, decorator);
     }
     return decorator;

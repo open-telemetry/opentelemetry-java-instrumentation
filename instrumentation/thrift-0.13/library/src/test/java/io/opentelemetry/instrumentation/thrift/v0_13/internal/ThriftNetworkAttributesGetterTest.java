@@ -5,7 +5,6 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13.internal;
 
-import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -20,7 +19,7 @@ class ThriftNetworkAttributesGetterTest {
   void preservesRawSocketAddresses() {
     SocketAddress local = mock(SocketAddress.class);
     SocketAddress peer = mock(SocketAddress.class);
-    ThriftRequest request = new ThriftRequest("method", "service", local, peer, emptyMap());
+    ThriftRequest request = new ThriftRequest("method", "service", local, peer);
 
     ThriftClientNetworkAttributesGetter clientGetter = new ThriftClientNetworkAttributesGetter();
     ThriftServerNetworkAttributesGetter serverGetter = new ThriftServerNetworkAttributesGetter();
@@ -35,11 +34,7 @@ class ThriftNetworkAttributesGetterTest {
   void keepsUnresolvedLogicalServerIdentity() {
     ThriftRequest request =
         new ThriftRequest(
-            "method",
-            "service",
-            null,
-            InetSocketAddress.createUnresolved("server.invalid", 8080),
-            emptyMap());
+            "method", "service", null, InetSocketAddress.createUnresolved("server.invalid", 8080));
 
     ThriftClientNetworkAttributesGetter getter = new ThriftClientNetworkAttributesGetter();
     assertThat(getter.getServerAddress(request)).isEqualTo("server.invalid");
