@@ -43,7 +43,7 @@ import java.util.List;
 import java.util.Map;
 
 public class RabbitSingletons {
-  // copied from semconv
+  // copied from MessagingIncubatingAttributes
   private static final AttributeKey<String> MESSAGING_SYSTEM_NAME =
       AttributeKey.stringKey("messaging.system.name");
 

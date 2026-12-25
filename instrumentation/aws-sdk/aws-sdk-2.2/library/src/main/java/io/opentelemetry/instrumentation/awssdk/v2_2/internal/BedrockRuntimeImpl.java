@@ -86,8 +86,8 @@ public final class BedrockRuntimeImpl {
 
   private BedrockRuntimeImpl() {}
 
-  // copied from GenAiIncubatingAttributes
   private static final class GenAiOperationNameIncubatingValues {
+    // copied from GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues
     static final String CHAT = "chat";
     static final String EMBEDDINGS = "embeddings";
     static final String TEXT_COMPLETION = "text_completion";

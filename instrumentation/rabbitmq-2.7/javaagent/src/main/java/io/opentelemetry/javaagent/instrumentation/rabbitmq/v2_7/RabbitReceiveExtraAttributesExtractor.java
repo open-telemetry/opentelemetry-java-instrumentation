@@ -14,7 +14,7 @@ import javax.annotation.Nullable;
 
 class RabbitReceiveExtraAttributesExtractor
     implements AttributesExtractor<ReceiveRequest, GetResponse> {
-  // copied from semconv
+  // copied from RabbitmqIncubatingAttributes
   private static final AttributeKey<String> RABBITMQ_DESTINATION_ROUTING_KEY =
       AttributeKey.stringKey("rabbitmq.destination.routing_key");
   private static final AttributeKey<Long> RABBITMQ_MESSAGE_DELIVERY_TAG =

@@ -96,8 +96,8 @@ public final class OsResource {
 
   private OsResource() {}
 
-  // copied from OsIncubatingAttributes
   private static final class OsTypeValues {
+    // copied from OsIncubatingAttributes.OsTypeIncubatingValues
     static final String WINDOWS = "windows";
     static final String LINUX = "linux";
     static final String DARWIN = "darwin";

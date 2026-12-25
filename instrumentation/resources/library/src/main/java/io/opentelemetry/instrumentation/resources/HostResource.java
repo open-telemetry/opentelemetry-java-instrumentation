@@ -389,8 +389,8 @@ public final class HostResource {
     }
   }
 
-  // copied from HostIncubatingAttributes
   private static final class HostArchValues {
+    // copied from HostIncubatingAttributes.HostArchIncubatingValues
     static final String AMD64 = "amd64";
     static final String ARM32 = "arm32";
     static final String ARM64 = "arm64";
