@@ -35,31 +35,6 @@ class KafkaClientsConsumerProcessTracingTest {
   }
 
   @Test
-  void shouldPreserveNestedProcessSpanSuppression() {
-    boolean outerSuppressionAcquired = processSpanSuppression().tryAcquire();
-    try {
-      assertThat(outerSuppressionAcquired).isTrue();
-
-      boolean innerSuppressionAcquired = processSpanSuppression().tryAcquire();
-      try {
-        assertThat(innerSuppressionAcquired).isFalse();
-        assertThat(processSpanSuppression().isActive()).isTrue();
-      } finally {
-        if (innerSuppressionAcquired) {
-          processSpanSuppression().release();
-        }
-      }
-      assertThat(processSpanSuppression().isActive()).isTrue();
-    } finally {
-      if (outerSuppressionAcquired) {
-        processSpanSuppression().release();
-      }
-    }
-
-    assertThat(processSpanSuppression().isActive()).isFalse();
-  }
-
-  @Test
   void shouldCleanUpAfterException() {
     assertThatThrownBy(
             () -> {

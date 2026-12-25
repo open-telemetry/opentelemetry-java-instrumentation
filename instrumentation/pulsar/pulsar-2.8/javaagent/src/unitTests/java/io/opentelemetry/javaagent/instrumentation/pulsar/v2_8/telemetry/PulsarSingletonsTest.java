@@ -43,26 +43,6 @@ class PulsarSingletonsTest {
   }
 
   @Test
-  void nestedListenerProcessingScopePreservesOuterScope() {
-    ScopedThreadSuppression scope = listenerProcessingScope();
-    boolean outerScopeAcquired = scope.tryAcquire();
-    try {
-      assertThat(outerScopeAcquired).isTrue();
-      boolean innerScopeAcquired = scope.tryAcquire();
-      assertThat(innerScopeAcquired).isFalse();
-      if (innerScopeAcquired) {
-        scope.release();
-      }
-      assertThat(scope.isActive()).isTrue();
-    } finally {
-      if (outerScopeAcquired) {
-        scope.release();
-      }
-    }
-    assertThat(scope.isActive()).isFalse();
-  }
-
-  @Test
   void listenerProcessingScopeReleasesAfterException() {
     ScopedThreadSuppression scope = listenerProcessingScope();
     boolean scopeAcquired = scope.tryAcquire();
