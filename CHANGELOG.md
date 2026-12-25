@@ -106,8 +106,8 @@
   RPC opt-in/preview flags and `general.rpc.semconv` settings no longer select legacy or dual emission.
 
 - The Java agent no longer adds a span event for each gRPC message by default. Set
-  `otel.instrumentation.grpc.emit-message-events=true` to enable them. Armeria gRPC does not
-  support this setting.
+  `otel.instrumentation.grpc.emit-message-events=true` to enable them. The setting now also applies
+  to Armeria gRPC.
 
 - HTTP client and server getters now determine `error.type`; their returned value, including `null`,
   is used as-is.

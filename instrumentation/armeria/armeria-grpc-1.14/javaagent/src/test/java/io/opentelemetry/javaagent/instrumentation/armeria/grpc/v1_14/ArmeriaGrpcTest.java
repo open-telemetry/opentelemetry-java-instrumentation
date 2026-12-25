@@ -12,6 +12,8 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.incubating.MessageIncubatingAttributes.MESSAGE_ID;
+import static io.opentelemetry.semconv.incubating.MessageIncubatingAttributes.MESSAGE_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -27,8 +29,12 @@ import io.grpc.protobuf.services.HealthStatusManager;
 import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.EventDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -103,7 +109,7 @@ class ArmeriaGrpcTest {
                         equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
-                    .hasEventsSatisfyingExactly(),
+                    .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
             span ->
                 span.hasName("example.Greeter/SayHello")
                     .hasKind(SpanKind.SERVER)
@@ -117,7 +123,7 @@ class ArmeriaGrpcTest {
                         equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
-                    .hasEventsSatisfyingExactly()));
+                    .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
   }
 
   @Test
@@ -149,6 +155,21 @@ class ArmeriaGrpcTest {
                     equalTo(SERVER_ADDRESS, "127.0.0.1"),
                     equalTo(SERVER_PORT, serverWithoutGreeter.httpPort()),
                     equalTo(ERROR_TYPE, "UNIMPLEMENTED"))
-                .hasEventsSatisfyingExactly()));
+                .hasEventsSatisfyingExactly(messageEvents("SENT"))));
+  }
+
+  @SuppressWarnings({"deprecation", "unchecked", "rawtypes"}) // message event attributes
+  private static Consumer<EventDataAssert>[] messageEvents(String... types) {
+    List<Consumer<EventDataAssert>> events = new ArrayList<>();
+    if (Boolean.getBoolean("otel.instrumentation.grpc.emit-message-events")) {
+      for (String type : types) {
+        events.add(event ->
+            event
+                .hasName("message")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(MESSAGE_TYPE, type), equalTo(MESSAGE_ID, 1L)));
+      }
+    }
+    return events.toArray(new Consumer[0]);
   }
 }
