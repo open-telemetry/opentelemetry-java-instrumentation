@@ -44,8 +44,7 @@ public class SnsImpl {
     }
   }
 
-  // Note: Code is 1:1 copy & paste from SQS, but due to different types (packages) cannot be
-  // reused.
+  // Adapted from SqsImpl.injectIntoSendMessageRequest to use SNS SDK types.
   private static SdkRequest injectIntoPublishRequest(
       PublishRequest request, Context otelContext, TextMapPropagator messagingPropagator) {
     Map<String, MessageAttributeValue> messageAttributes =
@@ -56,8 +55,7 @@ public class SnsImpl {
     return request.toBuilder().messageAttributes(messageAttributes).build();
   }
 
-  // Note: Code is 1:1 copy & paste from SQS, but due to different types (packages) cannot be
-  // reused.
+  // Adapted from SqsImpl.injectIntoMessageAttributes to use the SNS message attribute type.
   private static boolean injectIntoMessageAttributes(
       Map<String, MessageAttributeValue> messageAttributes,
       Context otelContext,
