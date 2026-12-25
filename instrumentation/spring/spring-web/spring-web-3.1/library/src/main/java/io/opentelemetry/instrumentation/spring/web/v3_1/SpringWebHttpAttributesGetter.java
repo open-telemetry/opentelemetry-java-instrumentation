@@ -110,6 +110,9 @@ class SpringWebHttpAttributesGetter
     }
     try {
       GET_STATUS_CODE.invoke(response);
+    } catch (IllegalArgumentException ignored) {
+      // Pre-Spring-6 getStatusCode() throws IllegalArgumentException for non-enum status codes
+      // (e.g. 299)
     } catch (IOException | RuntimeException | Error e) {
       throw e;
     } catch (Throwable t) {
