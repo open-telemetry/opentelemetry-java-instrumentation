@@ -72,6 +72,7 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.util.ExperimentalAttributeAssertions;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
+import io.opentelemetry.sdk.testing.assertj.EventDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,6 +81,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -114,6 +116,8 @@ public abstract class AbstractGrpcTest {
   protected abstract ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client);
 
   protected abstract boolean targetCaptureSupported();
+
+  protected abstract boolean messageEventsEnabled();
 
   protected abstract InstrumentationExtension testing();
 
@@ -233,18 +237,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"),
-                                        equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -273,17 +266,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
 
     assertMetrics(server, Status.OK);
   }
@@ -359,18 +342,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"),
-                                        equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -396,17 +368,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT")),
                 span ->
                     span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
 
@@ -491,18 +453,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"),
-                                        equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -528,17 +479,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT")),
                 span ->
                     span.hasName("child").hasKind(SpanKind.INTERNAL).hasParent(trace.getSpan(0))));
 
@@ -595,11 +536,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, status.getCode().name()),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -625,13 +562,16 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
                         .hasEventsSatisfying(events -> {
-                          assertThat(events)
-                              .hasSize(serverError != null && emitExceptionAsSpanEvents() ? 2 : 1);
-                          assertThat(events).isNotEmpty();
-                          assertThat(events.get(0))
-                              .hasName("message")
-                              .hasAttributesSatisfyingExactly(
-                                  equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
+                          int messages = messageEventsEnabled() ? 1 : 0;
+                          int exceptions =
+                              serverError != null && emitExceptionAsSpanEvents() ? 1 : 0;
+                          assertThat(events).hasSize(messages + exceptions);
+                          if (messageEventsEnabled()) {
+                            assertThat(events.get(0))
+                                .hasName("message")
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
+                          }
                           span.hasException(emitExceptionAsSpanEvents() ? serverError : null);
                         })));
 
@@ -707,11 +647,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(ERROR_TYPE, "UNKNOWN"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -732,11 +668,15 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
                         .hasEventsSatisfying(events -> {
-                          assertThat(events).hasSize(emitExceptionAsSpanEvents() ? 2 : 1);
-                          assertThat(events.get(0))
-                              .hasName("message")
-                              .hasAttributesSatisfyingExactly(
-                                  equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
+                          int messages = messageEventsEnabled() ? 1 : 0;
+                          int exceptions = emitExceptionAsSpanEvents() ? 1 : 0;
+                          assertThat(events).hasSize(messages + exceptions);
+                          if (messageEventsEnabled()) {
+                            assertThat(events.get(0))
+                                .hasName("message")
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
+                          }
                           span.hasException(
                               emitExceptionAsSpanEvents() ? status.asRuntimeException() : null);
                         })));
@@ -999,18 +939,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"),
-                                        equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -1036,17 +965,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
   }
 
   @Test
@@ -1129,15 +1048,19 @@ public abstract class AbstractGrpcTest {
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
                         .hasEventsSatisfying(events -> {
-                          assertThat(events).hasSize(emitExceptionAsSpanEvents() ? 3 : 2);
-                          assertThat(events.get(0))
-                              .hasName("message")
-                              .hasAttributesSatisfyingExactly(
-                                  equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L));
-                          assertThat(events.get(1))
-                              .hasName("message")
-                              .hasAttributesSatisfyingExactly(
-                                  equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
+                          int messages = messageEventsEnabled() ? 2 : 0;
+                          int exceptions = emitExceptionAsSpanEvents() ? 1 : 0;
+                          assertThat(events).hasSize(messages + exceptions);
+                          if (messageEventsEnabled()) {
+                            assertThat(events.get(0))
+                                .hasName("message")
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L));
+                            assertThat(events.get(1))
+                                .hasName("message")
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
+                          }
                           span.hasException(emitExceptionAsSpanEvents() ? thrown : null);
                         }),
                 span ->
@@ -1166,17 +1089,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
 
     if (emitExceptionAsLogs()) {
       testing()
@@ -1263,18 +1176,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"),
-                                        equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
                 span ->
                     span.hasName("grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo")
                         .hasKind(SpanKind.SERVER)
@@ -1302,17 +1204,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
   }
 
   @Test
@@ -1373,18 +1265,7 @@ public abstract class AbstractGrpcTest {
                                 equalTo(RPC_STATUS_CODE, "OK"),
                                 equalTo(SERVER_ADDRESS, "localhost"),
                                 equalTo(SERVER_PORT, server.getPort())))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"),
-                                        equalTo(MESSAGE_ID, 1L))),
+                        .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
@@ -1410,17 +1291,7 @@ public abstract class AbstractGrpcTest {
                             equalTo(NETWORK_TYPE, "ipv4"),
                             equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
-                        .hasEventsSatisfyingExactly(
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                            event ->
-                                event
-                                    .hasName("message")
-                                    .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                        .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
   }
 
   // Regression test for
@@ -1658,6 +1529,21 @@ public abstract class AbstractGrpcTest {
     } catch (NoSuchMethodException ignored) {
       channelBuilder.getClass().getMethod("usePlaintext").invoke(channelBuilder);
     }
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private Consumer<EventDataAssert>[] messageEvents(String... types) {
+    List<Consumer<EventDataAssert>> events = new ArrayList<>();
+    if (messageEventsEnabled()) {
+      for (String type : types) {
+        events.add(event ->
+            event
+                .hasName("message")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(MESSAGE_TYPE, type), equalTo(MESSAGE_ID, 1L)));
+      }
+    }
+    return events.toArray(new Consumer[0]);
   }
 
   static List<AttributeAssertion> addExtraClientAttributes(AttributeAssertion... assertions) {

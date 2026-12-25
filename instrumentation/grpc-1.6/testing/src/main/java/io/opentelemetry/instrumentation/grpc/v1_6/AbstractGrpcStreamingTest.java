@@ -69,6 +69,8 @@ public abstract class AbstractGrpcStreamingTest {
 
   protected abstract ManagedChannelBuilder<?> configureClient(ManagedChannelBuilder<?> client);
 
+  protected abstract boolean messageEventsEnabled();
+
   protected abstract InstrumentationExtension testing();
 
   protected ExperimentalAttributeAssertions experimental() {
@@ -182,7 +184,8 @@ public abstract class AbstractGrpcStreamingTest {
 
     List<Consumer<EventData>> clientEvents = new ArrayList<>();
     List<Consumer<EventData>> serverEvents = new ArrayList<>();
-    for (long i = 0; i < clientMessageCount; i++) {
+    int messageEventCount = messageEventsEnabled() ? clientMessageCount : 0;
+    for (long i = 0; i < messageEventCount; i++) {
       long clientMessageId = i + 1;
       clientEvents.add(event ->
           assertThat(event)

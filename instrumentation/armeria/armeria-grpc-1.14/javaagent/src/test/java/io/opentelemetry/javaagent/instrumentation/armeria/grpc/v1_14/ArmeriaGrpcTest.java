@@ -12,8 +12,6 @@ import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
-import static io.opentelemetry.semconv.incubating.MessageIncubatingAttributes.MESSAGE_ID;
-import static io.opentelemetry.semconv.incubating.MessageIncubatingAttributes.MESSAGE_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -78,7 +76,6 @@ class ArmeriaGrpcTest {
         }
       };
 
-  @SuppressWarnings("deprecation") // message event attributes
   @Test
   void grpcInstrumentation() {
     URI uri = URI.create("http://user@localhost:" + server.httpPort());
@@ -106,17 +103,7 @@ class ArmeriaGrpcTest {
                         equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
-                    .hasEventsSatisfyingExactly(
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L))),
+                    .hasEventsSatisfyingExactly(),
             span ->
                 span.hasName("example.Greeter/SayHello")
                     .hasKind(SpanKind.SERVER)
@@ -130,20 +117,9 @@ class ArmeriaGrpcTest {
                         equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
-                    .hasEventsSatisfyingExactly(
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                    .hasEventsSatisfyingExactly()));
   }
 
-  @SuppressWarnings("deprecation") // message event attributes
   @Test
   void unknownService() {
     GreeterGrpc.GreeterBlockingStub client =
@@ -173,10 +149,6 @@ class ArmeriaGrpcTest {
                     equalTo(SERVER_ADDRESS, "127.0.0.1"),
                     equalTo(SERVER_PORT, serverWithoutGreeter.httpPort()),
                     equalTo(ERROR_TYPE, "UNIMPLEMENTED"))
-                .hasEventsSatisfyingExactly(event ->
-                    event
-                        .hasName("message")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                .hasEventsSatisfyingExactly()));
   }
 }

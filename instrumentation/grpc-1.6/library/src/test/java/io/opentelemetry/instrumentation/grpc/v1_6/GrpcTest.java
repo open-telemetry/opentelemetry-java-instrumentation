@@ -71,6 +71,7 @@ class GrpcTest extends AbstractGrpcTest {
     GrpcTelemetry telemetry =
         GrpcTelemetry.builder(testing.getOpenTelemetry())
             .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
+            .setEmitMessageEvents(true)
             .setServerRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(SERVER_REQUEST_HEADER_KEY))
@@ -87,6 +88,7 @@ class GrpcTest extends AbstractGrpcTest {
     Experimental.addClientInterceptor(
         GrpcTelemetry.builder(testing.getOpenTelemetry())
             .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
+            .setEmitMessageEvents(true)
             .setClientRequestHeaders(
                 IncludeExclude.builder()
                     .setIncluded(singletonList(CLIENT_REQUEST_HEADER_KEY))
@@ -99,6 +101,11 @@ class GrpcTest extends AbstractGrpcTest {
   @Override
   protected boolean targetCaptureSupported() {
     return testLatestDeps();
+  }
+
+  @Override
+  protected boolean messageEventsEnabled() {
+    return true;
   }
 
   @Override
@@ -182,6 +189,46 @@ class GrpcTest extends AbstractGrpcTest {
                 span.hasName("example.Greeter/SayHello")
                     .hasKind(SpanKind.SERVER)
                     .hasParent(trace.getSpan(1))));
+  }
+
+  @Test
+  void messageEventsAreDisabledByDefault() throws Exception {
+    BindableService greeter =
+        new GreeterGrpc.GreeterImplBase() {
+          @Override
+          public void sayHello(
+              Helloworld.Request req, StreamObserver<Helloworld.Response> responseObserver) {
+            responseObserver.onNext(
+                Helloworld.Response.newBuilder().setMessage("Hello " + req.getName()).build());
+            responseObserver.onCompleted();
+          }
+        };
+    GrpcTelemetry telemetry = GrpcTelemetry.create(testing.getOpenTelemetry());
+    ServerBuilder<?> serverBuilder = ServerBuilder.forPort(0).addService(greeter);
+    telemetry.configureServerBuilder(serverBuilder);
+    Server server = serverBuilder.build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
+    ManagedChannel channel =
+        createChannel(
+            ManagedChannelBuilder.forAddress("localhost", server.getPort())
+                .intercept(telemetry.createClientInterceptor()));
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+
+    Helloworld.Response response =
+        GreeterGrpc.newBlockingStub(channel)
+            .sayHello(Helloworld.Request.newBuilder().setName("test").build());
+
+    assertThat(response.getMessage()).isEqualTo("Hello test");
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span ->
+                span.hasName("example.Greeter/SayHello")
+                    .hasKind(SpanKind.CLIENT)
+                    .hasEventsSatisfyingExactly(),
+            span ->
+                span.hasName("example.Greeter/SayHello")
+                    .hasKind(SpanKind.SERVER)
+                    .hasEventsSatisfyingExactly()));
   }
 
   @Test

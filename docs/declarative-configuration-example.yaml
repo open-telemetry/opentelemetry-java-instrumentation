@@ -318,7 +318,7 @@ instrumentation/development:
           included: []
 
       # Determines whether to emit a span event for each individual message received and sent.
-      emit_message_events: true
+      emit_message_events: false
 
       # Enable the capture of experimental span attributes `grpc.received.message_count`,
       # `grpc.sent.message_count` and `grpc.canceled`.

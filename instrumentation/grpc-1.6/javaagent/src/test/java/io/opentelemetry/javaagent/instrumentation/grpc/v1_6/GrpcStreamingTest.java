@@ -28,6 +28,11 @@ class GrpcStreamingTest extends AbstractGrpcStreamingTest {
   }
 
   @Override
+  protected boolean messageEventsEnabled() {
+    return Boolean.getBoolean("otel.instrumentation.grpc.emit-message-events");
+  }
+
+  @Override
   protected InstrumentationExtension testing() {
     return testing;
   }

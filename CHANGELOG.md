@@ -105,6 +105,10 @@
   RPC duration metrics use `rpc.client.call.duration` and `rpc.server.call.duration` in seconds.
   RPC opt-in/preview flags and `general.rpc.semconv` settings no longer select legacy or dual emission.
 
+- The Java agent no longer adds a span event for each gRPC message by default. Set
+  `otel.instrumentation.grpc.emit-message-events=true` to enable them. Armeria gRPC does not
+  support this setting.
+
 - HTTP client and server getters now determine `error.type`; their returned value, including `null`,
   is used as-is.
 
@@ -639,6 +643,8 @@
   `HttpClientServerServiceAttributesExtractor`, and `ServiceMappingResolver` instead. Replace
   `expectedPeerService()` with `TestServerServiceMapping.expectedMappedServiceName()` in
   service-mapping tests.
+- gRPC spans in standalone library instrumentation no longer have an event for each message by
+  default. Call `GrpcTelemetryBuilder.setEmitMessageEvents(true)` to enable them.
 - Rename `GrpcTelemetryBuilder.setClientRequestMetadata` and
   `GrpcTelemetryBuilder.setServerRequestMetadata` to their `RequestHeaders` forms. Remove
   `setCapturedClientRequestMetadata` and `setCapturedServerRequestMetadata`.
