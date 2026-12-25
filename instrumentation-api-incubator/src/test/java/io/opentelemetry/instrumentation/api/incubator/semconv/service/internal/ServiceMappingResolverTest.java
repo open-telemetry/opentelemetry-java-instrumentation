@@ -11,6 +11,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -58,49 +59,37 @@ class ServiceMappingResolverTest {
 
   private static Stream<Arguments> resolutionCases() {
     return Stream.of(
+        arguments("example.com", null, null, "baseSvc", "baseNs"),
         argumentSet(
-            "host-only mapping supplies both name and namespace",
-            "example.com",
-            null,
-            null,
-            "baseSvc",
-            "baseNs"),
-        argumentSet(
-            "host and port mapping wins without inheriting the host-only namespace",
+            "port match wins without inheriting the host-only namespace",
             "example.com",
             8080,
             null,
             "portSvc",
             null),
         argumentSet(
-            "most specific path mapping wins without inheriting a service name",
+            "path match wins without inheriting a service name",
             "example.com",
             8080,
             "/api",
             null,
             "apiNs"),
         argumentSet(
-            "non-matching port falls back to host-only mapping",
+            "port mismatch falls back to host-only mapping",
             "example.com",
             9090,
             null,
             "baseSvc",
             "baseNs"),
         argumentSet(
-            "non-matching path falls back to host and port mapping",
+            "path mismatch falls back to host and port mapping",
             "example.com",
             8080,
             "/other",
             "portSvc",
             null),
-        argumentSet("unknown host produces no attributes", "unknown.com", null, null, null, null),
-        argumentSet(
-            "namespace-only mapping does not supply a service name",
-            "nsonly.com",
-            null,
-            null,
-            null,
-            "nsOnly"),
+        arguments("unknown.com", null, null, null, null),
+        arguments("nsonly.com", null, null, null, "nsOnly"),
         argumentSet(
             "path-only mapping matches when no port is supplied",
             "1.2.3.4",
@@ -109,21 +98,21 @@ class ServiceMappingResolverTest {
             "ipApiSvc",
             null),
         argumentSet(
-            "host port and path mapping is the most specific IP match",
+            "matching port and path take precedence over the IP host mapping",
             "1.2.3.4",
             8080,
             "/api",
             "ipPortApi",
             "ipPortApiNs"),
         argumentSet(
-            "missing path and no port-only mapping fall back to host-only mapping",
+            "host fallback when the path is absent and no port-only mapping exists",
             "1.2.3.4",
             8080,
             null,
             "ipSvc",
             "ipNs"),
         argumentSet(
-            "path-only mapping rejects a supplied port and falls back to host-only mapping",
+            "supplying a port rules out the path-only mapping",
             "1.2.3.4",
             9000,
             "/api",
@@ -136,13 +125,7 @@ class ServiceMappingResolverTest {
             null,
             "ipv6PortSvc",
             null),
-        argumentSet(
-            "non-matching IPv6 port has no host-only fallback",
-            "::1",
-            9090,
-            null,
-            null,
-            null));
+        argumentSet("IPv6 port mismatch has no host-only fallback", "::1", 9090, null, null, null));
   }
 
   @Test
