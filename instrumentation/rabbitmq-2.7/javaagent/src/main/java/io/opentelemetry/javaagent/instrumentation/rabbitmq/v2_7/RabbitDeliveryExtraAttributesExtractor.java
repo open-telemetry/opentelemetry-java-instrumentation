@@ -13,7 +13,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import javax.annotation.Nullable;
 
 class RabbitDeliveryExtraAttributesExtractor implements AttributesExtractor<DeliveryRequest, Void> {
-  // copied from semconv
+  // copied from RabbitmqIncubatingAttributes
   private static final AttributeKey<String> RABBITMQ_DESTINATION_ROUTING_KEY =
       AttributeKey.stringKey("rabbitmq.destination.routing_key");
   private static final AttributeKey<Long> RABBITMQ_MESSAGE_DELIVERY_TAG =

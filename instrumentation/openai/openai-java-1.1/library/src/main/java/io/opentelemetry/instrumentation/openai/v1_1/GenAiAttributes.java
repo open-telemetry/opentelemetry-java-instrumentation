@@ -5,10 +5,10 @@
 
 package io.opentelemetry.instrumentation.openai.v1_1;
 
-// copied from GenAiIncubatingAttributes
 final class GenAiAttributes {
 
   static final class GenAiOperationNameIncubatingValues {
+    // copied from GenAiIncubatingAttributes.GenAiOperationNameIncubatingValues
     static final String CHAT = "chat";
     static final String EMBEDDINGS = "embeddings";
 
@@ -16,6 +16,7 @@ final class GenAiAttributes {
   }
 
   static final class GenAiProviderNameIncubatingValues {
+    // copied from GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues
     static final String OPENAI = "openai";
 
     private GenAiProviderNameIncubatingValues() {}

@@ -19,7 +19,7 @@ import org.apache.rocketmq.client.apis.message.MessageView;
 class RocketMqReceiveBatchMessageAttributeExtractor
     implements AttributesExtractor<RocketMqReceiveRequest, List<MessageView>> {
 
-  // copied from semconv
+  // copied from RocketmqIncubatingAttributes
   private static final AttributeKey<Long> ROCKETMQ_MESSAGE_DELIVERY_TIMESTAMP =
       AttributeKey.longKey("rocketmq.message.delivery_timestamp");
   private static final AttributeKey<String> ROCKETMQ_MESSAGE_GROUP =
