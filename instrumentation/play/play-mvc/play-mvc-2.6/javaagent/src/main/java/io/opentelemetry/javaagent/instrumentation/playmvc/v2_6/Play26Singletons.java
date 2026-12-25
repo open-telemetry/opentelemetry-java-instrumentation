@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.playmvc.v2_6;
 
+import static java.util.logging.Level.FINE;
+
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
@@ -14,6 +16,7 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource;
 import io.opentelemetry.javaagent.bootstrap.internal.ExperimentalConfig;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import play.api.mvc.Request;
 import play.api.routing.HandlerDef;
@@ -22,6 +25,8 @@ import play.routing.Router;
 import scala.Option;
 
 class Play26Singletons {
+
+  private static final Logger logger = Logger.getLogger(Play26Singletons.class.getName());
 
   private static final String SPAN_NAME = "play.request";
   private static final Instrumenter<Void, Void> instrumenter =
@@ -77,8 +82,8 @@ class Play26Singletons {
             (play.api.libs.typedmap.TypedKey<HandlerDef>)
                 typedKeyGetUnderlying.invoke(Router.Attrs.HANDLER_DEF);
         defOption = request.attrs().get(handlerDef);
-      } catch (IllegalAccessException | InvocationTargetException ignored) {
-        // Ignore
+      } catch (IllegalAccessException | InvocationTargetException e) {
+        logger.log(FINE, "Failed to get Play route handler definition", e);
       }
     }
     if (defOption != null && !defOption.isEmpty()) {
