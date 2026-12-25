@@ -7,7 +7,14 @@ package io.opentelemetry.instrumentation.cassandra.v4_4;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.DbAttributes.DB_COLLECTION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_NAME;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
+import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
+import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_QUERY_IDEMPOTENT;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_SPECULATIVE_EXECUTION_COUNT;
 import static java.util.Collections.singletonList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -104,12 +111,12 @@ class CassandraReactiveTest {
       assertThat(rows.error).isSameAs(failure);
       assertThat(metadata.error).isSameAs(failure);
       assertThat(rows.values).hasSize(1);
-      assertTelemetry(failure.getClass().getName(), StatusData.error());
+      assertTelemetry(failure.getClass().getName(), StatusData.error(), true);
     } else {
       assertThat(rows.complete).isTrue();
       assertThat(metadata.complete).isTrue();
       assertThat(rows.values).hasSize(2);
-      assertTelemetry(null, StatusData.unset());
+      assertTelemetry(null, StatusData.unset(), true);
     }
   }
 
@@ -139,7 +146,7 @@ class CassandraReactiveTest {
       rows.subscription.request(1);
       assertThat(rows.values).hasSize(2);
       assertThat(rows.complete).isTrue();
-      assertTelemetry(null, StatusData.unset());
+      assertTelemetry(null, StatusData.unset(), true);
     } finally {
       rows.subscription.cancel();
     }
@@ -180,7 +187,7 @@ class CassandraReactiveTest {
     assertThat(rows.values).hasSize(failFirstPage ? 0 : 1);
     assertThat(rows.error).isNull();
     assertThat(rows.complete).isFalse();
-    assertTelemetry(failure.getClass().getName(), StatusData.error());
+    assertTelemetry(failure.getClass().getName(), StatusData.error(), !failFirstPage);
   }
 
   @Test
@@ -199,7 +206,7 @@ class CassandraReactiveTest {
     secondPage.completeExceptionally(new DriverTimeoutException("timed out after cancellation"));
     assertThat(rows.complete).isFalse();
     assertThat(rows.error).isNull();
-    assertTelemetry(null, StatusData.unset());
+    assertTelemetry(null, StatusData.unset(), true);
   }
 
   @Test
@@ -213,11 +220,12 @@ class CassandraReactiveTest {
     rows.subscription.request(Long.MAX_VALUE);
 
     assertThat(rows.error).isSameAs(failure);
-    assertTelemetry(failure.getClass().getName(), StatusData.error());
+    assertTelemetry(failure.getClass().getName(), StatusData.error(), false);
   }
 
   private AsyncResultSet stubPagedQuery() {
     AsyncResultSet first = page();
+    when(first.getExecutionInfo().getSpeculativeExecutionCount()).thenReturn(1);
     when(first.hasMorePages()).thenReturn(true);
     when(first.fetchNextPage()).thenReturn(secondPage);
     when(first.getColumnDefinitions()).thenReturn(mock(ColumnDefinitions.class));
@@ -240,13 +248,22 @@ class CassandraReactiveTest {
         .noneMatch(m -> m.getName().equals("db.client.operation.duration"));
   }
 
-  private static void assertTelemetry(String errorType, StatusData status) {
+  private static void assertTelemetry(
+      String errorType, StatusData status, boolean hasExecutionInfo) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("SELECT system.local")
                 .hasKind(SpanKind.CLIENT)
                 .hasStatus(status)
-                .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType))));
+                .hasAttributesSatisfyingExactly(
+                    equalTo(DB_SYSTEM_NAME, "cassandra"),
+                    equalTo(DB_OPERATION_NAME, "SELECT"),
+                    equalTo(DB_COLLECTION_NAME, "system.local"),
+                    equalTo(DB_QUERY_SUMMARY, "SELECT system.local"),
+                    equalTo(DB_QUERY_TEXT, QUERY),
+                    equalTo(ERROR_TYPE, errorType),
+                    equalTo(CASSANDRA_QUERY_IDEMPOTENT, hasExecutionInfo ? false : null),
+                    equalTo(CASSANDRA_SPECULATIVE_EXECUTION_COUNT, hasExecutionInfo ? 1L : null))));
     assertThat(testing.metrics())
         .filteredOn(m -> m.getName().equals("db.client.operation.duration"))
         .singleElement()
