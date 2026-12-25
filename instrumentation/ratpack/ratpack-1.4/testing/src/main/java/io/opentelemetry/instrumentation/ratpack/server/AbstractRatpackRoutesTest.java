@@ -124,17 +124,9 @@ public abstract class AbstractRatpackRoutesTest {
                       equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                       equalTo(SERVER_ADDRESS, "localhost"),
                       equalTo(SERVER_PORT, app.getBindPort()),
-                      equalTo(CLIENT_ADDRESS, hasHandlerSpan() ? "127.0.0.1" : null),
-                      equalTo(NETWORK_PEER_ADDRESS, hasHandlerSpan() ? "127.0.0.1" : null),
-                      satisfies(
-                          NETWORK_PEER_PORT,
-                          val -> {
-                            if (hasHandlerSpan()) {
-                              val.isInstanceOf(Long.class);
-                            } else {
-                              val.isNull();
-                            }
-                          }),
+                      equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                      equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                      satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                       equalTo(HTTP_REQUEST_METHOD, "GET"),
                       equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
                       satisfies(USER_AGENT_ORIGINAL, val -> val.isInstanceOf(String.class)),
