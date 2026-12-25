@@ -129,7 +129,11 @@ OpenTelemetry log export.
   and telemetry-stability guarantees.
 
 - Use the bounded or low-cardinality value source the convention specifies. A semconv key does not
-  make an unbounded value safe. Follow applicable sanitization, redaction, and privacy rules;
+  make an unbounded value safe. When a service defines a low-cardinality set of response codes,
+  record them without filtering against an SDK enum or local allowlist. Older SDKs may not
+  recognize newer codes.
+
+  Follow applicable sanitization, redaction, and privacy rules;
   `Recommended` is not permission to expose sensitive values. Do not invent universal normalization
   or redaction rules where the domain has its own.
 
