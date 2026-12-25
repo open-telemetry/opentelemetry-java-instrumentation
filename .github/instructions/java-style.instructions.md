@@ -34,10 +34,11 @@ The null-comparison rules also apply to Kotlin and Scala.
   helpers, and caches stay lower camel case.
 - **Exposed collections**: Use unmodifiable collections or views to prevent accidental mutation of
   shared state. This includes collection constants accessible outside their declaring class and
-  retained collections exposed through public APIs. Preserve explicit immutability contracts.
-  Do not add unmodifiable wrappers to private collections that never escape, independent copies,
-  fresh results owned by the caller, or collections passed exclusively between internal collaborators
-  that do not retain them.
+  retained collections exposed through public APIs. Backed views such as `Map.keySet()` allow
+  removal, and `Arrays.asList()` allows `set`.
+  Unless an explicit contract requires otherwise, do not add unmodifiable wrappers to private
+  collections that never escape, fresh results owned by the caller (including defensive copies),
+  or collections passed exclusively to internal collaborators that only read or copy them.
 - **Catch parameters**: in catch clauses only, name a used exception `e`,
   or `f` if nested under an `e`; use `t` for a used `Throwable`. `error`
   is acceptable for a specific `*Error` subtype. Unused catch parameters
