@@ -512,6 +512,9 @@
 
 ### ⚠️ Breaking changes to non-stable APIs and experimental telemetry
 
+- If you reference the Log4j 2.17 autoconfigure `OpenTelemetryContextDataProvider` directly,
+  update its package from `io.opentelemetry.instrumentation.log4j.contextdata.v2_17` to
+  `io.opentelemetry.instrumentation.log4j.contextdata.v2_17.autoconfigure` when upgrading to 3.0.
 - Rename the JMX Maven artifacts `opentelemetry-jmx-metrics` and
   `opentelemetry-javaagent-jmx-metrics` to `opentelemetry-jmx` and `opentelemetry-javaagent-jmx`,
   respectively. The Maven group IDs and Java packages are unchanged.
