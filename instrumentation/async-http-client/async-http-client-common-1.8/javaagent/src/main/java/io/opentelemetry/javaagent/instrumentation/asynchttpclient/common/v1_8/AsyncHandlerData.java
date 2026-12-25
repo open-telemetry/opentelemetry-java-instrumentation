@@ -13,7 +13,7 @@ import com.ning.http.client.Response;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 
 public final class AsyncHandlerData {
@@ -22,7 +22,6 @@ public final class AsyncHandlerData {
   private final Context context;
   private final Request request;
   private final Instrumenter<Request, Response> instrumenter;
-  private final AtomicBoolean completed = new AtomicBoolean();
 
   private AsyncHandlerData(
       Context parentContext,
@@ -35,20 +34,13 @@ public final class AsyncHandlerData {
     this.instrumenter = instrumenter;
   }
 
-  @Nullable
-  Context end(AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
-    if (!completed.compareAndSet(false, true)) {
-      return null;
-    }
-    if (ASYNC_HANDLER_DATA.get(handler) == this) {
-      ASYNC_HANDLER_DATA.set(handler, null);
-    }
+  Context end(@Nullable Response response, @Nullable Throwable throwable) {
     instrumenter.end(context, request, response, throwable);
     return parentContext;
   }
 
   public static final class AdviceScope {
-    private final AsyncHandlerData data;
+    private final AtomicReference<AsyncHandlerData> state;
     private final Scope scope;
 
     @Nullable
@@ -60,20 +52,25 @@ public final class AsyncHandlerData {
       }
 
       Context context = instrumenter.start(parentContext, request);
-      AsyncHandlerData data = new AsyncHandlerData(parentContext, context, request, instrumenter);
-      ASYNC_HANDLER_DATA.set(handler, data);
-      return new AdviceScope(data, context.makeCurrent());
+      AtomicReference<AsyncHandlerData> state =
+          new AtomicReference<>(
+              new AsyncHandlerData(parentContext, context, request, instrumenter));
+      ASYNC_HANDLER_DATA.set(handler, state);
+      return new AdviceScope(state, context.makeCurrent());
     }
 
-    private AdviceScope(AsyncHandlerData data, Scope scope) {
-      this.data = data;
+    private AdviceScope(AtomicReference<AsyncHandlerData> state, Scope scope) {
+      this.state = state;
       this.scope = scope;
     }
 
-    public void end(AsyncHandler<?> handler, @Nullable Throwable throwable) {
+    public void end(@Nullable Throwable throwable) {
       scope.close();
       if (throwable != null) {
-        data.end(handler, null, throwable);
+        AsyncHandlerData data = state.getAndSet(null);
+        if (data != null) {
+          data.end(null, throwable);
+        }
       }
     }
   }

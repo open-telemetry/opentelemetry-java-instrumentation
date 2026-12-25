@@ -28,7 +28,6 @@ import com.ning.http.client.Response;
 import com.ning.http.client.providers.netty.NettyAsyncHttpProvider;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
@@ -84,25 +83,32 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
         new NettyAsyncHttpProvider(new AsyncHttpClientConfig.Builder().build());
     provider.close();
     Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
-    Context callerContext = Context.current();
 
-    assertThatThrownBy(() -> provider.execute(request, new AsyncCompletionHandlerBase()))
-        .isExactlyInstanceOf(IOException.class)
-        .hasMessage("Closed");
-    assertThat(Context.current()).isSameAs(callerContext);
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          assertThatThrownBy(() -> provider.execute(request, new AsyncCompletionHandlerBase()))
+              .isExactlyInstanceOf(IOException.class)
+              .hasMessage("Closed");
+          testing.runWithSpan("after", () -> {});
+        });
 
     String errorType = IOException.class.getName();
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasKind(SpanKind.CLIENT)
-                .hasStatus(StatusData.error())
-                .hasAttributesSatisfyingExactly(
-                    equalTo(HTTP_REQUEST_METHOD, "GET"),
-                    equalTo(SERVER_ADDRESS, "localhost"),
-                    equalTo(SERVER_PORT, 80L),
-                    equalTo(URL_FULL, "http://localhost/"),
-                    equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                    equalTo(ERROR_TYPE, errorType))));
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasNoParent(),
+            span ->
+                span.hasKind(SpanKind.CLIENT)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(
+                        equalTo(HTTP_REQUEST_METHOD, "GET"),
+                        equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(SERVER_PORT, 80L),
+                        equalTo(URL_FULL, "http://localhost/"),
+                        equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
+                        equalTo(ERROR_TYPE, errorType)),
+            span -> span.hasName("after").hasParent(trace.getSpan(0))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.async-http-client-1.8",
         "http.client.request.duration",

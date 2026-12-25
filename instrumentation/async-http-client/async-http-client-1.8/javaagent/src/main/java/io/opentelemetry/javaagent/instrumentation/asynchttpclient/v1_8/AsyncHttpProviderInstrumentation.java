@@ -56,11 +56,9 @@ class AsyncHttpProviderInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter @Nullable AdviceScope scope,
-        @Advice.Argument(1) AsyncHandler<?> handler,
-        @Advice.Thrown @Nullable Throwable throwable) {
+        @Advice.Enter @Nullable AdviceScope scope, @Advice.Thrown @Nullable Throwable throwable) {
       if (scope != null) {
-        scope.end(handler, throwable);
+        scope.end(throwable);
       }
     }
   }
