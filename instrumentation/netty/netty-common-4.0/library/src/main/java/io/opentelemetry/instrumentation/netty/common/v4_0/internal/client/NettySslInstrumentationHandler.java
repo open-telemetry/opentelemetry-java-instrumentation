@@ -20,11 +20,12 @@ import java.net.SocketAddress;
 import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
+// inspired by reactor-netty SslProvider.SslReadHandler
+
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-// inspired by reactor-netty SslProvider.SslReadHandler
 public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
 
   private static final Logger logger =
