@@ -134,12 +134,10 @@ class SpringRabbitMessageAttributesGetter
     return isCanonicalUuid(queue);
   }
 
-  /**
-   * Spring AMQP names anonymous queues with a bare UUID, which would blow up the cardinality of the
-   * destination name and of every span name derived from it. The known false positive is a queue
-   * that an application deliberately declared under a stable name that happens to be a canonical
-   * UUID: it is reported as anonymous and loses its name.
-   */
+  // Spring AMQP 1.x uses bare UUIDs for anonymous queues by default, and newer
+  // versions support them through UUIDNamingStrategy. We can't distinguish these
+  // from explicitly named UUID queues, so we favor avoiding high-cardinality
+  // span names and metrics over preserving destination grouping for the latter.
   private static boolean isCanonicalUuid(String value) {
     if (value.length() != 36) {
       return false;
