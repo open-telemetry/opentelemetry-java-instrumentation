@@ -75,9 +75,10 @@ public final class RocketMqBatchSendHelper {
     state.prepare(batch);
   }
 
-  public void completeBatchSend(BatchSendState state, @Nullable Throwable error) {
+  public void completeBatchSend(
+      BatchSendState state, @Nullable SendResult result, @Nullable Throwable error) {
     if (error != null || (!state.callbackCompletionExpected && !state.wasClaimedAsynchronously())) {
-      state.end(error);
+      state.end(result, error);
     }
   }
 
@@ -89,7 +90,7 @@ public final class RocketMqBatchSendHelper {
     return new SendCallback() {
       @Override
       public void onSuccess(SendResult sendResult) {
-        state.end(null);
+        state.end(sendResult, null);
         try (Scope ignored = state.parentContext.makeCurrent()) {
           delegate.onSuccess(sendResult);
         }
@@ -97,7 +98,7 @@ public final class RocketMqBatchSendHelper {
 
       @Override
       public void onException(Throwable e) {
-        state.end(e);
+        state.end(null, e);
         try (Scope ignored = state.parentContext.makeCurrent()) {
           delegate.onException(e);
         }
@@ -131,9 +132,10 @@ public final class RocketMqBatchSendHelper {
           return;
         }
         state.copyFrom(context);
-        if ((context.getSendResult() != null || context.getException() != null)
+        if (!state.callbackCompletionExpected
+            && (context.getSendResult() != null || context.getException() != null)
             && CommunicationMode.ASYNC == context.getCommunicationMode()) {
-          state.end(context.getException());
+          state.end(context.getSendResult(), context.getException());
         }
       }
     };
@@ -207,20 +209,19 @@ public final class RocketMqBatchSendHelper {
       }
       request.setBrokerAddr(context.getBrokerAddr());
       request.setCommunicationMode(context.getCommunicationMode());
-      request.setException(context.getException());
-      request.setSendResult(context.getSendResult());
     }
 
     private boolean wasClaimedAsynchronously() {
       return request != null && CommunicationMode.ASYNC == request.getCommunicationMode();
     }
 
-    private void end(@Nullable Throwable error) {
+    private void end(@Nullable SendResult result, @Nullable Throwable error) {
       if (ended) {
         return;
       }
       ended = true;
       if (sendContext != null && request != null) {
+        request.setSendResult(result);
         sendInstrumenter.end(sendContext, request, null, error);
       }
       if (request != null) {

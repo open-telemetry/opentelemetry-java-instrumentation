@@ -26,6 +26,7 @@ import net.bytebuddy.matcher.ElementMatcher;
 import org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.client.producer.SendCallback;
+import org.apache.rocketmq.client.producer.SendResult;
 
 class RocketMqProducerInstrumentation implements TypeInstrumentation {
 
@@ -75,13 +76,15 @@ class RocketMqProducerInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter Object[] enterResult, @Advice.Thrown Throwable throwable) {
+        @Advice.Enter Object[] enterResult,
+        @Advice.Return SendResult result,
+        @Advice.Thrown Throwable throwable) {
       if (enterResult == null) {
         return;
       }
       BatchSendState state = (BatchSendState) enterResult[0];
       currentBatchSendState().restore((BatchSendState) enterResult[1]);
-      batchSendHelper().completeBatchSend(state, throwable);
+      batchSendHelper().completeBatchSend(state, result, throwable);
     }
   }
 
@@ -105,7 +108,7 @@ class RocketMqProducerInstrumentation implements TypeInstrumentation {
       }
       BatchSendState state = (BatchSendState) enterResult[0];
       currentBatchSendState().restore((BatchSendState) enterResult[1]);
-      batchSendHelper().completeBatchSend(state, throwable);
+      batchSendHelper().completeBatchSend(state, null, throwable);
     }
   }
 
@@ -129,7 +132,7 @@ class RocketMqProducerInstrumentation implements TypeInstrumentation {
       }
       BatchSendState state = (BatchSendState) enterResult[0];
       currentBatchSendState().restore((BatchSendState) enterResult[1]);
-      batchSendHelper().completeBatchSend(state, throwable);
+      batchSendHelper().completeBatchSend(state, null, throwable);
     }
   }
 }

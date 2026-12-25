@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.rocketmqclient.v4_8;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.PRODUCER;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
@@ -29,6 +30,7 @@ import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -38,6 +40,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import org.apache.rocketmq.client.exception.MQClientException;
 import org.apache.rocketmq.client.hook.SendMessageContext;
 import org.apache.rocketmq.client.hook.SendMessageHook;
@@ -58,6 +61,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.stubbing.Answer;
 
@@ -155,7 +159,7 @@ class RocketMqProducerWrapperTest {
     if (method.getReturnType() == void.class) {
       assertThat(callbackResult.get()).isSameAs(result);
     }
-    assertBatchTrace(messageCount);
+    assertBatchTrace(messageCount, null);
   }
 
   private static Stream<Arguments> batchSendMethods() {
@@ -167,11 +171,14 @@ class RocketMqProducerWrapperTest {
         .flatMap(method -> IntStream.of(1, 2).mapToObj(count -> Arguments.of(method, count)));
   }
 
-  @Test
-  void retainsParentAndOperationUntilAsyncCompletion() throws Exception {
+  @ParameterizedTest
+  @EnumSource(
+      value = SendStatus.class,
+      names = {"SEND_OK", "FLUSH_DISK_TIMEOUT"})
+  void retainsParentAndOperationUntilAsyncCompletion(SendStatus status) throws Exception {
     List<Message> messages = messages(2);
     AtomicReference<Runnable> pendingSend = new AtomicReference<>();
-    SendResult result = new SendResult(SendStatus.SEND_OK, "batch-id", "offset-id", null, 0);
+    SendResult result = new SendResult(status, "batch-id", "offset-id", null, 0);
     AtomicReference<SendResult> callbackResult = new AtomicReference<>();
     MQProducer producer =
         wrap(invocation -> {
@@ -208,7 +215,7 @@ class RocketMqProducerWrapperTest {
     assertThat(testing.spans()).noneMatch(span -> span.getName().equals("send topic"));
     CompletableFuture.runAsync(pendingSend.get()).join();
     assertThat(callbackResult.get()).isSameAs(result);
-    assertBatchTrace(2);
+    assertBatchTrace(2, status == SendStatus.SEND_OK ? null : status.name());
   }
 
   @Test
@@ -259,8 +266,12 @@ class RocketMqProducerWrapperTest {
     assertThatThrownBy(() -> producer.send(messages)).isSameAs(error);
     assertStateCleared();
     testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("send topic").hasKind(PRODUCER).hasException(error)));
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("send topic")
+                .hasKind(PRODUCER)
+                .hasStatus(StatusData.error())
+                .hasAttribute(ERROR_TYPE, MQClientException.class.getName())
+                .hasException(error)));
   }
 
   @Test
@@ -465,7 +476,7 @@ class RocketMqProducerWrapperTest {
     assertThat(RocketMqProducerWrapper.getState(request)).isNull();
   }
 
-  private static void assertBatchTrace(int count) {
+  private static void assertBatchTrace(int count, @Nullable String errorType) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent"),
@@ -473,12 +484,14 @@ class RocketMqProducerWrapperTest {
                 span.hasName("send topic")
                     .hasKind(PRODUCER)
                     .hasParent(trace.getSpan(0))
+                    .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
                     .hasAttributesSatisfyingExactly(
                         equalTo(stringKey("messaging.system.name"), "rocketmq"),
                         equalTo(MESSAGING_DESTINATION_NAME, "topic"),
                         equalTo(MESSAGING_OPERATION_NAME, "send"),
                         equalTo(MESSAGING_OPERATION_TYPE, "send"),
                         equalTo(MESSAGING_BATCH_MESSAGE_COUNT, count),
+                        equalTo(ERROR_TYPE, errorType),
                         equalTo(MESSAGING_MESSAGE_ID, null))));
   }
 }
