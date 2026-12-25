@@ -19,13 +19,18 @@ class TomcatServlet5MappingTest extends AbstractServlet5MappingTest<Tomcat, Cont
   @TempDir private static File tempDir;
 
   @Override
+  protected boolean useEphemeralPort() {
+    return true;
+  }
+
+  @Override
   protected Tomcat setupServer() throws Exception {
     Tomcat tomcatServer = new Tomcat();
 
     File baseDir = tempDir;
     tomcatServer.setBaseDir(baseDir.getAbsolutePath());
 
-    tomcatServer.setPort(port);
+    tomcatServer.setPort(0);
     tomcatServer.getConnector().setEnableLookups(true); // get localhost instead of 127.0.0.1
 
     File applicationDir = new File(baseDir, "webapps/ROOT");
@@ -39,6 +44,7 @@ class TomcatServlet5MappingTest extends AbstractServlet5MappingTest<Tomcat, Cont
     setupServlets(servletContext);
 
     tomcatServer.start();
+    port = tomcatServer.getConnector().getLocalPort();
     return tomcatServer;
   }
 

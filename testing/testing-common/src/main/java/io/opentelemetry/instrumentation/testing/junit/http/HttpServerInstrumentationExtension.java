@@ -43,7 +43,6 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
     return new HttpServerInstrumentationExtension(LibraryTestRunner.instance());
   }
 
-  private final int port;
   private final ClientFactory clientFactory;
   private final WebClient client;
   private final WebClient clientWithoutForwardedFor;
@@ -51,7 +50,6 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
   private HttpServerInstrumentationExtension(InstrumentationTestRunner runner) {
     super(runner);
 
-    port = PortUtils.findOpenPort();
     clientFactory = ClientFactory.builder().connectTimeout(Duration.ofMinutes(1)).build();
     client = clientBuilder().setHeader(HttpHeaderNames.X_FORWARDED_FOR, TEST_CLIENT_IP).build();
     clientWithoutForwardedFor = clientBuilder().build();
@@ -77,7 +75,8 @@ public class HttpServerInstrumentationExtension extends InstrumentationExtension
               + "AbstractHttpServerUsingTest");
     }
 
-    ((AbstractHttpServerUsingTest) testInstance)
-        .setTesting(getTestRunner(), client, clientWithoutForwardedFor, port);
+    AbstractHttpServerUsingTest<?> test = (AbstractHttpServerUsingTest<?>) testInstance;
+    int port = test.useEphemeralPort() ? 0 : PortUtils.findOpenPort();
+    test.setTesting(getTestRunner(), client, clientWithoutForwardedFor, port);
   }
 }

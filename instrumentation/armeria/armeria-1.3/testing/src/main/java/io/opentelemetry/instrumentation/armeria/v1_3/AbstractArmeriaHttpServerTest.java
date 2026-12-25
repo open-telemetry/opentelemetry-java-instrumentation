@@ -33,10 +33,15 @@ public abstract class AbstractArmeriaHttpServerTest extends AbstractHttpServerTe
   protected abstract ServerBuilder configureServer(ServerBuilder serverBuilder);
 
   @Override
+  protected boolean useEphemeralPort() {
+    return true;
+  }
+
+  @Override
   protected Server setupServer() {
     ServerBuilder sb = Server.builder();
 
-    sb.http(port);
+    sb.http(0);
 
     sb.service(
         SUCCESS.getPath(),
@@ -164,6 +169,7 @@ public abstract class AbstractArmeriaHttpServerTest extends AbstractHttpServerTe
 
     Server server = sb.build();
     server.start().join();
+    port = server.activeLocalPort();
 
     return server;
   }
