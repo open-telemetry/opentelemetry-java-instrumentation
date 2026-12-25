@@ -26,7 +26,6 @@ import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import io.opentelemetry.javaagent.instrumentation.clickhouse.client.common.v0_5.ClickHouseDbRequest;
 import io.opentelemetry.javaagent.instrumentation.clickhouse.client.common.v0_5.ClickHouseScope;
 import io.opentelemetry.javaagent.instrumentation.clickhouse.clientv2.v0_8.ClickHouseClientV2Singletons.CurrentServerInfo;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -53,10 +52,7 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
             .and(returns(isSubTypeOf(CompletableFuture.class))),
         getClass().getName() + "$QueryAdvice");
     transformer.applyAdviceToMethod(
-        isPublic()
-            .and(named("queryAll"))
-            .and(takesArgument(0, String.class))
-            .and(returns(List.class)),
+        isPublic().and(named("queryAll")).and(takesArgument(0, String.class)),
         getClass().getName() + "$QueryAllAdvice");
   }
 
@@ -117,10 +113,9 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
         new ScopedThreadValue<>();
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
+    @Nullable
     public static QueryAllOperation onEnter(@Advice.This Client client) {
-      QueryAllOperation operation = new QueryAllOperation(client);
-      operation.previous = currentOperation.set(operation);
-      return operation;
+      return currentOperation.set(new QueryAllOperation(client));
     }
 
     static boolean tryDeferCompletion(
@@ -142,12 +137,13 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Enter @Nullable QueryAllOperation operation,
+        @Advice.Enter @Nullable QueryAllOperation previous,
         @Advice.Thrown @Nullable Throwable throwable) {
+      QueryAllOperation operation = currentOperation.get();
+      currentOperation.restore(previous);
       if (operation == null) {
         return;
       }
-      currentOperation.restore(operation.previous);
       Consumer<Throwable> completion = operation.completion;
       if (completion != null) {
         // queryAll wraps both failed futures and response read failures in ClientException.
@@ -168,7 +164,6 @@ class ClickHouseClientV2Instrumentation implements TypeInstrumentation {
 
   public static class QueryAllOperation {
     private final Client client;
-    @Nullable private QueryAllOperation previous;
     @Nullable private CompletableFuture<?> future;
     @Nullable private Consumer<Throwable> completion;
     private boolean claimed;
