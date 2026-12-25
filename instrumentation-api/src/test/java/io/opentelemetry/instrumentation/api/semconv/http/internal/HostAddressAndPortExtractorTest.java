@@ -16,6 +16,8 @@ import io.opentelemetry.instrumentation.api.semconv.http.HttpCommonAttributesGet
 import io.opentelemetry.instrumentation.api.semconv.network.internal.AddressAndPortExtractor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -39,56 +41,26 @@ class HostAddressAndPortExtractorTest {
     verifyNoInteractions(sink);
   }
 
-  @Test
-  void justHost() {
-    when(getter.getHttpRequestHeader(REQUEST, "host")).thenReturn(singletonList("host"));
+  @ParameterizedTest
+  @CsvSource({"host, host", "host:port, host", "[2001:db8::1], 2001:db8::1"})
+  void extractsAddressOnly(String hostHeader, String expectedAddress) {
+    when(getter.getHttpRequestHeader(REQUEST, "host")).thenReturn(singletonList(hostHeader));
 
     underTest.extract(sink, REQUEST);
 
-    verify(sink).setAddress("host");
+    verify(sink).setAddress(expectedAddress);
     verifyNoMoreInteractions(sink);
   }
 
-  @Test
-  void portIsNotNumeric() {
-    when(getter.getHttpRequestHeader(REQUEST, "host")).thenReturn(singletonList("host:port"));
+  @ParameterizedTest
+  @CsvSource({"host:42, host, 42", "[2001:db8::1]:42, 2001:db8::1, 42"})
+  void extractsAddressAndPort(String hostHeader, String expectedAddress, int expectedPort) {
+    when(getter.getHttpRequestHeader(REQUEST, "host")).thenReturn(singletonList(hostHeader));
 
     underTest.extract(sink, REQUEST);
 
-    verify(sink).setAddress("host");
-    verifyNoMoreInteractions(sink);
-  }
-
-  @Test
-  void hostAndPort() {
-    when(getter.getHttpRequestHeader(REQUEST, "host")).thenReturn(singletonList("host:42"));
-
-    underTest.extract(sink, REQUEST);
-
-    verify(sink).setAddress("host");
-    verify(sink).setPort(42);
-    verifyNoMoreInteractions(sink);
-  }
-
-  @Test
-  void ipv6Host() {
-    when(getter.getHttpRequestHeader(REQUEST, "host")).thenReturn(singletonList("[2001:db8::1]"));
-
-    underTest.extract(sink, REQUEST);
-
-    verify(sink).setAddress("2001:db8::1");
-    verifyNoMoreInteractions(sink);
-  }
-
-  @Test
-  void ipv6HostAndPort() {
-    when(getter.getHttpRequestHeader(REQUEST, "host"))
-        .thenReturn(singletonList("[2001:db8::1]:42"));
-
-    underTest.extract(sink, REQUEST);
-
-    verify(sink).setAddress("2001:db8::1");
-    verify(sink).setPort(42);
+    verify(sink).setAddress(expectedAddress);
+    verify(sink).setPort(expectedPort);
     verifyNoMoreInteractions(sink);
   }
 }

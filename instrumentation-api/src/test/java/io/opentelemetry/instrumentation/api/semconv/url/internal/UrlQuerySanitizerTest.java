@@ -14,6 +14,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class UrlQuerySanitizerTest {
 
@@ -70,21 +71,10 @@ class UrlQuerySanitizerTest {
     assertThat(UrlQuerySanitizer.redactUrl(url, emptySet())).isEqualTo(url);
   }
 
-  @Test
-  void redactUrl_shouldReturnOriginalWhenNoQueryString() {
-    String url = "https://example.com";
-    assertThat(UrlQuerySanitizer.redactUrl(url, TEST_SENSITIVE_PARAMS)).isEqualTo(url);
-  }
-
-  @Test
-  void redactUrl_shouldReturnOriginalWhenEmptyQueryString() {
-    String url = "https://example.com?";
-    assertThat(UrlQuerySanitizer.redactUrl(url, TEST_SENSITIVE_PARAMS)).isEqualTo(url);
-  }
-
-  @Test
-  void redactUrl_shouldReturnOriginalWhenNoSensitiveParamsPresent() {
-    String url = "https://example.com?foo=bar";
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"https://example.com", "https://example.com?", "https://example.com?foo=bar"})
+  void redactUrl_shouldReturnOriginalWhenNoSensitiveParamsPresent(String url) {
     assertThat(UrlQuerySanitizer.redactUrl(url, TEST_SENSITIVE_PARAMS)).isEqualTo(url);
   }
 
