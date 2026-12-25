@@ -13,12 +13,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 
 class StartupReportTest {
   @TempDir Path temporaryDirectory;
@@ -64,26 +60,26 @@ class StartupReportTest {
         .contains("class=\"iqr\"");
   }
 
-  @ParameterizedTest
-  @MethodSource("agentSavings")
-  void describesSavingsWithAgent(double aotWithAgentJvmSeconds, String expectedDescription)
-      throws Exception {
+  @Test
+  void describesSmallerRelativeGainAndLargerAbsoluteSavingWithAgent() throws Exception {
     StartupReport report = new StartupReport(temporaryDirectory);
 
-    report.writeSummary(fasterSamples(aotWithAgentJvmSeconds), new Properties());
+    report.writeSummary(fasterSamples(7), new Properties());
 
     assertThat(Files.readString(temporaryDirectory.resolve("summary.md")))
-        .contains(expectedDescription);
+        .contains(
+            "AOT's relative reduction was smaller with the agent (30.000% versus 50.000% without it), while the absolute time saved was larger (3.000 seconds versus 2.000 seconds).");
   }
 
-  private static Stream<Arguments> agentSavings() {
-    return Stream.of(
-        Arguments.of(
-            7,
-            "AOT's relative reduction was smaller with the agent (30.000% versus 50.000% without it), while the absolute time saved was larger (3.000 seconds versus 2.000 seconds)."),
-        Arguments.of(
-            9,
-            "AOT saved 2.000 seconds without the agent and 1.000 seconds with the agent; the paired reductions above are the measured result."));
+  @Test
+  void doesNotClaimLargerAbsoluteSavingWhenOnlyRelativeGainIsSmaller() throws Exception {
+    StartupReport report = new StartupReport(temporaryDirectory);
+
+    report.writeSummary(fasterSamples(9), new Properties());
+
+    assertThat(Files.readString(temporaryDirectory.resolve("summary.md")))
+        .contains(
+            "AOT saved 2.000 seconds without the agent and 1.000 seconds with the agent; the paired reductions above are the measured result.");
   }
 
   @Test

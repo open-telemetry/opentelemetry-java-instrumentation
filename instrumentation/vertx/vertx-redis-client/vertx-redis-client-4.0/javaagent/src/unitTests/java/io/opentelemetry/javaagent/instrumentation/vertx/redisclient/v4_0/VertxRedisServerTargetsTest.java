@@ -6,15 +6,18 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.redisclient.v4_0;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import io.vertx.redis.client.RedisClientType;
 import io.vertx.redis.client.RedisOptions;
 import io.vertx.redis.client.impl.RedisConnectionManagerUtil;
 import io.vertx.redis.client.impl.RedisURI;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class VertxRedisServerTargetsTest {
 
@@ -111,16 +114,9 @@ class VertxRedisServerTargetsTest {
   }
 
   @ParameterizedTest
-  @CsvSource(
-      delimiter = '|',
-      value = {
-        "redis://node2 | redis://node1:6379 | node1,node2",
-        "redis://node2:7000 | redis://node1:7000 | node1:7000,node2:7000",
-        "redis://node1 | redis://node2:7001 | node1:6379,node2:7001",
-        "redis://node1 | redis://node1:6379 | node1,node1",
-        "redis://[2001:db8::2]:7001 | redis://[2001:db8::1]:7000 | [2001:db8::1]:7000,[2001:db8::2]:7001"
-      })
-  void clusterRendersEndpoints(String firstEndpoint, String secondEndpoint, String expectedAddress) {
+  @MethodSource("clusterEndpointCases")
+  void clusterRendersEndpoints(
+      String firstEndpoint, String secondEndpoint, String expectedAddress) {
     RedisServerTarget target =
         VertxRedisServerTargets.of(
             new RedisOptions()
@@ -132,17 +128,35 @@ class VertxRedisServerTargetsTest {
     assertThat(target.getPort()).isNull();
   }
 
-  @Test
-  void clusterDropsCredentialsAndDatabase() {
-    RedisServerTarget target =
-        VertxRedisServerTargets.of(
-            new RedisOptions()
-                .setType(RedisClientType.CLUSTER)
-                .addConnectionString("redis://user:secret@node1:7000/2")
-                .addConnectionString("redis://node2:7001"));
-
-    assertThat(target.getAddress()).isEqualTo("node1:7000,node2:7001");
-    assertThat(target.getPort()).isNull();
+  private static Stream<Arguments> clusterEndpointCases() {
+    return Stream.of(
+        argumentSet(
+            "omits a shared default port", "redis://node2", "redis://node1:6379", "node1,node2"),
+        argumentSet(
+            "keeps shared non-default ports in the address",
+            "redis://node2:7000",
+            "redis://node1:7000",
+            "node1:7000,node2:7000"),
+        argumentSet(
+            "includes the effective default port when ports differ",
+            "redis://node1",
+            "redis://node2:7001",
+            "node1:6379,node2:7001"),
+        argumentSet(
+            "keeps duplicate effective endpoints",
+            "redis://node1",
+            "redis://node1:6379",
+            "node1,node1"),
+        argumentSet(
+            "sorts IPv6 endpoints without double bracketing",
+            "redis://[2001:db8::2]:7001",
+            "redis://[2001:db8::1]:7000",
+            "[2001:db8::1]:7000,[2001:db8::2]:7001"),
+        argumentSet(
+            "drops credentials and database from the address",
+            "redis://user:secret@node1:7000/2",
+            "redis://node2:7001",
+            "node1:7000,node2:7001"));
   }
 
   @Test
