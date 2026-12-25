@@ -20,6 +20,7 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.Declarativ
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.instrumentation.log4j.contextdata.v2_17.internal.ContextDataKeys;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import io.opentelemetry.javaagent.bootstrap.internal.LogPatternInjection;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.logging.log4j.ThreadContext;
@@ -94,8 +95,17 @@ public final class OpenTelemetryContextDataProvider implements ContextDataProvid
     if (addTrace) {
       ContextDataKeys contextDataKeys = Configuration.contextDataKeys;
       contextData.put(contextDataKeys.getTraceIdKey(), spanContext.getTraceId());
-      contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
-      contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
+      // Let Log4j retain application correlation values, which may be non-strings.
+      boolean preserveApplicationValues =
+          CONFIGURED_RESOURCE_ATTRIBUTE_ACCESSIBLE && LogPatternInjection.isEnabled();
+      if (!preserveApplicationValues
+          || !ThreadContext.containsKey(contextDataKeys.getSpanIdKey())) {
+        contextData.put(contextDataKeys.getSpanIdKey(), spanContext.getSpanId());
+      }
+      if (!preserveApplicationValues
+          || !ThreadContext.containsKey(contextDataKeys.getTraceFlagsKey())) {
+        contextData.put(contextDataKeys.getTraceFlagsKey(), spanContext.getTraceFlags().asHex());
+      }
     }
 
     return contextData;

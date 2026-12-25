@@ -17,6 +17,7 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.Declarativ
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import io.opentelemetry.javaagent.bootstrap.internal.LogPatternInjection;
 import java.util.List;
 import java.util.Map;
 import org.apache.logging.log4j.core.ContextDataInjector;
@@ -78,8 +79,17 @@ public class SpanDecoratingContextDataInjector implements ContextDataInjector {
 
     if (addTrace) {
       newContextData.putValue(TRACE_ID_KEY, currentContext.getTraceId());
-      newContextData.putValue(SPAN_ID_KEY, currentContext.getSpanId());
-      newContextData.putValue(TRACE_FLAGS_KEY, currentContext.getTraceFlags().asHex());
+      boolean preserveApplicationValues = LogPatternInjection.isEnabled();
+      newContextData.putValue(
+          SPAN_ID_KEY,
+          preserveApplicationValues && contextData.containsKey(SPAN_ID_KEY)
+              ? contextData.getValue(SPAN_ID_KEY)
+              : currentContext.getSpanId());
+      newContextData.putValue(
+          TRACE_FLAGS_KEY,
+          preserveApplicationValues && contextData.containsKey(TRACE_FLAGS_KEY)
+              ? contextData.getValue(TRACE_FLAGS_KEY)
+              : currentContext.getTraceFlags().asHex());
     }
 
     return newContextData;
