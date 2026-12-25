@@ -16,9 +16,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyContext;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
+import org.apache.rocketmq.client.hook.ConsumeMessageContext;
+import org.apache.rocketmq.client.hook.ConsumeMessageHook;
 import org.apache.rocketmq.common.message.MessageExt;
 
-class TracingMessageListener implements MessageListenerOrderly {
+class TracingMessageListener implements MessageListenerOrderly, ConsumeMessageHook {
 
   private final AtomicBoolean failurePending = new AtomicBoolean();
   private final AtomicInteger lastBatchSize = new AtomicInteger();
@@ -28,7 +30,6 @@ class TracingMessageListener implements MessageListenerOrderly {
   public ConsumeOrderlyStatus consumeMessage(
       List<MessageExt> list, ConsumeOrderlyContext consumeOrderlyContext) {
     lastBatchSize.set(list.size());
-    messageReceived.countDown();
     runWithSpan("messageListener", () -> {});
     if (failurePending.compareAndSet(true, false)) {
       return ConsumeOrderlyStatus.SUSPEND_CURRENT_QUEUE_A_MOMENT;
@@ -37,8 +38,26 @@ class TracingMessageListener implements MessageListenerOrderly {
   }
 
   void reset() {
-    messageReceived = new CountDownLatch(1);
+    reset(1);
+  }
+
+  void reset(int expectedMessages) {
+    messageReceived = new CountDownLatch(expectedMessages);
     lastBatchSize.set(0);
+  }
+
+  @Override
+  public String hookName() {
+    return "test-consumption-completion";
+  }
+
+  @Override
+  public void consumeMessageBefore(ConsumeMessageContext context) {}
+
+  @Override
+  public void consumeMessageAfter(ConsumeMessageContext context) {
+    // Registered after the tracing hook, so its spans have already ended.
+    context.getMsgList().forEach(message -> messageReceived.countDown());
   }
 
   void failNextMessage() {

@@ -8,6 +8,7 @@ package io.opentelemetry.testing;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.asRemote;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.common.Attributes;
@@ -23,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,8 +33,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.MessageListenerContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -46,6 +50,8 @@ public abstract class AbstractSpringKafkaTest {
   protected static KafkaContainer kafka;
 
   protected KafkaTemplate<String, String> kafkaTemplate;
+
+  private MessageListenerContainer batchListenerContainer;
 
   @BeforeAll
   static void setUpKafka() {
@@ -83,6 +89,10 @@ public abstract class AbstractSpringKafkaTest {
     ConfigurableApplicationContext applicationContext = app.run();
     cleanup.deferCleanup(applicationContext);
     kafkaTemplate = applicationContext.getBean("kafkaTemplate", KafkaTemplate.class);
+    batchListenerContainer =
+        applicationContext
+            .getBean(KafkaListenerEndpointRegistry.class)
+            .getListenerContainer("testBatchListener");
   }
 
   private static final MethodHandle send;
@@ -161,9 +171,12 @@ public abstract class AbstractSpringKafkaTest {
       if (BatchRecordListener.getLastBatchSize() == keyToData.size()) {
         break;
       } else if (i < maxAttempts) {
-        testing().waitForTraces(2);
-        Thread.sleep(1_000); // sleep a bit to give time for all the spans to arrive
+        // Stop the listener so every poll and listener invocation finishes before the reset.
+        CountDownLatch stopped = new CountDownLatch(1);
+        batchListenerContainer.stop(stopped::countDown);
+        assertThat(stopped.await(30, SECONDS)).isTrue();
         testing().clearData();
+        batchListenerContainer.start();
         logger.info("Messages weren't received as batch, retrying");
       }
     }

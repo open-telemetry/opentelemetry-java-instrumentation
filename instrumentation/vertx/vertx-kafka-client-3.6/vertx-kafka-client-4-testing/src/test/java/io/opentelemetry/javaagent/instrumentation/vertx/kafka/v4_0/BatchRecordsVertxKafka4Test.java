@@ -59,4 +59,9 @@ class BatchRecordsVertxKafka4Test extends AbstractBatchRecordsVertxKafkaTest {
   protected void subscribe(String topic) {
     kafkaConsumer.subscribe(topic);
   }
+
+  @Override
+  protected void consumerBarrier(Handler<AsyncResult<?>> handler) {
+    kafkaConsumer.assignment(handler::handle);
+  }
 }

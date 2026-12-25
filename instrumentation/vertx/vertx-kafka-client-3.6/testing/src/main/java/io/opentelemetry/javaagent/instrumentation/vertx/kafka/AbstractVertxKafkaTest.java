@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.assertj.core.api.AbstractLongAssert;
@@ -80,6 +81,28 @@ public abstract class AbstractVertxKafkaTest {
   protected abstract void closeVertx(Vertx vertx);
 
   protected abstract void subscribe(String topic);
+
+  protected abstract void consumerBarrier(Handler<AsyncResult<?>> handler);
+
+  protected void pauseAndAwaitConsumer() throws InterruptedException {
+    kafkaConsumer.pause();
+    CountDownLatch idle = new CountDownLatch(1);
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    // Reach the event loop first, then drain polls it scheduled before the pause.
+    consumerBarrier(first -> {
+      if (first.failed()) {
+        failure.set(first.cause());
+        idle.countDown();
+        return;
+      }
+      consumerBarrier(result -> {
+        failure.set(result.cause());
+        idle.countDown();
+      });
+    });
+    assertThat(idle.await(30, SECONDS)).isTrue();
+    assertThat(failure.get()).isNull();
+  }
 
   @BeforeAll
   void setUpAll() {
@@ -132,10 +155,7 @@ public abstract class AbstractVertxKafkaTest {
     int maxAttempts = 5;
     for (int i = 1; i <= maxAttempts; i++) {
       BatchRecordsHandler.reset(records.length);
-      kafkaConsumer.pause();
-
-      // wait a bit to ensure that the consumer has really paused
-      Thread.sleep(1000);
+      pauseAndAwaitConsumer();
       testing().clearData();
 
       CountDownLatch sent = new CountDownLatch(records.length);
@@ -155,8 +175,8 @@ public abstract class AbstractVertxKafkaTest {
       if (BatchRecordsHandler.getLastBatchSize() == records.length) {
         break;
       } else if (i < maxAttempts) {
-        testing().waitForTraces(2);
-        Thread.sleep(1_000); // sleep a bit to give time for all the spans to arrive
+        BatchRecordsHandler.waitForProcessedRecords();
+        pauseAndAwaitConsumer();
         testing().clearData();
         logger.info("Messages weren't received as batch, retrying");
       }
