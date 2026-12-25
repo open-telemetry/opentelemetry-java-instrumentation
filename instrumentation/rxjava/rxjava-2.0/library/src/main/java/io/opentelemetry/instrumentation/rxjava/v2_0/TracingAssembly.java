@@ -57,41 +57,36 @@ import org.reactivestreams.Subscriber;
  *
  * <p>Instrumentation can be disabled by calling the {@link TracingAssembly#disable()} method.
  */
-@SuppressWarnings("SuppressWarningsWithoutExplanation") // RxJavaPlugins uses raw types
+// RxJavaPlugins uses raw types
+@SuppressWarnings({"SuppressWarningsWithoutExplanation", "rawtypes", "unchecked"})
 public final class TracingAssembly {
 
-  @SuppressWarnings("rawtypes")
   @GuardedBy("TracingAssembly.class")
   @Nullable
   private static BiFunction<? super Observable, ? super Observer, ? extends Observer>
       oldOnObservableSubscribe;
 
-  @SuppressWarnings("rawtypes")
   @GuardedBy("TracingAssembly.class")
   @Nullable
   private static BiFunction<
           ? super Completable, ? super CompletableObserver, ? extends CompletableObserver>
       oldOnCompletableSubscribe;
 
-  @SuppressWarnings("rawtypes")
   @GuardedBy("TracingAssembly.class")
   @Nullable
   private static BiFunction<? super Single, ? super SingleObserver, ? extends SingleObserver>
       oldOnSingleSubscribe;
 
-  @SuppressWarnings("rawtypes")
   @GuardedBy("TracingAssembly.class")
   @Nullable
   private static BiFunction<? super Maybe, ? super MaybeObserver, ? extends MaybeObserver>
       oldOnMaybeSubscribe;
 
-  @SuppressWarnings("rawtypes")
   @GuardedBy("TracingAssembly.class")
   @Nullable
   private static BiFunction<? super Flowable, ? super Subscriber, ? extends Subscriber>
       oldOnFlowableSubscribe;
 
-  @SuppressWarnings("rawtypes")
   @GuardedBy("TracingAssembly.class")
   @Nullable
   private static Function<? super ParallelFlowable, ? extends ParallelFlowable>
@@ -175,7 +170,6 @@ public final class TracingAssembly {
   }
 
   @GuardedBy("TracingAssembly.class")
-  @SuppressWarnings({"rawtypes", "unchecked"})
   private static void enableParallel() {
     oldOnParallelAssembly = RxJavaPlugins.getOnParallelAssembly();
     RxJavaPlugins.setOnParallelAssembly(
@@ -199,7 +193,6 @@ public final class TracingAssembly {
   }
 
   @GuardedBy("TracingAssembly.class")
-  @SuppressWarnings({"rawtypes", "unchecked"})
   private static void enableFlowable() {
     oldOnFlowableSubscribe = RxJavaPlugins.getOnFlowableSubscribe();
     RxJavaPlugins.setOnFlowableSubscribe(
@@ -219,7 +212,6 @@ public final class TracingAssembly {
   }
 
   @GuardedBy("TracingAssembly.class")
-  @SuppressWarnings({"rawtypes", "unchecked"})
   private static void enableObservable() {
     if (TracingObserver.canEnable()) {
       oldOnObservableSubscribe = RxJavaPlugins.getOnObservableSubscribe();
@@ -254,7 +246,6 @@ public final class TracingAssembly {
   }
 
   @GuardedBy("TracingAssembly.class")
-  @SuppressWarnings({"rawtypes", "unchecked"})
   private static void enableSingle() {
     oldOnSingleSubscribe = RxJavaPlugins.getOnSingleSubscribe();
     RxJavaPlugins.setOnSingleSubscribe(
@@ -269,7 +260,6 @@ public final class TracingAssembly {
   }
 
   @GuardedBy("TracingAssembly.class")
-  @SuppressWarnings({"rawtypes", "unchecked"})
   private static void enableMaybe() {
     oldOnMaybeSubscribe = RxJavaPlugins.getOnMaybeSubscribe();
     RxJavaPlugins.setOnMaybeSubscribe(
@@ -331,7 +321,6 @@ public final class TracingAssembly {
   }
 
   @GuardedBy("TracingAssembly.class")
-  @SuppressWarnings({"rawtypes", "unchecked"})
   private static void disableMaybe() {
     RxJavaPlugins.setOnMaybeSubscribe(
         (BiFunction<? super Maybe, MaybeObserver, ? extends MaybeObserver>) oldOnMaybeSubscribe);
