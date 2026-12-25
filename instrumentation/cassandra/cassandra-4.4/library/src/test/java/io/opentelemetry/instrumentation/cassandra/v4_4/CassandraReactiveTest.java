@@ -13,6 +13,10 @@ import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_SUMMARY;
 import static io.opentelemetry.semconv.DbAttributes.DB_QUERY_TEXT;
 import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_COORDINATOR_DC;
+import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_COORDINATOR_ID;
 import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_QUERY_IDEMPOTENT;
 import static io.opentelemetry.semconv.incubating.CassandraIncubatingAttributes.CASSANDRA_SPECULATIVE_EXECUTION_COUNT;
 import static java.util.Collections.singletonList;
@@ -29,15 +33,19 @@ import com.datastax.oss.driver.api.core.cql.ColumnDefinitions;
 import com.datastax.oss.driver.api.core.cql.ExecutionInfo;
 import com.datastax.oss.driver.api.core.cql.Row;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
+import com.datastax.oss.driver.api.core.metadata.Node;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.cassandra.v4_4.internal.CassandraNetworkPeer;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.StatusData;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +78,10 @@ class CassandraReactiveTest {
   @ValueSource(booleans = {false, true})
   void reactivePaging(boolean fail) {
     AsyncResultSet first = stubPagedQuery();
+    AsyncResultSet second = page(2, 2);
+    CompletableFuture<AsyncResultSet> thirdPage = new CompletableFuture<>();
+    when(second.hasMorePages()).thenReturn(true);
+    when(second.fetchNextPage()).thenReturn(thirdPage);
 
     ReactiveResultSet result = traced.executeReactive(QUERY);
     RecordingSubscriber<ExecutionInfo> metadata = new RecordingSubscriber<>();
@@ -92,15 +104,19 @@ class CassandraReactiveTest {
     assertThat(rejected.error).isInstanceOf(IllegalStateException.class);
     assertThat(testing.spans()).isEmpty();
 
-    DriverTimeoutException failure = new DriverTimeoutException("second page timed out");
+    DriverTimeoutException failure = new DriverTimeoutException("third page timed out");
     try (Scope ignored = Context.current().with(CONTEXT_KEY, "completion thread").makeCurrent()) {
+      secondPage.complete(second);
       if (fail) {
-        secondPage.completeExceptionally(failure);
-      } else {
-        AsyncResultSet second = page();
-        secondPage.complete(second);
+        thirdPage.completeExceptionally(failure);
         assertThat(metadata.values)
             .containsExactly(first.getExecutionInfo(), second.getExecutionInfo());
+      } else {
+        AsyncResultSet third = page(3, 4);
+        thirdPage.complete(third);
+        assertThat(metadata.values)
+            .containsExactly(
+                first.getExecutionInfo(), second.getExecutionInfo(), third.getExecutionInfo());
       }
       assertThat(Context.current().get(CONTEXT_KEY)).isEqualTo("completion thread");
     }
@@ -110,20 +126,20 @@ class CassandraReactiveTest {
     if (fail) {
       assertThat(rows.error).isSameAs(failure);
       assertThat(metadata.error).isSameAs(failure);
-      assertThat(rows.values).hasSize(1);
-      assertTelemetry(failure.getClass().getName(), StatusData.error(), true);
+      assertThat(rows.values).hasSize(2);
+      assertTelemetry(failure.getClass().getName(), StatusData.error(), 2, 3L);
     } else {
       assertThat(rows.complete).isTrue();
       assertThat(metadata.complete).isTrue();
-      assertThat(rows.values).hasSize(2);
-      assertTelemetry(null, StatusData.unset(), true);
+      assertThat(rows.values).hasSize(3);
+      assertTelemetry(null, StatusData.unset(), 3, 7L);
     }
   }
 
   @Test
   void telemetryWaitsForFinalRowDemand() {
     AsyncResultSet first = stubPagedQuery();
-    AsyncResultSet last = page();
+    AsyncResultSet last = page(2, 0);
 
     ReactiveResultSet result = traced.executeReactive(QUERY);
     RecordingSubscriber<ExecutionInfo> metadata = new RecordingSubscriber<>();
@@ -146,7 +162,7 @@ class CassandraReactiveTest {
       rows.subscription.request(1);
       assertThat(rows.values).hasSize(2);
       assertThat(rows.complete).isTrue();
-      assertTelemetry(null, StatusData.unset(), true);
+      assertTelemetry(null, StatusData.unset(), 2, 1L);
     } finally {
       rows.subscription.cancel();
     }
@@ -181,13 +197,20 @@ class CassandraReactiveTest {
     assertThat(testing.spans()).isEmpty();
 
     DriverTimeoutException failure = new DriverTimeoutException("page timed out");
+    if (!failFirstPage) {
+      failure.setExecutionInfo(executionInfo(3, 4));
+    }
     failedPage.completeExceptionally(new CompletionException(failure));
 
     assertThat(metadata.error).isSameAs(failure);
     assertThat(rows.values).hasSize(failFirstPage ? 0 : 1);
     assertThat(rows.error).isNull();
     assertThat(rows.complete).isFalse();
-    assertTelemetry(failure.getClass().getName(), StatusData.error(), !failFirstPage);
+    assertTelemetry(
+        failure.getClass().getName(),
+        StatusData.error(),
+        failFirstPage ? null : 3,
+        failFirstPage ? null : 5L);
   }
 
   @Test
@@ -206,7 +229,7 @@ class CassandraReactiveTest {
     secondPage.completeExceptionally(new DriverTimeoutException("timed out after cancellation"));
     assertThat(rows.complete).isFalse();
     assertThat(rows.error).isNull();
-    assertTelemetry(null, StatusData.unset(), true);
+    assertTelemetry(null, StatusData.unset(), 1, 1L);
   }
 
   @Test
@@ -220,12 +243,11 @@ class CassandraReactiveTest {
     rows.subscription.request(Long.MAX_VALUE);
 
     assertThat(rows.error).isSameAs(failure);
-    assertTelemetry(failure.getClass().getName(), StatusData.error(), false);
+    assertTelemetry(failure.getClass().getName(), StatusData.error(), null, null);
   }
 
   private AsyncResultSet stubPagedQuery() {
-    AsyncResultSet first = page();
-    when(first.getExecutionInfo().getSpeculativeExecutionCount()).thenReturn(1);
+    AsyncResultSet first = page(1, 1);
     when(first.hasMorePages()).thenReturn(true);
     when(first.fetchNextPage()).thenReturn(secondPage);
     when(first.getColumnDefinitions()).thenReturn(mock(ColumnDefinitions.class));
@@ -233,13 +255,26 @@ class CassandraReactiveTest {
     return first;
   }
 
-  private static AsyncResultSet page() {
+  private static AsyncResultSet page(int node, int speculativeExecutionCount) {
     AsyncResultSet page = mock(AsyncResultSet.class);
-    ExecutionInfo info = mock(ExecutionInfo.class);
-    when(info.getRequest()).thenReturn(SimpleStatement.newInstance(QUERY));
+    ExecutionInfo info = executionInfo(node, speculativeExecutionCount);
     when(page.getExecutionInfo()).thenReturn(info);
     when(page.currentPage()).thenReturn(singletonList(mock(Row.class)));
     return page;
+  }
+
+  private static ExecutionInfo executionInfo(int node, int speculativeExecutionCount) {
+    Node coordinator = mock(Node.class);
+    when(coordinator.getDatacenter()).thenReturn("dc" + node);
+    when(coordinator.getHostId()).thenReturn(new UUID(0, node));
+
+    ExecutionInfo info = mock(ExecutionInfo.class);
+    when(info.getRequest()).thenReturn(SimpleStatement.newInstance(QUERY));
+    when(info.getCoordinator()).thenReturn(coordinator);
+    when(info.getSpeculativeExecutionCount()).thenReturn(speculativeExecutionCount);
+    CassandraNetworkPeer.setExecutionInfoPeer(
+        info, new InetSocketAddress("127.0.0." + node, 9042 + node));
+    return info;
   }
 
   private static void assertNoTelemetry() {
@@ -249,7 +284,7 @@ class CassandraReactiveTest {
   }
 
   private static void assertTelemetry(
-      String errorType, StatusData status, boolean hasExecutionInfo) {
+      String errorType, StatusData status, Integer coordinator, Long speculativeExecutionCount) {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("SELECT system.local")
@@ -262,8 +297,17 @@ class CassandraReactiveTest {
                     equalTo(DB_QUERY_SUMMARY, "SELECT system.local"),
                     equalTo(DB_QUERY_TEXT, QUERY),
                     equalTo(ERROR_TYPE, errorType),
-                    equalTo(CASSANDRA_QUERY_IDEMPOTENT, hasExecutionInfo ? false : null),
-                    equalTo(CASSANDRA_SPECULATIVE_EXECUTION_COUNT, hasExecutionInfo ? 1L : null))));
+                    equalTo(
+                        NETWORK_PEER_ADDRESS,
+                        coordinator == null ? null : "127.0.0." + coordinator),
+                    equalTo(NETWORK_PEER_PORT, coordinator == null ? null : 9042L + coordinator),
+                    equalTo(
+                        CASSANDRA_COORDINATOR_DC, coordinator == null ? null : "dc" + coordinator),
+                    equalTo(
+                        CASSANDRA_COORDINATOR_ID,
+                        coordinator == null ? null : new UUID(0, coordinator).toString()),
+                    equalTo(CASSANDRA_QUERY_IDEMPOTENT, coordinator == null ? null : false),
+                    equalTo(CASSANDRA_SPECULATIVE_EXECUTION_COUNT, speculativeExecutionCount))));
     assertThat(testing.metrics())
         .filteredOn(m -> m.getName().equals("db.client.operation.duration"))
         .singleElement()

@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.cassandra.v4_4;
 
+import static io.opentelemetry.instrumentation.cassandra.v4_4.CassandraAttributesExtractor.REACTIVE_SPECULATIVE_EXECUTION_COUNT;
 import static io.opentelemetry.instrumentation.cassandra.v4_4.TracingCqlSession.getExecutionInfo;
 import static io.opentelemetry.instrumentation.cassandra.v4_4.TracingCqlSession.wrap;
 import static java.util.Objects.requireNonNull;
@@ -202,7 +203,7 @@ final class TracingReactiveResultSet extends DefaultReactiveResultSet {
     private final Context parent;
     private final Context context;
     private final CassandraRequest request;
-    @Nullable private volatile ExecutionInfo firstPage;
+    @Nullable private volatile PageTelemetry latestPage;
     @Nullable private volatile Throwable pageError;
 
     private ReactiveOperation(
@@ -217,19 +218,20 @@ final class TracingReactiveResultSet extends DefaultReactiveResultSet {
     }
 
     private CompletionStage<AsyncResultSet> trackPage(CompletionStage<AsyncResultSet> stage) {
-      return stage.handle((result, error) -> {
-        if (error != null) {
-          recordPageError(error);
-          throw error instanceof CompletionException
-              ? (CompletionException) error
-              : new CompletionException(error);
-        }
-        // The driver fetches pages sequentially.
-        if (firstPage == null) {
-          firstPage = result.getExecutionInfo();
-        }
-        return result.hasMorePages() ? new TracingPage(result, this) : result;
-      });
+      return stage
+          .whenComplete((result, error) -> {
+            if (error != null) {
+              recordPageError(error);
+            }
+          })
+          .thenApply(result -> {
+            // The driver fetches pages sequentially, but cancellation can read this snapshot.
+            PageTelemetry previous = latestPage;
+            ExecutionInfo info = result.getExecutionInfo();
+            long count = previous == null ? 0 : previous.speculativeExecutionCount;
+            latestPage = new PageTelemetry(info, count + info.getSpeculativeExecutionCount());
+            return result.hasMorePages() ? new TracingPage(result, this) : result;
+          });
     }
 
     private void recordPageError(Throwable error) {
@@ -240,7 +242,31 @@ final class TracingReactiveResultSet extends DefaultReactiveResultSet {
     private void end(@Nullable Throwable error) {
       Throwable failure = error == null ? pageError : error;
       ExecutionInfo failureInfo = getExecutionInfo(failure);
-      instrumenter.end(context, request, failureInfo == null ? firstPage : failureInfo, failure);
+      PageTelemetry page = latestPage;
+      if (page == null) {
+        instrumenter.end(context, request, failureInfo, failure);
+        return;
+      }
+
+      long count = page.speculativeExecutionCount;
+      if (failureInfo != null && failureInfo != page.executionInfo) {
+        count += failureInfo.getSpeculativeExecutionCount();
+      }
+      instrumenter.end(
+          context.with(REACTIVE_SPECULATIVE_EXECUTION_COUNT, count),
+          request,
+          failureInfo == null ? page.executionInfo : failureInfo,
+          failure);
+    }
+  }
+
+  private static final class PageTelemetry {
+    private final ExecutionInfo executionInfo;
+    private final long speculativeExecutionCount;
+
+    private PageTelemetry(ExecutionInfo executionInfo, long speculativeExecutionCount) {
+      this.executionInfo = executionInfo;
+      this.speculativeExecutionCount = speculativeExecutionCount;
     }
   }
 
