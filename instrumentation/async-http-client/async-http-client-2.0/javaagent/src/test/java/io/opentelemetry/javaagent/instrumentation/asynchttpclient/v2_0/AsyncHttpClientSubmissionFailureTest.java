@@ -41,16 +41,21 @@ class AsyncHttpClientSubmissionFailureTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void submissionFailure(boolean callHandler) {
-    RejectedExecutionException failure = new RejectedExecutionException("rejected");
+    RejectedExecutionException submissionFailure = new RejectedExecutionException("rejected");
+    IllegalStateException callbackFailure = new IllegalStateException("callback failure");
+    String expectedErrorType =
+        (callHandler ? callbackFailure : submissionFailure).getClass().getName();
     Request request = new RequestBuilder("GET").setUrl("http://localhost:12345/").build();
     AsyncCompletionHandlerBase handler = new AsyncCompletionHandlerBase();
-    try (RejectingClient client = new RejectingClient(failure, callHandler)) {
+    try (RejectingClient client =
+        new RejectingClient(submissionFailure, callbackFailure, callHandler)) {
       testing.runWithSpan(
           "parent",
           () -> {
             ContextKey<String> key = ContextKey.named("caller-value");
             try (Scope ignored = Context.current().with(key, "caller").makeCurrent()) {
-              assertThatThrownBy(() -> client.executeRequest(request, handler)).isSameAs(failure);
+              assertThatThrownBy(() -> client.executeRequest(request, handler))
+                  .isSameAs(submissionFailure);
               assertThat(Context.current().get(key)).isEqualTo("caller");
               testing.runWithSpan("after", () -> {});
             }
@@ -70,7 +75,7 @@ class AsyncHttpClientSubmissionFailureTest {
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, 12345),
                         equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-                        equalTo(ERROR_TYPE, RejectedExecutionException.class.getName())),
+                        equalTo(ERROR_TYPE, expectedErrorType)),
             span -> span.hasName("after").hasParent(trace.getSpan(0))));
     testing.waitAndAssertMetrics(
         "io.opentelemetry.async-http-client-2.0",
@@ -84,24 +89,29 @@ class AsyncHttpClientSubmissionFailureTest {
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, 12345),
-                            equalTo(ERROR_TYPE, RejectedExecutionException.class.getName()))));
+                            equalTo(ERROR_TYPE, expectedErrorType))));
   }
 
   private static class RejectingClient extends DefaultAsyncHttpClient {
-    private final RejectedExecutionException failure;
+    private final RejectedExecutionException submissionFailure;
+    private final IllegalStateException callbackFailure;
     private final boolean callHandler;
 
-    private RejectingClient(RejectedExecutionException failure, boolean callHandler) {
-      this.failure = failure;
+    private RejectingClient(
+        RejectedExecutionException submissionFailure,
+        IllegalStateException callbackFailure,
+        boolean callHandler) {
+      this.submissionFailure = submissionFailure;
+      this.callbackFailure = callbackFailure;
       this.callHandler = callHandler;
     }
 
     @Override
     public <T> ListenableFuture<T> executeRequest(Request request, AsyncHandler<T> handler) {
       if (callHandler) {
-        handler.onThrowable(failure);
+        handler.onThrowable(callbackFailure);
       }
-      throw failure;
+      throw submissionFailure;
     }
   }
 }
