@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.rmi.context;
+package io.opentelemetry.javaagent.bootstrap.rmi;
 
 import static java.util.logging.Level.FINE;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.propagation.TextMapGetter;
+import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import java.io.IOException;
 import java.io.ObjectInput;
@@ -92,27 +94,24 @@ public class ContextPayload {
     }
   }
 
-  public Context extract() {
-    return GlobalOpenTelemetry.getPropagators()
-        .getTextMapPropagator()
-        .extract(Context.root(), this, ContextPayloadGetter.INSTANCE);
+  @Nullable
+  Context extractParentContext(Context base, TextMapPropagator propagator) {
+    Context extracted = propagator.extract(base, this, ContextPayloadGetter.INSTANCE);
+    return Span.fromContext(extracted).getSpanContext().isValid() ? extracted : null;
   }
 
   private enum ContextPayloadGetter implements TextMapGetter<ContextPayload> {
     INSTANCE;
 
     @Override
-    public Iterable<String> keys(ContextPayload contextPayload) {
-      return contextPayload.context.keySet();
+    public Iterable<String> keys(ContextPayload carrier) {
+      return carrier.context.keySet();
     }
 
     @Override
     @Nullable
     public String get(@Nullable ContextPayload carrier, String key) {
-      if (carrier == null) {
-        return null;
-      }
-      return carrier.context.get(key);
+      return carrier == null ? null : carrier.context.get(key);
     }
   }
 

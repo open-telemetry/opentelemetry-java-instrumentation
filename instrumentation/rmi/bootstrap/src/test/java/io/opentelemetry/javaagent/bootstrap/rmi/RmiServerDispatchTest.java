@@ -6,9 +6,11 @@
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import io.opentelemetry.context.Context;
 import java.rmi.Remote;
 import java.rmi.server.RemoteCall;
 import org.junit.jupiter.api.Test;
@@ -19,33 +21,30 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RmiServerDispatchTest {
 
   @Test
-  void onlyMatchingCallAndTargetCanClaimParentOnce() {
-    Context parent = Context.root();
+  void onlyMatchingCallAndTargetCanClaimPayloadOnce() {
+    ContextPayload payload = payloadReturningParent();
     RemoteCall call = mock(RemoteCall.class);
     RemoteCall otherCall = mock(RemoteCall.class);
     Remote target = new Remote() {};
     Remote otherTarget = new Remote() {};
-    RmiServerDispatch previous = RmiServerDispatch.enter(parent, call);
+    RmiServerDispatch previous = RmiServerDispatch.enter(payload, call);
     try {
       RmiServerDispatch.setTarget(target, otherCall);
       RmiServerDispatch.inputReleased(call);
-      assertThat(RmiServerDispatch.take(target)).isNull();
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNull();
 
       RmiServerDispatch.setTarget(target, call);
       RmiServerDispatch.inputReleased(otherCall);
-      assertThat(RmiServerDispatch.take(target)).isNull();
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNull();
 
       RmiServerDispatch.inputReleased(call);
       RmiServerDispatch.disarm(otherCall);
-      assertThat(RmiServerDispatch.take(otherTarget)).isNull();
-      assertThat(RmiServerDispatch.take(target))
-          .isNotNull()
-          .extracting(RmiServerDispatch::parentContext)
-          .isSameAs(parent);
+      assertThat(RmiServerDispatch.takeParentContext(otherTarget)).isNull();
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNotNull();
 
       RmiServerDispatch.setTarget(target, call);
       RmiServerDispatch.inputReleased(call);
-      assertThat(RmiServerDispatch.take(target)).isNull();
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNull();
     } finally {
       RmiServerDispatch.exit(previous);
     }
@@ -56,7 +55,7 @@ class RmiServerDispatchTest {
   void closingClaimWindowPreventsFinalReleaseFromRearming(boolean exceptionLogging) {
     RemoteCall call = mock(RemoteCall.class);
     Remote target = new Remote() {};
-    RmiServerDispatch previous = RmiServerDispatch.enter(Context.root(), call);
+    RmiServerDispatch previous = RmiServerDispatch.enter(payloadReturningParent(), call);
     try {
       RmiServerDispatch.setTarget(target, call);
       RmiServerDispatch.inputReleased(call);
@@ -65,36 +64,39 @@ class RmiServerDispatchTest {
       } else {
         RmiServerDispatch.disarm(call);
       }
-      assertThat(RmiServerDispatch.take(target)).isNull();
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNull();
 
       RmiServerDispatch.inputReleased(call);
-      assertThat(RmiServerDispatch.take(target)).isNull();
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNull();
     } finally {
       RmiServerDispatch.exit(previous);
     }
   }
 
   @Test
-  void nestedCallWithoutParentDoesNotConsumeOuterParent() {
-    Context parent = Context.root();
+  void nestedCallWithoutPayloadDoesNotConsumeOuterPayload() {
+    ContextPayload payload = payloadReturningParent();
     RemoteCall call = mock(RemoteCall.class);
     Remote target = new Remote() {};
-    RmiServerDispatch previous = RmiServerDispatch.enter(parent, call);
+    RmiServerDispatch previous = RmiServerDispatch.enter(payload, call);
     try {
       RmiServerDispatch.setTarget(target, call);
       RmiServerDispatch.inputReleased(call);
       RmiServerDispatch outer = RmiServerDispatch.enter(null, mock(RemoteCall.class));
       try {
-        assertThat(RmiServerDispatch.take(target)).isNull();
+        assertThat(RmiServerDispatch.takeParentContext(target)).isNull();
       } finally {
         RmiServerDispatch.exit(outer);
       }
-      assertThat(RmiServerDispatch.take(target))
-          .isNotNull()
-          .extracting(RmiServerDispatch::parentContext)
-          .isSameAs(parent);
+      assertThat(RmiServerDispatch.takeParentContext(target)).isNotNull();
     } finally {
       RmiServerDispatch.exit(previous);
     }
+  }
+
+  private static ContextPayload payloadReturningParent() {
+    ContextPayload payload = mock(ContextPayload.class);
+    when(payload.extractParentContext(any(), any())).thenAnswer(returnsFirstArg());
+    return payload;
   }
 }

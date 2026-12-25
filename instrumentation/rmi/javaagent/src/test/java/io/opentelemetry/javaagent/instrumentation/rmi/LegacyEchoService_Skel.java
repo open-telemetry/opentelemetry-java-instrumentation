@@ -5,6 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.rmi;
 
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import java.rmi.Remote;
 import java.rmi.UnmarshalException;
 import java.rmi.server.Operation;
@@ -33,7 +35,15 @@ public final class LegacyEchoService_Skel implements Skeleton {
     } finally {
       call.releaseInputStream();
     }
-    Object result = service.echo(argument);
+    Context context = service.invocationContext;
+    Object result;
+    if (context == null) {
+      result = service.echo(argument);
+    } else {
+      try (Scope ignored = context.makeCurrent()) {
+        result = service.echo(argument);
+      }
+    }
     call.getResultStream(true).writeObject(result);
   }
 }

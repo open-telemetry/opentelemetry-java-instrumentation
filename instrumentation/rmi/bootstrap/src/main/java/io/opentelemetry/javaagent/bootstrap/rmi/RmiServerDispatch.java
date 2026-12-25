@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.bootstrap.rmi;
 
+import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import java.rmi.Remote;
@@ -15,19 +16,19 @@ import javax.annotation.Nullable;
 public final class RmiServerDispatch {
   private static final ScopedThreadValue<RmiServerDispatch> current = new ScopedThreadValue<>();
 
-  private final Context parent;
+  private final ContextPayload payload;
   @Nullable private RemoteCall call;
   @Nullable private Remote target;
   private boolean inputReleased;
 
-  private RmiServerDispatch(Context parent, RemoteCall call) {
-    this.parent = parent;
+  private RmiServerDispatch(ContextPayload payload, RemoteCall call) {
+    this.payload = payload;
     this.call = call;
   }
 
   @Nullable
-  public static RmiServerDispatch enter(@Nullable Context parent, RemoteCall call) {
-    return current.set(parent == null ? null : new RmiServerDispatch(parent, call));
+  public static RmiServerDispatch enter(@Nullable ContextPayload payload, RemoteCall call) {
+    return current.set(payload == null ? null : new RmiServerDispatch(payload, call));
   }
 
   public static void exit(@Nullable RmiServerDispatch previous) {
@@ -69,17 +70,14 @@ public final class RmiServerDispatch {
   }
 
   @Nullable
-  public static RmiServerDispatch take(Remote target) {
+  public static Context takeParentContext(Remote target) {
     RmiServerDispatch dispatch = current.get();
     if (dispatch == null || !dispatch.inputReleased || dispatch.target != target) {
       return null;
     }
     // Calls made by the remote method are local, including calls on the same target.
     dispatch.clear();
-    return dispatch;
-  }
-
-  public Context parentContext() {
-    return parent;
+    return dispatch.payload.extractParentContext(
+        Context.current(), GlobalOpenTelemetry.getPropagators().getTextMapPropagator());
   }
 }

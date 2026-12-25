@@ -21,7 +21,12 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.util.Throwables.getStackTrace;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -43,6 +48,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import rmi.app.ChildValue;
@@ -185,6 +191,61 @@ class RmiTest {
     server.getClass();
 
     assertThat(testing.spans()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(ParentSelection.class)
+  void serverParentSelectionUsesInvocationContext(ParentSelection selection) throws Exception {
+    LegacyEchoService service = new LegacyEchoService();
+    Span ambientSpan =
+        Span.wrap(
+            SpanContext.create(
+                "12345678901234567890123456789012",
+                "1234567890123456",
+                TraceFlags.getSampled(),
+                TraceState.getDefault()));
+    Runnable setInvocationContext =
+        () ->
+            service.invocationContext =
+                Context.current().with(ambientSpan).with(LegacyEchoService.SERVER_VALUE, "local");
+    if (selection == ParentSelection.SUPPRESSED_SERVER) {
+      suppressInstrumentation(setInvocationContext);
+    } else {
+      setInvocationContext.run();
+    }
+
+    Echo client = (Echo) UnicastRemoteObject.exportObject(service, 0);
+    autoCleanup.deferCleanup(() -> UnicastRemoteObject.unexportObject(service, true));
+    assertThat(client).isInstanceOf(LegacyEchoService_Stub.class);
+
+    if (selection == ParentSelection.NO_PAYLOAD) {
+      suppressInstrumentation(() ->
+          assertThatCode(() -> assertThat(client.echo("argument")).isEqualTo("local"))
+              .doesNotThrowAnyException());
+      assertThat(testing.spans()).isEmpty();
+    } else {
+      assertThat(client.echo("argument")).isEqualTo("local");
+      testing.waitAndAssertTraces(trace -> {
+        if (selection == ParentSelection.SUPPRESSED_SERVER) {
+          trace.hasSpansSatisfyingExactly(span -> span.hasKind(SpanKind.CLIENT).hasNoParent());
+        } else {
+          trace.hasSpansSatisfyingExactly(
+              span -> span.hasKind(SpanKind.CLIENT).hasNoParent(),
+              span -> span.hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0)));
+        }
+      });
+    }
+
+    if (selection != ParentSelection.PROPAGATED) {
+      assertThat(testing.metrics())
+          .noneMatch(metric -> metric.getName().equals("rpc.server.call.duration"));
+    }
+  }
+
+  enum ParentSelection {
+    PROPAGATED,
+    NO_PAYLOAD,
+    SUPPRESSED_SERVER
   }
 
   @Test
