@@ -8,14 +8,13 @@ package io.opentelemetry.javaagent.instrumentation.lettuce.v5_0;
 import static java.util.Arrays.asList;
 
 import io.lettuce.core.protocol.RedisCommand;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
 public class LettuceInstrumentationUtil {
 
   private static final Set<String> NON_INSTRUMENTING_COMMANDS =
-      Collections.unmodifiableSet(new HashSet<>(asList("SHUTDOWN", "DEBUG", "OOM", "SEGFAULT")));
+      new HashSet<>(asList("SHUTDOWN", "DEBUG", "OOM", "SEGFAULT"));
 
   /**
    * Determines whether a redis command should finish its relevant span early (as soon as tags are

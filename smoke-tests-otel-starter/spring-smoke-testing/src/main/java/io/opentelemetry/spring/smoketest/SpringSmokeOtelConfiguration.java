@@ -13,7 +13,6 @@ import io.opentelemetry.sdk.autoconfigure.spi.traces.ConfigurableSpanExporterPro
 import io.opentelemetry.sdk.logs.export.LogRecordExporter;
 import io.opentelemetry.sdk.metrics.export.MetricExporter;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
@@ -40,7 +39,7 @@ public class SpringSmokeOtelConfiguration {
     properties.put("otel.traces.exporter", MEMORY_EXPORTER);
     properties.put("otel.metrics.exporter", MEMORY_EXPORTER);
     properties.put("otel.logs.exporter", MEMORY_EXPORTER);
-    return Collections.unmodifiableMap(properties);
+    return properties;
   }
 
   @Bean

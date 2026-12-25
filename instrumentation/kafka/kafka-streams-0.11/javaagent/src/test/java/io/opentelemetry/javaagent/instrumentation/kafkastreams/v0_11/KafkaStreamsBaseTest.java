@@ -20,7 +20,6 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.time.Duration;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -125,7 +124,7 @@ abstract class KafkaStreamsBaseTest {
     props.put("buffer.memory", "33554432");
     props.put("key.serializer", IntegerSerializer.class);
     props.put("value.serializer", StringSerializer.class);
-    return Collections.unmodifiableMap(props);
+    return props;
   }
 
   // Kafka's eventual consistency behavior forces us to do a couple of empty poll() calls until it

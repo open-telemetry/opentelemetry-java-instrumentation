@@ -24,7 +24,6 @@ import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.FieldMapping
 import static io.opentelemetry.instrumentation.awssdk.v2_2.internal.FieldMapping.response;
 
 import io.opentelemetry.api.common.AttributeKey;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -164,14 +163,13 @@ enum AwsSdkRequest {
   private final AwsSdkRequestType type;
   private final String requestClass;
 
-  // Wrap in unmodifiableMap
   @SuppressWarnings("ImmutableEnumChecker")
   private final Map<FieldMapping.Type, List<FieldMapping>> fields;
 
   AwsSdkRequest(AwsSdkRequestType type, String requestClass, FieldMapping... fields) {
     this.type = type;
     this.requestClass = requestClass;
-    this.fields = Collections.unmodifiableMap(FieldMapping.groupByType(fields));
+    this.fields = FieldMapping.groupByType(fields);
   }
 
   @Nullable
