@@ -98,6 +98,11 @@ final class RatpackHttpAttributesGetter implements HttpServerAttributesGetter<Re
   }
 
   @Override
+  public String getNetworkPeerAddress(Request request, @Nullable Response response) {
+    return request.getRemoteAddress().getHost();
+  }
+
+  @Override
   public Integer getNetworkPeerPort(Request request, @Nullable Response response) {
     return request.getRemoteAddress().getPort();
   }

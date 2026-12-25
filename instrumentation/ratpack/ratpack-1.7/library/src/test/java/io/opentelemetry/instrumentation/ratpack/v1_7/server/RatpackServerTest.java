@@ -6,9 +6,13 @@
 package io.opentelemetry.instrumentation.ratpack.v1_7.server;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
+import static io.opentelemetry.semconv.ClientAttributes.CLIENT_ADDRESS;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_ROUTE;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
+import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_PORT;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSION;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -69,6 +73,9 @@ class RatpackServerTest {
                     equalTo(URL_SCHEME, "http"),
                     equalTo(SERVER_PORT, app.getServer().getBindPort()),
                     equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                    equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                    satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                     equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                     equalTo(HTTP_REQUEST_METHOD, "GET"),
                     equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
@@ -110,6 +117,9 @@ class RatpackServerTest {
                         equalTo(URL_SCHEME, "http"),
                         equalTo(SERVER_PORT, app.getServer().getBindPort()),
                         equalTo(SERVER_ADDRESS, "localhost"),
+                        equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                        equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                        satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
@@ -173,6 +183,9 @@ class RatpackServerTest {
                             equalTo(URL_SCHEME, "http"),
                             equalTo(SERVER_PORT, app.getServer().getBindPort()),
                             equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                             equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
@@ -194,6 +207,9 @@ class RatpackServerTest {
                             equalTo(URL_SCHEME, "http"),
                             equalTo(SERVER_PORT, app.getServer().getBindPort()),
                             equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(CLIENT_ADDRESS, "127.0.0.1"),
+                            equalTo(NETWORK_PEER_ADDRESS, "127.0.0.1"),
+                            satisfies(NETWORK_PEER_PORT, val -> val.isInstanceOf(Long.class)),
                             equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
