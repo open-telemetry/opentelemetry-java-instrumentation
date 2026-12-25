@@ -202,40 +202,40 @@ public abstract class AbstractReactorCoreTest {
   void propagatesContextValuesFromExternallyDrivenPublisher() {
     AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
     AtomicReference<String> observedContextValue = new AtomicReference<>();
-    AtomicReference<Span> observedSpan = new AtomicReference<>();
     Flux<String> publisher = Flux.create(sink::set);
 
     try (Scope ignored =
         Context.root().with(TEST_CONTEXT_KEY, "test-context-value").makeCurrent()) {
       publisher.subscribe(unused -> {
         observedContextValue.set(Context.current().get(TEST_CONTEXT_KEY));
-        observedSpan.set(Span.current());
+        testing.runWithSpan("subscriber", () -> {});
       });
     }
 
     testing.runWithSpan(
         "producer",
         () -> {
-          Span producerSpan = Span.current();
           sink.get().next("message");
           assertThat(Context.current().get(TEST_CONTEXT_KEY)).isNull();
-          assertThat(Span.current().getSpanContext()).isEqualTo(producerSpan.getSpanContext());
+          testing.runWithSpan("after next", () -> {});
         });
     sink.get().complete();
 
     assertThat(observedContextValue.get()).isEqualTo("test-context-value");
-    assertThat(observedSpan.get().getSpanContext().isValid()).isFalse();
     assertThat(Context.current().get(TEST_CONTEXT_KEY)).isNull();
 
     testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("producer").hasNoParent()));
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("producer").hasNoParent(),
+                span -> span.hasName("after next").hasParent(trace.getSpan(0))),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("subscriber").hasNoParent()));
   }
 
   @Test
   void preservesExplicitlyClearedSpanFromExternallyDrivenPublisher() {
     AtomicReference<FluxSink<String>> sink = new AtomicReference<>();
     AtomicReference<String> observedContextValue = new AtomicReference<>();
-    AtomicReference<Span> observedSpan = new AtomicReference<>();
     Flux<String> publisher = Flux.create(sink::set);
 
     Context context =
@@ -243,24 +243,26 @@ public abstract class AbstractReactorCoreTest {
     try (Scope ignored = context.makeCurrent()) {
       publisher.subscribe(unused -> {
         observedContextValue.set(Context.current().get(TEST_CONTEXT_KEY));
-        observedSpan.set(Span.current());
+        testing.runWithSpan("subscriber", () -> {});
       });
     }
 
     testing.runWithSpan(
         "producer",
         () -> {
-          Span producerSpan = Span.current();
           sink.get().next("message");
-          assertThat(Span.current().getSpanContext()).isEqualTo(producerSpan.getSpanContext());
+          testing.runWithSpan("after next", () -> {});
         });
     sink.get().complete();
 
     assertThat(observedContextValue.get()).isEqualTo("test-context-value");
-    assertThat(observedSpan.get().getSpanContext().isValid()).isFalse();
 
     testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("producer").hasNoParent()));
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("producer").hasNoParent(),
+                span -> span.hasName("after next").hasParent(trace.getSpan(0))),
+        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("subscriber").hasNoParent()));
   }
 
   @Test

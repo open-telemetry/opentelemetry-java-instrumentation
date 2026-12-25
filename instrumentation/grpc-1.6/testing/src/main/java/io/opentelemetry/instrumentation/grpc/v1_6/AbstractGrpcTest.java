@@ -65,7 +65,6 @@ import io.grpc.reflection.v1alpha.ServerReflectionResponse;
 import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.logs.Severity;
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
@@ -870,12 +869,7 @@ public abstract class AbstractGrpcTest {
               responseObserver.onError(new AssertionError("context not preserved"));
               return;
             }
-            if (!Span.fromContext(io.opentelemetry.context.Context.current())
-                .getSpanContext()
-                .isValid()) {
-              responseObserver.onError(new AssertionError("span not attached"));
-              return;
-            }
+            testing().runWithSpan("service", () -> {});
             Helloworld.Response reply =
                 Helloworld.Response.newBuilder().setMessage("Hello " + req.getName()).build();
             responseObserver.onNext(reply);
@@ -893,11 +887,7 @@ public abstract class AbstractGrpcTest {
                               ServerCall<REQ, RESP> call,
                               Metadata headers,
                               ServerCallHandler<REQ, RESP> next) {
-                            if (!Span.fromContext(io.opentelemetry.context.Context.current())
-                                .getSpanContext()
-                                .isValid()) {
-                              throw new AssertionError("span not attached in server interceptor");
-                            }
+                            testing().runWithSpan("server interceptor", () -> {});
                             Context ctx = Context.current().withValue(key, "meow");
                             return Contexts.interceptCall(ctx, call, headers, next);
                           }
@@ -915,11 +905,7 @@ public abstract class AbstractGrpcTest {
                           MethodDescriptor<REQ, RESP> method,
                           CallOptions callOptions,
                           Channel next) {
-                        if (!Span.fromContext(io.opentelemetry.context.Context.current())
-                            .getSpanContext()
-                            .isValid()) {
-                          throw new AssertionError("span not attached in client interceptor");
-                        }
+                        testing().runWithSpan("client interceptor", () -> {});
                         Context ctx = Context.current().withValue(key, "meow");
                         Context oldCtx = ctx.attach();
                         try {
@@ -950,12 +936,7 @@ public abstract class AbstractGrpcTest {
                           error.set(new AssertionError("context not preserved"));
                           return;
                         }
-                        if (!Span.fromContext(io.opentelemetry.context.Context.current())
-                            .getSpanContext()
-                            .isValid()) {
-                          error.set(new AssertionError("span not attached"));
-                          return;
-                        }
+                        testing().runWithSpan("response callback", () -> {});
                         response.set(r);
                       }
 
@@ -980,6 +961,7 @@ public abstract class AbstractGrpcTest {
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
                 span -> span.hasName("parent").hasKind(SpanKind.INTERNAL).hasNoParent(),
+                span -> span.hasName("client interceptor").hasParent(trace.getSpan(0)),
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.CLIENT)
@@ -1014,7 +996,7 @@ public abstract class AbstractGrpcTest {
                 span ->
                     span.hasName("example.Greeter/SayHello")
                         .hasKind(SpanKind.SERVER)
-                        .hasParent(trace.getSpan(1))
+                        .hasParent(trace.getSpan(2))
                         .hasAttributesSatisfyingExactly(
                             experimental()
                                 .satisfies(
@@ -1046,7 +1028,10 @@ public abstract class AbstractGrpcTest {
                                 event
                                     .hasName("message")
                                     .hasAttributesSatisfyingExactly(
-                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                                        equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L))),
+                span -> span.hasName("server interceptor").hasParent(trace.getSpan(3)),
+                span -> span.hasName("service").hasParent(trace.getSpan(3)),
+                span -> span.hasName("response callback").hasParent(trace.getSpan(0))));
   }
 
   @Test

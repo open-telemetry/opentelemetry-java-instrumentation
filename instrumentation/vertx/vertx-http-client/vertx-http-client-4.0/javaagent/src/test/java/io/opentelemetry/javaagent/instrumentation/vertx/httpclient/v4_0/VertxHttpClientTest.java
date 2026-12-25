@@ -13,13 +13,13 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.opentelemetry.api.common.AttributeKey;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientResult;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpClientTestOptions;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
@@ -37,12 +37,16 @@ import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.http.HttpVersion;
 import io.vertx.core.http.RequestOptions;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -199,32 +203,33 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     HttpClientRequest followupRequest = newHttp2Request("/followup");
     CompletableFuture<HttpClientResponse> responseFuture = new CompletableFuture<>();
 
-    SpanContext callerContext =
-        testing.runWithSpan(
-            "parent",
-            () -> {
-              request
-                  .response()
-                  .onComplete(asyncResult -> {
-                    if (asyncResult.succeeded()) {
-                      responseFuture.complete(asyncResult.result());
-                    } else {
-                      responseFuture.completeExceptionally(asyncResult.cause());
-                    }
-                  });
-              request.end();
-              return Span.current().getSpanContext();
-            });
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          request
+              .response()
+              .onComplete(asyncResult -> {
+                if (asyncResult.succeeded()) {
+                  responseFuture.complete(asyncResult.result());
+                } else {
+                  responseFuture.completeExceptionally(asyncResult.cause());
+                }
+              });
+          request.end();
+        });
 
     HttpClientResponse response = responseFuture.get(30, SECONDS);
-    CompletableFuture<SpanContext> bodyContext = new CompletableFuture<>();
-    CompletableFuture<SpanContext> endContext = new CompletableFuture<>();
-    CompletableFuture<SpanContext> frameContext = new CompletableFuture<>();
+    AtomicInteger bodyInvocations = new AtomicInteger();
+    CompletableFuture<Void> bodyReceived = new CompletableFuture<>();
+    CompletableFuture<Void> responseEnded = new CompletableFuture<>();
+    CompletableFuture<Void> frameReceived = new CompletableFuture<>();
     CompletableFuture<Void> followupCompleted = new CompletableFuture<>();
 
-    assertThat(Span.current().getSpanContext()).isNotEqualTo(callerContext);
+    testing.runWithSpan("register handlers", () -> {});
     response.handler(body -> {
-      if (bodyContext.complete(Span.current().getSpanContext())) {
+      bodyInvocations.incrementAndGet();
+      testing.runWithSpan("body callback", () -> {});
+      if (bodyReceived.complete(null)) {
         followupRequest
             .response()
             .onComplete(asyncResult -> {
@@ -246,8 +251,14 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
         followupRequest.end();
       }
     });
-    response.endHandler(ignored -> endContext.complete(Span.current().getSpanContext()));
-    response.customFrameHandler(ignored -> frameContext.complete(Span.current().getSpanContext()));
+    response.endHandler(ignored -> {
+      testing.runWithSpan("end callback", () -> {});
+      responseEnded.complete(null);
+    });
+    response.customFrameHandler(ignored -> {
+      testing.runWithSpan("frame callback", () -> {});
+      frameReceived.complete(null);
+    });
 
     HttpServerResponse serverResponse = pendingResponse.get(30, SECONDS);
     vertx.runOnContext(ignored -> {
@@ -255,16 +266,27 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
       serverResponse.end("end");
     });
 
-    assertThat(bodyContext.get(30, SECONDS)).isEqualTo(callerContext);
-    assertThat(endContext.get(30, SECONDS)).isEqualTo(callerContext);
-    assertThat(frameContext.get(30, SECONDS)).isEqualTo(callerContext);
+    bodyReceived.get(30, SECONDS);
+    responseEnded.get(30, SECONDS);
+    frameReceived.get(30, SECONDS);
     followupCompleted.get(30, SECONDS);
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)),
-            span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    testing.waitAndAssertTraces(
+        trace -> {
+          List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+          assertions.add(span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent());
+          assertions.add(span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)));
+          assertions.add(span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)));
+          for (int i = 0; i < bodyInvocations.get(); i++) {
+            assertions.add(span -> span.hasName("body callback").hasParent(trace.getSpan(0)));
+          }
+          assertions.add(span -> span.hasName("end callback").hasParent(trace.getSpan(0)));
+          assertions.add(span -> span.hasName("frame callback").hasParent(trace.getSpan(0)));
+          trace.hasSpansSatisfyingExactlyInAnyOrder(assertions);
+        },
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("register handlers").hasNoParent()));
   }
 
   @Test
@@ -304,64 +326,83 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
     CompletableFuture<HttpClientResponse> firstResponseFuture = new CompletableFuture<>();
     CompletableFuture<HttpClientResponse> secondResponseFuture = new CompletableFuture<>();
 
-    SpanContext firstParent =
-        testing.runWithSpan(
-            "parent-one",
-            () -> {
-              firstRequest
-                  .response()
-                  .onComplete(asyncResult -> {
-                    if (asyncResult.succeeded()) {
-                      firstResponseFuture.complete(asyncResult.result());
-                    } else {
-                      firstResponseFuture.completeExceptionally(asyncResult.cause());
-                    }
-                  });
-              firstRequest.end();
-              return Span.current().getSpanContext();
-            });
-    SpanContext secondParent =
-        testing.runWithSpan(
-            "parent-two",
-            () -> {
-              secondRequest
-                  .response()
-                  .onComplete(asyncResult -> {
-                    if (asyncResult.succeeded()) {
-                      secondResponseFuture.complete(asyncResult.result());
-                    } else {
-                      secondResponseFuture.completeExceptionally(asyncResult.cause());
-                    }
-                  });
-              secondRequest.end();
-              return Span.current().getSpanContext();
-            });
+    testing.runWithSpan(
+        "parent-one",
+        () -> {
+          firstRequest
+              .response()
+              .onComplete(asyncResult -> {
+                if (asyncResult.succeeded()) {
+                  firstResponseFuture.complete(asyncResult.result());
+                } else {
+                  firstResponseFuture.completeExceptionally(asyncResult.cause());
+                }
+              });
+          firstRequest.end();
+        });
+    testing.runWithSpan(
+        "parent-two",
+        () -> {
+          secondRequest
+              .response()
+              .onComplete(asyncResult -> {
+                if (asyncResult.succeeded()) {
+                  secondResponseFuture.complete(asyncResult.result());
+                } else {
+                  secondResponseFuture.completeExceptionally(asyncResult.cause());
+                }
+              });
+          secondRequest.end();
+        });
 
     HttpClientResponse firstResponse = firstResponseFuture.get(30, SECONDS);
     HttpClientResponse secondResponse = secondResponseFuture.get(30, SECONDS);
-    CompletableFuture<SpanContext> firstContext = new CompletableFuture<>();
-    CompletableFuture<SpanContext> secondContext = new CompletableFuture<>();
+    AtomicInteger firstInvocations = new AtomicInteger();
+    AtomicInteger secondInvocations = new AtomicInteger();
+    CompletableFuture<Void> firstEnded = new CompletableFuture<>();
+    CompletableFuture<Void> secondEnded = new CompletableFuture<>();
 
-    assertThat(Span.current().getSpanContext()).isNotEqualTo(firstParent);
-    firstResponse.handler(ignored -> firstContext.complete(Span.current().getSpanContext()));
-    secondResponse.handler(ignored -> secondContext.complete(Span.current().getSpanContext()));
+    testing.runWithSpan("register handlers", () -> {});
+    firstResponse.handler(ignored -> {
+      firstInvocations.incrementAndGet();
+      testing.runWithSpan("first body callback", () -> {});
+    });
+    secondResponse.handler(ignored -> {
+      secondInvocations.incrementAndGet();
+      testing.runWithSpan("second body callback", () -> {});
+    });
+    firstResponse.endHandler(ignored -> firstEnded.complete(null));
+    secondResponse.endHandler(ignored -> secondEnded.complete(null));
     vertx.runOnContext(
         ignored -> pendingResponses.values().forEach(response -> response.end("done")));
 
-    assertThat(firstParent.getTraceId()).isNotEqualTo(secondParent.getTraceId());
-    assertThat(firstContext.get(30, SECONDS)).isEqualTo(firstParent);
-    assertThat(secondContext.get(30, SECONDS)).isEqualTo(secondParent);
+    firstEnded.get(30, SECONDS);
+    secondEnded.get(30, SECONDS);
+    assertThat(firstInvocations.get()).isPositive();
+    assertThat(secondInvocations.get()).isPositive();
 
     testing.waitAndAssertSortedTraces(
         Comparator.comparing(trace -> trace.get(0).getName()),
         trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent-one").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))),
+            assertResponseCallbackTrace(
+                trace, "parent-one", "first body callback", firstInvocations.get()),
+        trace ->
+            assertResponseCallbackTrace(
+                trace, "parent-two", "second body callback", secondInvocations.get()),
         trace ->
             trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("parent-two").hasKind(INTERNAL).hasNoParent(),
-                span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))));
+                span -> span.hasName("register handlers").hasNoParent()));
+  }
+
+  private static void assertResponseCallbackTrace(
+      TraceAssert trace, String parentName, String callbackName, int invocations) {
+    List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+    assertions.add(span -> span.hasName(parentName).hasKind(INTERNAL).hasNoParent());
+    assertions.add(span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)));
+    for (int i = 0; i < invocations; i++) {
+      assertions.add(span -> span.hasName(callbackName).hasParent(trace.getSpan(0)));
+    }
+    trace.hasSpansSatisfyingExactly(assertions);
   }
 
   @Test
@@ -375,35 +416,41 @@ class VertxHttpClientTest extends AbstractHttpClientTest<Future<HttpClientReques
 
     HttpClientRequest request = newHttp2Request("/failure");
     CompletableFuture<HttpClientResponse> responseFuture = new CompletableFuture<>();
-    SpanContext callerContext =
-        testing.runWithSpan(
-            "parent",
-            () -> {
-              request
-                  .response()
-                  .onComplete(asyncResult -> {
-                    if (asyncResult.succeeded()) {
-                      responseFuture.complete(asyncResult.result());
-                    } else {
-                      responseFuture.completeExceptionally(asyncResult.cause());
-                    }
-                  });
-              request.end();
-              return Span.current().getSpanContext();
-            });
+    testing.runWithSpan(
+        "parent",
+        () -> {
+          request
+              .response()
+              .onComplete(asyncResult -> {
+                if (asyncResult.succeeded()) {
+                  responseFuture.complete(asyncResult.result());
+                } else {
+                  responseFuture.completeExceptionally(asyncResult.cause());
+                }
+              });
+          request.end();
+        });
 
     HttpClientResponse response = responseFuture.get(30, SECONDS);
-    CompletableFuture<SpanContext> failureContext = new CompletableFuture<>();
-    assertThat(Span.current().getSpanContext()).isNotEqualTo(callerContext);
-    response.exceptionHandler(ignored -> failureContext.complete(Span.current().getSpanContext()));
+    CompletableFuture<Void> failureHandled = new CompletableFuture<>();
+    testing.runWithSpan("register handlers", () -> {});
+    response.exceptionHandler(ignored -> {
+      testing.runWithSpan("exception callback", () -> {});
+      failureHandled.complete(null);
+    });
     HttpServerResponse serverResponse = pendingResponse.get(30, SECONDS);
     vertx.runOnContext(ignored -> serverResponse.reset(8));
 
-    assertThat(failureContext.get(30, SECONDS)).isEqualTo(callerContext);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0))));
+    failureHandled.get(30, SECONDS);
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+                span -> span.hasKind(CLIENT).hasParent(trace.getSpan(0)),
+                span -> span.hasName("exception callback").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("register handlers").hasNoParent()));
   }
 
   private void startHttp2Server(Handler<HttpServerRequest> requestHandler) throws Exception {

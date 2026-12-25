@@ -17,7 +17,6 @@ import com.amazonaws.services.sqs.model.ReceiveMessageResult;
 import com.amazonaws.services.sqs.model.SendMessageBatchRequest;
 import com.amazonaws.services.sqs.model.SendMessageBatchRequestEntry;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.awssdk.v1_11.internal.SqsProcessTracing;
@@ -73,21 +72,22 @@ class SqsTracingTest extends AbstractSqsTracingTest {
 
     ReceiveMessageResult response = client.receiveMessage(queueUrl);
     SqsProcessTracing.markProcessingOwnedOutsideSqsSdk(response.getMessages());
+    assertThat(response.getMessages()).hasSize(1);
     testing()
         .runWithSpan(
             "framework",
             () -> {
-              String frameworkSpanId = Span.current().getSpanContext().getSpanId();
               response
                   .getMessages()
-                  .forEach(message ->
-                      assertThat(Span.current().getSpanContext().getSpanId())
-                          .isEqualTo(frameworkSpanId));
+                  .forEach(message -> testing().runWithSpan("message callback", () -> {}));
             });
     testing()
         .waitAndAssertTraces(
             trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("receive testSdkSqs")),
-            trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("framework")));
+            trace ->
+                trace.hasSpansSatisfyingExactly(
+                    span -> span.hasName("framework").hasNoParent(),
+                    span -> span.hasName("message callback").hasParent(trace.getSpan(0))));
   }
 
   @Test
