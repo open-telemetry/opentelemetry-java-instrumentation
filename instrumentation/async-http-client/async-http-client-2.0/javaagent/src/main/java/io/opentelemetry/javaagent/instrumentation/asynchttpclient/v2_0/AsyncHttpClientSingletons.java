@@ -29,9 +29,7 @@ public class AsyncHttpClientSingletons {
             new AsyncHttpClientHttpAttributesGetter(),
             new HttpHeaderSetter());
 
-    ASYNC_HANDLER_REQUEST_CONTEXT =
-        VirtualField.find(
-            AsyncHandler.class, AtomicReference.class, "asyncHttpClientRequestContext");
+    ASYNC_HANDLER_REQUEST_CONTEXT = VirtualField.find(AsyncHandler.class, AtomicReference.class);
     REQUEST_CONTEXT = VirtualField.find(Request.class, Context.class);
   }
 
