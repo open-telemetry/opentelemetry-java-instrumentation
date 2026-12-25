@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -19,6 +20,17 @@ dependencies {
   implementation(project(":instrumentation:micrometer:micrometer-1.5:library"))
 
   testImplementation(project(":instrumentation:micrometer:micrometer-1.5:testing"))
+
+  // provides the JMX metrics that jvm-metrics-deduplication defers to
+  testInstrumentation(project(":instrumentation:runtime-telemetry:javaagent"))
+}
+
+testing.suites {
+  unitTests {
+    dependencies {
+      implementation("io.micrometer:micrometer-core:1.5.0")
+    }
+  }
 }
 
 testing.executions {
@@ -32,7 +44,36 @@ testing.executions {
         excludeTestsMatching("*TimerMillisecondsTest")
         excludeTestsMatching("*PrometheusModeTest")
         excludeTestsMatching("*HistogramGaugesTest")
+        excludeTestsMatching("*JvmMetricsDeduplicationDefaultTest")
+        excludeTestsMatching("*JvmMetricsDeduplicationDisabledTest")
+        excludeTestsMatching("*JvmMetricsDeduplicationExperimentalTest")
       }
+    }
+
+    execution("JvmMetricsDeduplicationDefault") {
+      filter {
+        includeTestsMatching("*JvmMetricsDeduplicationDefaultTest")
+      }
+      include("**/*JvmMetricsDeduplicationDefaultTest.*")
+      jvmArgs(
+        "-Dotel.instrumentation.micrometer.experimental.histogram-gauges.enabled=true",
+      )
+    }
+
+    execution("JvmMetricsDeduplicationDisabled") {
+      filter {
+        includeTestsMatching("*JvmMetricsDeduplicationDisabledTest")
+      }
+      include("**/*JvmMetricsDeduplicationDisabledTest.*")
+      jvmArgs("-Dotel.instrumentation.micrometer.experimental.jvm-metrics-deduplication.enabled=false")
+    }
+
+    execution("JvmMetricsDeduplicationExperimental") {
+      filter {
+        includeTestsMatching("*JvmMetricsDeduplicationExperimentalTest")
+      }
+      include("**/*JvmMetricsDeduplicationExperimentalTest.*")
+      jvmArgs("-Dotel.instrumentation.runtime-telemetry.emit-experimental-metrics=true")
     }
 
     execution("PrometheusMode") {
@@ -58,5 +99,11 @@ testing.executions {
       include("**/*HistogramGaugesTest.*")
       jvmArgs("-Dotel.instrumentation.micrometer.experimental.histogram-gauges.enabled=true")
     }
+  }
+}
+
+tasks {
+  check {
+    dependsOn(testing.suites)
   }
 }

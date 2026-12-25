@@ -9,6 +9,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.micrometer.core.instrument.Clock;
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.config.NamingConvention;
 import io.opentelemetry.api.OpenTelemetry;
@@ -18,6 +19,7 @@ import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Experimental;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.Internal;
 import io.opentelemetry.instrumentation.micrometer.v1_5.internal.MetricCallbackRegistrar;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /** A builder of {@link OpenTelemetryMeterRegistry}. */
 public final class OpenTelemetryMeterRegistryBuilder {
@@ -32,6 +34,8 @@ public final class OpenTelemetryMeterRegistryBuilder {
         (builder, prometheusMode) -> builder.prometheusMode = prometheusMode);
     Experimental.internalSetMicrometerHistogramGaugesEnabled(
         (builder, enabled) -> builder.histogramGaugesEnabled = enabled);
+    Experimental.internalSetSuppressionPredicate(
+        (builder, predicate) -> builder.suppressionPredicate = predicate);
     Internal.internalSetMetersHiddenFromSearch(
         (builder, hidden) -> builder.metersHiddenFromSearch = hidden);
     Internal.internalSetCloseDisabled((builder, disabled) -> builder.closeDisabled = disabled);
@@ -45,6 +49,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
   private boolean prometheusMode = false;
   private boolean histogramGaugesEnabled = false;
   private boolean metersHiddenFromSearch = false;
+  private Predicate<Meter.Id> suppressionPredicate = id -> false;
   private boolean closeDisabled = false;
   private MetricCallbackRegistrar metricCallbackRegistrar = MetricCallbackRegistrar.direct();
 
@@ -84,6 +89,7 @@ public final class OpenTelemetryMeterRegistryBuilder {
         namingConvention,
         modifier,
         metersHiddenFromSearch,
+        suppressionPredicate,
         closeDisabled,
         metricCallbackRegistrar,
         meterBuilder.build());
