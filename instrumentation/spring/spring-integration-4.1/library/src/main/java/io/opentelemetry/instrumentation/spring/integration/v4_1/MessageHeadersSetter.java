@@ -30,10 +30,10 @@ enum MessageHeadersSetter implements TextMapSetter<MessageHeaderAccessor> {
     setNativeHeader(carrier, key, value);
   }
 
+  @SuppressWarnings("unchecked") // casting to same type as used in NativeMessageHeaderAccessor
   private static void setNativeHeader(MessageHeaderAccessor carrier, String key, String value) {
     Object nativeMap = carrier.getHeader(NativeMessageHeaderAccessor.NATIVE_HEADERS);
     if (nativeMap instanceof Map) {
-      @SuppressWarnings("unchecked") // casting to same type as used in NativeMessageHeaderAccessor
       Map<String, List<String>> map = (Map<String, List<String>>) nativeMap;
       map.put(key, singletonList(value));
     }

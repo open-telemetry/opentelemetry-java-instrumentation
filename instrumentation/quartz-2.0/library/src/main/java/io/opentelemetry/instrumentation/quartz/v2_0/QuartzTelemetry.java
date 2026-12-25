@@ -41,6 +41,7 @@ public final class QuartzTelemetry {
    * to avoid being affected by other bad listeners, or otherwise ensure listeners you register do
    * not throw exceptions.
    */
+  @SuppressWarnings({"rawtypes", "unchecked"})
   public void configure(Scheduler scheduler) {
     try {
       for (JobListener listener : scheduler.getListenerManager().getJobListeners()) {
@@ -54,7 +55,6 @@ public final class QuartzTelemetry {
     try {
       // We must pass a matcher to work around a bug in Quartz 2.0.0. It's unlikely anyone uses
       // a version before 2.0.2, but it makes muzzle simple.
-      @SuppressWarnings({"rawtypes", "unchecked"})
       Matcher<JobKey>[] matchers = new Matcher[] {EverythingMatcher.allJobs()};
       scheduler.getListenerManager().addJobListener(jobListener, matchers);
     } catch (SchedulerException e) {

@@ -97,6 +97,7 @@ final class TracingFilter implements Filter {
     return result;
   }
 
+  @SuppressWarnings("unchecked")
   private boolean registerProviderCompletion(
       Context context, DubboRequest request, AsyncRpcResult result) {
     BiConsumer<Result, Throwable> completion =
@@ -111,8 +112,7 @@ final class TracingFilter implements Filter {
     }
     if (asyncResultFuture != null) {
       try {
-        @SuppressWarnings(
-            "unchecked") // Dubbo declares getResultFuture() as CompletableFuture<Result>.
+        // Dubbo declares getResultFuture() as CompletableFuture<Result>.
         CompletableFuture<Result> future =
             (CompletableFuture<Result>) asyncResultFuture.invoke(result);
         if (future != null) {
@@ -124,7 +124,7 @@ final class TracingFilter implements Filter {
       }
     }
     if (result instanceof CompletionStage) {
-      @SuppressWarnings("unchecked") // Dubbo 2.7.2 extends CompletableFuture<Result>.
+      // Dubbo 2.7.2 extends CompletableFuture<Result>.
       CompletionStage<Result> future = (CompletionStage<Result>) result;
       future.whenComplete(completion);
       return true;
