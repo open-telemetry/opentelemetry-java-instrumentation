@@ -21,8 +21,10 @@ import javax.annotation.Nullable;
 
 class AwsSdkAttributesExtractor implements AttributesExtractor<Request<?>, Response<?>> {
   private static final boolean CAN_GET_RESPONSE_METADATA = canGetResponseMetadata();
+  // copied from RpcIncubatingAttributes
   private static final AttributeKey<String> RPC_SYSTEM = stringKey("rpc.system");
   private static final AttributeKey<String> RPC_SERVICE = stringKey("rpc.service");
+  // copied from RpcAttributes
   private static final AttributeKey<String> RPC_METHOD = stringKey("rpc.method");
   // copied from AwsIncubatingAttributes
   private static final AttributeKey<String> AWS_REQUEST_ID = stringKey("aws.request_id");

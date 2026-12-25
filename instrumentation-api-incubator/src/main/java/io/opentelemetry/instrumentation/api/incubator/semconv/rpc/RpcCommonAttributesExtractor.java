@@ -16,12 +16,14 @@ import javax.annotation.Nullable;
 abstract class RpcCommonAttributesExtractor<REQUEST, RESPONSE>
     implements AttributesExtractor<REQUEST, RESPONSE> {
 
+  // copied from RpcAttributes
   static final AttributeKey<String> RPC_METHOD = AttributeKey.stringKey("rpc.method");
   private static final AttributeKey<String> RPC_METHOD_ORIGINAL =
       AttributeKey.stringKey("rpc.method_original");
   private static final AttributeKey<String> RPC_STATUS_CODE =
       AttributeKey.stringKey("rpc.status_code");
 
+  // copied from RpcAttributes
   static final AttributeKey<String> RPC_SYSTEM_NAME = AttributeKey.stringKey("rpc.system.name");
 
   private final RpcAttributesGetter<REQUEST, RESPONSE> getter;

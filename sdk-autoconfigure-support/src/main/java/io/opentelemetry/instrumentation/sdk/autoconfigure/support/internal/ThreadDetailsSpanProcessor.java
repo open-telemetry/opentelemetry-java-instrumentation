@@ -22,6 +22,7 @@ import io.opentelemetry.sdk.trace.SpanProcessor;
 public class ThreadDetailsSpanProcessor implements SpanProcessor {
 
   // attributes are not stable yet
+  // copied from ThreadIncubatingAttributes
   public static final AttributeKey<Long> THREAD_ID = longKey("thread.id");
   public static final AttributeKey<String> THREAD_NAME = stringKey("thread.name");
 

@@ -22,6 +22,7 @@ import javax.annotation.Nullable;
 public final class JdbcAttributesGetter implements SqlClientAttributesGetter<DbRequest, Void> {
 
   private static final String POLARDB = "polardb";
+  // copied from DbIncubatingAttributes.DbSystemNameIncubatingValues
   private static final String SQLITE = "sqlite";
   private static final String OCEANBASE = "oceanbase";
 

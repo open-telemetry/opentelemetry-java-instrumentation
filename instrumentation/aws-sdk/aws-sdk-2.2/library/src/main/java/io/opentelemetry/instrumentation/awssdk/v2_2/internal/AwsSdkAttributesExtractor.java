@@ -16,8 +16,10 @@ import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.core.interceptor.SdkExecutionAttribute;
 
 class AwsSdkAttributesExtractor implements AttributesExtractor<ExecutionAttributes, Response> {
+  // copied from RpcIncubatingAttributes
   private static final AttributeKey<String> RPC_SYSTEM = stringKey("rpc.system");
   private static final AttributeKey<String> RPC_SERVICE = stringKey("rpc.service");
+  // copied from RpcAttributes
   private static final AttributeKey<String> RPC_METHOD = stringKey("rpc.method");
 
   @Override
