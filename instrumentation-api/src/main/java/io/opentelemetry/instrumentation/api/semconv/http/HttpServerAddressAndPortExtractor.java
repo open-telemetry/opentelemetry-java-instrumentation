@@ -5,10 +5,10 @@
 
 package io.opentelemetry.instrumentation.api.semconv.http;
 
+import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.getForwardedParameter;
 import static io.opentelemetry.instrumentation.api.semconv.http.HeaderParsingHelper.notFound;
 
 import io.opentelemetry.instrumentation.api.semconv.network.internal.AddressAndPortExtractor;
-import java.util.Locale;
 
 final class HttpServerAddressAndPortExtractor<REQUEST> implements AddressAndPortExtractor<REQUEST> {
 
@@ -22,14 +22,15 @@ final class HttpServerAddressAndPortExtractor<REQUEST> implements AddressAndPort
   public void extract(AddressPortSink sink, REQUEST request) {
     // try Forwarded
     for (String forwarded : getter.getHttpRequestHeader(request, "forwarded")) {
-      if (extractFromForwardedHeader(sink, forwarded)) {
+      String client = getForwardedParameter(forwarded, "for");
+      if (client != null && extractClientInfo(sink, client, 0, client.length())) {
         return;
       }
     }
 
     // try X-Forwarded-For
     for (String forwardedFor : getter.getHttpRequestHeader(request, "x-forwarded-for")) {
-      if (extractFromForwardedForHeader(sink, forwardedFor)) {
+      if (extractClientInfo(sink, forwardedFor, 0, forwardedFor.length())) {
         return;
       }
     }
@@ -40,27 +41,6 @@ final class HttpServerAddressAndPortExtractor<REQUEST> implements AddressAndPort
     if (port != null && port > 0) {
       sink.setPort(port);
     }
-  }
-
-  private static boolean extractFromForwardedHeader(AddressPortSink sink, String forwarded) {
-    int start = forwarded.toLowerCase(Locale.ROOT).indexOf("for=");
-    if (start < 0) {
-      return false;
-    }
-    start += "for=".length(); // start is now the index after for=
-    if (start >= forwarded.length() - 1) { // the value after for= must not be empty
-      return false;
-    }
-    // find the end of the `for=<address>` section
-    int end = forwarded.indexOf(';', start);
-    if (end < 0) {
-      end = forwarded.length();
-    }
-    return extractClientInfo(sink, forwarded, start, end);
-  }
-
-  private static boolean extractFromForwardedForHeader(AddressPortSink sink, String forwardedFor) {
-    return extractClientInfo(sink, forwardedFor, 0, forwardedFor.length());
   }
 
   // from https://www.rfc-editor.org/rfc/rfc7239
