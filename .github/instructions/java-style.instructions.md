@@ -45,8 +45,7 @@ The null-comparison rules also apply to Kotlin and Scala.
   are `ignored`, or `ignore` when `ignored` would shadow an outer catch.
 - **Suppressions**: place `@SuppressWarnings` on the narrowest affected
   declaration, including a local variable. If the same warning needs suppression
-  on multiple local variables in a method, suppress it on the method. If multiple
-  members need the same warning suppressed, suppress it on the class.
+  on multiple local variables in a method, suppress it on the method.
   Byte Buddy advice classes are an exception: `@SuppressWarnings("unused")` belongs
   on the class. Use `"deprecation"` rather than `"OtelDeprecatedApiUsage"` for
   verified intentional deprecated API use.

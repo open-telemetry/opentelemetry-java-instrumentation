@@ -34,7 +34,6 @@ import net.bytebuddy.matcher.StringSetMatcher;
 import net.bytebuddy.utility.JavaModule;
 
 /** This class is in byte buddy package to get access to package private members and types. */
-@SuppressWarnings("unchecked") // casting reflection results
 public class AgentBuilderUtil {
   private static final Logger logger = Logger.getLogger(AgentBuilderUtil.class.getName());
 
@@ -304,16 +303,19 @@ public class AgentBuilderUtil {
     return (ElementMatcher<?>) erasureMatcherField.get(matcher);
   }
 
+  @SuppressWarnings("unchecked") // casting reflection result
   private static List<AgentBuilder.RawMatcher> getDelegateMatchers(AgentBuilder.RawMatcher matcher)
       throws Exception {
     return (List<AgentBuilder.RawMatcher>) rawConjunctionMatchersField.get(matcher);
   }
 
+  @SuppressWarnings("unchecked") // casting reflection result
   private static List<ElementMatcher<?>> getDelegateMatchers(
       ElementMatcher.Junction.Conjunction<?> matcher) throws Exception {
     return (List<ElementMatcher<?>>) conjunctionMatchersField.get(matcher);
   }
 
+  @SuppressWarnings("unchecked") // casting reflection result
   private static List<ElementMatcher<?>> getDelegateMatchers(
       ElementMatcher.Junction.Disjunction<?> matcher) throws Exception {
     return (List<ElementMatcher<?>>) disjunctionMatchersField.get(matcher);
@@ -330,6 +332,7 @@ public class AgentBuilderUtil {
     return mode == StringMatcher.Mode.EQUALS_FULLY ? value : null;
   }
 
+  @SuppressWarnings("unchecked") // casting reflection result
   private static Set<String> getStringSetMatcherValue(StringSetMatcher matcher) throws Exception {
     return (Set<String>) stringSetMatcherValuesField.get(matcher);
   }
