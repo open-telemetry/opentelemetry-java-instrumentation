@@ -8,11 +8,14 @@ package io.opentelemetry.javaagent.instrumentation.rocketmqclient.v4_8;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.PRODUCER;
+import static io.opentelemetry.instrumentation.rocketmqclient.v4_8.base.BaseConf.NAMESPACE;
 import static io.opentelemetry.instrumentation.testing.junit.MessagingMetricsAssertions.assertCounter;
 import static io.opentelemetry.instrumentation.testing.junit.MessagingMetricsAssertions.assertHistogram;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_BATCH_MESSAGE_COUNT;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -253,7 +256,17 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
       assertions.add(span ->
           span.hasName("send " + topic)
               .hasStatus(errorType == null ? StatusData.unset() : StatusData.error())
-              .hasAttributesSatisfying(equalTo(ERROR_TYPE, errorType)));
+              .hasAttributesSatisfyingExactly(
+                  equalTo(stringKey("messaging.system.name"), "rocketmq"),
+                  equalTo(stringKey("rocketmq.namespace"), NAMESPACE),
+                  equalTo(MESSAGING_DESTINATION_NAME, topic),
+                  equalTo(MESSAGING_BATCH_MESSAGE_COUNT, 2L),
+                  equalTo(MESSAGING_OPERATION_NAME, "send"),
+                  equalTo(MESSAGING_OPERATION_TYPE, "send"),
+                  equalTo(MESSAGING_MESSAGE_ID, null),
+                  equalTo(ERROR_TYPE, errorType),
+                  experimental().present(stringKey("rocketmq.broker_address")),
+                  experimental().equalTo(stringKey("rocketmq.send_result"), status.name())));
       trace.hasSpansSatisfyingExactly(assertions);
     });
 
