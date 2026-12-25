@@ -45,6 +45,7 @@ import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvide
 import io.opentelemetry.sdk.autoconfigure.spi.internal.DefaultConfigProperties;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -55,13 +56,20 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.ConfigurationPropertiesBinding;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.PropertySourcesPlaceholdersResolver;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.PropertySources;
 
 /**
  * Create {@link io.opentelemetry.api.OpenTelemetry} bean if bean is missing.
@@ -85,13 +93,67 @@ public class OpenTelemetryAutoConfiguration {
     public OpenTelemetrySdkConfig() {}
 
     @Configuration
-    @EnableConfigurationProperties({
-      OtlpExporterProperties.class,
-      OtelResourceProperties.class,
-      OtelSpringProperties.class
-    })
+    @EnableConfigurationProperties(OtelSpringProperties.class)
     @Conditional(DeclarativeConfigDisabled.class)
     static class PropertiesConfig {
+
+      @Bean
+      OtlpExporterProperties otlpExporterProperties(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        Binder binder = otelPropertiesBinder(applicationContext, environment);
+        OtlpExporterProperties properties = new OtlpExporterProperties();
+        bindMap(binder, "otel.exporter.otlp.headers", properties.getHeaders());
+        bindMap(binder, "otel.exporter.otlp.traces.headers", properties.getTraces().getHeaders());
+        bindMap(binder, "otel.exporter.otlp.metrics.headers", properties.getMetrics().getHeaders());
+        bindMap(binder, "otel.exporter.otlp.logs.headers", properties.getLogs().getHeaders());
+        return properties;
+      }
+
+      @Bean
+      OtelResourceProperties otelResourceProperties(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        OtelResourceProperties properties = new OtelResourceProperties();
+        otelPropertiesBinder(applicationContext, environment)
+            .bind("otel.resource.attributes", Bindable.mapOf(String.class, String.class))
+            .ifBound(properties::setAttributes);
+        return properties;
+      }
+
+      // binding the maps directly keeps native images working without reflection hints for the
+      // property classes
+      private static void bindMap(Binder binder, String name, Map<String, String> target) {
+        binder.bind(name, Bindable.mapOf(String.class, String.class)).ifBound(target::putAll);
+      }
+
+      /**
+       * Binds with a dedicated conversion service instead of the context's converters. A
+       * user-defined {@code conversionService} bean replaces all {@link
+       * ConfigurationPropertiesBinding} converters during binding, which would otherwise reject the
+       * {@code key1=value1,key2=value2} map format.
+       */
+      private static Binder otelPropertiesBinder(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        PropertySources propertySources = propertySources(applicationContext, environment);
+        ApplicationConversionService conversionService = new ApplicationConversionService();
+        conversionService.addConverter(new OtelMapConverter());
+        return new Binder(
+            ConfigurationPropertySources.from(propertySources),
+            new PropertySourcesPlaceholdersResolver(propertySources),
+            conversionService);
+      }
+
+      // same lookup as Spring Boot's @ConfigurationProperties binding, so that local properties
+      // of a single PropertySourcesPlaceholderConfigurer are still bound
+      private static PropertySources propertySources(
+          ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+        Map<String, PropertySourcesPlaceholderConfigurer> configurers =
+            applicationContext.getBeansOfType(
+                PropertySourcesPlaceholderConfigurer.class, false, false);
+        if (configurers.size() == 1) {
+          return configurers.values().iterator().next().getAppliedPropertySources();
+        }
+        return environment.getPropertySources();
+      }
 
       @Bean
       ResourceProvider otelSpringResourceProvider(Optional<BuildProperties> buildProperties) {

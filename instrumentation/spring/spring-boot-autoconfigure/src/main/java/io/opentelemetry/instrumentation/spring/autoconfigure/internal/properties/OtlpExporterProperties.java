@@ -7,13 +7,13 @@ package io.opentelemetry.instrumentation.spring.autoconfigure.internal.propertie
 
 import java.util.HashMap;
 import java.util.Map;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
+ * Bound from {@code otel.exporter.otlp} by {@code OpenTelemetryAutoConfiguration}.
+ *
+ * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+ * at any time.
  */
-@ConfigurationProperties(prefix = "otel.exporter.otlp")
 public final class OtlpExporterProperties {
 
   private final Map<String, String> headers = new HashMap<>();
