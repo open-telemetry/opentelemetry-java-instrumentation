@@ -99,7 +99,7 @@ class DynamoDbAttributesGetter implements DbClientAttributesGetter<ExecutionAttr
       ExecutionAttributes executionAttributes,
       @Nullable Response response,
       @Nullable Throwable error) {
-    if (error != null || getBatchErrorType(executionAttributes, response) != null) {
+    if (getErrorType(executionAttributes, response, error) != null) {
       status.setStatus(StatusCode.ERROR);
     }
   }

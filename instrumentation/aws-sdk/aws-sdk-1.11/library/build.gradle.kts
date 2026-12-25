@@ -40,7 +40,6 @@ testing.suites {
   register<JvmTestSuite>("testDynamoDbPartiql") {
     dependencies {
       implementation(project())
-      implementation(project(":instrumentation:aws-sdk:aws-sdk-1.11:testing"))
       val version = baseVersion("1.12.797").orLatest()
       implementation("com.amazonaws:aws-java-sdk-dynamodb:$version")
     }
