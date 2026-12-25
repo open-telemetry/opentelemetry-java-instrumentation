@@ -22,6 +22,7 @@ import javax.annotation.Nullable;
  * <p>The intention is for this class to be loaded by bootstrap class loader to make sure we have
  * unimpeded access to the rest of agent parts.
  */
+@SuppressWarnings({"SystemOut", "removal", "unused"}) // AccessController is deprecated for removal
 public final class AgentInitializer {
 
   @Nullable private static ClassLoader agentClassLoader = null;
@@ -106,7 +107,6 @@ public final class AgentInitializer {
    *
    * @return true when the agent should not be started
    */
-  @SuppressWarnings("SystemOut")
   private static boolean shouldSkipJdkTool() {
     if (isConfigEnabled("otel.javaagent.enabled", "OTEL_JAVAAGENT_ENABLED")) {
       // explicitly enabled, instrument the tool
@@ -164,13 +164,11 @@ public final class AgentInitializer {
         });
   }
 
-  @SuppressWarnings("removal") // AccessController is deprecated for removal
   private static <T> T doPrivilegedExceptionAction(PrivilegedExceptionAction<T> action)
       throws Exception {
     return java.security.AccessController.doPrivileged(action);
   }
 
-  @SuppressWarnings("removal") // AccessController is deprecated for removal
   private static <T> T doPrivileged(PrivilegedAction<T> action) {
     return java.security.AccessController.doPrivileged(action);
   }
@@ -219,7 +217,6 @@ public final class AgentInitializer {
   /**
    * Call to this method is inserted into {@code sun.launcher.LauncherHelper.checkAndLoadMain()}.
    */
-  @SuppressWarnings("unused")
   public static void delayedStartHook() throws Exception {
     // this call deliberately uses anonymous class instead of lambda because using lambdas too
     // early on early jdk8 (see isEarlyOracle18 method) causes jvm to crash. See CrashEarlyJdk8Test.
@@ -244,7 +241,6 @@ public final class AgentInitializer {
    * @param vmStarted flag about whether VM has started or not.
    * @return {@code true} if agent has started or not along with VM, {@code false} otherwise.
    */
-  @SuppressWarnings("unused")
   public static boolean isAgentStarted(boolean vmStarted) {
     return vmStarted && agentStarted;
   }
@@ -281,7 +277,6 @@ public final class AgentInitializer {
   private AgentInitializer() {}
 
   // visible for testing
-  @SuppressWarnings("SystemOut")
   static void setSystemProperties(@Nullable String agentArgs) {
     boolean debug = false;
     if (agentArgs != null && !agentArgs.isEmpty()) {

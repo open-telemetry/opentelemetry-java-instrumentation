@@ -29,7 +29,7 @@ import java.util.Calendar;
 import java.util.Map;
 import javax.annotation.Nullable;
 
-@SuppressWarnings({"UngroupedOverloads", "OverloadMethodsDeclarationOrder"})
+@SuppressWarnings({"UngroupedOverloads", "OverloadMethodsDeclarationOrder", "deprecation"})
 class OpenTelemetryResultSet implements ResultSet {
 
   private final ResultSet delegate;
@@ -104,7 +104,6 @@ class OpenTelemetryResultSet implements ResultSet {
   }
 
   @Override
-  @SuppressWarnings("deprecation") // deprecated since 1.2
   public BigDecimal getBigDecimal(int columnIndex, int scale) throws SQLException {
     return delegate.getBigDecimal(columnIndex, scale);
   }
@@ -135,7 +134,6 @@ class OpenTelemetryResultSet implements ResultSet {
   }
 
   @Override
-  @SuppressWarnings("deprecation") // deprecated since 1.2
   public InputStream getUnicodeStream(int columnIndex) throws SQLException {
     return delegate.getUnicodeStream(columnIndex);
   }
@@ -186,7 +184,6 @@ class OpenTelemetryResultSet implements ResultSet {
   }
 
   @Override
-  @SuppressWarnings("deprecation") // deprecated since 1.2
   public BigDecimal getBigDecimal(String columnLabel, int scale) throws SQLException {
     return delegate.getBigDecimal(columnLabel, scale);
   }
@@ -217,7 +214,6 @@ class OpenTelemetryResultSet implements ResultSet {
   }
 
   @Override
-  @SuppressWarnings("deprecation") // deprecated since 1.2
   public InputStream getUnicodeStream(String columnLabel) throws SQLException {
     return delegate.getUnicodeStream(columnLabel);
   }
