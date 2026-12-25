@@ -17,6 +17,7 @@ import com.ning.http.client.Response;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -54,14 +55,9 @@ public class ResponseInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
-      AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      if (data == null) {
-        return null;
-      }
-      ASYNC_HANDLER_DATA.set(handler, null);
-
-      data.end(response, null);
-      return data.getParentContext().makeCurrent();
+      AtomicReference<AsyncHandlerData> state = ASYNC_HANDLER_DATA.get(handler);
+      AsyncHandlerData data = state == null ? null : state.getAndSet(null);
+      return data == null ? null : data.end(response, null).makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
@@ -80,14 +76,9 @@ public class ResponseInstrumentation implements TypeInstrumentation {
     public static Scope onEnter(
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
-      AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      if (data == null) {
-        return null;
-      }
-      ASYNC_HANDLER_DATA.set(handler, null);
-
-      data.end(null, throwable);
-      return data.getParentContext().makeCurrent();
+      AtomicReference<AsyncHandlerData> state = ASYNC_HANDLER_DATA.get(handler);
+      AsyncHandlerData data = state == null ? null : state.getAndSet(null);
+      return data == null ? null : data.end(null, throwable).makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
