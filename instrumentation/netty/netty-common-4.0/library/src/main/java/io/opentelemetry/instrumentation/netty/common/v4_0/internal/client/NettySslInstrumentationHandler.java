@@ -31,36 +31,48 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
   private static final Logger logger =
       Logger.getLogger(NettySslInstrumentationHandler.class.getName());
 
-  @Nullable private static final Class<?> SSL_HANDSHAKE_COMPLETION_EVENT;
-  @Nullable private static final MethodHandle GET_CAUSE;
+  // The Netty classes can outlive this helper's loader, so cache only Netty and JDK metadata.
+  private static final ClassValue<Class<?>> handshakeEventTypes =
+      new ClassValue<Class<?>>() {
+        @Override
+        @Nullable
+        protected Class<?> computeValue(Class<?> sslHandlerType) {
+          try {
+            return Class.forName(
+                "io.netty.handler.ssl.SslHandshakeCompletionEvent",
+                false,
+                sslHandlerType.getClassLoader());
+          } catch (ClassNotFoundException | LinkageError e) {
+            logger.log(FINE, "Failed to resolve Netty SSL handshake completion event", e);
+            return null;
+          }
+        }
+      };
+
+  private static final ClassValue<MethodHandle> handshakeFailureAccessors =
+      new ClassValue<MethodHandle>() {
+        @Override
+        @Nullable
+        protected MethodHandle computeValue(Class<?> eventType) {
+          try {
+            return MethodHandles.lookup()
+                .findVirtual(eventType, "cause", MethodType.methodType(Throwable.class));
+          } catch (ReflectiveOperationException | LinkageError e) {
+            logger.log(FINE, "Failed to resolve Netty SSL handshake failure accessor", e);
+            return null;
+          }
+        }
+      };
 
   // this is used elsewhere to manage the link between the underlying (user) handler and our handler
   // which is needed below so that we can unlink this handler when we remove it below
   private static final VirtualField<ChannelHandler, ChannelHandler> INSTRUMENTATION_HANDLER_FIELD =
       VirtualField.find(ChannelHandler.class, ChannelHandler.class);
 
-  static {
-    Class<?> sslHandshakeCompletionEvent = null;
-    MethodHandle getCause = null;
-    try {
-      sslHandshakeCompletionEvent =
-          Class.forName(
-              "io.netty.handler.ssl.SslHandshakeCompletionEvent",
-              false,
-              NettySslInstrumentationHandler.class.getClassLoader());
-      getCause =
-          MethodHandles.lookup()
-              .findVirtual(
-                  sslHandshakeCompletionEvent, "cause", MethodType.methodType(Throwable.class));
-    } catch (Throwable ignored) {
-      // no SSL classes on classpath
-    }
-    SSL_HANDSHAKE_COMPLETION_EVENT = sslHandshakeCompletionEvent;
-    GET_CAUSE = getCause;
-  }
-
   private final NettySslInstrumenter instrumenter;
   private final ChannelHandler realHandler;
+  @Nullable private final Class<?> handshakeEventType;
+  @Nullable private final MethodHandle handshakeFailureAccessor;
   @Nullable private Context parentContext;
   @Nullable private NettySslRequest request;
   @Nullable private Context context;
@@ -69,13 +81,16 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
       NettySslInstrumenter instrumenter, ChannelHandler realHandler) {
     this.instrumenter = instrumenter;
     this.realHandler = realHandler;
+    handshakeEventType = handshakeEventTypes.get(realHandler.getClass());
+    handshakeFailureAccessor =
+        handshakeEventType == null ? null : handshakeFailureAccessors.get(handshakeEventType);
   }
 
   @Override
   public void channelRegistered(ChannelHandlerContext ctx) throws Exception {
     // this should never happen at this point (since the handler is only registered when SSL classes
     // are on classpath); checking just to be extra safe
-    if (SSL_HANDSHAKE_COMPLETION_EVENT == null) {
+    if (handshakeEventType == null) {
       ctx.pipeline().remove(this);
       INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
       super.channelRegistered(ctx);
@@ -115,8 +130,7 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
 
   @Override
   public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
-    Class<?> sslHandshakeCompletionEvent = SSL_HANDSHAKE_COMPLETION_EVENT;
-    if (sslHandshakeCompletionEvent != null && sslHandshakeCompletionEvent.isInstance(evt)) {
+    if (handshakeEventType != null && handshakeEventType.isInstance(evt)) {
       if (ctx.pipeline().context(this) != null) {
         ctx.pipeline().remove(this);
         INSTRUMENTATION_HANDLER_FIELD.set(realHandler, null);
@@ -131,13 +145,12 @@ public final class NettySslInstrumentationHandler extends ChannelDuplexHandler {
   }
 
   @Nullable
-  private static Throwable getCause(Object evt) {
-    MethodHandle getCause = GET_CAUSE;
-    if (getCause == null) {
+  private Throwable getCause(Object evt) {
+    if (handshakeFailureAccessor == null) {
       return null;
     }
     try {
-      return (Throwable) getCause.invoke(evt);
+      return (Throwable) handshakeFailureAccessor.invoke(evt);
     } catch (Throwable t) {
       logger.log(FINE, "Failed to get Netty SSL handshake failure", t);
       return null;
