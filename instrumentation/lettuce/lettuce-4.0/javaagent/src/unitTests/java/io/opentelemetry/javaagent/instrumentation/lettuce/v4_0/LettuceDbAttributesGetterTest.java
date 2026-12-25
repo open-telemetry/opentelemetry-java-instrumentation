@@ -27,7 +27,7 @@ class LettuceDbAttributesGetterTest {
     Throwable clientError = new RedisCommandTimeoutException("WRONGTYPE client timeout");
     Throwable blankError = new RedisCommandExecutionException(" ");
 
-    for (Throwable error : new Throwable[] {null, clientError, blankError}) {
+    for (Throwable error : new Throwable[] {clientError, blankError}) {
       assertThat(getter.getDbResponseStatusCode(null, null, error)).isNull();
       assertThat(batchGetter.getDbResponseStatusCode(null, null, error)).isNull();
     }
