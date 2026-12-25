@@ -67,7 +67,7 @@ class ChatModelInstrumentation implements TypeInstrumentation {
       private AdviceScope(Context context, SpringAiRequest request) {
         this.context = context;
         this.request = request;
-        this.scope = context.makeCurrent();
+        this.scope = request.withRequestSpan(context).makeCurrent();
       }
 
       @Nullable

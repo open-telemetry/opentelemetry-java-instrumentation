@@ -22,7 +22,6 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STOP_SEQUENCES;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_TEMPERATURE;
-import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_TOP_K;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_TOP_P;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_FINISH_REASONS;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_ID;
@@ -440,7 +439,6 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
                         equalTo(GEN_AI_REQUEST_STREAM, true),
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "length")),
                         equalTo(GEN_AI_RESPONSE_ID, "response-id"),
@@ -565,7 +563,6 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, singletonList("stop")),
                         equalTo(GEN_AI_RESPONSE_MODEL, MODEL))));
@@ -859,7 +856,6 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
                         equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons))));
   }
@@ -887,7 +883,6 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
                         equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons),
                         equalTo(GEN_AI_RESPONSE_ID, "response-id"),
@@ -926,7 +921,6 @@ class ChatModelTest {
                         equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
                         equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
                         equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
                         equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons),
                         equalTo(ERROR_TYPE, IllegalStateException.class.getName()))));
@@ -1132,7 +1126,6 @@ class ChatModelTest {
         .presencePenalty(0.2)
         .stopSequences(singletonList("stop-sequence"))
         .temperature(0.3)
-        .topK(4)
         .topP(0.5)
         .build();
   }
