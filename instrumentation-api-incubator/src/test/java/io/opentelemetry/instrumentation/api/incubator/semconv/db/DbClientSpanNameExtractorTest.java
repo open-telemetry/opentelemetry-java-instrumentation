@@ -17,6 +17,8 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,53 +38,23 @@ class DbClientSpanNameExtractorTest {
     lenient().when(sqlAttributesGetter.getDbOperationBatchSize(any())).thenReturn(null);
   }
 
-  @Test
-  void shouldExtractFullSpanName() {
+  @ParameterizedTest
+  @CsvSource({
+    "SELECT * from table, SELECT table",
+    "SELECT * from another.table, SELECT another.table"
+  })
+  void shouldExtractOperationAndTable(String query, String expectedSpanName) {
     // given
     DbRequest dbRequest = new DbRequest();
 
-    when(sqlAttributesGetter.getRawQueryTexts(dbRequest))
-        .thenReturn(singleton("SELECT * from table"));
+    when(sqlAttributesGetter.getRawQueryTexts(dbRequest)).thenReturn(singleton(query));
     SpanNameExtractor<DbRequest> underTest = DbClientSpanNameExtractor.create(sqlAttributesGetter);
 
     // when
     String spanName = underTest.extract(dbRequest);
 
     // then
-    assertThat(spanName).isEqualTo("SELECT table");
-  }
-
-  @Test
-  void shouldSkipNamespaceIfTableAlreadyHasNamespacePrefix() {
-    // given
-    DbRequest dbRequest = new DbRequest();
-
-    when(sqlAttributesGetter.getRawQueryTexts(dbRequest))
-        .thenReturn(singleton("SELECT * from another.table"));
-    SpanNameExtractor<DbRequest> underTest = DbClientSpanNameExtractor.create(sqlAttributesGetter);
-
-    // when
-    String spanName = underTest.extract(dbRequest);
-
-    // then
-    assertThat(spanName).isEqualTo("SELECT another.table");
-  }
-
-  @Test
-  void shouldExtractOperationAndTable() {
-    // given
-    DbRequest dbRequest = new DbRequest();
-
-    when(sqlAttributesGetter.getRawQueryTexts(dbRequest))
-        .thenReturn(singleton("SELECT * from table"));
-
-    SpanNameExtractor<DbRequest> underTest = DbClientSpanNameExtractor.create(sqlAttributesGetter);
-
-    // when
-    String spanName = underTest.extract(dbRequest);
-
-    // then
-    assertThat(spanName).isEqualTo("SELECT table");
+    assertThat(spanName).isEqualTo(expectedSpanName);
   }
 
   @Test

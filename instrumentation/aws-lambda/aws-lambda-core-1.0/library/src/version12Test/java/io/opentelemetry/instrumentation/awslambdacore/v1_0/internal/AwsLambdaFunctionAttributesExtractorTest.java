@@ -15,32 +15,41 @@ import com.amazonaws.services.lambda.runtime.Context;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.instrumentation.awslambdacore.v1_0.AwsLambdaRequest;
-import org.junit.jupiter.api.Test;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class AwsLambdaFunctionAttributesExtractorTest {
 
-  @Test
-  void resolvesAliasToFunctionVersion() {
-    assertThat(resourceId("arn:aws:lambda:us-east-1:123456789:function:test:prod", "42"))
-        .isEqualTo("arn:aws:lambda:us-east-1:123456789:function:test:42");
+  @ParameterizedTest
+  @MethodSource("resourceIds")
+  void extractsResourceId(String arn, String functionVersion, String expectedResourceId) {
+    assertThat(resourceId(arn, functionVersion)).isEqualTo(expectedResourceId);
   }
 
-  @Test
-  void preservesNumericVersionQualifier() {
-    assertThat(resourceId("arn:aws:lambda:us-east-1:123456789:function:test:42", "43"))
-        .isEqualTo("arn:aws:lambda:us-east-1:123456789:function:test:42");
-  }
-
-  @Test
-  void preservesUnqualifiedArn() {
-    assertThat(resourceId("arn:aws:lambda:us-east-1:123456789:function:test", "42"))
-        .isEqualTo("arn:aws:lambda:us-east-1:123456789:function:test");
-  }
-
-  @Test
-  void preservesAliasWhenFunctionVersionIsUnavailable() {
-    assertThat(resourceId("arn:aws:lambda:us-east-1:123456789:function:test:prod", null))
-        .isEqualTo("arn:aws:lambda:us-east-1:123456789:function:test:prod");
+  private static Stream<Arguments> resourceIds() {
+    return Stream.of(
+        Arguments.argumentSet(
+            "resolves alias to function version",
+            "arn:aws:lambda:us-east-1:123456789:function:test:prod",
+            "42",
+            "arn:aws:lambda:us-east-1:123456789:function:test:42"),
+        Arguments.argumentSet(
+            "preserves numeric version qualifier",
+            "arn:aws:lambda:us-east-1:123456789:function:test:42",
+            "43",
+            "arn:aws:lambda:us-east-1:123456789:function:test:42"),
+        Arguments.argumentSet(
+            "preserves unqualified ARN",
+            "arn:aws:lambda:us-east-1:123456789:function:test",
+            "42",
+            "arn:aws:lambda:us-east-1:123456789:function:test"),
+        Arguments.argumentSet(
+            "preserves alias when function version is unavailable",
+            "arn:aws:lambda:us-east-1:123456789:function:test:prod",
+            null,
+            "arn:aws:lambda:us-east-1:123456789:function:test:prod"));
   }
 
   private static String resourceId(String arn, String functionVersion) {

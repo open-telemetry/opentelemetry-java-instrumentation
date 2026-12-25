@@ -13,6 +13,8 @@ import io.vertx.redis.client.RedisOptions;
 import io.vertx.redis.client.impl.RedisConnectionManagerUtil;
 import io.vertx.redis.client.impl.RedisURI;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class VertxRedisServerTargetsTest {
 
@@ -108,29 +110,25 @@ class VertxRedisServerTargetsTest {
     assertThat(target.getPort()).isEqualTo(7000);
   }
 
-  @Test
-  void clusterOmitsSharedDefaultPort() {
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "redis://node2 | redis://node1:6379 | node1,node2",
+        "redis://node2:7000 | redis://node1:7000 | node1:7000,node2:7000",
+        "redis://node1 | redis://node2:7001 | node1:6379,node2:7001",
+        "redis://node1 | redis://node1:6379 | node1,node1",
+        "redis://[2001:db8::2]:7001 | redis://[2001:db8::1]:7000 | [2001:db8::1]:7000,[2001:db8::2]:7001"
+      })
+  void clusterRendersEndpoints(String firstEndpoint, String secondEndpoint, String expectedAddress) {
     RedisServerTarget target =
         VertxRedisServerTargets.of(
             new RedisOptions()
                 .setType(RedisClientType.CLUSTER)
-                .addConnectionString("redis://node2")
-                .addConnectionString("redis://node1:6379"));
+                .addConnectionString(firstEndpoint)
+                .addConnectionString(secondEndpoint));
 
-    assertThat(target.getAddress()).isEqualTo("node1,node2");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void clusterExtractsSharedNonDefaultPort() {
-    RedisServerTarget target =
-        VertxRedisServerTargets.of(
-            new RedisOptions()
-                .setType(RedisClientType.CLUSTER)
-                .addConnectionString("redis://node2:7000")
-                .addConnectionString("redis://node1:7000"));
-
-    assertThat(target.getAddress()).isEqualTo("node1:7000,node2:7000");
+    assertThat(target.getAddress()).isEqualTo(expectedAddress);
     assertThat(target.getPort()).isNull();
   }
 
@@ -144,32 +142,6 @@ class VertxRedisServerTargetsTest {
                 .addConnectionString("redis://node2:7001"));
 
     assertThat(target.getAddress()).isEqualTo("node1:7000,node2:7001");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void clusterUsesTheEffectiveDefaultPort() {
-    RedisServerTarget target =
-        VertxRedisServerTargets.of(
-            new RedisOptions()
-                .setType(RedisClientType.CLUSTER)
-                .addConnectionString("redis://node1")
-                .addConnectionString("redis://node2:7001"));
-
-    assertThat(target.getAddress()).isEqualTo("node1:6379,node2:7001");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void clusterKeepsDuplicateEffectiveEndpoints() {
-    RedisServerTarget target =
-        VertxRedisServerTargets.of(
-            new RedisOptions()
-                .setType(RedisClientType.CLUSTER)
-                .addConnectionString("redis://node1")
-                .addConnectionString("redis://node1:6379"));
-
-    assertThat(target.getAddress()).isEqualTo("node1,node1");
     assertThat(target.getPort()).isNull();
   }
 
@@ -194,19 +166,6 @@ class VertxRedisServerTargetsTest {
                 .addConnectionString("unix:///var/run/redis.sock"));
 
     assertThat(target.getAddress()).isEqualTo("/var/run/redis.sock");
-    assertThat(target.getPort()).isNull();
-  }
-
-  @Test
-  void clusterSortsIpv6EndpointsWithoutDoubleBracketing() {
-    RedisServerTarget target =
-        VertxRedisServerTargets.of(
-            new RedisOptions()
-                .setType(RedisClientType.CLUSTER)
-                .addConnectionString("redis://[2001:db8::2]:7001")
-                .addConnectionString("redis://[2001:db8::1]:7000"));
-
-    assertThat(target.getAddress()).isEqualTo("[2001:db8::1]:7000,[2001:db8::2]:7001");
     assertThat(target.getPort()).isNull();
   }
 
