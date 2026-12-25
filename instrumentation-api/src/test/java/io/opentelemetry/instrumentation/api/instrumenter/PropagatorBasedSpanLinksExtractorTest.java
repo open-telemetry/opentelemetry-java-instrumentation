@@ -61,7 +61,7 @@ class PropagatorBasedSpanLinksExtractorTest {
 
     @Override
     public String get(Map<String, String> carrier, String key) {
-      return carrier == null ? null : carrier.get(key);
+      return carrier.get(key);
     }
   }
 }

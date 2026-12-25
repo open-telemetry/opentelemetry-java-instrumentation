@@ -389,7 +389,8 @@ public final class SqsImpl {
   private static void setMessageAttribute(
       @Nullable Map<String, MessageAttributeValue> carrier, String key, String value) {
     if (carrier != null) {
-      carrier.put(key, MessageAttributeValue.builder().stringValue(value).dataType("String").build());
+      carrier.put(
+          key, MessageAttributeValue.builder().stringValue(value).dataType("String").build());
     }
   }
 
