@@ -56,16 +56,14 @@ final class SqsParentContext {
 
   static String toTraceHeader(Context context) {
     String[] traceHeader = new String[1];
-    AwsXrayPropagator.getInstance()
-        .inject(
-            context,
-            traceHeader,
-            (carrier, key, value) -> {
-              if (AWS_TRACE_HEADER.equals(key)) {
-                carrier[0] = value;
-              }
-            });
+    AwsXrayPropagator.getInstance().inject(context, traceHeader, SqsParentContext::setTraceHeader);
     return traceHeader[0];
+  }
+
+  private static void setTraceHeader(@Nullable String[] carrier, String key, String value) {
+    if (carrier != null && AWS_TRACE_HEADER.equals(key)) {
+      carrier[0] = value;
+    }
   }
 
   private SqsParentContext() {}

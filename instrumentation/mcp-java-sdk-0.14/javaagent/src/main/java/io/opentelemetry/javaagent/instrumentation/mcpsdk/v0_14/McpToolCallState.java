@@ -64,9 +64,7 @@ public final class McpToolCallState {
       McpSchema.CallToolRequest parameters = state.requestParameters;
       Map<String, Object> meta =
           parameters.meta() == null ? new HashMap<>() : new HashMap<>(parameters.meta());
-      propagators()
-          .getTextMapPropagator()
-          .inject(context, meta, (carrier, key, value) -> carrier.put(key, value));
+      propagators().getTextMapPropagator().inject(context, meta, McpToolCallState::put);
       return new McpSchema.JSONRPCRequest(
           jsonRpcRequest.jsonrpc(),
           jsonRpcRequest.method(),
@@ -75,6 +73,12 @@ public final class McpToolCallState {
     } catch (Throwable t) {
       logger.log(FINE, "Failed to inject MCP tool call context", t);
       return message;
+    }
+  }
+
+  private static void put(@Nullable Map<String, Object> carrier, String key, String value) {
+    if (carrier != null) {
+      carrier.put(key, value);
     }
   }
 }

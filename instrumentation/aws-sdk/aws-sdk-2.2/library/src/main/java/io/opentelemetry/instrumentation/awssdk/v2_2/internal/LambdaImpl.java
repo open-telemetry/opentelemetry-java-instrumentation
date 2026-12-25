@@ -86,7 +86,7 @@ public final class LambdaImpl {
     Map<String, JsonNode> map = customNode.asObject();
     GlobalOpenTelemetry.getPropagators()
         .getTextMapPropagator()
-        .inject(otelContext, map, (nodes, key, value) -> nodes.put(key, new StringJsonNode(value)));
+        .inject(otelContext, map, LambdaImpl::put);
     if (map.isEmpty()) {
       return null;
     }
@@ -102,5 +102,11 @@ public final class LambdaImpl {
     }
     builder.clientContext(newJson64);
     return builder.build();
+  }
+
+  private static void put(@Nullable Map<String, JsonNode> carrier, String key, String value) {
+    if (carrier != null) {
+      carrier.put(key, new StringJsonNode(value));
+    }
   }
 }

@@ -48,7 +48,7 @@ class AwsXrayPropagatorTest {
 
     @Override
     public String get(Map<String, String> map, String s) {
-      return map.get(s);
+      return map == null ? null : map.get(s);
     }
   }
 }
