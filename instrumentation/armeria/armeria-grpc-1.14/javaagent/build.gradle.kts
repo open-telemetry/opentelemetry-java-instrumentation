@@ -1,4 +1,6 @@
 import com.google.protobuf.gradle.*
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.javaagent-instrumentation")
@@ -23,6 +25,14 @@ dependencies {
   testInstrumentation(project(":instrumentation:grpc-1.6:javaagent"))
 
   testLibrary("com.linecorp.armeria:armeria-junit5:1.14.0")
+}
+
+testing.executions {
+  suite("test") {
+    execution("MessageEvents") {
+      telemetryConfig("otel.instrumentation.grpc.emit-message-events", "true")
+    }
+  }
 }
 
 tasks.named<Checkstyle>("checkstyleTest") {

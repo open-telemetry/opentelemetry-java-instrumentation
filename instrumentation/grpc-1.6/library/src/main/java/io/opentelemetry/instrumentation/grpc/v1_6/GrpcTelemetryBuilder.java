@@ -56,7 +56,7 @@ public final class GrpcTelemetryBuilder {
       additionalServerExtractors = new ArrayList<>();
 
   private boolean captureExperimentalSpanAttributes;
-  private boolean emitMessageEvents = true;
+  private boolean emitMessageEvents;
   @Nullable private IncludeExclude clientRequestHeaders;
   @Nullable private IncludeExclude serverRequestHeaders;
 
@@ -123,7 +123,7 @@ public final class GrpcTelemetryBuilder {
 
   /**
    * Determines whether to add span event for each individual message received and sent. The default
-   * is true. Set this to false in case of streaming large volumes of messages.
+   * is false. Leave this disabled in case of streaming large volumes of messages.
    */
   @CanIgnoreReturnValue
   public GrpcTelemetryBuilder setEmitMessageEvents(boolean emitMessageEvents) {

@@ -29,8 +29,12 @@ import io.grpc.protobuf.services.HealthStatusManager;
 import io.grpc.stub.StreamObserver;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.EventDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -78,7 +82,6 @@ class ArmeriaGrpcTest {
         }
       };
 
-  @SuppressWarnings("deprecation") // message event attributes
   @Test
   void grpcInstrumentation() {
     URI uri = URI.create("http://user@localhost:" + server.httpPort());
@@ -106,17 +109,7 @@ class ArmeriaGrpcTest {
                         equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
-                    .hasEventsSatisfyingExactly(
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)),
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L))),
+                    .hasEventsSatisfyingExactly(messageEvents("SENT", "RECEIVED")),
             span ->
                 span.hasName("example.Greeter/SayHello")
                     .hasKind(SpanKind.SERVER)
@@ -130,20 +123,9 @@ class ArmeriaGrpcTest {
                         equalTo(RPC_STATUS_CODE, "OK"),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, server.httpPort()))
-                    .hasEventsSatisfyingExactly(
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L)),
-                        event ->
-                            event
-                                .hasName("message")
-                                .hasAttributesSatisfyingExactly(
-                                    equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                    .hasEventsSatisfyingExactly(messageEvents("RECEIVED", "SENT"))));
   }
 
-  @SuppressWarnings("deprecation") // message event attributes
   @Test
   void unknownService() {
     GreeterGrpc.GreeterBlockingStub client =
@@ -173,10 +155,21 @@ class ArmeriaGrpcTest {
                     equalTo(SERVER_ADDRESS, "127.0.0.1"),
                     equalTo(SERVER_PORT, serverWithoutGreeter.httpPort()),
                     equalTo(ERROR_TYPE, "UNIMPLEMENTED"))
-                .hasEventsSatisfyingExactly(event ->
-                    event
-                        .hasName("message")
-                        .hasAttributesSatisfyingExactly(
-                            equalTo(MESSAGE_TYPE, "SENT"), equalTo(MESSAGE_ID, 1L)))));
+                .hasEventsSatisfyingExactly(messageEvents("SENT"))));
+  }
+
+  @SuppressWarnings({"deprecation", "unchecked", "rawtypes"}) // message event attributes
+  private static Consumer<EventDataAssert>[] messageEvents(String... types) {
+    List<Consumer<EventDataAssert>> events = new ArrayList<>();
+    if (Boolean.getBoolean("otel.instrumentation.grpc.emit-message-events")) {
+      for (String type : types) {
+        events.add(event ->
+            event
+                .hasName("message")
+                .hasAttributesSatisfyingExactly(
+                    equalTo(MESSAGE_TYPE, type), equalTo(MESSAGE_ID, 1L)));
+      }
+    }
+    return events.toArray(new Consumer[0]);
   }
 }

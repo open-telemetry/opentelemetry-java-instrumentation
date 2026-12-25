@@ -54,6 +54,9 @@ testing.executions {
     execution("Experimental") {
       telemetryConfig("otel.instrumentation.grpc.experimental-span-attributes", "true")
     }
+    execution("MessageEvents") {
+      telemetryConfig("otel.instrumentation.grpc.emit-message-events", "true")
+    }
     execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }

@@ -78,6 +78,13 @@ public abstract class AbstractGrpcStreamingTest {
             : Boolean.getBoolean("test.captureExperimentalSpanAttributes"));
   }
 
+  protected boolean messageEventsEnabled() {
+    return Boolean.getBoolean(
+        testing() instanceof AgentInstrumentationExtension
+            ? "otel.instrumentation.grpc.emit-message-events"
+            : "test.emitMessageEvents");
+  }
+
   @CartesianTest
   void conversation(
       @CartesianTest.Values(ints = {1, 2, 3}) int clientMessageCount,
@@ -182,7 +189,8 @@ public abstract class AbstractGrpcStreamingTest {
 
     List<Consumer<EventData>> clientEvents = new ArrayList<>();
     List<Consumer<EventData>> serverEvents = new ArrayList<>();
-    for (long i = 0; i < clientMessageCount; i++) {
+    int messageEventCount = messageEventsEnabled() ? clientMessageCount : 0;
+    for (long i = 0; i < messageEventCount; i++) {
       long clientMessageId = i + 1;
       clientEvents.add(event ->
           assertThat(event)

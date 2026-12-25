@@ -3,3 +3,9 @@ description: >
   This instrumentation enables RPC client spans and metrics for the Armeria gRPC client, and RPC
   server spans and metrics for the Armeria gRPC server.
 library_link: https://armeria.dev/
+configurations:
+  - name: otel.instrumentation.grpc.emit-message-events
+    declarative_name: java.grpc.emit_message_events
+    type: boolean
+    description: Determines whether to emit a span event for each individual message received and sent.
+    default: false

@@ -51,6 +51,10 @@ testing.executions {
         "GrpcTelemetryBuilder.setCaptureExperimentalSpanAttributes(true)",
       )
     }
+    execution("MessageEvents") {
+      systemProperty("test.emitMessageEvents", "true")
+      systemProperty("metadataConfig", "GrpcTelemetryBuilder.setEmitMessageEvents(true)")
+    }
   }
 }
 

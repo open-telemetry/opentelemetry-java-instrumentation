@@ -41,7 +41,7 @@ public class GrpcSingletons {
     DeclarativeConfigProperties config =
         DeclarativeConfigUtil.getInstrumentationConfig(openTelemetry, "grpc");
     GrpcConfig grpcConfig = GrpcConfig.create(openTelemetry);
-    boolean emitMessageEvents = config.getBoolean("emit_message_events", true);
+    boolean emitMessageEvents = config.getBoolean("emit_message_events", false);
 
     boolean experimentalSpanAttributes =
         config.getBoolean("experimental_span_attributes/development", false);

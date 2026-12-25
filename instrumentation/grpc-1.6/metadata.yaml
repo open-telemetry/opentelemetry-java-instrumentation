@@ -11,7 +11,7 @@ configurations:
     declarative_name: java.grpc.emit_message_events
     type: boolean
     description: Determines whether to emit a span event for each individual message received and sent.
-    default: true
+    default: false
   - name: otel.instrumentation.grpc.experimental-span-attributes
     declarative_name: java.grpc.experimental_span_attributes/development
     type: boolean
