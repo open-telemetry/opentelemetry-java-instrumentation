@@ -11,9 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public class VirtualFieldHelper {
   public static final VirtualField<AsyncHandler<?>, AtomicReference<AsyncHandlerData>>
-      ASYNC_HANDLER_DATA =
-          VirtualField.find(
-              AsyncHandler.class, AtomicReference.class, "asyncHttpClientHandlerData");
+      ASYNC_HANDLER_DATA = VirtualField.find(AsyncHandler.class, AtomicReference.class);
 
   private VirtualFieldHelper() {}
 }
