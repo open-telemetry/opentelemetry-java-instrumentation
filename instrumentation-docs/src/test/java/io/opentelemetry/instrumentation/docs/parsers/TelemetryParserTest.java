@@ -37,6 +37,17 @@ class TelemetryParserTest {
         .isEqualTo(expected);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "io.opentelemetry.ibmmq-9.0, io.opentelemetry.jms-1.1, true",
+    "io.opentelemetry.ibmmq-9.0, io.opentelemetry.jms-3.0, false",
+    "io.opentelemetry.ibmmq-9.3, io.opentelemetry.jms-3.0, true",
+    "io.opentelemetry.ibmmq-9.3, io.opentelemetry.jms-1.1, false"
+  })
+  void ibmmqScopes(String moduleScope, String telemetryScope, boolean expected) {
+    assertThat(TelemetryParser.scopeIsValid(telemetryScope, moduleScope)).isEqualTo(expected);
+  }
+
   @Test
   void normalizeWhenConditionStripsQuotes() {
     String content =
