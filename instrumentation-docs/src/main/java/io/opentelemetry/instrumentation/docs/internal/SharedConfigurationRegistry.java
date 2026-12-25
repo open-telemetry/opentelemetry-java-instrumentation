@@ -40,7 +40,7 @@ public final class SharedConfigurationRegistry {
   private SharedConfigurationRegistry(
       Map<String, ConfigurationOption> definitions,
       Map<String, ConfigurationOption> globalConfigurations) {
-    this.definitions = Collections.unmodifiableMap(definitions);
+    this.definitions = definitions;
     this.globalConfigurations = Collections.unmodifiableMap(globalConfigurations);
   }
 

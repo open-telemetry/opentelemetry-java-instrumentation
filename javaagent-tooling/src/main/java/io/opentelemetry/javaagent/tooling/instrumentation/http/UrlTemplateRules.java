@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.tooling.instrumentation.http;
 import static java.util.logging.Level.FINE;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -16,10 +15,9 @@ import java.util.regex.Pattern;
 final class UrlTemplateRules {
   private static final Logger logger = Logger.getLogger(UrlTemplateRules.class.getName());
   private static final List<Rule> rules = new ArrayList<>();
-  private static final List<Rule> rulesView = Collections.unmodifiableList(rules);
 
   static List<Rule> rules() {
-    return rulesView;
+    return rules;
   }
 
   static void addRule(Pattern pattern, String replacement, boolean override) {

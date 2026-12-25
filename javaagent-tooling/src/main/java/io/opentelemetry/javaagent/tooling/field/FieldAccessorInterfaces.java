@@ -8,7 +8,6 @@ package io.opentelemetry.javaagent.tooling.field;
 import static io.opentelemetry.javaagent.tooling.field.GeneratedVirtualFieldNames.getFieldAccessorInterfaceName;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Map;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.dynamic.DynamicType;
@@ -34,6 +33,6 @@ final class FieldAccessorInterfaces {
   }
 
   Collection<DynamicType.Unloaded<?>> getAllInterfaces() {
-    return Collections.unmodifiableCollection(fieldAccessorInterfaces.values());
+    return fieldAccessorInterfaces.values();
   }
 }
