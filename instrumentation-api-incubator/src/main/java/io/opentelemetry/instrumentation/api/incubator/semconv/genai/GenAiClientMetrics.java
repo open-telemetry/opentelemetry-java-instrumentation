@@ -42,6 +42,7 @@ public final class GenAiClientMetrics implements OperationListener {
 
   private static final Logger logger = Logger.getLogger(DbClientMetrics.class.getName());
 
+  // copied from GenAiIncubatingAttributes
   static final AttributeKey<String> GEN_AI_TOKEN_TYPE = stringKey("gen_ai.token.type");
 
   /**
