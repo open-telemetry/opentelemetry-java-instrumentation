@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.test.server.http;
 
 import static java.util.Collections.emptyIterator;
-import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 
 import io.opentelemetry.context.propagation.TextMapGetter;
@@ -19,10 +18,7 @@ public enum RequestContextGetter implements TextMapGetter<ServiceRequestContext>
   INSTANCE;
 
   @Override
-  public Iterable<String> keys(@Nullable ServiceRequestContext carrier) {
-    if (carrier == null) {
-      return emptyList();
-    }
+  public Iterable<String> keys(ServiceRequestContext carrier) {
     return carrier.request().headers().names().stream()
         .map(AsciiString::toString)
         .collect(toList());
