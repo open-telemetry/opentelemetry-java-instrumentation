@@ -75,7 +75,7 @@ public final class ThriftTelemetry {
       }
       return new ServerAsyncProcessorDecorator(asyncProcessor, rpcMethodPrefix);
     }
-    return new ServerProcessorDecorator(delegate, rpcMethodPrefix, serverInstrumenter);
+    return new ServerProcessorDecorator(delegate, rpcMethodPrefix, serverInstrumenter, propagators);
   }
 
   /** Returns a {@link TProtocol} that instruments Thrift client requests. */
@@ -189,7 +189,7 @@ public final class ThriftTelemetry {
    * requests.
    */
   public TProtocolFactory instrumentServerInProtocolFactory(TProtocolFactory delegate) {
-    return new ServerInProtocolDecorator.Factory(delegate, serverInstrumenter);
+    return new ServerInProtocolDecorator.Factory(delegate, serverInstrumenter, propagators);
   }
 
   /**

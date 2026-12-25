@@ -107,7 +107,7 @@ public final class ThriftInstrumenterFactory {
     Experimental.addOperationListenerAttributesExtractor(
         serverInstrumenterBuilder, RpcSizeAttributesExtractor.create(rpcAttributesGetter));
 
-    return serverInstrumenterBuilder.buildServerInstrumenter(new ThriftRequestGetter());
+    return serverInstrumenterBuilder.buildInstrumenter(SpanKindExtractor.alwaysServer());
   }
 
   private ThriftInstrumenterFactory() {}

@@ -5,8 +5,12 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13.internal;
 
+import static java.util.Collections.emptyMap;
+
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.thrift.v0_13.ThriftRequest;
 import io.opentelemetry.instrumentation.thrift.v0_13.ThriftResponse;
@@ -33,6 +37,7 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
 
   private final TProtocol protocol;
   private final Instrumenter<ThriftRequest, ThriftResponse> instrumenter;
+  private final ContextPropagators propagators;
   private boolean isOneway;
   @Nullable private String serviceName;
   @Nullable private String methodName;
@@ -44,11 +49,13 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   public ServerInProtocolDecorator(
       TProtocol protocol,
       @Nullable String serviceName,
-      Instrumenter<ThriftRequest, ThriftResponse> instrumenter) {
+      Instrumenter<ThriftRequest, ThriftResponse> instrumenter,
+      ContextPropagators propagators) {
     super(protocol);
     this.protocol = protocol;
     this.serviceName = serviceName;
     this.instrumenter = instrumenter;
+    this.propagators = propagators;
   }
 
   @Override
@@ -89,15 +96,7 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
     if (isContextPropagationField(field)) {
       Map<String, String> headers = ContextPropagationUtil.readHeaders(protocol);
       super.readFieldEnd();
-
-      ThriftRequest request = new ThriftRequest(methodName, serviceName, getSocket(), headers);
-      Context parentContext = Context.current();
-      if (!instrumenter.shouldStart(parentContext, request)) {
-        return readNextField();
-      }
-      serverRequest = request;
-      serverContext = instrumenter.start(parentContext, request);
-
+      startSpan(headers);
       return readNextField();
     }
     return field;
@@ -117,19 +116,28 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   @Override
   public void readMessageEnd() throws TException {
     super.readMessageEnd();
-    // message didn't include context propagation field
     if (serverContext == null) {
-      ThriftRequest request = new ThriftRequest(this.methodName, this.serviceName, getSocket());
-      Context parentContext = Context.current();
-      if (!instrumenter.shouldStart(parentContext, request)) {
+      startSpan(emptyMap());
+      if (serverContext == null) {
         return;
       }
-      serverRequest = request;
-      serverContext = instrumenter.start(parentContext, request);
     }
     currentScope = serverContext.makeCurrent();
     methodName = null;
     structDepth = 0;
+  }
+
+  private void startSpan(Map<String, String> headers) {
+    ThriftRequest request = new ThriftRequest(methodName, serviceName, getSocket());
+    Context parentContext = Context.current();
+    if (!instrumenter.shouldStart(parentContext, request)) {
+      return;
+    }
+
+    Context extracted =
+        propagators.getTextMapPropagator().extract(parentContext, headers, MapGetter.INSTANCE);
+    serverRequest = request;
+    serverContext = instrumenter.start(extracted, request);
   }
 
   @Nullable
@@ -182,18 +190,36 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
 
     private final TProtocolFactory protocolFactory;
     private final Instrumenter<ThriftRequest, ThriftResponse> instrumenter;
+    private final ContextPropagators propagators;
 
     public Factory(
         TProtocolFactory protocolFactory,
-        Instrumenter<ThriftRequest, ThriftResponse> instrumenter) {
+        Instrumenter<ThriftRequest, ThriftResponse> instrumenter,
+        ContextPropagators propagators) {
       this.protocolFactory = protocolFactory;
       this.instrumenter = instrumenter;
+      this.propagators = propagators;
     }
 
     @Override
     public TProtocol getProtocol(TTransport transport) {
       TProtocol protocol = protocolFactory.getProtocol(transport);
-      return new ServerInProtocolDecorator(protocol, null, instrumenter);
+      return new ServerInProtocolDecorator(protocol, null, instrumenter, propagators);
+    }
+  }
+
+  private enum MapGetter implements TextMapGetter<Map<String, String>> {
+    INSTANCE;
+
+    @Override
+    public Iterable<String> keys(Map<String, String> headers) {
+      return headers.keySet();
+    }
+
+    @Override
+    @Nullable
+    public String get(@Nullable Map<String, String> headers, String key) {
+      return headers == null ? null : headers.get(key);
     }
   }
 }
