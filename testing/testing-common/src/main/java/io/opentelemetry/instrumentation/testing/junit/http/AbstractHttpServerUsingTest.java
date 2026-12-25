@@ -34,9 +34,9 @@ public abstract class AbstractHttpServerUsingTest<SERVER> {
   protected abstract void stopServer(SERVER server) throws Exception;
 
   /**
-   * Override to bind to port {@code 0}. {@link #setupServer()} must wait for binding to complete and
-   * set {@link #port} to the actual bound port before returning. Addresses are then built after setup,
-   * rather than being available during setup.
+   * Override to bind to port {@code 0}. {@link #setupServer()} must wait for binding to complete
+   * and set {@link #port} to the actual bound port before returning. Addresses are then built after
+   * setup, rather than being available during setup.
    */
   protected boolean useEphemeralPort() {
     return false;
