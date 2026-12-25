@@ -50,11 +50,13 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0.app.TestChatModel;
 import io.opentelemetry.javaagent.testing.common.TestAgentListenerAccess;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -355,45 +357,45 @@ class ChatModelTest {
     chatModel.setStreamPublisher(fails ? Flux.error(failure) : Flux.empty());
 
     chatModel.stream(prompt())
-        .doOnSubscribe(
-            subscription -> assertThat(Span.current().getSpanContext().isValid()).isFalse())
-        .doOnError(error -> assertThat(Span.current().getSpanContext().isValid()).isFalse())
-        .doOnComplete(() -> assertThat(Span.current().getSpanContext().isValid()).isFalse())
+        .doOnSubscribe(subscription -> testing.runWithSpan("subscribe callback", () -> {}))
+        .doOnError(error -> testing.runWithSpan("error callback", () -> {}))
+        .doOnComplete(() -> testing.runWithSpan("complete callback", () -> {}))
         .onErrorComplete(failure::equals)
         .blockLast();
+    testing.runWithSpan("after block", () -> {});
 
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("chat " + MODEL)
-                .hasKind(CLIENT)
-                .hasNoParent()
-                .hasStatus(fails ? StatusData.error() : StatusData.unset())
-                .hasException(fails ? failure : null)));
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName("chat " + MODEL)
+                    .hasKind(CLIENT)
+                    .hasNoParent()
+                    .hasStatus(fails ? StatusData.error() : StatusData.unset())
+                    .hasException(fails ? failure : null)),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("subscribe callback").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName(fails ? "error callback" : "complete callback").hasNoParent()),
+        trace ->
+            trace.hasSpansSatisfyingExactly(span -> span.hasName("after block").hasNoParent()));
   }
 
   @Test
   void streamRequestAndCancellationUseChatContext() {
     ChatResponse response = new ChatResponse(singletonList(generation(RESPONSE, "stop")));
-    List<SpanContext> requestContexts = new ArrayList<>();
-    List<SpanContext> cancellationContexts = new ArrayList<>();
     chatModel.setStreamPublisher(
         Flux.concat(Flux.just(response), Flux.never())
-            .doOnRequest(n -> requestContexts.add(Span.current().getSpanContext()))
-            .doOnCancel(() -> cancellationContexts.add(Span.current().getSpanContext())));
+            .doOnRequest(n -> testing.runWithSpan("request callback", () -> {}))
+            .doOnCancel(() -> testing.runWithSpan("cancel callback", () -> {})));
 
     ChatResponse result =
         testing.runWithSpan("parent", () -> chatModel.stream(prompt()).take(1).blockLast());
 
     assertThat(result).isSameAs(response);
-    SpanContext spanContext = testing.waitForTraces(1).get(0).get(1).getSpanContext();
-    assertThat(requestContexts)
-        .singleElement()
-        .satisfies(current -> assertCurrentSpanContext(current, spanContext));
-    assertThat(cancellationContexts)
-        .singleElement()
-        .satisfies(current -> assertCurrentSpanContext(current, spanContext));
-    assertTraceWithoutResponseMetadata(true, singletonList("stop"));
+    assertTraceWithoutResponseMetadata(
+        true, singletonList("stop"), "request callback", "cancel callback");
   }
 
   @Test
@@ -840,28 +842,33 @@ class ChatModelTest {
   }
 
   private static void assertTraceWithoutResponseMetadata(
-      boolean streaming, List<String> finishReasons) {
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
-            span ->
-                span.hasName("chat " + MODEL)
-                    .hasKind(CLIENT)
-                    .hasParent(trace.getSpan(0))
-                    .hasStatus(StatusData.unset())
-                    .hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, "test"),
-                        equalTo(GEN_AI_OPERATION_NAME, CHAT),
-                        equalTo(GEN_AI_REQUEST_MODEL, MODEL),
-                        equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
-                        equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
-                        equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
-                        equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
-                        equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
-                        equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
-                        equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
-                        equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
-                        equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons))));
+      boolean streaming, List<String> finishReasons, String... chatCallbacks) {
+    testing.waitAndAssertTraces(trace -> {
+      List<Consumer<SpanDataAssert>> assertions = new ArrayList<>();
+      assertions.add(span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent());
+      assertions.add(span ->
+          span.hasName("chat " + MODEL)
+              .hasKind(CLIENT)
+              .hasParent(trace.getSpan(0))
+              .hasStatus(StatusData.unset())
+              .hasAttributesSatisfyingExactly(
+                  equalTo(GEN_AI_PROVIDER_NAME, "test"),
+                  equalTo(GEN_AI_OPERATION_NAME, CHAT),
+                  equalTo(GEN_AI_REQUEST_MODEL, MODEL),
+                  equalTo(GEN_AI_REQUEST_FREQUENCY_PENALTY, 0.1),
+                  equalTo(GEN_AI_REQUEST_MAX_TOKENS, 42L),
+                  equalTo(GEN_AI_REQUEST_PRESENCE_PENALTY, 0.2),
+                  equalTo(GEN_AI_REQUEST_STOP_SEQUENCES, singletonList("stop-sequence")),
+                  equalTo(GEN_AI_REQUEST_STREAM, streaming ? true : null),
+                  equalTo(GEN_AI_REQUEST_TEMPERATURE, 0.3),
+                  equalTo(GEN_AI_REQUEST_TOP_K, 4.0),
+                  equalTo(GEN_AI_REQUEST_TOP_P, 0.5),
+                  equalTo(GEN_AI_RESPONSE_FINISH_REASONS, finishReasons)));
+      for (String callback : chatCallbacks) {
+        assertions.add(span -> span.hasName(callback).hasParent(trace.getSpan(1)));
+      }
+      trace.hasSpansSatisfyingExactly(assertions);
+    });
   }
 
   private static void assertTraces(String provider, boolean streaming) {

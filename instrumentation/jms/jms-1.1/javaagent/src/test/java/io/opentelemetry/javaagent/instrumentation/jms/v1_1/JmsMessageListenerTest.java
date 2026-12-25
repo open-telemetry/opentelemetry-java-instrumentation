@@ -15,12 +15,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import javax.jms.Message;
 import javax.jms.MessageListener;
@@ -53,26 +50,29 @@ class JmsMessageListenerTest {
     assertThat(Boolean.getBoolean("otel.javaagent.testing.fail-on-context-leak")).isTrue();
     Message outerMessage = message("nested");
     Message innerMessage = message("nested");
-    SpanContext callerSpan = Span.current().getSpanContext();
-    AtomicReference<SpanContext> outerSpan = new AtomicReference<>();
     MessageListener inner =
-        new TestMessageListener(ignored -> {
-          assertThat(Span.current().getSpanContext()).isEqualTo(outerSpan.get());
-        });
+        new TestMessageListener(ignored -> testing.runWithSpan("inner listener", () -> {}));
     MessageListener outer =
         new TestMessageListener(ignored -> {
-          outerSpan.set(Span.current().getSpanContext());
-          assertThat(outerSpan.get().isValid()).isTrue();
+          testing.runWithSpan("before inner listener", () -> {});
           assertThat(CONSUMER_PROCESS.fromContextOrNull(Context.current())).isNotNull();
           inner.onMessage(innerMessage);
-          assertThat(Span.current().getSpanContext()).isEqualTo(outerSpan.get());
+          testing.runWithSpan("after inner listener", () -> {});
         });
 
     outer.onMessage(outerMessage);
 
-    assertThat(Span.current().getSpanContext()).isEqualTo(callerSpan);
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span -> span.hasName("process nested").hasNoParent()));
+    testing.runWithSpan("after outer listener", () -> {});
+    testing.waitAndAssertTraces(
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("process nested").hasNoParent(),
+                span -> span.hasName("before inner listener").hasParent(trace.getSpan(0)),
+                span -> span.hasName("inner listener").hasParent(trace.getSpan(0)),
+                span -> span.hasName("after inner listener").hasParent(trace.getSpan(0))),
+        trace ->
+            trace.hasSpansSatisfyingExactly(
+                span -> span.hasName("after outer listener").hasNoParent()));
     assertProcessDuration("nested", 1);
   }
 

@@ -329,11 +329,11 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
 
   @Test
   void doesNotOverrideInnerCurrentSpansAsync() {
-    Flux<Object> publish =
+    Flux<Integer> publish =
         Flux.create(sink -> {
           Span s = tracer.spanBuilder("inner").startSpan();
           try (Scope scope = s.makeCurrent()) {
-            sink.next(s);
+            sink.next(1);
           } finally {
             s.end();
           }
@@ -342,15 +342,16 @@ class ReactorCoreTest extends AbstractReactorCoreTest {
     publish
         .take(1)
         .delayElements(Duration.ofMillis(1))
-        .doOnNext(span -> {
-          assertThat(Span.current().getSpanContext().isValid()).isTrue();
-          assertThat(Span.current()).isSameAs(span);
-        })
+        .doOnNext(unused -> testing.runWithSpan("onNext", () -> {}))
         .subscribe(
-            span -> assertThat(Span.current()).isSameAs(span), error -> fail(error.getMessage()));
+            unused -> testing.runWithSpan("subscriber", () -> {}),
+            error -> fail(error.getMessage()));
 
-    testing.waitAndAssertTraces(
-        trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName("inner").hasNoParent()));
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("inner").hasNoParent(),
+            span -> span.hasName("onNext").hasParent(trace.getSpan(0)),
+            span -> span.hasName("subscriber").hasParent(trace.getSpan(0))));
   }
 
   @Test

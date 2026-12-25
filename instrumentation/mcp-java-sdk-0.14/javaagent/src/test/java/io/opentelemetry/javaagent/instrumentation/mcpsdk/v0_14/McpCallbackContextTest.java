@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.mcpsdk.v0_14;
 
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
+import static io.opentelemetry.instrumentation.testing.util.TelemetryDataUtil.orderByRootSpanName;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.modelcontextprotocol.client.McpAsyncClient;
@@ -19,10 +20,12 @@ import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.instrumentation.reactor.v3_1.ContextPropagationOperator;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.sdk.testing.assertj.TraceAssert;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,41 +49,61 @@ class McpCallbackContextTest {
             .build();
     first.initialize().block();
     second.initialize().block();
-    List<Context> callbackContexts = new ArrayList<>();
     Mono<McpSchema.CallToolResult> publisher =
         first
             .callTool(new McpSchema.CallToolRequest("first", Map.of(), null))
-            .doOnSubscribe(unused -> callbackContexts.add(Context.current()))
+            .doOnSubscribe(unused -> testing.runWithSpan("subscribe callback", () -> {}))
             .doOnNext(result -> {
-              callbackContexts.add(Context.current());
+              testing.runWithSpan("next callback", () -> {});
               second.callTool(new McpSchema.CallToolRequest("second", Map.of(), null)).subscribe();
             })
-            .doOnError(unused -> callbackContexts.add(Context.current()))
+            .doOnError(unused -> testing.runWithSpan("error callback", () -> {}))
             .onErrorResume(
                 McpError.class,
                 error -> {
-                  callbackContexts.add(Context.current());
+                  testing.runWithSpan("error resume callback", () -> {});
                   return second.callTool(new McpSchema.CallToolRequest("second", Map.of(), null));
                 })
-            .doOnSuccess(unused -> callbackContexts.add(Context.current()));
+            .doOnSuccess(unused -> testing.runWithSpan("success callback", () -> {}));
     try {
       assertThat(publisher.block()).isNotNull();
     } finally {
       first.close();
       second.close();
     }
-    assertThat(callbackContexts).isNotEmpty();
-    assertThat(callbackContexts)
-        .allSatisfy(
-            context -> assertThat(Span.fromContext(context).getSpanContext().isValid()).isFalse());
-    assertThat(Span.current().getSpanContext().isValid()).isFalse();
-    testing.waitAndAssertTraces(
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("tools/call first").hasKind(CLIENT).hasNoParent()),
-        trace ->
-            trace.hasSpansSatisfyingExactly(
-                span -> span.hasName("tools/call second").hasKind(CLIENT).hasNoParent()));
+    testing.runWithSpan("after block", () -> {});
+    List<Consumer<TraceAssert>> assertions = new ArrayList<>();
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("tools/call first").hasKind(CLIENT).hasNoParent()));
+    assertions.add(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("tools/call second").hasKind(CLIENT).hasNoParent()));
+    List<String> callbacks = new ArrayList<>();
+    callbacks.add("subscribe callback");
+    if (response == TestMcpClientTransport.ToolResponse.SUCCESS) {
+      callbacks.add("next callback");
+    } else {
+      callbacks.add("error callback");
+      callbacks.add("error resume callback");
+    }
+    callbacks.add("success callback");
+    callbacks.add("after block");
+    for (String callback : callbacks) {
+      assertions.add(
+          trace -> trace.hasSpansSatisfyingExactly(span -> span.hasName(callback).hasNoParent()));
+    }
+    testing.waitAndAssertSortedTraces(
+        orderByRootSpanName(
+            "tools/call first",
+            "tools/call second",
+            "subscribe callback",
+            "next callback",
+            "error callback",
+            "error resume callback",
+            "success callback",
+            "after block"),
+        assertions);
   }
 
   @Test
