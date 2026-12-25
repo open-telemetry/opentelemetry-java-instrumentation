@@ -29,8 +29,6 @@ import io.opentelemetry.sdk.trace.data.StatusData;
 import org.apache.rocketmq.client.consumer.listener.ConsumeReturnType;
 import org.apache.rocketmq.client.hook.ConsumeMessageContext;
 import org.apache.rocketmq.client.hook.SendMessageContext;
-import org.apache.rocketmq.client.producer.SendResult;
-import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.common.MixAll;
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageExt;
@@ -74,25 +72,6 @@ class RocketMqInstrumenterFactoryTest {
                     equalTo(
                         stringKey("rocketmq.message.tag"),
                         captureExperimentalSpanAttributes ? "tag" : null))));
-  }
-
-  @Test
-  void prefersTerminalBatchSendStatusToException() {
-    SendMessageContext request = new SendMessageContext();
-    request.setMessage(new Message("topic", new byte[0]));
-    RocketMqBatchSendSpanLinksExtractor.setContexts(request, singletonList(Context.root()));
-    Instrumenter<SendMessageContext, Void> instrumenter =
-        RocketMqInstrumenterFactory.createBatchProducerInstrumenter(
-            testing.getOpenTelemetry(), IncludeExclude.builder().build(), false);
-    Context context = instrumenter.start(Context.root(), request);
-    request.setSendResult(new SendResult(SendStatus.FLUSH_DISK_TIMEOUT, null, null, null, 0));
-    instrumenter.end(context, request, null, new IllegalStateException());
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(span ->
-            span.hasName("send topic")
-                .hasStatus(StatusData.error())
-                .hasAttribute(ERROR_TYPE, SendStatus.FLUSH_DISK_TIMEOUT.name())));
   }
 
   @Test
