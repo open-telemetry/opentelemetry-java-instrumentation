@@ -73,6 +73,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -290,14 +291,14 @@ public abstract class AbstractHttpClientTest<REQUEST> implements HttpClientTypeA
 
     String method = "GET";
     URI uri = resolveAddress("/success");
+    CompletableFuture<Void> requestCompletion = server.expectRequestCompletion();
     int responseCode = testing.runWithNonRecordingSpan(() -> doRequest(method, uri));
 
     assertThat(responseCode).isEqualTo(200);
 
-    // sleep to ensure no spans are emitted
-    Thread.sleep(200);
+    requestCompletion.get(10, SECONDS);
 
-    assertThat(testing.traces()).isEmpty();
+    assertThat(testing.getExportedSpans()).isEmpty();
   }
 
   @ParameterizedTest
