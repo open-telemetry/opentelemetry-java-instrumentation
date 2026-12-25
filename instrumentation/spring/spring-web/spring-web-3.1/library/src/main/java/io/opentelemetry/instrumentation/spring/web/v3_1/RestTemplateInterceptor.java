@@ -35,7 +35,16 @@ final class RestTemplateInterceptor implements ClientHttpRequestInterceptor {
     ClientHttpResponse response;
     try (Scope ignored = context.makeCurrent()) {
       response = execution.execute(request, body);
-      SpringWebHttpAttributesGetter.resolveStatusCode(response);
+      try {
+        SpringWebHttpAttributesGetter.resolveStatusCode(response);
+      } catch (Throwable e) {
+        try {
+          response.close();
+        } catch (Throwable t) {
+          e.addSuppressed(t);
+        }
+        throw e;
+      }
     } catch (Throwable t) {
       instrumenter.end(context, request, null, t);
       throw t;
