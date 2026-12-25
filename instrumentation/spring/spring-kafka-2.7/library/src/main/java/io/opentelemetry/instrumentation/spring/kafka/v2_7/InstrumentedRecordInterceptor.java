@@ -16,13 +16,16 @@ import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.listener.RecordInterceptor;
 
-@SuppressWarnings("ThreadLocalUsage") // callback state belongs to this interceptor instance
 final class InstrumentedRecordInterceptor<K, V> implements RecordInterceptor<K, V> {
 
   private final Instrumenter<KafkaProcessRequest, Void> processInstrumenter;
   @Nullable private final RecordInterceptor<K, V> decorated;
+
+  @SuppressWarnings("ThreadLocalUsage") // callback state belongs to this interceptor instance
   private final ThreadLocal<ProcessingInvocation<KafkaProcessRequest>> currentInvocation =
       new ThreadLocal<>();
+
+  @SuppressWarnings("ThreadLocalUsage") // callback state belongs to this interceptor instance
   private final ThreadLocal<ThreadState> currentThreadState = new ThreadLocal<>();
 
   InstrumentedRecordInterceptor(

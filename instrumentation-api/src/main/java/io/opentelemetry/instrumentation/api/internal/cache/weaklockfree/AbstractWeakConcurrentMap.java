@@ -54,7 +54,6 @@ import javax.annotation.Nullable;
   "MissingSummary",
   "EqualsBrokenForNull",
   "FieldMissingNullable",
-  "ReferenceEquality",
   "RequireNonNullRefactoring"
 })
 abstract class AbstractWeakConcurrentMap<K, V, L> implements Iterable<Map.Entry<K, V>> {
@@ -393,6 +392,7 @@ abstract class AbstractWeakConcurrentMap<K, V, L> implements Iterable<Map.Entry<
     }
 
     @Override
+    @SuppressWarnings("ReferenceEquality") // map keys use identity equality
     public boolean equals(Object other) {
       if (other instanceof WeakKey<?>) {
         return ((WeakKey<?>) other).get() == get();

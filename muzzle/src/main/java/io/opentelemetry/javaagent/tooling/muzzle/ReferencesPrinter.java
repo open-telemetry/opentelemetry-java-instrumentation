@@ -14,7 +14,6 @@ import io.opentelemetry.javaagent.tooling.muzzle.references.MethodRef;
 import io.opentelemetry.javaagent.tooling.muzzle.references.Source;
 import java.util.ServiceLoader;
 
-@SuppressWarnings("SystemOut")
 public final class ReferencesPrinter {
 
   private static final String INDENT = "  ";
@@ -24,6 +23,7 @@ public final class ReferencesPrinter {
    * method prints references returned by the {@link
    * InstrumentationModuleMuzzle#getMuzzleReferences()} method to the standard output.
    */
+  @SuppressWarnings("SystemOut")
   public static void printMuzzleReferences() {
     for (InstrumentationModule instrumentationModule :
         ServiceLoader.load(InstrumentationModule.class, ReferencesPrinter.class.getClassLoader())) {
