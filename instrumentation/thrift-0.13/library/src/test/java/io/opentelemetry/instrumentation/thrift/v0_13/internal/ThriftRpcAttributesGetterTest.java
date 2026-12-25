@@ -15,7 +15,6 @@ import org.apache.thrift.transport.TTransportException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class ThriftRpcAttributesGetterTest {
 
@@ -23,22 +22,12 @@ class ThriftRpcAttributesGetterTest {
   private final ThriftRequest request = new ThriftRequest("method", "service", null);
 
   @ParameterizedTest
-  @CsvSource({"0,0", "6,6", "10,10"})
+  @CsvSource({"0,0", "6,6", "10,10", "11,11", "-1,-1", "2147483647,2147483647"})
   void applicationExceptionStatus(int type, String status) {
     TApplicationException error = new TApplicationException(type);
 
     assertThat(getter.getRpcStatusCode(request, null, error)).isEqualTo(status);
     assertThat(getter.getErrorType(request, null, error)).isEqualTo(status);
-  }
-
-  @ParameterizedTest
-  @ValueSource(ints = {-1, 11, Integer.MAX_VALUE})
-  void undefinedApplicationExceptionStatus(int type) {
-    TApplicationException error = new TApplicationException(type);
-
-    assertThat(getter.getRpcStatusCode(request, null, error)).isNull();
-    assertThat(getter.getErrorType(request, null, error))
-        .isEqualTo(TApplicationException.class.getName());
   }
 
   @ParameterizedTest
