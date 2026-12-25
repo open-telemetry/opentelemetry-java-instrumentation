@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6;
 
+import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
@@ -50,6 +51,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.grpc.v1_6.internal.Experimental;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.metrics.data.HistogramPointData;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -371,6 +373,44 @@ class GrpcTest extends AbstractGrpcTest {
                         .hasParent(trace.getSpan(1))
                         .hasAttribute(stringKey("customKey2"), "serverSideValue")
                         .hasAttribute(stringKey("customKey"), "customValue")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"rpc.client.call.duration", "rpc.server.call.duration"})
+  void durationMetricDoesNotCarryMessageSizes(String metricName) throws Exception {
+    BindableService greeter =
+        new GreeterGrpc.GreeterImplBase() {
+          @Override
+          public void sayHello(
+              Helloworld.Request req, StreamObserver<Helloworld.Response> responseObserver) {
+            responseObserver.onNext(
+                Helloworld.Response.newBuilder().setMessage("Hello " + req.getName()).build());
+            responseObserver.onCompleted();
+          }
+        };
+    Server server = configureServer(ServerBuilder.forPort(0).addService(greeter)).build().start();
+    cleanup.deferCleanup(() -> server.shutdownNow().awaitTermination());
+    ManagedChannel channel =
+        createChannel(
+            configureClient(ManagedChannelBuilder.forAddress("localhost", server.getPort())));
+    cleanup.deferCleanup(() -> channel.shutdownNow().awaitTermination(10, SECONDS));
+
+    GreeterGrpc.newBlockingStub(channel)
+        .sayHello(Helloworld.Request.newBuilder().setName("test").build());
+
+    // Attributes that the metric drops are still exported on its exemplars.
+    testing.waitAndAssertMetrics(
+        "io.opentelemetry.grpc-1.6",
+        metricName,
+        metrics ->
+            metrics
+                .flatExtracting(metric -> metric.getHistogramData().getPoints())
+                .flatExtracting(HistogramPointData::getExemplars)
+                .isNotEmpty()
+                .allSatisfy(exemplar ->
+                    assertThat(exemplar.getFilteredAttributes().asMap())
+                        .doesNotContainKeys(
+                            longKey("rpc.request.size"), longKey("rpc.response.size"))));
   }
 
   private static class CustomAttributesExtractor
