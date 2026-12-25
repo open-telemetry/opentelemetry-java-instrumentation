@@ -1,6 +1,8 @@
 // Common setup for manual instrumentation of libraries and javaagent instrumentation.
 
+import io.opentelemetry.instrumentation.gradle.BaselineDependencyReport
 import io.opentelemetry.instrumentation.gradle.OtelPropsExtension
+import io.opentelemetry.instrumentation.gradle.fixedCoordinate
 import io.opentelemetry.javaagent.muzzle.AcceptableVersions
 import org.eclipse.aether.util.version.GenericVersionScheme
 
@@ -278,6 +280,47 @@ if (otelProps.testLatestDeps) {
 val instrumentationName = computeInstrumentationName()
 
 tasks {
+  register<BaselineDependencyReport>("reportTestDependencyBaseline") {
+    group = "verification"
+    description = "Report drift between library dependencies and JVM test suites' runtime artifacts"
+    failOnDrift.set(false)
+    if (otelProps.testLatestDeps) {
+      onlyIf("baseline dependency mode is required (omit -PtestLatestDeps=true)") { false }
+    }
+  }
+
+  if (!otelProps.testLatestDeps) {
+    val verifyBaseline = register<BaselineDependencyReport>("verifyTestDependencyBaseline") {
+      group = "verification"
+      description = "Verify that JVM test suites resolve the declared baseline library dependencies"
+      failOnDrift.set(true)
+    }
+    named("check") {
+      dependsOn(verifyBaseline)
+    }
+  }
+
+  withType<BaselineDependencyReport>().configureEach {
+    instrumentationProject.set(project.path)
+    expectedCoordinates.convention(emptySet())
+    if (otelProps.testLatestDeps) return@configureEach
+    val expected = configurations.getByName("library").dependencies
+      .filterIsInstance<ExternalModuleDependency>()
+      .mapNotNull { it.fixedCoordinate() }
+      .toSortedSet()
+    expectedCoordinates.set(expected)
+    if (expected.isNotEmpty()) {
+      val expectedModules = expected.map { it.substringBeforeLast(':') }.toSet()
+      for (suite in testing.suites.withType<JvmTestSuite>()) {
+        val sources = suite.sources.allSource - suite.sources.resources
+        if (!sources.isEmpty) {
+          val incoming = configurations.getByName(suite.sources.runtimeClasspathConfigurationName).incoming
+          useRuntimeArtifacts(suite.name, incoming, expectedModules)
+        }
+      }
+    }
+  }
+
   val generateInstrumentationVersionFile = register<DefaultTask>("generateInstrumentationVersionFile") {
     val name = instrumentationName
     val version = project.version as String
