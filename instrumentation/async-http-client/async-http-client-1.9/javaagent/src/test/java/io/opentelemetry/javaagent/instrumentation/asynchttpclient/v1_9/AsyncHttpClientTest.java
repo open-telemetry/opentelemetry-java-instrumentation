@@ -16,7 +16,6 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
-import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ning.http.client.AsyncCompletionHandler;
@@ -43,9 +42,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -91,26 +88,15 @@ class AsyncHttpClientTest extends AbstractHttpClientTest<Request> {
 
   @Test
   void executorRejectsSubmission() {
-    RejectedExecutionException failure = new RejectedExecutionException("Submission rejected");
-    ThreadPoolExecutor executor =
-        new ThreadPoolExecutor(
-            1,
-            1,
-            0,
-            SECONDS,
-            new LinkedBlockingQueue<>(),
-            (task, pool) -> {
-              throw failure;
-            });
-    executor.shutdown();
-    AsyncHttpClientConfig config =
-        new AsyncHttpClientConfig.Builder().setExecutorService(executor).build();
+    AsyncHttpClientConfig config = new AsyncHttpClientConfig.Builder().build();
+    config.executorService().shutdown();
     Request request = new RequestBuilder("GET").setUrl("http://localhost/").build();
     Context callerContext = Context.current();
 
     try (AsyncHttpClient jdkClient =
         new AsyncHttpClient(new JDKAsyncHttpProvider(config), config)) {
-      assertThatThrownBy(() -> jdkClient.executeRequest(request)).isSameAs(failure);
+      assertThatThrownBy(() -> jdkClient.executeRequest(request))
+          .isExactlyInstanceOf(RejectedExecutionException.class);
       assertThat(Context.current()).isSameAs(callerContext);
     }
 

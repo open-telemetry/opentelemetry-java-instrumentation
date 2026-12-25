@@ -56,7 +56,7 @@ public class ResponseInstrumentation implements TypeInstrumentation {
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Response response) {
 
       AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      Context parentContext = data == null ? null : data.endCallback(handler, response, null);
+      Context parentContext = data == null ? null : data.end(handler, response, null);
       return parentContext == null ? null : parentContext.makeCurrent();
     }
 
@@ -77,7 +77,7 @@ public class ResponseInstrumentation implements TypeInstrumentation {
         @Advice.This AsyncCompletionHandler<?> handler, @Advice.Argument(0) Throwable throwable) {
 
       AsyncHandlerData data = ASYNC_HANDLER_DATA.get(handler);
-      Context parentContext = data == null ? null : data.endCallback(handler, null, throwable);
+      Context parentContext = data == null ? null : data.end(handler, null, throwable);
       return parentContext == null ? null : parentContext.makeCurrent();
     }
 

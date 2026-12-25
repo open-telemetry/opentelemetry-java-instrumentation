@@ -36,21 +36,15 @@ public final class AsyncHandlerData {
   }
 
   @Nullable
-  Context endCallback(
-      AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
-    return end(handler, response, throwable) ? parentContext : null;
-  }
-
-  private boolean end(
-      AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
+  Context end(AsyncHandler<?> handler, @Nullable Response response, @Nullable Throwable throwable) {
     if (!completed.compareAndSet(false, true)) {
-      return false;
+      return null;
     }
     if (ASYNC_HANDLER_DATA.get(handler) == this) {
       ASYNC_HANDLER_DATA.set(handler, null);
     }
     instrumenter.end(context, request, response, throwable);
-    return true;
+    return parentContext;
   }
 
   public static final class AdviceScope {
