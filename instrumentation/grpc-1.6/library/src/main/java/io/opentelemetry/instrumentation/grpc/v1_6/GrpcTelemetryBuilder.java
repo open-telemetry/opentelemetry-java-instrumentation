@@ -17,14 +17,12 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcClientAttri
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcClientMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcServerAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcServerMetrics;
-import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.RpcSizeAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.rpc.internal.RpcSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 import io.opentelemetry.instrumentation.api.instrumenter.SpanNameExtractor;
-import io.opentelemetry.instrumentation.api.internal.Experimental;
 import io.opentelemetry.instrumentation.api.semconv.network.NetworkAttributesExtractor;
 import io.opentelemetry.instrumentation.api.semconv.network.ServerAttributesExtractor;
 import java.util.ArrayList;
@@ -202,8 +200,6 @@ public final class GrpcTelemetryBuilder {
             new GrpcAttributesExtractor(clientRpcAttributesGetter, clientRequestHeaders))
         .addOperationMetrics(RpcClientMetrics.get(GRPC_DURATION_SECONDS_BUCKETS));
     setRpcClientExceptionEventExtractor(clientInstrumenterBuilder);
-    Experimental.addOperationListenerAttributesExtractor(
-        clientInstrumenterBuilder, RpcSizeAttributesExtractor.create(clientRpcAttributesGetter));
     serverInstrumenterBuilder
         .setSchemaUrl(RpcSchemaUrls.SCHEMA_URL)
         .setSpanStatusExtractor(GrpcSpanStatusExtractor.SERVER)
@@ -216,8 +212,6 @@ public final class GrpcTelemetryBuilder {
         .addAttributesExtractors(additionalServerExtractors)
         .addOperationMetrics(RpcServerMetrics.get(GRPC_DURATION_SECONDS_BUCKETS));
     setRpcServerExceptionEventExtractor(serverInstrumenterBuilder);
-    Experimental.addOperationListenerAttributesExtractor(
-        serverInstrumenterBuilder, RpcSizeAttributesExtractor.create(serverRpcAttributesGetter));
 
     return new GrpcTelemetry(
         serverInstrumenterBuilder.buildServerInstrumenter(GrpcRequestGetter.INSTANCE),

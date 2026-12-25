@@ -26,16 +26,6 @@ public interface RpcAttributesGetter<REQUEST, RESPONSE> {
    */
   String getRpcSystemName(REQUEST request);
 
-  @Nullable
-  default Long getRequestSize(REQUEST request) {
-    return null;
-  }
-
-  @Nullable
-  default Long getResponseSize(REQUEST request) {
-    return null;
-  }
-
   /**
    * Returns the fully-qualified RPC method name.
    *
