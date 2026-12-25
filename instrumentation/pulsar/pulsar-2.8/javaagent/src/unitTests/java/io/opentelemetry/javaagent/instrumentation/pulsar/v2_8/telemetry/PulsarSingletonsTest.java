@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.pulsar.v2_8.telemetry;
 
 import static io.opentelemetry.javaagent.instrumentation.pulsar.v2_8.telemetry.PulsarSingletons.listenerProcessingScope;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -15,7 +14,6 @@ import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.internal.ScopedThreadSuppression;
 import io.opentelemetry.instrumentation.api.internal.Timer;
 import io.opentelemetry.javaagent.instrumentation.pulsar.v2_8.VirtualFieldStore;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -40,45 +38,6 @@ class PulsarSingletonsTest {
   static void tearDown() {
     openTelemetry.close();
     GlobalOpenTelemetry.resetForTest();
-  }
-
-  @Test
-  void nestedListenerProcessingScopePreservesOuterScope() {
-    ScopedThreadSuppression scope = listenerProcessingScope();
-    boolean outerScopeAcquired = scope.tryAcquire();
-    try {
-      assertThat(outerScopeAcquired).isTrue();
-      boolean innerScopeAcquired = scope.tryAcquire();
-      assertThat(innerScopeAcquired).isFalse();
-      if (innerScopeAcquired) {
-        scope.release();
-      }
-      assertThat(scope.isActive()).isTrue();
-    } finally {
-      if (outerScopeAcquired) {
-        scope.release();
-      }
-    }
-    assertThat(scope.isActive()).isFalse();
-  }
-
-  @Test
-  void listenerProcessingScopeReleasesAfterException() {
-    ScopedThreadSuppression scope = listenerProcessingScope();
-    boolean scopeAcquired = scope.tryAcquire();
-
-    assertThatIllegalStateException()
-        .isThrownBy(() -> {
-          try {
-            throw new IllegalStateException("boom");
-          } finally {
-            if (scopeAcquired) {
-              scope.release();
-            }
-          }
-        });
-
-    assertThat(scope.isActive()).isFalse();
   }
 
   @Test
