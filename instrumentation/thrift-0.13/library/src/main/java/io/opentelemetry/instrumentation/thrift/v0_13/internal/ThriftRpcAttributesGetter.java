@@ -80,11 +80,7 @@ final class ThriftRpcAttributesGetter
   @Nullable
   private static String getApplicationExceptionStatus(@Nullable Throwable error) {
     if (error instanceof TApplicationException) {
-      int code = ((TApplicationException) error).getType();
-      if (code >= TApplicationException.UNKNOWN
-          && code <= TApplicationException.UNSUPPORTED_CLIENT_TYPE) {
-        return Integer.toString(code);
-      }
+      return Integer.toString(((TApplicationException) error).getType());
     }
     return null;
   }
