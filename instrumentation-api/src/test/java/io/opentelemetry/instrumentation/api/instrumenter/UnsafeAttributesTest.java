@@ -9,12 +9,36 @@ import static io.opentelemetry.api.common.AttributeKey.longKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.attributeEntry;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class UnsafeAttributesTest {
+
+  @Test
+  void asMapIsUnmodifiableAndReflectsBuilderChanges() {
+    UnsafeAttributes attributes = new UnsafeAttributes();
+    attributes.put("animal", "cat");
+    Map<AttributeKey<?>, Object> view = attributes.asMap();
+
+    assertThatThrownBy(() -> view.put(stringKey("animal"), "dog"))
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(view::clear).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> view.keySet().remove(stringKey("animal")))
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> view.entrySet().iterator().next().setValue("dog"))
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThat((Attributes) attributes).containsOnly(attributeEntry("animal", "cat"));
+
+    attributes.put("animal", "dog");
+    assertThat(view).containsEntry(stringKey("animal"), "dog");
+    attributes.remove(stringKey("animal"));
+    assertThat(view).isEmpty();
+  }
 
   @Test
   void remove() {

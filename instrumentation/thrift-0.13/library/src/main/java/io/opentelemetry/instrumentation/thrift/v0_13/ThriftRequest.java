@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.thrift.v0_13;
 
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.unmodifiableMap;
 import static java.util.Objects.requireNonNull;
 
 import java.net.Socket;
@@ -47,7 +48,7 @@ public final class ThriftRequest {
       Map<String, String> headers) {
     this.methodName = methodName;
     this.serviceName = serviceName;
-    this.headers = requireNonNull(headers);
+    this.headers = unmodifiableMap(requireNonNull(headers));
     this.localAddress = localAddress;
     this.remoteAddress = remoteAddress;
   }
@@ -62,6 +63,7 @@ public final class ThriftRequest {
     return serviceName;
   }
 
+  /** Returns an unmodifiable view of the request headers. */
   public Map<String, String> getHeaders() {
     return headers;
   }

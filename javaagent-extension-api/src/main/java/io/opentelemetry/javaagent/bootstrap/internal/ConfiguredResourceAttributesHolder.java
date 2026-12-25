@@ -7,6 +7,7 @@ package io.opentelemetry.javaagent.bootstrap.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.unmodifiableMap;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
@@ -25,7 +26,7 @@ public final class ConfiguredResourceAttributesHolder {
   private static final Map<String, String> resourceAttributes = new HashMap<>();
 
   public static Map<String, String> getResourceAttributes() {
-    return resourceAttributes;
+    return unmodifiableMap(resourceAttributes);
   }
 
   public static void initialize(Attributes resourceAttribute) {
