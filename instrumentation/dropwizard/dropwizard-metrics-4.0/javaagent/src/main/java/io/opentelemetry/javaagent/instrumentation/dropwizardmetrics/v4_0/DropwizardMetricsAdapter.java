@@ -128,18 +128,26 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
     if (sanitizedName == null) {
       return;
     }
-    GaugeRegistration registration = new GaugeRegistration(gauge);
+    GaugeCallback callback = new GaugeCallback(gauge);
+    GaugeRegistration pending = new GaugeRegistration(callback, null);
+    ObservableDoubleGauge handle = null;
     boolean registered = false;
     try {
-      if (!publishIfCurrent(name, registration)) {
+      if (!publishIfCurrent(name, pending)) {
         return;
       }
-      registration.register(otelMeter, sanitizedName);
-      registered = true;
+      WeakRefConsumer<ObservableDoubleMeasurement> weakCallback =
+          new WeakRefConsumer<>(new WeakReference<>(callback));
+      handle = otelMeter.gaugeBuilder(sanitizedName).buildWithCallback(weakCallback);
+      weakCallback.closeWhenCollected(handle);
+      registered =
+          gaugeRegistrations.replace(name, pending, new GaugeRegistration(callback, handle));
     } finally {
       if (!registered) {
-        gaugeRegistrations.remove(name, registration);
-        registration.close();
+        gaugeRegistrations.remove(name, pending);
+        if (handle != null) {
+          handle.close();
+        }
       }
     }
   }
@@ -151,7 +159,7 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
     // registration published between the check and the update.
     do {
       previous = gaugeRegistrations.get(name);
-      if (registry.getMetrics().get(name) != registration.dropwizardGauge) {
+      if (registry.getMetrics().get(name) != registration.callback.dropwizardGauge) {
         return false;
       }
       published =
@@ -164,17 +172,25 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
       previous.close();
     }
     // Removal may have completed before we published the registration.
-    return registry.getMetrics().get(name) == registration.dropwizardGauge;
+    return registry.getMetrics().get(name) == registration.callback.dropwizardGauge;
   }
 
   @Override
   public void onGaugeRemoved(String name) {
     GaugeRegistration registration = gaugeRegistrations.get(name);
     // A removal notification carries only the name and may refer to an older gauge.
-    if (registration != null
-        && registry.getMetrics().get(name) != registration.dropwizardGauge
-        && gaugeRegistrations.remove(name, registration)) {
-      registration.close();
+    while (registration != null
+        && registry.getMetrics().get(name) != registration.callback.dropwizardGauge) {
+      if (gaugeRegistrations.remove(name, registration)) {
+        registration.close();
+        return;
+      }
+      GaugeRegistration current = gaugeRegistrations.get(name);
+      // Retry if SDK registration completed, but leave a different registration alone.
+      if (current == null || current.callback != registration.callback) {
+        return;
+      }
+      registration = current;
     }
   }
 
@@ -265,13 +281,28 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
     }
   }
 
-  private static final class GaugeRegistration implements Consumer<ObservableDoubleMeasurement> {
+  private static final class GaugeRegistration {
+
+    private final GaugeCallback callback;
+    @Nullable private final ObservableDoubleGauge handle;
+
+    private GaugeRegistration(GaugeCallback callback, @Nullable ObservableDoubleGauge handle) {
+      this.callback = callback;
+      this.handle = handle;
+    }
+
+    private void close() {
+      if (handle != null) {
+        handle.close();
+      }
+    }
+  }
+
+  private static final class GaugeCallback implements Consumer<ObservableDoubleMeasurement> {
 
     private final Gauge<?> dropwizardGauge;
-    @Nullable private ObservableDoubleGauge handle;
-    private boolean closed;
 
-    private GaugeRegistration(Gauge<?> dropwizardGauge) {
+    private GaugeCallback(Gauge<?> dropwizardGauge) {
       this.dropwizardGauge = dropwizardGauge;
     }
 
@@ -280,38 +311,6 @@ public class DropwizardMetricsAdapter implements MetricRegistryListener {
       Object value = dropwizardGauge.getValue();
       if (value instanceof Number) {
         measurement.record(((Number) value).doubleValue());
-      }
-    }
-
-    private void register(io.opentelemetry.api.metrics.Meter otelMeter, String sanitizedName) {
-      WeakRefConsumer<ObservableDoubleMeasurement> weakCallback =
-          new WeakRefConsumer<>(new WeakReference<>(this));
-      ObservableDoubleGauge handle =
-          otelMeter.gaugeBuilder(sanitizedName).buildWithCallback(weakCallback);
-      weakCallback.closeWhenCollected(handle);
-      setHandle(handle);
-    }
-
-    private void setHandle(ObservableDoubleGauge handle) {
-      synchronized (this) {
-        if (!closed) {
-          this.handle = handle;
-          return;
-        }
-      }
-      // Removal or replacement may finish before SDK registration returns.
-      handle.close();
-    }
-
-    private void close() {
-      ObservableDoubleGauge handle;
-      synchronized (this) {
-        closed = true;
-        handle = this.handle;
-        this.handle = null;
-      }
-      if (handle != null) {
-        handle.close();
       }
     }
   }

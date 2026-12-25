@@ -5,11 +5,15 @@
 
 package io.opentelemetry.javaagent.instrumentation.dropwizardmetrics.v4_0;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +26,8 @@ import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.metrics.MeterBuilder;
 import io.opentelemetry.api.metrics.MeterProvider;
 import io.opentelemetry.api.metrics.ObservableDoubleGauge;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +35,7 @@ class DropwizardMetricsAdapterTest {
 
   private static final String GAUGE_NAME = "test.gauge";
 
-  private final MetricRegistry registry = new MetricRegistry();
+  private final MetricRegistry registry = spy(new MetricRegistry());
   private final DoubleGaugeBuilder gaugeBuilder = mock(DoubleGaugeBuilder.class);
   private final ObservableDoubleGauge handle = mock(ObservableDoubleGauge.class);
   private DropwizardMetricsAdapter adapter;
@@ -59,6 +65,40 @@ class DropwizardMetricsAdapterTest {
     registry.gauge(GAUGE_NAME, () -> () -> 42);
 
     verify(handle).close();
+  }
+
+  @Test
+  void closesHandlePublishedDuringRemoval() throws InterruptedException {
+    registry.addListener(adapter);
+    CountDownLatch building = new CountDownLatch(1);
+    CountDownLatch finishBuild = new CountDownLatch(1);
+    when(gaugeBuilder.buildWithCallback(any()))
+        .thenAnswer(invocation -> {
+          building.countDown();
+          assertThat(finishBuild.await(10, SECONDS)).isTrue();
+          return handle;
+        });
+
+    CompletableFuture<Void> added =
+        CompletableFuture.runAsync(() -> registry.gauge(GAUGE_NAME, () -> () -> 42));
+    try {
+      assertThat(building.await(10, SECONDS)).isTrue();
+      // The removal has read the pending entry when it checks the registry.
+      doAnswer(
+              invocation -> {
+                finishBuild.countDown();
+                added.get(10, SECONDS);
+                return invocation.callRealMethod();
+              })
+          .when(registry)
+          .getMetrics();
+
+      registry.remove(GAUGE_NAME);
+
+      verify(handle).close();
+    } finally {
+      finishBuild.countDown();
+    }
   }
 
   @Test
