@@ -544,6 +544,10 @@
 - Kubernetes client experimental span attributes now use `kubernetes_client.object.namespace` and
   `kubernetes_client.object.name` instead of `kubernetes-client.namespace` and
   `kubernetes-client.name`.
+- RocketMQ Remoting removes the experimental `messaging.rocketmq.broker_address` attribute
+  from send and process spans. For IP-literal broker addresses on send spans, use
+  `network.peer.address` and `network.peer.port`. There is no replacement for broker
+  hostnames or on process spans.
 - Remove the standalone `opentelemetry-rxjava-3.0` artifact. For RxJava 3.0.0 through 3.1.0, remove
   the dependency and manual `TracingAssembly` setup and use the Java agent. To keep standalone
   instrumentation, upgrade to RxJava 3.1.1 or later, use `opentelemetry-rxjava-3.1`, and import

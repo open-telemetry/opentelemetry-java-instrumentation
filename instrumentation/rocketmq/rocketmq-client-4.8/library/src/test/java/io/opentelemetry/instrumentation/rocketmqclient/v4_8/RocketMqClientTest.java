@@ -50,7 +50,7 @@ class RocketMqClientTest extends AbstractRocketMqClientTest {
                         .build())
                 .setCaptureExperimentalSpanAttributes(experimental().isEnabled())
                 .build()
-                .createConsumeMessageHook());
+                .createConsumeMessageHook(consumer));
   }
 
   @Override
