@@ -1,24 +1,24 @@
 ----------------------------------------------------------
- Run at Fri Dec 25 05:18:29 UTC 2026
+ Run at Sat Dec 26 05:16:34 UTC 2026
  release : compares no agent, latest stable, and latest snapshot agents
  5 users, 5000 iterations
 ----------------------------------------------------------
 Agent                  :              none           latest         snapshot
-Run duration           :          00:00:29         00:00:32         00:00:32
-Avg. JVM user CPU ratio:        0.27743572        0.3304072        0.3277893
-Max. JVM user CPU ratio:         0.3510101            0.415       0.37905237
-Avg. host CPU ratio    :        0.92881995        0.9414146        0.9466505
-Startup time (ms)      :             14916            14543            12533
-Total allocated MB     :          23195.30         26087.68         25402.30
-Min heap used (MB)     :             52.93            77.88            71.71
-Max heap used (MB)     :            178.68           228.86           250.64
-Thread switch rate     :          68157.84          68273.3         66975.98
-GC time (ms)           :               245              268              268
-GC pause time (ms)     :               245              268              268
-Req. mean (ms)         :              2.26             2.53             2.55
-Req. p95 (ms)          :              4.90             5.61             5.51
-Iter. mean (ms)        :             28.70            31.89            31.89
-Iter. p95 (ms)         :             41.87            47.21            45.88
-Net read avg (bps)     :       26375498.00      24652992.00      24569517.00
-Net write avg (bps)    :       33969530.00     104740477.00      80822237.00
+Run duration           :          00:00:33         00:00:34         00:00:34
+Avg. JVM user CPU ratio:        0.29395354       0.33839917       0.33518535
+Max. JVM user CPU ratio:        0.41854638       0.40806046       0.43890274
+Avg. host CPU ratio    :        0.93320674        0.9549966        0.9485571
+Startup time (ms)      :             14545            14518            13348
+Total allocated MB     :          21614.29         27513.28         25660.88
+Min heap used (MB)     :             51.78            80.19            73.00
+Max heap used (MB)     :            199.48           223.10           214.26
+Thread switch rate     :          63603.24          65742.0        63776.816
+GC time (ms)           :               247              292              293
+GC pause time (ms)     :               247              292              293
+Req. mean (ms)         :              2.58             2.71             2.73
+Req. p95 (ms)          :              5.60             5.88             5.94
+Iter. mean (ms)        :             32.55            34.05            34.23
+Iter. p95 (ms)         :             49.06            49.96            50.10
+Net read avg (bps)     :       23283145.00      23095010.00      22452744.00
+Net write avg (bps)    :       29977396.00      98064688.00      73900331.00
 Peak threads           :                35               48               47
