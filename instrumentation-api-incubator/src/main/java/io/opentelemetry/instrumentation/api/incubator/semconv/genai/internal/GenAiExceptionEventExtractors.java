@@ -52,5 +52,16 @@ public final class GenAiExceptionEventExtractors {
         });
   }
 
+  /** Configures tool execution exception logs when exceptions are emitted as logs. */
+  public static <REQUEST> void setGenAiExecuteToolExceptionEventExtractor(
+      InstrumenterBuilder<REQUEST, ?> builder) {
+    Experimental.setExceptionEventExtractor(
+        builder,
+        (logRecordBuilder, context, request) -> {
+          logRecordBuilder.setEventName("gen_ai.execute_tool.exception");
+          logRecordBuilder.setSeverity(Severity.WARN);
+        });
+  }
+
   private GenAiExceptionEventExtractors() {}
 }

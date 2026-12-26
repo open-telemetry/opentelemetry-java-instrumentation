@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientInferenceExceptionEventExtractor;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiExecuteToolExceptionEventExtractor;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.logs.Logger;
@@ -13,6 +14,8 @@ import io.opentelemetry.instrumentation.api.incubator.config.internal.Declarativ
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiClientMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiSpanNameExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiToolAttributesExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiToolMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiSchemaUrls;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.instrumenter.InstrumenterBuilder;
@@ -21,6 +24,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.SpanKindExtractor;
 class SpringAiSingletons {
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-ai-1.0";
   private static final Instrumenter<SpringAiRequest, SpringAiResponse> instrumenter;
+  private static final Instrumenter<SpringAiToolRequest, String> toolInstrumenter;
   private static final Logger eventLogger =
       GlobalOpenTelemetry.get()
           .getLogsBridge()
@@ -44,10 +48,29 @@ class SpringAiSingletons {
             .addOperationMetrics(GenAiClientMetrics.get());
     setGenAiClientInferenceExceptionEventExtractor(builder);
     instrumenter = builder.buildInstrumenter(SpanKindExtractor.alwaysClient());
+
+    SpringAiToolAttributesGetter toolGetter = new SpringAiToolAttributesGetter();
+    InstrumenterBuilder<SpringAiToolRequest, String> toolBuilder =
+        Instrumenter.<SpringAiToolRequest, String>builder(
+                GlobalOpenTelemetry.get(),
+                INSTRUMENTATION_NAME,
+                GenAiSpanNameExtractor.create(toolGetter))
+            .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
+            .addAttributesExtractor(
+                GenAiToolAttributesExtractor.builder(toolGetter)
+                    .setCaptureMessageContent(CAPTURE_MESSAGE_CONTENT)
+                    .build())
+            .addOperationMetrics(GenAiToolMetrics.get());
+    setGenAiExecuteToolExceptionEventExtractor(toolBuilder);
+    toolInstrumenter = toolBuilder.buildInstrumenter(SpanKindExtractor.alwaysInternal());
   }
 
   static Instrumenter<SpringAiRequest, SpringAiResponse> instrumenter() {
     return instrumenter;
+  }
+
+  static Instrumenter<SpringAiToolRequest, String> toolInstrumenter() {
+    return toolInstrumenter;
   }
 
   static Logger eventLogger() {

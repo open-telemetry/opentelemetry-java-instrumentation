@@ -15,13 +15,19 @@ import javax.annotation.Nullable;
  * library/framework. It will be used by the {@link GenAiAttributesExtractor} to obtain the various
  * GenAI attributes in a type-generic way.
  */
-public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
-  String getOperationName(REQUEST request);
+public interface GenAiAttributesGetter<REQUEST, RESPONSE>
+    extends GenAiOperationAttributesGetter<REQUEST, RESPONSE> {
 
   String getSystem(REQUEST request);
 
   @Nullable
   String getRequestModel(REQUEST request);
+
+  @Override
+  @Nullable
+  default String getOperationTarget(REQUEST request) {
+    return getRequestModel(request);
+  }
 
   @Nullable
   default String getOutputType(REQUEST request) {
@@ -100,21 +106,6 @@ public interface GenAiAttributesGetter<REQUEST, RESPONSE> {
 
   @Nullable
   Long getUsageOutputTokens(REQUEST request, @Nullable RESPONSE response);
-
-  /**
-   * Returns the {@code error.type} value for the operation.
-   *
-   * <p>The default implementation returns the exception class name, or {@code null} if there is no
-   * exception.
-   *
-   * <p>The cardinality of the error type should be low. Implementations are recommended to document
-   * the custom values they support.
-   */
-  @Nullable
-  default String getErrorType(
-      REQUEST request, @Nullable RESPONSE response, @Nullable Throwable error) {
-    return error == null ? null : error.getClass().getName();
-  }
 
   @Nullable
   default Long getUsageReasoningOutputTokens(REQUEST request, @Nullable RESPONSE response) {
