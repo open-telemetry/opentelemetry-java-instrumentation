@@ -10,6 +10,9 @@ import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAi
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor.GEN_AI_REQUEST_MODEL;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor.GEN_AI_RESPONSE_MODEL;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiClientMetrics.GEN_AI_TOKEN_TYPE;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiToolAttributesExtractor.GEN_AI_AGENT_NAME;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiToolAttributesExtractor.GEN_AI_TOOL_NAME;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiToolAttributesExtractor.GEN_AI_TOOL_TYPE;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
@@ -35,6 +38,9 @@ final class GenAiMetricsAdvice {
           asList(
               1L, 4L, 16L, 64L, 256L, 1024L, 4096L, 16384L, 65536L, 262144L, 1048576L, 4194304L,
               16777216L, 67108864L));
+
+  static final List<Double> EXECUTE_TOOL_DURATION_BUCKETS =
+      unmodifiableList(asList(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0));
 
   static void applyClientTokenUsageAdvice(LongHistogramBuilder builder) {
     if (!(builder instanceof ExtendedLongHistogramBuilder)) {
@@ -66,6 +72,15 @@ final class GenAiMetricsAdvice {
                 SERVER_PORT,
                 GEN_AI_RESPONSE_MODEL,
                 SERVER_ADDRESS));
+  }
+
+  static void applyExecuteToolDurationAdvice(DoubleHistogramBuilder builder) {
+    if (!(builder instanceof ExtendedDoubleHistogramBuilder)) {
+      return;
+    }
+    ((ExtendedDoubleHistogramBuilder) builder)
+        .setAttributesAdvice(
+            asList(GEN_AI_TOOL_NAME, ERROR_TYPE, GEN_AI_AGENT_NAME, GEN_AI_TOOL_TYPE));
   }
 
   private GenAiMetricsAdvice() {}

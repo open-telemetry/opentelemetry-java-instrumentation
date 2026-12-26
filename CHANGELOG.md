@@ -4,6 +4,11 @@
 
 ### ⚠️ Breaking changes
 
+- `GenAiSpanNameExtractor.create` now accepts `GenAiOperationAttributesGetter` instead of
+  `GenAiAttributesGetter`. Existing `GenAiAttributesGetter` callers remain source-compatible
+  because `GenAiAttributesGetter` extends `GenAiOperationAttributesGetter`, but precompiled callers
+  must recompile.
+
 - Rename `otel.instrumentation.finatra-2.9.enabled` to `otel.instrumentation.finatra-18.9.enabled`
   and update controller span filters to use the scope `io.opentelemetry.finatra-18.9`.
 

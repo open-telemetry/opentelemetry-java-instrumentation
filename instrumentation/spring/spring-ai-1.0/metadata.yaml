@@ -1,6 +1,7 @@
 display_name: Spring AI
 description: >
-  This instrumentation creates GenAI client spans for Spring AI ChatModel calls.
+  This instrumentation creates GenAI spans and metrics for Spring AI ChatModel and ToolCallback
+  calls.
 library_link: https://spring.io/projects/spring-ai
 semantic_conventions:
   - GENAI_CLIENT_SPANS

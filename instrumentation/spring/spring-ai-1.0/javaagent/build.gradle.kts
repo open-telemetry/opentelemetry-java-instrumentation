@@ -66,6 +66,7 @@ testing.executions {
     execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter.includeTestsMatching("ChatModelTest.errorEmitsConfiguredExceptionSignal")
+      filter.includeTestsMatching("ToolCallbackTest.errorEmitsConfiguredExceptionSignal")
     }
   }
 }
