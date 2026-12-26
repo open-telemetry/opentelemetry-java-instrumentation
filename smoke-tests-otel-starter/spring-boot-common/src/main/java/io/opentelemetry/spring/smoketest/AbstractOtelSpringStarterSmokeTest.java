@@ -20,6 +20,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.ServiceAttributes.SERVICE_INSTANCE_ID;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DB_RESPONSE_RETURNED_ROWS;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_ID;
 import static io.opentelemetry.semconv.incubating.ThreadIncubatingAttributes.THREAD_NAME;
 import static java.util.Arrays.asList;
@@ -308,12 +309,14 @@ abstract class AbstractOtelSpringStarterSmokeTest extends AbstractSpringStarterS
         });
 
     // 1 is not replaced by ?, otel.instrumentation.common.db.query-sanitization.enabled=false
+    // no rows, otel.instrumentation.jdbc.experimental.capture-response-returned-rows=true
     testing.waitAndAssertTraces(traceAssert ->
         traceAssert.hasSpansSatisfyingExactly(
             span -> span.hasName("server"),
             span ->
                 span.hasKind(SpanKind.CLIENT)
-                    .hasAttribute(DB_QUERY_TEXT, "select name from customer where id = 1")));
+                    .hasAttribute(DB_QUERY_TEXT, "select name from customer where id = 1")
+                    .hasAttribute(DB_RESPONSE_RETURNED_ROWS, 0L)));
   }
 
   @Test

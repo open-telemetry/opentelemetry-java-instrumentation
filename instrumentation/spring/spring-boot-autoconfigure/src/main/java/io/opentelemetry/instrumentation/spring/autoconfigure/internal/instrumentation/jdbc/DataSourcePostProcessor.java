@@ -73,6 +73,8 @@ final class DataSourcePostProcessor implements BeanPostProcessor, Ordered {
                   config.get("datasource/development").getBoolean("enabled", false));
       Experimental.setSqlCommenterEnabled(
           builder, config.get("sqlcommenter/development").getBoolean("enabled", false));
+      Experimental.setCaptureResponseReturnedRows(
+          builder, config.getBoolean("capture_response_returned_rows/development", false));
       DataSource otelDataSource = builder.build().instrument(dataSource);
 
       // wrap instrumented data source into a proxy that unwraps to the original data source

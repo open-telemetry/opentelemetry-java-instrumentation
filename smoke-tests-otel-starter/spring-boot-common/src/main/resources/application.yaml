@@ -4,6 +4,9 @@ otel:
       db:
         query-sanitization:
           enabled: false
+    jdbc:
+      experimental:
+        capture-response-returned-rows: true
     kafka:
       experimental-span-attributes: true
     logback-appender:

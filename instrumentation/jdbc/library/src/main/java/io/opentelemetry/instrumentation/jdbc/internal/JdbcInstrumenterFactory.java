@@ -30,7 +30,7 @@ import javax.sql.DataSource;
 public final class JdbcInstrumenterFactory {
   public static final String INSTRUMENTATION_NAME = "io.opentelemetry.jdbc";
 
-  public static Instrumenter<DbRequest, Void> createStatementInstrumenter(
+  public static Instrumenter<DbRequest, Long> createStatementInstrumenter(
       OpenTelemetry openTelemetry,
       boolean enabled,
       boolean querySanitizationEnabled,
@@ -39,21 +39,22 @@ public final class JdbcInstrumenterFactory {
         openTelemetry, emptyList(), enabled, querySanitizationEnabled, captureQueryParameters);
   }
 
-  public static Instrumenter<DbRequest, Void> createStatementInstrumenter(
+  public static Instrumenter<DbRequest, Long> createStatementInstrumenter(
       OpenTelemetry openTelemetry,
-      List<AttributesExtractor<DbRequest, Void>> extractors,
+      List<? extends AttributesExtractor<? super DbRequest, ? super Long>> extractors,
       boolean enabled,
       boolean querySanitizationEnabled,
       boolean captureQueryParameters) {
     JdbcAttributesGetter getter = new JdbcAttributesGetter();
-    InstrumenterBuilder<DbRequest, Void> builder =
-        Instrumenter.<DbRequest, Void>builder(
+    InstrumenterBuilder<DbRequest, Long> builder =
+        Instrumenter.<DbRequest, Long>builder(
                 openTelemetry, INSTRUMENTATION_NAME, DbClientSpanNameExtractor.create(getter))
             .addAttributesExtractor(
                 SqlClientAttributesExtractor.builder(getter)
                     .setQuerySanitizationEnabled(querySanitizationEnabled)
                     .setCaptureQueryParameters(captureQueryParameters)
                     .build())
+            .addAttributesExtractor(new ReturnedRowsAttributeExtractor())
             .addAttributesExtractors(extractors)
             .setSchemaUrl(DbSchemaUrls.SCHEMA_URL)
             .addOperationMetrics(DbClientMetrics.get())
@@ -80,7 +81,7 @@ public final class JdbcInstrumenterFactory {
 
   public static Instrumenter<DbRequest, Void> createTransactionInstrumenter(
       OpenTelemetry openTelemetry,
-      List<AttributesExtractor<DbRequest, Void>> extractors,
+      List<? extends AttributesExtractor<? super DbRequest, ? super Void>> extractors,
       boolean enabled) {
     InstrumenterBuilder<DbRequest, Void> builder =
         Instrumenter.<DbRequest, Void>builder(

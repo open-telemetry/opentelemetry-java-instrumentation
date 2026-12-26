@@ -34,28 +34,53 @@ class OpenTelemetryResultSet implements ResultSet {
 
   private final ResultSet delegate;
   private final Statement statement;
+  @Nullable private final ResultSetSpan span;
 
-  private OpenTelemetryResultSet(ResultSet delegate, Statement statement) {
+  private OpenTelemetryResultSet(
+      ResultSet delegate, Statement statement, @Nullable ResultSetSpan span) {
     this.delegate = delegate;
     this.statement = statement;
+    this.span = span;
   }
 
   @Nullable
-  public static ResultSet wrap(@Nullable ResultSet delegate, Statement statement) {
+  public static ResultSet wrap(
+      @Nullable ResultSet delegate, Statement statement, @Nullable ResultSetSpan span) {
     if (delegate == null) {
       return null;
     }
-    return new OpenTelemetryResultSet(delegate, statement);
+    return new OpenTelemetryResultSet(delegate, statement, span);
   }
 
   @Override
   public boolean next() throws SQLException {
-    return delegate.next();
+    if (span == null) {
+      return delegate.next();
+    }
+    boolean hasRow;
+    try {
+      hasRow = delegate.next();
+    } catch (Throwable t) {
+      span.onNext(false, t);
+      throw t;
+    }
+    span.onNext(hasRow, null);
+    return hasRow;
   }
 
   @Override
   public void close() throws SQLException {
-    delegate.close();
+    if (span == null) {
+      delegate.close();
+      return;
+    }
+    try {
+      delegate.close();
+    } catch (Throwable t) {
+      span.end(t);
+      throw t;
+    }
+    span.end(null);
   }
 
   @Override
