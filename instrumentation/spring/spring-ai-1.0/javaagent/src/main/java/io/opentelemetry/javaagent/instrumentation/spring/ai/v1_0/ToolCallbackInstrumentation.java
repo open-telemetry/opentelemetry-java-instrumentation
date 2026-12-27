@@ -59,8 +59,12 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
   public static class CallAdvice {
 
     public static class AdviceScope {
+      private static final String AUGMENTED_TOOL_CALLBACK =
+          "org.springframework.ai.tool.augment.AugmentedToolCallback";
       private static final ContextKey<ToolCallback> ACTIVE_TOOL_CALLBACK =
           ContextKey.named("opentelemetry-spring-ai-active-tool-callback");
+      private static final ContextKey<String> ACTIVE_TOOL_NAME =
+          ContextKey.named("opentelemetry-spring-ai-active-tool-name");
       private static final Logger logger = Logger.getLogger(AdviceScope.class.getName());
 
       private final Context context;
@@ -76,11 +80,17 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
       @Nullable
       public static AdviceScope start(ToolCallback toolCallback, @Nullable String toolInput) {
         Context parentContext = Context.current();
-        if (parentContext.get(ACTIVE_TOOL_CALLBACK) == toolCallback) {
+        ToolCallback activeCallback = parentContext.get(ACTIVE_TOOL_CALLBACK);
+        if (activeCallback == toolCallback) {
           return null;
         }
         try {
           SpringAiToolRequest request = SpringAiToolRequest.create(toolCallback, toolInput);
+          if (activeCallback != null
+              && isForwardedSameTool(
+                  activeCallback, parentContext.get(ACTIVE_TOOL_NAME), request.toolName())) {
+            return null;
+          }
           if (!toolInstrumenter().shouldStart(parentContext, request)) {
             return null;
           }
@@ -88,6 +98,9 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
               toolInstrumenter()
                   .start(parentContext, request)
                   .with(ACTIVE_TOOL_CALLBACK, toolCallback);
+          if (request.toolName() != null) {
+            context = context.with(ACTIVE_TOOL_NAME, request.toolName());
+          }
           return new AdviceScope(context, context.makeCurrent(), request);
         } catch (Throwable t) {
           logger.log(FINE, "Failed to start Spring AI tool execution span", t);
@@ -98,6 +111,24 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
       public void end(@Nullable String response, @Nullable Throwable throwable) {
         scope.close();
         toolInstrumenter().end(context, request, response, throwable);
+      }
+
+      private static boolean isForwardedSameTool(
+          ToolCallback activeCallback,
+          @Nullable String activeToolName,
+          @Nullable String currentToolName) {
+        return activeToolName != null
+            && activeToolName.equals(currentToolName)
+            && isForwardingCallback(activeCallback);
+      }
+
+      private static boolean isForwardingCallback(ToolCallback callback) {
+        for (Class<?> type = callback.getClass(); type != null; type = type.getSuperclass()) {
+          if (AUGMENTED_TOOL_CALLBACK.equals(type.getName())) {
+            return true;
+          }
+        }
+        return false;
       }
     }
 
