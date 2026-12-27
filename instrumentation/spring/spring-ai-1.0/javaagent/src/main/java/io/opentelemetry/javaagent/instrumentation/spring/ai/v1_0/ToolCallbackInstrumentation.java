@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0.SpringAiSingletons.toolInstrumenter;
+import static java.util.logging.Level.FINE;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
@@ -18,6 +19,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -57,6 +59,8 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
   public static class CallAdvice {
 
     public static class AdviceScope {
+      private static final Logger logger = Logger.getLogger(AdviceScope.class.getName());
+
       private final CallDepth callDepth;
       @Nullable private final Context context;
       @Nullable private final Scope scope;
@@ -73,18 +77,25 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
         this.request = request;
       }
 
+      @Nullable
       public static AdviceScope start(ToolCallback toolCallback, @Nullable String toolInput) {
         CallDepth callDepth = CallDepth.forClass(ToolCallback.class);
         if (callDepth.getAndIncrement() > 0) {
           return new AdviceScope(callDepth, null, null, null);
         }
-        SpringAiToolRequest request = SpringAiToolRequest.create(toolCallback, toolInput);
-        Context parentContext = Context.current();
-        if (!toolInstrumenter().shouldStart(parentContext, request)) {
-          return new AdviceScope(callDepth, null, null, null);
+        try {
+          SpringAiToolRequest request = SpringAiToolRequest.create(toolCallback, toolInput);
+          Context parentContext = Context.current();
+          if (!toolInstrumenter().shouldStart(parentContext, request)) {
+            return new AdviceScope(callDepth, null, null, null);
+          }
+          Context context = toolInstrumenter().start(parentContext, request);
+          return new AdviceScope(callDepth, context, context.makeCurrent(), request);
+        } catch (Throwable t) {
+          callDepth.decrementAndGet();
+          logger.log(FINE, "Failed to start Spring AI tool execution span", t);
+          return null;
         }
-        Context context = toolInstrumenter().start(parentContext, request);
-        return new AdviceScope(callDepth, context, context.makeCurrent(), request);
       }
 
       public void end(@Nullable String response, @Nullable Throwable throwable) {
@@ -100,6 +111,7 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
       }
     }
 
+    @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(
         @Advice.This ToolCallback toolCallback, @Advice.Argument(0) @Nullable String toolInput) {
@@ -120,6 +132,7 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class CallWithContextAdvice {
 
+    @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static CallAdvice.AdviceScope onEnter(
         @Advice.This ToolCallback toolCallback, @Advice.Argument(0) @Nullable String toolInput) {

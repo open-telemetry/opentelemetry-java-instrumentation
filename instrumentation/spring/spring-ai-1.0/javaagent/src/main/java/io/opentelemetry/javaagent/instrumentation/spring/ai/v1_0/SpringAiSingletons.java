@@ -55,7 +55,7 @@ class SpringAiSingletons {
                 GlobalOpenTelemetry.get(),
                 INSTRUMENTATION_NAME,
                 GenAiSpanNameExtractor.create(toolGetter))
-            .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL)
+            .setSchemaUrl(GenAiSchemaUrls.GEN_AI_V0_1_0_SCHEMA_URL)
             .addAttributesExtractor(
                 GenAiToolAttributesExtractor.builder(toolGetter)
                     .setCaptureMessageContent(CAPTURE_MESSAGE_CONTENT)

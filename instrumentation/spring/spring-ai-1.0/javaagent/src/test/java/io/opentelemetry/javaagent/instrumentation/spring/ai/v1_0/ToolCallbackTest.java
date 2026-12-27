@@ -92,6 +92,30 @@ class ToolCallbackTest {
   }
 
   @Test
+  void getToolDefinitionFailureDoesNotBreakSubsequentToolCalls() {
+    ToolCallback brokenDefinitionCallback =
+        new ToolCallback() {
+          @Override
+          public ToolDefinition getToolDefinition() {
+            throw new IllegalStateException("definition unavailable");
+          }
+
+          @Override
+          public String call(String toolInput) {
+            return TOOL_RESULT;
+          }
+        };
+    assertThat(brokenDefinitionCallback.call(TOOL_INPUT)).isEqualTo(TOOL_RESULT);
+
+    ToolCallback callback = new SimpleToolCallback(TOOL_NAME, TOOL_DESCRIPTION, TOOL_RESULT);
+    String result = testing.runWithSpan("parent", () -> callback.call(TOOL_INPUT));
+    assertThat(result).isEqualTo(TOOL_RESULT);
+
+    assertSuccessTrace();
+    assertSuccessMetric();
+  }
+
+  @Test
   void errorEmitsConfiguredExceptionSignal() {
     IllegalStateException error = new IllegalStateException("tool failed");
     ToolCallback callback = new FailingToolCallback(TOOL_NAME, TOOL_DESCRIPTION, error);
