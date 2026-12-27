@@ -92,6 +92,64 @@ class ToolCallbackTest {
   }
 
   @Test
+  void nestedDistinctToolsRecordSeparateSpansAndMetrics() {
+    ToolCallback innerTool = new SimpleToolCallback("inner_tool", "Inner helper tool", "\"ok\"");
+    ToolCallback outerTool =
+        new ToolCallback() {
+          private final ToolDefinition def = definition("outer_tool", "Outer orchestrator tool");
+
+          @Override
+          public ToolDefinition getToolDefinition() {
+            return def;
+          }
+
+          @Override
+          public String call(String toolInput) {
+            return innerTool.call("{\"query\":\"nested\"}");
+          }
+        };
+
+    String result = testing.runWithSpan("parent", () -> outerTool.call(TOOL_INPUT));
+    assertThat(result).isEqualTo("\"ok\"");
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("execute_tool outer_tool")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset()),
+            span ->
+                span.hasName("execute_tool inner_tool")
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(1))
+                    .hasStatus(StatusData.unset())));
+
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        "gen_ai.execute_tool.duration",
+        metrics ->
+            metrics.anySatisfy(metric ->
+                assertThat(metric)
+                    .hasUnit("s")
+                    .hasHistogramSatisfying(histogram ->
+                        histogram.hasPointsSatisfying(
+                            point ->
+                                point
+                                    .hasCount(1)
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(GEN_AI_TOOL_NAME, "outer_tool"),
+                                        equalTo(GEN_AI_TOOL_TYPE, "function")),
+                            point ->
+                                point
+                                    .hasCount(1)
+                                    .hasAttributesSatisfyingExactly(
+                                        equalTo(GEN_AI_TOOL_NAME, "inner_tool"),
+                                        equalTo(GEN_AI_TOOL_TYPE, "function"))))));
+  }
+
+  @Test
   void getToolDefinitionFailureDoesNotBreakSubsequentToolCalls() {
     ToolCallback brokenDefinitionCallback =
         new ToolCallback() {
