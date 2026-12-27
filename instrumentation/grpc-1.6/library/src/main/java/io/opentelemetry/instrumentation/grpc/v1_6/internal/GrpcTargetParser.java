@@ -5,11 +5,14 @@
 
 package io.opentelemetry.instrumentation.grpc.v1_6.internal;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 /**
@@ -21,6 +24,8 @@ import javax.annotation.Nullable;
  * at any time.
  */
 public class GrpcTargetParser {
+
+  private static final Logger logger = Logger.getLogger(GrpcTargetParser.class.getName());
 
   @Nullable private static final Method getDefaultRegistryMethod;
   @Nullable private static final Method getDefaultSchemeMethod;
@@ -285,7 +290,8 @@ public class GrpcTargetParser {
       boolean hasProvider = getProviderForSchemeMethod.invoke(registry, scheme) != null;
       String defaultScheme = (String) getDefaultSchemeMethod.invoke(registry);
       return new ResolverSelection(hasProvider, defaultScheme.toLowerCase(Locale.ROOT));
-    } catch (IllegalAccessException | InvocationTargetException ignored) {
+    } catch (IllegalAccessException | InvocationTargetException e) {
+      logger.log(FINE, "Failed to get gRPC resolver selection", e);
       return new ResolverSelection(false, "dns");
     }
   }

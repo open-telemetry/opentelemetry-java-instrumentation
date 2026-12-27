@@ -18,6 +18,7 @@ import io.opentelemetry.instrumentation.docs.internal.SharedConfigurationRegistr
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -64,9 +65,7 @@ public class DeclarativeConfigYamlGenerator {
   public static void generateConfigurationYaml(
       List<InstrumentationModule> modules, BufferedWriter writer) throws IOException {
     generateConfigurationYaml(
-        modules,
-        List.copyOf(SharedConfigurationRegistry.getInstance().globalConfigurations().values()),
-        writer);
+        modules, SharedConfigurationRegistry.getInstance().globalConfigurations().values(), writer);
   }
 
   /**
@@ -82,7 +81,7 @@ public class DeclarativeConfigYamlGenerator {
   // Visible for testing
   static void generateConfigurationYaml(
       List<InstrumentationModule> modules,
-      List<ConfigurationOption> globalConfigurations,
+      Collection<ConfigurationOption> globalConfigurations,
       BufferedWriter writer)
       throws IOException {
 
@@ -99,7 +98,7 @@ public class DeclarativeConfigYamlGenerator {
    * @return the configuration tree
    */
   private static Map<String, Object> buildConfigTree(
-      List<InstrumentationModule> modules, List<ConfigurationOption> globalConfigurations) {
+      List<InstrumentationModule> modules, Collection<ConfigurationOption> globalConfigurations) {
     Map<String, List<SourcedConfig>> configs = new TreeMap<>();
     for (ConfigurationOption config : globalConfigurations) {
       addConfig(configs, config, "Global configuration", "global");

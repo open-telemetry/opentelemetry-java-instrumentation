@@ -19,6 +19,7 @@ import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.List;
+import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.method.MethodDescription;
@@ -59,9 +60,13 @@ class BootDelegationInstrumentation implements TypeInstrumentation {
   @SuppressWarnings("unused")
   public static class LoadClassAdvice {
 
-    @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
+    @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class, suppress = Throwable.class)
     public static Class<?> onEnter(
-        @Advice.This ClassLoader classLoader, @Advice.Argument(0) String name) {
+        @Advice.This ClassLoader classLoader, @Advice.Argument(0) @Nullable String name) {
+      if (name == null) {
+        return null;
+      }
+
       // must be read before call depth is incremented as setting the call depth prevents the class
       // loader of the instrumented class from loading BootstrapPackagePrefixesHolder itself
       List<String> bootstrapPackagePrefixes =

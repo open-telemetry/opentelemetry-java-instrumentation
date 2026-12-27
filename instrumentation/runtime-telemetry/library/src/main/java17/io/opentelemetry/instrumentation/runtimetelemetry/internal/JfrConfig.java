@@ -97,7 +97,7 @@ public class JfrConfig {
     private JfrRuntimeMetrics(
         List<RecordedEventHandler> recordedEventHandlers, Set<String> metricNames) {
       this.recordedEventHandlers = recordedEventHandlers;
-      this.metricNames = Collections.unmodifiableSet(new HashSet<>(metricNames));
+      this.metricNames = Collections.unmodifiableSet(metricNames);
       recordingStream = new RecordingStream();
       recordedEventHandlers.forEach(handler -> {
         EventSettings eventSettings = recordingStream.enable(handler.getEventName());

@@ -29,7 +29,7 @@ import java.net.UnknownHostException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-public abstract class AbstractLettuceSyncClientAuthTest extends AbstractLettuceClientTest {
+abstract class AbstractLettuceSyncClientAuthTest extends AbstractLettuceClientTest {
 
   @BeforeAll
   void setUp() throws UnknownHostException {

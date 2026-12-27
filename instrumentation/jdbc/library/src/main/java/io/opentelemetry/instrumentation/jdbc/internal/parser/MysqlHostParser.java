@@ -15,7 +15,6 @@ import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.Hos
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -55,7 +54,7 @@ final class MysqlHostParser {
       }
       hosts.add(host);
     }
-    return new HostList(Collections.unmodifiableList(hosts), firstHostProperties);
+    return new HostList(hosts, firstHostProperties);
   }
 
   private static List<String> splitMysqlHostList(String authority) {

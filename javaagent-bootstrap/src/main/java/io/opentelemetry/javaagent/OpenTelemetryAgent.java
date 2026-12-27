@@ -37,8 +37,6 @@ import javax.annotation.Nullable;
  *   <li>Do dot touch any logging facilities here so we can configure them later
  * </ul>
  */
-// Too early for logging
-@SuppressWarnings("SystemOut")
 public final class OpenTelemetryAgent {
 
   public static void premain(@Nullable String agentArgs, Instrumentation inst) {
@@ -49,6 +47,7 @@ public final class OpenTelemetryAgent {
     startAgent(inst, agentArgs, false);
   }
 
+  @SuppressWarnings("SystemOut") // Too early for logging
   private static void startAgent(
       Instrumentation inst, @Nullable String agentArgs, boolean fromPremain) {
     try {
@@ -134,6 +133,7 @@ public final class OpenTelemetryAgent {
    *
    * @param args command line arguments
    */
+  @SuppressWarnings("SystemOut") // Main entry point prints to the console
   public static void main(String... args) {
     try {
       System.out.println(OpenTelemetryAgent.class.getPackage().getImplementationVersion());

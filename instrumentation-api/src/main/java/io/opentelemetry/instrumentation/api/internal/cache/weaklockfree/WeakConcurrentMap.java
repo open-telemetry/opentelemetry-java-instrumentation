@@ -51,8 +51,7 @@ import javax.annotation.Nullable;
   "MissingSummary",
   "UngroupedOverloads",
   "FieldMissingNullable",
-  "SuppressWarningsWithoutExplanation",
-  "ReferenceEquality"
+  "SuppressWarningsWithoutExplanation"
 })
 public class WeakConcurrentMap<K, V>
     extends AbstractWeakConcurrentMap<K, V, WeakConcurrentMap.LookupKey<K>> {

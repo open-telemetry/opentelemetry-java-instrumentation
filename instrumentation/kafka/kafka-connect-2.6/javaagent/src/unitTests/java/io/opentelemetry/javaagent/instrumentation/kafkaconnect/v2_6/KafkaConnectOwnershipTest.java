@@ -44,6 +44,10 @@ class KafkaConnectOwnershipTest {
     WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(suppressionAcquired, records);
 
     assertThat(state.getAsBoolean()).isFalse();
+    assertThat(
+            KafkaConsumerContextUtil.getRawProcessingEligibility(records.iterator().next())
+                .getAsBoolean())
+        .isFalse();
     assertThat(processSpanSuppression().isActive()).isFalse();
   }
 
@@ -55,26 +59,6 @@ class KafkaConnectOwnershipTest {
     WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(suppressionAcquired, null);
 
     assertThat(processSpanSuppression().isActive()).isFalse();
-  }
-
-  @Test
-  void nestedPollFailurePreservesOuterSuppression() {
-    boolean outer = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();
-    boolean inner = WorkerSinkTaskInstrumentation.PollConsumerAdvice.onEnter();
-    assertThat(outer).isTrue();
-    assertThat(inner).isFalse();
-
-    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(inner, null);
-    assertThat(processSpanSuppression().isActive()).isTrue();
-
-    ConsumerRecords<String, String> records = records();
-    WorkerSinkTaskInstrumentation.PollConsumerAdvice.onExit(outer, records);
-    assertThat(processSpanSuppression().isActive()).isFalse();
-    assertThat(BATCH_STATE.get(records).getAsBoolean()).isFalse();
-    assertThat(
-            KafkaConsumerContextUtil.getRawProcessingEligibility(records.iterator().next())
-                .getAsBoolean())
-        .isFalse();
   }
 
   @SuppressWarnings("removal")

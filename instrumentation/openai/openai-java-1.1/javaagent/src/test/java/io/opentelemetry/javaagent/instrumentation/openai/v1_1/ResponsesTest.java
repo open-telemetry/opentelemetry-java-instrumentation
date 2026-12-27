@@ -12,7 +12,6 @@ import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_STACKTRACE;
 import static io.opentelemetry.semconv.ExceptionAttributes.EXCEPTION_TYPE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
-import static java.util.Collections.unmodifiableList;
 
 import com.openai.client.OpenAIClient;
 import com.openai.client.OpenAIClientAsync;
@@ -52,7 +51,7 @@ class ResponsesTest extends AbstractResponsesTest {
   @Override
   protected List<Consumer<SpanDataAssert>> maybeWithTransportSpan(Consumer<SpanDataAssert> span) {
     // Do a very simple assertion since the telemetry is not part of this library.
-    return unmodifiableList(asList(span, s -> s.hasName("POST")));
+    return asList(span, s -> s.hasName("POST"));
   }
 
   @Override

@@ -5,17 +5,28 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
+import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.amazonaws.services.sqs.model.SendMessageBatchRequest;
 import com.amazonaws.services.sqs.model.SendMessageBatchRequestEntry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.instrumentation.awssdk.v1_11.AwsSdkTelemetry;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class SqsParentContextTest {
+  @RegisterExtension
+  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
 
   private static final ContextKey<String> TEST_CONTEXT_KEY = ContextKey.named("test-context-key");
   private static final String TRACE_HEADER =
@@ -50,5 +61,30 @@ class SqsParentContextTest {
             SqsMessageSystemAttributeAccess.getTraceHeader(updatedEntry));
     assertThat(Span.fromContext(creationContext).getSpanContext().getSpanId())
         .isEqualTo("53995c3f42cd8ad8");
+  }
+
+  @Test
+  void preservesOriginalRequestWhenCreationContextInjectionFails()
+      throws ReflectiveOperationException {
+    assumeTrue(SqsMessageSystemAttributeAccess.isAvailable());
+
+    SendMessageBatchRequestEntry firstEntry = new SendMessageBatchRequestEntry("first", "body");
+    SendMessageBatchRequestEntry failingEntry = mock(SendMessageBatchRequestEntry.class);
+    Method getter = SendMessageBatchRequestEntry.class.getMethod("getMessageSystemAttributes");
+    when(getter.invoke(failingEntry))
+        .thenReturn(emptyMap())
+        .thenThrow(new IllegalStateException("accessor failed"));
+    when(failingEntry.getMessageAttributes()).thenReturn(emptyMap());
+    SendMessageBatchRequest request =
+        new SendMessageBatchRequest("https://example.com/queue")
+            .withEntries(firstEntry, failingEntry);
+
+    assertThat(
+            AwsSdkTelemetry.create(testing.getOpenTelemetry())
+                .createRequestHandler()
+                .beforeMarshalling(request))
+        .isSameAs(request);
+    assertThat(request.getEntries()).containsExactly(firstEntry, failingEntry);
+    assertThat(SqsMessageSystemAttributeAccess.getTraceHeader(firstEntry)).isNull();
   }
 }

@@ -16,6 +16,7 @@ class BedrockRuntimeAttributesGetter
     implements GenAiAttributesGetter<ExecutionAttributes, Response> {
 
   static final class GenAiProviderNameIncubatingValues {
+    // copied from GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues
     static final String AWS_BEDROCK = "aws.bedrock";
 
     private GenAiProviderNameIncubatingValues() {}

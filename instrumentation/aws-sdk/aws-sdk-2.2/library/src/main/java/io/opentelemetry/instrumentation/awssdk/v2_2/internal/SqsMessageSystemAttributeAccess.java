@@ -5,14 +5,19 @@
 
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
-import java.lang.reflect.InvocationTargetException;
+import static java.util.logging.Level.FINE;
+
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import software.amazon.awssdk.services.sqs.model.SendMessageBatchRequestEntry;
 
 class SqsMessageSystemAttributeAccess {
+  private static final Logger logger =
+      Logger.getLogger(SqsMessageSystemAttributeAccess.class.getName());
+
   @Nullable private static final Accessors accessors;
 
   static {
@@ -37,6 +42,8 @@ class SqsMessageSystemAttributeAccess {
               valueBuilderClass.getMethod("build"));
     } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       // Older AWS SDK versions do not support message system attributes on batch entries.
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not resolve SQS message system attributes", t);
     }
     accessors = localAccessors;
   }
@@ -51,8 +58,13 @@ class SqsMessageSystemAttributeAccess {
     if (accessors == null) {
       return false;
     }
-    Map<?, ?> attributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
-    return !attributes.containsKey(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE);
+    try {
+      Map<?, ?> attributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
+      return !attributes.containsKey(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE);
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not read SQS message system attributes", t);
+      return false;
+    }
   }
 
   @Nullable
@@ -61,9 +73,14 @@ class SqsMessageSystemAttributeAccess {
     if (accessors == null) {
       return null;
     }
-    Map<?, ?> attributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
-    Object value = attributes.get(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE);
-    return value == null ? null : invoke(accessors.getStringValue, value, String.class);
+    try {
+      Map<?, ?> attributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
+      Object value = attributes.get(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE);
+      return value == null ? null : invoke(accessors.getStringValue, value, String.class);
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not read SQS message system attributes", t);
+      return null;
+    }
   }
 
   @Nullable
@@ -74,29 +91,32 @@ class SqsMessageSystemAttributeAccess {
       return null;
     }
 
-    Map<?, ?> existingAttributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
-    if (existingAttributes.containsKey(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE)) {
+    try {
+      Map<?, ?> existingAttributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
+      if (existingAttributes.containsKey(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE)) {
+        return null;
+      }
+      Map<Object, Object> attributes = new HashMap<>(existingAttributes);
+      Object valueBuilder = invoke(accessors.newValueBuilder, null, Object.class);
+      invoke(accessors.setDataType, valueBuilder, Object.class, "String");
+      invoke(accessors.setStringValue, valueBuilder, Object.class, traceHeader);
+      attributes.put(
+          SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE,
+          invoke(accessors.buildValue, valueBuilder, Object.class));
+
+      SendMessageBatchRequestEntry.Builder entryBuilder = entry.toBuilder();
+      invoke(accessors.setMessageSystemAttributes, entryBuilder, Object.class, attributes);
+      return entryBuilder.build();
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not write SQS message system attributes", t);
       return null;
     }
-    Map<Object, Object> attributes = new HashMap<>(existingAttributes);
-    Object valueBuilder = invoke(accessors.newValueBuilder, null, Object.class);
-    invoke(accessors.setDataType, valueBuilder, Object.class, "String");
-    invoke(accessors.setStringValue, valueBuilder, Object.class, traceHeader);
-    attributes.put(
-        SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE,
-        invoke(accessors.buildValue, valueBuilder, Object.class));
-
-    SendMessageBatchRequestEntry.Builder entryBuilder = entry.toBuilder();
-    invoke(accessors.setMessageSystemAttributes, entryBuilder, Object.class, attributes);
-    return entryBuilder.build();
   }
 
-  private static <T> T invoke(Method method, Object target, Class<T> returnType, Object... args) {
-    try {
-      return returnType.cast(method.invoke(target, args));
-    } catch (IllegalAccessException | InvocationTargetException e) {
-      throw new IllegalStateException("Could not access SQS message system attributes", e);
-    }
+  private static <T> T invoke(
+      Method method, @Nullable Object target, Class<T> returnType, Object... args)
+      throws ReflectiveOperationException {
+    return returnType.cast(method.invoke(target, args));
   }
 
   private static final class Accessors {

@@ -301,7 +301,8 @@ public class VertxSqlClientSingletons {
     try {
       Object unwrapped = unwrapMethod.invoke(candidate);
       return unwrapped != candidate ? unwrapped : null;
-    } catch (ReflectiveOperationException ignored) {
+    } catch (ReflectiveOperationException e) {
+      logger.log(FINE, "Failed to unwrap Vert.x SQL connection", e);
       return null;
     }
   }
@@ -343,8 +344,8 @@ public class VertxSqlClientSingletons {
       if (wrapped instanceof Pool) {
         WRAPPED_POOL.set(pool, (Pool) wrapped);
       }
-    } catch (InvocationTargetException | IllegalAccessException ignored) {
-      // ignore
+    } catch (InvocationTargetException | IllegalAccessException e) {
+      logger.log(FINE, "Failed to get wrapped Vert.x SQL pool", e);
     }
   }
 

@@ -94,7 +94,7 @@ public abstract class AttributeResourceProvider<D> implements ConditionalResourc
     return value == null;
   }
 
-  public class AttributeBuilder implements AttributeProvider.Builder<D> {
+  private final class AttributeBuilder implements AttributeProvider.Builder<D> {
 
     private AttributeBuilder() {}
 

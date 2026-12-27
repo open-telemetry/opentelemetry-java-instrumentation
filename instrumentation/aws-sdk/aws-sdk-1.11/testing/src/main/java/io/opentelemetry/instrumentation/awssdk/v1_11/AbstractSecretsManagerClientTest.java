@@ -20,7 +20,7 @@ import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-public abstract class AbstractSecretsManagerClientTest extends AbstractBaseAwsClientTest {
+abstract class AbstractSecretsManagerClientTest extends AbstractBaseAwsClientTest {
 
   public abstract AWSSecretsManagerClientBuilder configureClient(
       AWSSecretsManagerClientBuilder client);

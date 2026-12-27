@@ -7,7 +7,6 @@ package io.opentelemetry.instrumentation.testing.junit;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
-import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
@@ -310,7 +309,7 @@ public abstract class InstrumentationExtension
         allowedSpanScopes.add(moduleScopeName);
       }
       allowedSpanScopes.addAll(additionalSpanScopes);
-      return factory.apply(unmodifiableSet(allowedSpanScopes));
+      return factory.apply(allowedSpanScopes);
     }
   }
 }

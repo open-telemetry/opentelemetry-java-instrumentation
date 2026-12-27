@@ -28,7 +28,6 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -65,7 +64,7 @@ public abstract class AbstractPreparedStatementParametersTest {
     jdbcUrls.put("derby", "jdbc:derby:memory:" + DATABASE_NAME);
     jdbcUrls.put("hsqldb", "jdbc:hsqldb:mem:" + DATABASE_NAME);
     jdbcUrls.put("sqlite", "jdbc:sqlite:file:" + DATABASE_NAME + "?mode=memory");
-    JDBC_URLS = Collections.unmodifiableMap(jdbcUrls);
+    JDBC_URLS = jdbcUrls;
 
     jdbcUserNames.put("derby", "APP");
     jdbcUserNames.put("h2", null);
