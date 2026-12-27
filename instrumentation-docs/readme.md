@@ -93,8 +93,9 @@ for what the helpers collect. If the shared SDK has already exported opt-in metr
 `waitAndAssertMetrics(...)` call can add them to the default profile even when the test asserts
 only on a default metric.
 
-Move tests that enable builder options which change the documented profile to a separate labeled
-task; synthetic header capture can stay in the default task. For regression-only tests, use the
+To collect telemetry from builder options that change the documented profile, enable those options
+in a separate labeled task. The same tests can still run with default builder settings in the
+default task, where synthetic header capture can stay. For regression-only tests, use the
 SDK's `OpenTelemetryExtension` in a separate test class to keep their telemetry out of the
 catalog. Pass that extension's `OpenTelemetry` to the library and to any fixtures that emit spans,
 metrics, or events. Resetting `GlobalOpenTelemetry` does not update
