@@ -220,6 +220,7 @@ readonly INSTRUMENTATIONS=(
   "okhttp:okhttp-3.0:javaagent:test"
   "okhttp:okhttp-3.0:javaagent:testExceptionSignalLogs"
   "openai:openai-java-1.1:javaagent:test"
+  "openai:openai-java-1.1:javaagent:testCaptureMessageContent"
   "openai:openai-java-1.1:javaagent:testExceptionSignalLogs"
   "opensearch:opensearch-java-3.0:javaagent:test"
   "opensearch:opensearch-rest-1.0:javaagent:test"
