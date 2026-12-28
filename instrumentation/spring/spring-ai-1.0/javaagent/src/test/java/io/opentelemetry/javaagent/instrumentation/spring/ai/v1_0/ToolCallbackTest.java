@@ -92,6 +92,83 @@ class ToolCallbackTest {
   }
 
   @Test
+  void customForwardingWrapperProducesSingleSpanAndMetric() {
+    ToolCallback delegate = new SimpleToolCallback(TOOL_NAME, TOOL_DESCRIPTION, TOOL_RESULT);
+    ToolCallback wrapper =
+        new ToolCallback() {
+          @Override
+          public ToolDefinition getToolDefinition() {
+            return delegate.getToolDefinition();
+          }
+
+          @Override
+          public String call(String toolInput) {
+            return delegate.call(toolInput);
+          }
+        };
+
+    String result = testing.runWithSpan("parent", () -> wrapper.call(TOOL_INPUT));
+    assertThat(result).isEqualTo(TOOL_RESULT);
+
+    assertSuccessTrace();
+    assertSuccessMetric();
+  }
+
+  @Test
+  void sameToolCalledAgainUnderNestedSpanRecordsSeparateSpansAndMetrics() {
+    ToolCallback recursiveTool =
+        new ToolCallback() {
+          private final ToolDefinition def = definition(TOOL_NAME, TOOL_DESCRIPTION);
+
+          @Override
+          public ToolDefinition getToolDefinition() {
+            return def;
+          }
+
+          @Override
+          public String call(String toolInput) {
+            if ("{\"depth\":0}".equals(toolInput)) {
+              return testing.runWithSpan("nested-chat", () -> this.call("{\"depth\":1}"));
+            }
+            return TOOL_RESULT;
+          }
+        };
+
+    String result = testing.runWithSpan("parent", () -> recursiveTool.call("{\"depth\":0}"));
+    assertThat(result).isEqualTo(TOOL_RESULT);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(
+            span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent(),
+            span ->
+                span.hasName("execute_tool " + TOOL_NAME)
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.unset()),
+            span -> span.hasName("nested-chat").hasKind(INTERNAL).hasParent(trace.getSpan(1)),
+            span ->
+                span.hasName("execute_tool " + TOOL_NAME)
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(2))
+                    .hasStatus(StatusData.unset())));
+
+    testing.waitAndAssertMetrics(
+        INSTRUMENTATION_NAME,
+        "gen_ai.execute_tool.duration",
+        metrics ->
+            metrics.anySatisfy(metric ->
+                assertThat(metric)
+                    .hasUnit("s")
+                    .hasHistogramSatisfying(histogram ->
+                        histogram.hasPointsSatisfying(point ->
+                            point
+                                .hasCount(2)
+                                .hasAttributesSatisfyingExactly(
+                                    equalTo(GEN_AI_TOOL_NAME, TOOL_NAME),
+                                    equalTo(GEN_AI_TOOL_TYPE, "function"))))));
+  }
+
+  @Test
   void nestedDistinctToolsRecordSeparateSpansAndMetrics() {
     ToolCallback innerTool = new SimpleToolCallback("inner_tool", "Inner helper tool", "\"ok\"");
     ToolCallback outerTool =
@@ -235,11 +312,8 @@ class ToolCallbackTest {
                     equalTo(
                         GEN_AI_TOOL_CALL_RESULT,
                         Value.of(
-                            KeyValue.of(
-                                "value",
-                                Value.of(
-                                    KeyValue.of("temp", Value.of(57L)),
-                                    KeyValue.of("condition", Value.of("rainy")))))));
+                            KeyValue.of("temp", Value.of(57L)),
+                            KeyValue.of("condition", Value.of("rainy")))));
               } else {
                 span.hasAttributesSatisfyingExactly(
                     equalTo(GEN_AI_OPERATION_NAME, "execute_tool"),

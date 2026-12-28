@@ -5,7 +5,6 @@
 
 package io.opentelemetry.javaagent.instrumentation.spring.ai.v1_0;
 
-import io.opentelemetry.api.common.KeyValue;
 import io.opentelemetry.api.common.Value;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiToolAttributesGetter;
 import javax.annotation.Nullable;
@@ -39,7 +38,6 @@ class SpringAiToolAttributesGetter
   @Nullable
   @Override
   public Value<?> getToolCallResult(SpringAiToolRequest request, @Nullable String response) {
-    Value<?> parsed = SpringAiJsonValueParser.parseValueOrString(response);
-    return parsed == null ? null : Value.of(KeyValue.of("value", parsed));
+    return SpringAiJsonValueParser.parseValueOrString(response);
   }
 }

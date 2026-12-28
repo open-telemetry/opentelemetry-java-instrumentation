@@ -40,7 +40,7 @@ class GenAiToolAttributesExtractorTest {
   @Test
   void shouldExtractToolAttributesWithoutContentByDefault() {
     Value<?> arguments = Value.of(KeyValue.of("location", Value.of("Paris")));
-    Value<?> result = Value.of(KeyValue.of("value", Value.of("rainy, 57F")));
+    Value<?> result = Value.of("rainy, 57F");
     ToolRequest request =
         new ToolRequest(
             "weather-agent",
@@ -76,7 +76,7 @@ class GenAiToolAttributesExtractorTest {
   @Test
   void shouldExtractToolCallArgumentsAndResultWhenCaptureMessageContentEnabled() {
     Value<?> arguments = Value.of(KeyValue.of("location", Value.of("Paris")));
-    Value<?> result = Value.of(KeyValue.of("value", Value.of("rainy, 57F")));
+    Value<?> result = Value.of("rainy, 57F");
     ToolRequest request =
         new ToolRequest(
             null, null, "get_weather", "Look up the current weather", "function", arguments);

@@ -39,8 +39,7 @@ final class GenAiMetricsAdvice {
               1L, 4L, 16L, 64L, 256L, 1024L, 4096L, 16384L, 65536L, 262144L, 1048576L, 4194304L,
               16777216L, 67108864L));
 
-  static final List<Double> EXECUTE_TOOL_DURATION_BUCKETS =
-      unmodifiableList(asList(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0));
+  static final List<Double> EXECUTE_TOOL_DURATION_BUCKETS = CLIENT_OPERATION_DURATION_BUCKETS;
 
   static void applyClientTokenUsageAdvice(LongHistogramBuilder builder) {
     if (!(builder instanceof ExtendedLongHistogramBuilder)) {

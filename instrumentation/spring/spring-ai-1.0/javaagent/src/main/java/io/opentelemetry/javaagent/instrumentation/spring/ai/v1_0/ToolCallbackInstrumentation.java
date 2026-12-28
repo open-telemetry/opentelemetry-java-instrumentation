@@ -14,6 +14,7 @@ import static net.bytebuddy.matcher.ElementMatchers.returns;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.Scope;
@@ -59,12 +60,12 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
   public static class CallAdvice {
 
     public static class AdviceScope {
-      private static final String AUGMENTED_TOOL_CALLBACK =
-          "org.springframework.ai.tool.augment.AugmentedToolCallback";
       private static final ContextKey<ToolCallback> ACTIVE_TOOL_CALLBACK =
           ContextKey.named("opentelemetry-spring-ai-active-tool-callback");
       private static final ContextKey<String> ACTIVE_TOOL_NAME =
           ContextKey.named("opentelemetry-spring-ai-active-tool-name");
+      private static final ContextKey<Span> ACTIVE_TOOL_SPAN =
+          ContextKey.named("opentelemetry-spring-ai-active-tool-span");
       private static final Logger logger = Logger.getLogger(AdviceScope.class.getName());
 
       private final Context context;
@@ -80,24 +81,27 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
       @Nullable
       public static AdviceScope start(ToolCallback toolCallback, @Nullable String toolInput) {
         Context parentContext = Context.current();
-        ToolCallback activeCallback = parentContext.get(ACTIVE_TOOL_CALLBACK);
-        if (activeCallback == toolCallback) {
+        Span activeSpan = parentContext.get(ACTIVE_TOOL_SPAN);
+        boolean sameSpan = activeSpan != null && activeSpan == Span.fromContext(parentContext);
+        if (sameSpan && parentContext.get(ACTIVE_TOOL_CALLBACK) == toolCallback) {
           return null;
         }
         try {
           SpringAiToolRequest request = SpringAiToolRequest.create(toolCallback, toolInput);
-          if (activeCallback != null
-              && isForwardedSameTool(
-                  activeCallback, parentContext.get(ACTIVE_TOOL_NAME), request.toolName())) {
-            return null;
+          if (sameSpan) {
+            String activeToolName = parentContext.get(ACTIVE_TOOL_NAME);
+            if (activeToolName != null && activeToolName.equals(request.toolName())) {
+              return null;
+            }
           }
           if (!toolInstrumenter().shouldStart(parentContext, request)) {
             return null;
           }
-          Context context =
-              toolInstrumenter()
-                  .start(parentContext, request)
-                  .with(ACTIVE_TOOL_CALLBACK, toolCallback);
+          Context context = toolInstrumenter().start(parentContext, request);
+          context =
+              context
+                  .with(ACTIVE_TOOL_CALLBACK, toolCallback)
+                  .with(ACTIVE_TOOL_SPAN, Span.fromContext(context));
           if (request.toolName() != null) {
             context = context.with(ACTIVE_TOOL_NAME, request.toolName());
           }
@@ -111,24 +115,6 @@ class ToolCallbackInstrumentation implements TypeInstrumentation {
       public void end(@Nullable String response, @Nullable Throwable throwable) {
         scope.close();
         toolInstrumenter().end(context, request, response, throwable);
-      }
-
-      private static boolean isForwardedSameTool(
-          ToolCallback activeCallback,
-          @Nullable String activeToolName,
-          @Nullable String currentToolName) {
-        return activeToolName != null
-            && activeToolName.equals(currentToolName)
-            && isForwardingCallback(activeCallback);
-      }
-
-      private static boolean isForwardingCallback(ToolCallback callback) {
-        for (Class<?> type = callback.getClass(); type != null; type = type.getSuperclass()) {
-          if (AUGMENTED_TOOL_CALLBACK.equals(type.getName())) {
-            return true;
-          }
-        }
-        return false;
       }
     }
 
