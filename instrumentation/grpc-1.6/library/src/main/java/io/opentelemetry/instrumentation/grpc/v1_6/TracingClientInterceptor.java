@@ -190,7 +190,7 @@ final class TracingClientInterceptor implements ClientInterceptor {
 
       @Override
       public void onClose(Status status, Metadata trailers) {
-        io.grpc.Attributes attributes = getAttributes();
+        io.grpc.Attributes attributes = getAttributesSafely();
         request.setPeerSocketAddress(attributes.get(Grpc.TRANSPORT_ATTR_REMOTE_ADDR));
         request.setLocalSocketAddress(GrpcAttributesUtil.getLocalSocketAddress(attributes));
         if (captureExperimentalSpanAttributes) {
@@ -210,6 +210,20 @@ final class TracingClientInterceptor implements ClientInterceptor {
       public void onReady() {
         try (Scope ignored = parentContext.makeCurrent()) {
           delegate().onReady();
+        }
+      }
+
+      /**
+       * grpc-java can call {@link #onClose} before the call has a delegate, for example when the
+       * config selector fails for an xDS target. {@link ClientCall#getAttributes()} throws then, so
+       * fall back to empty attributes. This keeps the span and the user listener from being
+       * skipped.
+       */
+      private io.grpc.Attributes getAttributesSafely() {
+        try {
+          return getAttributes();
+        } catch (RuntimeException e) {
+          return io.grpc.Attributes.EMPTY;
         }
       }
     }

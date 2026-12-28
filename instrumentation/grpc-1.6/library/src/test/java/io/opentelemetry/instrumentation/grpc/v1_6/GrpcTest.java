@@ -7,6 +7,11 @@ package io.opentelemetry.instrumentation.grpc.v1_6;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Collections.singletonList;
@@ -21,13 +26,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import example.GreeterGrpc;
 import example.Helloworld;
+import io.grpc.Attributes;
 import io.grpc.BindableService;
 import io.grpc.CallOptions;
+import io.grpc.Channel;
 import io.grpc.ClientCall;
 import io.grpc.ClientInterceptor;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.Metadata;
+import io.grpc.MethodDescriptor;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerCall;
@@ -50,6 +58,7 @@ import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.grpc.v1_6.internal.Experimental;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -235,6 +244,81 @@ class GrpcTest extends AbstractGrpcTest {
         Status.UNIMPLEMENTED.withDescription("Can't find decompressor for unsupported"));
 
     verifyNoInteractions(instrumenter);
+  }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  void clientCallClosedBeforeDelegateIsAttached() {
+    ClientInterceptor interceptor =
+        GrpcTelemetry.create(testing.getOpenTelemetry()).createClientInterceptor();
+
+    // grpc-java calls onClose() during start(), before the call has a delegate, when config
+    // selection fails, and getAttributes() then throws. The span must still end and the user
+    // listener must still run.
+    Status status = Status.UNAVAILABLE.withDescription("no route");
+    ClientCall<Helloworld.Request, Helloworld.Response> callWithoutDelegate =
+        new ClientCall<Helloworld.Request, Helloworld.Response>() {
+          @Override
+          public void start(Listener<Helloworld.Response> listener, Metadata headers) {
+            listener.onClose(status, new Metadata());
+          }
+
+          @Override
+          public void request(int numMessages) {}
+
+          @Override
+          public void cancel(String message, Throwable cause) {}
+
+          @Override
+          public void halfClose() {}
+
+          @Override
+          public void sendMessage(Helloworld.Request message) {}
+
+          @Override
+          public Attributes getAttributes() {
+            throw new NullPointerException("delegate is null");
+          }
+        };
+    Channel channel =
+        new Channel() {
+          @Override
+          public String authority() {
+            return "test";
+          }
+
+          @Override
+          public <REQUEST, RESPONSE> ClientCall<REQUEST, RESPONSE> newCall(
+              MethodDescriptor<REQUEST, RESPONSE> method, CallOptions callOptions) {
+            return (ClientCall<REQUEST, RESPONSE>) callWithoutDelegate;
+          }
+        };
+
+    ClientCall<Helloworld.Request, Helloworld.Response> call =
+        interceptor.interceptCall(GreeterGrpc.METHOD_SAY_HELLO, CallOptions.DEFAULT, channel);
+
+    AtomicReference<Status> closedStatus = new AtomicReference<>();
+    call.start(
+        new ClientCall.Listener<Helloworld.Response>() {
+          @Override
+          public void onClose(Status status, Metadata trailers) {
+            closedStatus.set(status);
+          }
+        },
+        new Metadata());
+
+    assertThat(closedStatus.get()).isSameAs(status);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasName("example.Greeter/SayHello")
+                .hasKind(SpanKind.CLIENT)
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, "grpc"),
+                    equalTo(RPC_METHOD, "example.Greeter/SayHello"),
+                    equalTo(RPC_STATUS_CODE, "UNAVAILABLE"),
+                    equalTo(ERROR_TYPE, "UNAVAILABLE"),
+                    equalTo(SERVER_ADDRESS, "test"))));
   }
 
   @ParameterizedTest
