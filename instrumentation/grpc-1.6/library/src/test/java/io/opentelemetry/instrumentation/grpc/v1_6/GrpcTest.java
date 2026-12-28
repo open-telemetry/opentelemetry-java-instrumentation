@@ -7,6 +7,11 @@ package io.opentelemetry.instrumentation.grpc.v1_6;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static java.util.Collections.singletonList;
@@ -310,7 +315,13 @@ class GrpcTest extends AbstractGrpcTest {
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("example.Greeter/SayHello")
                 .hasKind(SpanKind.CLIENT)
-                .hasStatus(StatusData.error())));
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(
+                    equalTo(RPC_SYSTEM_NAME, "grpc"),
+                    equalTo(RPC_METHOD, "example.Greeter/SayHello"),
+                    equalTo(RPC_STATUS_CODE, "UNAVAILABLE"),
+                    equalTo(ERROR_TYPE, "UNAVAILABLE"),
+                    equalTo(SERVER_ADDRESS, "test"))));
   }
 
   @ParameterizedTest
