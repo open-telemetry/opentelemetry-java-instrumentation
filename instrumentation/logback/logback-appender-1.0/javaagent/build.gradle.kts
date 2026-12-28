@@ -235,6 +235,10 @@ testing.executions {
       jvmArgs("-Dotel.service.name=mdc-export-test")
     }
 
+    execution("PatternInjection") {
+      jvmArgs("-Dotel.instrumentation.logging.pattern-injection.enabled=true")
+    }
+
     execution("LoggingKeys") {
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom_trace_id")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom_span_id")

@@ -24,13 +24,25 @@ dependencies {
   testImplementation(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing"))
 }
 
-testing.executions {
-  suite("test") {
-    allExecutions {
-      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
+testing.suites {
+  register<JvmTestSuite>("structuredLayoutTest") {
+    sources.java.srcDir(project(":instrumentation:log4j:log4j-context-data:log4j-context-data-common:testing").file("src/structuredLayoutTest/java"))
+    dependencies {
+      implementation("org.apache.logging.log4j:log4j-layout-template-json:2.17.0")
     }
+  }
+}
 
+testing.executions {
+  suite("structuredLayoutTest") {
+    allExecutions {
+      systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
+    }
+  }
+
+  suite("test") {
     defaultExecution {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
         excludeTestsMatching("AutoLog4jLoggingKeysTest")
@@ -40,9 +52,16 @@ testing.executions {
       jvmArgs("-Dlog4j2.enable.threadlocals=true")
     }
 
+    execution("PatternInjection") {
+      filter { includeTestsMatching("*LogPatternTest") }
+      systemProperty("otel.instrumentation.logging.pattern-injection.enabled", "true")
+      systemProperty("otel.service.name", "pattern-service")
+    }
+
     // Very different codepaths when threadlocals are enabled or not so we check both.
     // Regression test for https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/2403
     execution("DisableThreadLocals") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         excludeTestsMatching("AutoLog4jBaggageTest")
         excludeTestsMatching("AutoLog4jLoggingKeysTest")
@@ -51,6 +70,7 @@ testing.executions {
     }
 
     execution("AddBaggage") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
@@ -60,6 +80,7 @@ testing.executions {
     }
 
     execution("AddBaggageDisableThreadLocals") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
       }
@@ -69,6 +90,7 @@ testing.executions {
     }
 
     execution("AddBaggageGarbageFree") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jBaggageTest")
         excludeTestsMatching("AutoLog4jBaggageTest.filtersBaggageByKey")
@@ -79,6 +101,7 @@ testing.executions {
     }
 
     execution("LoggingKeys") {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
       filter {
         includeTestsMatching("AutoLog4jLoggingKeysTest")
       }
@@ -93,5 +116,20 @@ testing.executions {
 tasks {
   withType<Test>().configureEach {
     jvmArgs("-Dlog4j2.is.webapp=false")
+  }
+
+  check {
+    dependsOn(testing.suites)
+  }
+}
+
+// Append after the javaagent-testing convention's default argument provider.
+afterEvaluate {
+  tasks.withType<Test>().configureEach {
+    if (name == "structuredLayoutTest") {
+      jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dotel.javaagent.testing.additional-library-ignores.enabled=true")
+      })
+    }
   }
 }
