@@ -15,5 +15,8 @@ public final class GenAiSchemaUrls {
 
   public static final String SCHEMA_URL = SchemaUrls.V1_37_0;
 
+  public static final String GEN_AI_V0_1_0_SCHEMA_URL =
+      "https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev";
+
   private GenAiSchemaUrls() {}
 }
