@@ -14,9 +14,11 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouteAlias;
 import java.lang.reflect.Method;
 
 @Route("main")
+@RouteAlias("home")
 public class MainView extends VerticalLayout implements AfterNavigationObserver {
 
   private static final long serialVersionUID = 1L;

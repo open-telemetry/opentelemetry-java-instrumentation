@@ -159,8 +159,8 @@ public final class ParseContext {
   /**
    * Apply common parameters from URL parameters to the context.
    *
-   * <p>Extracts the same properties as {@link #applyDataSourceProperties()} but using lowercase
-   * keys (servername, portnumber, databasename, user) as URL params are typically lowercased.
+   * <p>Extracts the same properties as {@link #applyDataSourceProperties()} using the lowercase
+   * keys from {@link UrlParsingUtils}.
    *
    * @param jdbcUrl the JDBC URL containing parameters
    * @param startDelimiter the delimiter marking the start of parameters (";" or "?")
@@ -175,7 +175,7 @@ public final class ParseContext {
    * #applyCommonParams(String, String, String)} but avoids re-parsing the URL when the caller has
    * already extracted the parameters.
    *
-   * @param params the parameter map (keys must be lowercase)
+   * @param params the parameter map (common keys are matched in lowercase)
    */
   public void applyCommonParams(Map<String, String> params) {
     if (params.isEmpty()) {

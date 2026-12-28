@@ -42,7 +42,10 @@ abstract class AbstractOpenSearchQueryTest {
   URI httpHost;
 
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.apache-httpclient-5.0")
+          .build();
 
   protected InstrumentationExtension getTesting() {
     return testing;

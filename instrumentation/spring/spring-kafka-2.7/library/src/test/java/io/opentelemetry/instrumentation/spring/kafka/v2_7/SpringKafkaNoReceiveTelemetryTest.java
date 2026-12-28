@@ -23,7 +23,10 @@ import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 class SpringKafkaNoReceiveTelemetryTest extends AbstractSpringKafkaNoReceiveTelemetryTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.kafka-clients-2.6")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

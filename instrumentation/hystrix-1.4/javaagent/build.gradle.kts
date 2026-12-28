@@ -24,9 +24,9 @@ dependencies {
   library("io.reactivex:rxjava:1.0.8")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       if (otelProps.denyUnsafe) {
         enabled = false
       }
@@ -39,7 +39,7 @@ testing.suites {
       // Uncomment for debugging:
       // jvmArgs("-Dhystrix.command.default.execution.timeout.enabled=false")
     }
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.hystrix.experimental-span-attributes", "true")
     }
   }

@@ -168,10 +168,10 @@ public final class CouchbaseRequestTracer implements RequestTracer {
       if (spanName.isDatabaseRequest()) {
         delegate.updateName(spanName.spanName());
       }
-      // A recorded exception does not necessarily mean the operation failed.
-      // Only set error.type if the SDK reports a failed operation.
+      // The SDK can recover after recording an exception or fail without recording one.
+      // Use the final status to determine whether the operation failed.
       if (statusCode == RequestSpan.StatusCode.ERROR) {
-        delegate.setRawAttribute(ERROR_TYPE.getKey(), errorType);
+        delegate.setRawAttribute(ERROR_TYPE.getKey(), errorType != null ? errorType : "_OTHER");
       }
       delegate.end();
     }

@@ -27,14 +27,14 @@ otelJava {
   minJavaVersionSupported.set(JavaVersion.VERSION_17)
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-javaagent:" + springAgent.singleFile.absolutePath)
       jvmArgs("-Dotel.instrumentation.hibernate.enabled=true")
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.hibernate.experimental-span-attributes=true")
     }
   }

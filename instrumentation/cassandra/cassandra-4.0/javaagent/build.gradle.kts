@@ -54,11 +54,13 @@ testing.suites {
       implementation("com.datastax.oss:java-driver-core:4.3.1")
     }
   }
+}
 
-  executions("test") {
+testing.executions {
+  suite("test") {
     mapOf("Shaded" to "4.0.0", "ShadedLatest" to "4.3.1").forEach { (suffix, version) ->
       val shadedClasspath = shadedRuntimeClasspath("test${suffix}RuntimeClasspath", version)
-      register(suffix) {
+      execution(suffix) {
         classpath = files(sourceSets.test.get().output, shadedClasspath)
         if (otelProps.denyUnsafe) {
           systemProperty("com.datastax.oss.driver.shaded.netty.noUnsafe", "true")

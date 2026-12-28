@@ -41,8 +41,11 @@ import io.opentelemetry.testing.internal.armeria.common.MediaType;
 import io.opentelemetry.testing.internal.armeria.common.ResponseHeaders;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.MockWebServerExtension;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.mock.RecordedRequest;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -123,6 +126,68 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
         "SELECT customers",
         null);
     assertSqlDurationMetric();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 443, 8443})
+  void sqlHttpsEndpointPort(int port) throws URISyntaxException {
+    URI endpoint = new URI("https", null, "rds-data.example", port, null, null, null);
+    try (RdsDataClient httpsClient =
+        RdsDataClient.builder()
+            .overrideConfiguration(createOverrideConfigurationBuilder().build())
+            .endpointOverride(endpoint)
+            .region(Region.US_EAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClient(successfulJsonHttpClient("{}"))
+            .build()) {
+      httpsClient.executeStatement(executeStatementRequest("SELECT * FROM customers"));
+    }
+
+    URI expectedEndpoint = port == 443 ? URI.create("https://rds-data.example") : endpoint;
+    assertSqlSpan(
+        commonAttributes(
+            "ExecuteStatement",
+            "/Execute",
+            200,
+            "UNKNOWN",
+            expectedEndpoint,
+            port == 8443 ? 8443L : null),
+        "SELECT * FROM customers",
+        "SELECT customers",
+        null);
+    assertSqlDurationMetric();
+  }
+
+  @Test
+  void transactionHttpsEndpointKeepsDefaultPort() {
+    try (RdsDataClient httpsClient =
+        RdsDataClient.builder()
+            .overrideConfiguration(createOverrideConfigurationBuilder().build())
+            .endpointOverride(URI.create("https://rds-data.example"))
+            .region(Region.US_EAST_1)
+            .credentialsProvider(CREDENTIALS_PROVIDER)
+            .httpClient(successfulJsonHttpClient("{\"transactionId\":\"test-transaction-id\"}"))
+            .build()) {
+      httpsClient.beginTransaction(
+          BeginTransactionRequest.builder()
+              .resourceArn(RESOURCE_ARN)
+              .secretArn(SECRET_ARN)
+              .database(DATABASE)
+              .build());
+    }
+
+    getTesting()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(AWS_SERVICE + ".BeginTransaction")
+                    .hasAttributesSatisfyingExactly(
+                        commonAttributes(
+                            "BeginTransaction",
+                            "/BeginTransaction",
+                            200,
+                            "UNKNOWN",
+                            URI.create("https://rds-data.example"),
+                            443L))));
   }
 
   @Test
@@ -241,17 +306,20 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
 
   private void assertSqlSpan(
       String operation, String path, String queryText, String querySummary, Long batchSize) {
+    assertSqlSpan(
+        commonAttributes(operation, path, 200, REQUEST_ID), queryText, querySummary, batchSize);
+  }
+
+  private void assertSqlSpan(
+      List<AttributeAssertion> attributes, String queryText, String querySummary, Long batchSize) {
+    addDatabaseAttributes(attributes, queryText, querySummary, batchSize);
     getTesting()
         .waitAndAssertTraces(trace ->
-            trace.hasSpansSatisfyingExactly(span -> {
-              List<AttributeAssertion> attributes =
-                  commonAttributes(operation, path, 200, REQUEST_ID);
-              addDatabaseAttributes(attributes, queryText, querySummary, batchSize);
-              span.hasName(querySummary)
-                  .hasKind(SpanKind.CLIENT)
-                  .hasNoParent()
-                  .hasAttributesSatisfyingExactly(attributes);
-            }));
+            trace.hasSpansSatisfyingExactly(span ->
+                span.hasName(querySummary)
+                    .hasKind(SpanKind.CLIENT)
+                    .hasNoParent()
+                    .hasAttributesSatisfyingExactly(attributes)));
   }
 
   @SuppressWarnings("deprecation") // using deprecated semconv
@@ -266,14 +334,25 @@ public abstract class AbstractAws2RdsDataTest extends AbstractAwsSdkTest {
             equalTo(DB_OPERATION_BATCH_SIZE, batchSize)));
   }
 
-  @SuppressWarnings("deprecation") // using deprecated semconv
   private List<AttributeAssertion> commonAttributes(
       String operation, String path, Integer statusCode, String requestId) {
+    return commonAttributes(
+        operation, path, statusCode, requestId, server.httpUri(), (long) server.httpPort());
+  }
+
+  @SuppressWarnings("deprecation") // using deprecated semconv
+  private List<AttributeAssertion> commonAttributes(
+      String operation,
+      String path,
+      Integer statusCode,
+      String requestId,
+      URI endpoint,
+      @Nullable Long serverPort) {
     return new ArrayList<>(
         asList(
-            equalTo(SERVER_ADDRESS, "127.0.0.1"),
-            equalTo(SERVER_PORT, server.httpPort()),
-            equalTo(URL_FULL, server.httpUri() + path),
+            equalTo(SERVER_ADDRESS, endpoint.getHost()),
+            equalTo(SERVER_PORT, serverPort),
+            equalTo(URL_FULL, endpoint + path),
             equalTo(HTTP_REQUEST_METHOD, "POST"),
             equalTo(RPC_SYSTEM, "aws-api"),
             equalTo(RPC_SERVICE, AWS_SERVICE),

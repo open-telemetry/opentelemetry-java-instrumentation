@@ -24,15 +24,14 @@ dependencies {
   testImplementation(project(":instrumentation:openai:openai-java-1.1:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
+testing.executions {
+  suite("test") {
+    allExecutions {
       // TODO run tests both with and without genai message capture
 
       systemProperty("otel.instrumentation.genai.capture-message-content", "true")
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }

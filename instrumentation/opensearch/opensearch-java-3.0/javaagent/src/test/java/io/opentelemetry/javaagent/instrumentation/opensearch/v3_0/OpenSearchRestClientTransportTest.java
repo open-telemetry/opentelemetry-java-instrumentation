@@ -46,7 +46,10 @@ import org.opensearch.client.transport.rest_client.RestClientTransport;
 class OpenSearchRestClientTransportTest extends AbstractOpenSearchTest {
 
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.apache-httpclient-5.0")
+          .build();
 
   @Override
   protected InstrumentationExtension getTesting() {

@@ -29,7 +29,7 @@ class WeakRefRunnableTest {
   }
 
   @Test
-  void closesAutoCloseableExactlyOnceOnExpiry() throws Exception {
+  void closesAutoCloseableExactlyOnceOnExpiry() {
     AtomicInteger closeCount = new AtomicInteger();
     AutoCloseable closeable =
         () -> {

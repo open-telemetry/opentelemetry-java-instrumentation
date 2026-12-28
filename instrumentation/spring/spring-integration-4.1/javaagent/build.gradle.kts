@@ -34,42 +34,40 @@ dependencies {
   testInstrumentation(project(":instrumentation:reactor:reactor-3.1:javaagent"))
   testInstrumentation(project(":instrumentation:spring:spring-rabbit-1.1:javaagent"))
 
-  testImplementation(project(":instrumentation:spring:spring-integration-4.1:testing"))
-
-  testLibrary("org.springframework.boot:spring-boot-starter-test:1.5.22.RELEASE")
-  testLibrary("org.springframework.boot:spring-boot-starter:1.5.22.RELEASE")
-  testLibrary("org.springframework.cloud:spring-cloud-stream:2.2.1.RELEASE")
-  testLibrary("org.springframework.cloud:spring-cloud-stream-binder-rabbit:2.2.1.RELEASE")
-
-  testImplementation("javax.servlet:javax.servlet-api:3.1.0")
-
-  latestDepTestLibrary("org.springframework.integration:spring-integration-core:5.+") // documented limitation
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:2.+") // documented limitation
-  latestDepTestLibrary("org.springframework.boot:spring-boot-starter:2.+") // documented limitation
-  latestDepTestLibrary("org.springframework.cloud:spring-cloud-stream:3.+") // documented limitation
-  latestDepTestLibrary("org.springframework.cloud:spring-cloud-stream-binder-rabbit:3.+") // documented limitation
+  latestDepTestLibrary("org.springframework.integration:spring-integration-core:4.1.0.RELEASE") // see test suite below
 }
 
 testing.suites {
-  register<JvmTestSuite>("version41Test") {
+  named<JvmTestSuite>("test") {
     dependencies {
       implementation(project(":instrumentation:spring:spring-integration-4.1:testing"))
-      implementation("org.springframework.integration:spring-integration-core:4.1.0.RELEASE")
       implementation("org.springframework.integration:spring-integration-amqp:4.1.0.RELEASE")
     }
   }
 
-  executions("version41Test") {
-    configureDefault {
-      // Exercise channel propagation independently of executor instrumentation.
-      jvmArgs("-Dotel.instrumentation.executors.enabled=false")
-      jvmArgs("-Dotel.instrumentation.rabbitmq.enabled=false")
-      jvmArgs("-Dotel.instrumentation.spring-rabbit.enabled=true")
+  register<JvmTestSuite>("springCloudStreamTest") {
+    dependencies {
+      implementation(project(":instrumentation:spring:spring-integration-4.1:testing"))
+      implementation("org.springframework.integration:spring-integration-core:${baseVersion("4.1.0.RELEASE").orLatest("5.+")}")
+      implementation("org.springframework.boot:spring-boot-starter-test:${baseVersion("1.5.22.RELEASE").orLatest("2.+")}")
+      implementation("org.springframework.boot:spring-boot-starter:${baseVersion("1.5.22.RELEASE").orLatest("2.+")}")
+      implementation("org.springframework.cloud:spring-cloud-stream:${baseVersion("2.2.1.RELEASE").orLatest("3.+")}")
+      implementation("org.springframework.cloud:spring-cloud-stream-binder-rabbit:${baseVersion("2.2.1.RELEASE").orLatest("3.+")}")
+      implementation("javax.servlet:javax.servlet-api:3.1.0")
     }
   }
+}
 
-  executions("test") {
-    register("AmqpHandoffWithRabbitInstrumentation") {
+tasks.test {
+  // Exercise channel propagation independently of executor instrumentation.
+  jvmArgs("-Dotel.instrumentation.executors.enabled=false")
+  jvmArgs("-Dotel.instrumentation.rabbitmq.enabled=false")
+  jvmArgs("-Dotel.instrumentation.spring-rabbit.enabled=true")
+}
+
+testing.executions {
+  suite("springCloudStreamTest") {
+    execution("AmqpHandoffWithRabbitInstrumentation") {
       filter {
         includeTestsMatching("MessageProducerSupportInstrumentationTest")
       }
@@ -78,7 +76,7 @@ testing.suites {
       systemProperty("springIntegrationRabbitHandoffTest", "true")
     }
 
-    register("WithRabbitInstrumentation") {
+    execution("WithRabbitInstrumentation") {
       filter {
         includeTestsMatching("SpringIntegrationAndRabbitTest")
       }
@@ -87,7 +85,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-rabbit.enabled", "true")
     }
 
-    register("WithProducerInstrumentation") {
+    execution("WithProducerInstrumentation") {
       filter {
         includeTestsMatching("SpringCloudStreamProducerTest")
       }
@@ -97,7 +95,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-integration.producer.enabled", "true")
     }
 
-    register("ProducerEnabled") {
+    execution("ProducerEnabled") {
       filter {
         excludeTestsMatching("SpringIntegrationAndRabbitTest")
         excludeTestsMatching("SpringCloudStreamRabbitTest")
@@ -107,7 +105,7 @@ testing.suites {
       telemetryConfig("otel.instrumentation.spring-integration.producer.enabled", "true")
     }
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("SpringIntegrationAndRabbitTest")
         excludeTestsMatching("SpringCloudStreamProducerTest")
@@ -122,13 +120,9 @@ tasks {
   check {
     dependsOn(testing.suites)
   }
-
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 }
 
-configurations.testRuntimeClasspath {
+configurations.named("springCloudStreamTestRuntimeClasspath") {
   resolutionStrategy {
     // requires old logback (and therefore also old slf4j)
     force("ch.qos.logback:logback-classic:1.2.11")

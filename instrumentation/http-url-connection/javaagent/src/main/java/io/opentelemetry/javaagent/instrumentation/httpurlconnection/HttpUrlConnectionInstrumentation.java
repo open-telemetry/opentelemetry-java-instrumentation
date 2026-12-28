@@ -20,6 +20,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import java.net.HttpRetryException;
 import java.net.HttpURLConnection;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
@@ -118,26 +119,26 @@ class HttpUrlConnectionInstrumentation implements TypeInstrumentation {
           GetOutputStreamContext.set(
               httpUrlState.context, connectionClass, methodName, requestMethod);
 
-          if (throwable != null) {
-            if (responseCode >= 400) {
-              // HttpURLConnection unnecessarily throws exception on error response.
-              // None of the other http clients do this, so not recording the exception on the span
-              // to be consistent with the telemetry for other http clients.
-              instrumenter().end(httpUrlState.context, connection, responseCode, null);
-            } else {
-              instrumenter()
-                  .end(
-                      httpUrlState.context,
-                      connection,
-                      responseCode > 0 ? responseCode : httpUrlState.statusCode,
-                      throwable);
-            }
-            httpUrlState.finish();
-          } else if (methodName.equals("getInputStream") && responseCode > 0) {
-            // responseCode field is sometimes not populated.
-            // We can't call getResponseCode() due to some unwanted side-effects
-            // (e.g. breaks getOutputStream).
-            instrumenter().end(httpUrlState.context, connection, responseCode, null);
+          boolean inputStream = methodName.equals("getInputStream");
+          boolean statusFromInputStream = inputStream && responseCode > 0;
+          if (throwable != null || statusFromInputStream) {
+            // Don't call getResponseCode() when the field is unpopulated: it can send the request.
+            int observedStatusCode = httpUrlState.statusCode;
+            int statusCode = responseCode > 0 ? responseCode : observedStatusCode;
+            boolean httpError = responseCode >= 400;
+            // Expect: 100-continue rejection bypasses getResponseCode(), and reading its headers
+            // can resend the request. A streaming retry clears responseCode but caches the error
+            // and headers, unlike a followed redirect that leaves an observed status behind.
+            boolean headersAvailable =
+                inputStream
+                    && (throwable == null
+                        || (httpError && responseCode == observedStatusCode)
+                        || throwable instanceof HttpRetryException);
+            HttpUrlResponse response =
+                statusCode > 0 ? new HttpUrlResponse(statusCode, headersAvailable) : null;
+            // Don't record the exception that HttpURLConnection throws for an HTTP error response.
+            instrumenter()
+                .end(httpUrlState.context, connection, response, httpError ? null : throwable);
             httpUrlState.finish();
           }
         } finally {

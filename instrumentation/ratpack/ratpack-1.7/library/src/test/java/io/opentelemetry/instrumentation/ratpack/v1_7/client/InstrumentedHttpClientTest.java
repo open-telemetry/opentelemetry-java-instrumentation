@@ -16,7 +16,6 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
-import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Named.named;
@@ -104,8 +103,7 @@ class InstrumentedHttpClientTest {
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(URL_PATH, "/foo"),
-                        equalTo(URL_SCHEME, "http"),
-                        equalTo(URL_QUERY, "")),
+                        equalTo(URL_SCHEME, "http")),
             span ->
                 span.hasName("GET")
                     .hasKind(SpanKind.CLIENT)
@@ -129,8 +127,7 @@ class InstrumentedHttpClientTest {
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(URL_PATH, "/bar"),
-                        equalTo(URL_SCHEME, "http"),
-                        equalTo(URL_QUERY, ""))));
+                        equalTo(URL_SCHEME, "http"))));
   }
 
   @Test
@@ -182,7 +179,6 @@ class InstrumentedHttpClientTest {
                         equalTo(HTTP_ROUTE, "/path-name"),
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L),
-                        equalTo(URL_QUERY, ""),
                         equalTo(URL_PATH, "/path-name"),
                         equalTo(URL_SCHEME, "http"),
                         equalTo(SERVER_PORT, app.getServer().getBindPort()),
@@ -265,8 +261,7 @@ class InstrumentedHttpClientTest {
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
                         equalTo(URL_PATH, "/error-path-name"),
-                        equalTo(URL_SCHEME, "http"),
-                        equalTo(URL_QUERY, "")),
+                        equalTo(URL_SCHEME, "http")),
             span ->
                 span.hasName("GET")
                     .hasKind(SpanKind.CLIENT)

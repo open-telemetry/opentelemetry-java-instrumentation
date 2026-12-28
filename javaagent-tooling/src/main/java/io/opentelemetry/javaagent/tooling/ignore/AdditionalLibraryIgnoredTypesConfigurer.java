@@ -75,8 +75,8 @@ public class AdditionalLibraryIgnoredTypesConfigurer implements IgnoredTypesConf
 
     builder
         .ignoreClass("org.springframework.remoting.")
-        .allowClass("org.springframework.remoting.rmi.RmiBasedExporter")
         .allowClass("org.springframework.remoting.rmi.RmiClientInterceptor")
+        .allowClass("org.springframework.remoting.rmi.RmiInvocationWrapper")
         .allowClass("org.springframework.remoting.rmi.RmiProxyFactoryBean");
 
     builder
@@ -287,7 +287,8 @@ public class AdditionalLibraryIgnoredTypesConfigurer implements IgnoredTypesConf
         .allowClass("org.h2.engine.DatabaseCloser")
         .allowClass("org.h2.engine.OnExitDatabaseCloser")
         .allowClass("org.h2.server.web.WebServlet")
-        .allowClass("org.h2.command.dml.Update$$Lambda");
+        .allowClass("org.h2.command.dml.Update$$Lambda")
+        .allowClass("org.h2.util.MathUtils$$Lambda");
 
     builder
         .ignoreClass("com.carrotsearch.hppc.")

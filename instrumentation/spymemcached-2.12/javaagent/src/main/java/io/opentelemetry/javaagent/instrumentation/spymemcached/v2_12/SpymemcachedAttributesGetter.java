@@ -9,6 +9,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientAttribu
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.ServerTarget;
 import io.opentelemetry.semconv.incubating.DbIncubatingAttributes.DbSystemNameIncubatingValues;
 import java.net.SocketAddress;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import javax.annotation.Nullable;
 import net.spy.memcached.ops.OperationException;
@@ -52,6 +53,14 @@ class SpymemcachedAttributesGetter
   @Nullable
   public String getErrorType(
       SpymemcachedRequest request, @Nullable Object response, @Nullable Throwable error) {
+    // mutateWithDefault wraps the failed add's ExecutionException without exposing its future.
+    if (response == null && error != null && error.getClass() == RuntimeException.class) {
+      Throwable cause = error.getCause();
+      Throwable failure = cause instanceof ExecutionException ? cause.getCause() : null;
+      if (failure instanceof OperationException) {
+        return failure.getClass().getName();
+      }
+    }
     if (error != null && !(error instanceof OperationException)) {
       return error.getClass().getName();
     }

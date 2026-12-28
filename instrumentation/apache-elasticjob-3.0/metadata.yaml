@@ -5,10 +5,8 @@ configurations:
   - name: otel.instrumentation.apache-elasticjob.experimental-span-attributes
     declarative_name: java.apache_elasticjob.experimental_span_attributes/development
     description: >
-      Enables experimental span attributes `job.system`, `scheduling.apache-elasticjob.job.name`,
-      `scheduling.apache-elasticjob.task.id`, `scheduling.apache-elasticjob.sharding.item.index`,
-      `scheduling.apache-elasticjob.sharding.total.count`,
-      `scheduling.apache-elasticjob.sharding.item.parameter`, and
-      `scheduling.apache-elasticjob.job.type`.
+      Enables experimental span attributes `job.system`, `elasticjob.job.name`,
+      `elasticjob.task.id`, `elasticjob.sharding.item.index`, `elasticjob.sharding.total.count`,
+      `elasticjob.sharding.item.parameter`, and `elasticjob.job.type`.
     type: boolean
     default: false

@@ -6,8 +6,8 @@
 package io.opentelemetry.javaagent.instrumentation.kotlinxcoroutines.v1_0.flow;
 
 import io.opentelemetry.context.Context;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategies;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategy;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategies;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategy;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import kotlinx.coroutines.flow.Flow;
 

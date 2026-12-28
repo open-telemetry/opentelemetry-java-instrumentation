@@ -5,12 +5,12 @@
 
 package io.opentelemetry.instrumentation.rxjava.v2_0;
 
-import static io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndSupport.tryToGetResponse;
+import static io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndSupport.tryToGetResponse;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.instrumentation.api.annotation.support.async.AsyncOperationEndStrategy;
+import io.opentelemetry.instrumentation.annotations.support.async.AsyncOperationEndStrategy;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.reactivex.Completable;
 import io.reactivex.Flowable;

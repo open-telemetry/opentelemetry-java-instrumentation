@@ -410,7 +410,7 @@ class VertxRedisClientErrorTest {
   }
 
   private void assertTelemetry(String errorType, int requestCount, String responseStatusCode) {
-    String operation = requestCount == 1 ? "GET" : "PIPELINE GET";
+    String operation = requestCount == 1 ? "get" : "PIPELINE get";
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName(operation + " " + HOST + ":" + server.port)
@@ -423,7 +423,7 @@ class VertxRedisClientErrorTest {
                     equalTo(
                         DB_QUERY_TEXT,
                         IntStream.range(0, requestCount)
-                            .mapToObj(index -> "GET key" + index)
+                            .mapToObj(index -> "get key" + index)
                             .collect(joining("; "))),
                     equalTo(
                         DB_OPERATION_BATCH_SIZE, requestCount == 1 ? null : (long) requestCount),

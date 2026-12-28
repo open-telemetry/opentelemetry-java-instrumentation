@@ -6,14 +6,14 @@
 package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
-import static io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0.VertxClientSingletons.CONTEXTS;
+import static io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v4_0.VertxClientSingletons.REQUEST_STATE;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.Contexts;
+import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.HttpClientRequestState;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpClientResponse;
 import javax.annotation.Nullable;
@@ -53,11 +53,11 @@ class HttpClientResponseInstrumentation implements TypeInstrumentation {
     public static Handler<?> wrapHandler(
         @Advice.This HttpClientResponse response,
         @Advice.Argument(0) @Nullable Handler<?> handler) {
-      Contexts contexts = CONTEXTS.get(response.request());
-      if (contexts == null) {
+      HttpClientRequestState requestState = REQUEST_STATE.get(response.request());
+      if (requestState == null) {
         return handler;
       }
-      return HandlerWrapper.wrap(handler, contexts.parentContext);
+      return HandlerWrapper.wrap(handler, requestState.parentContext);
     }
   }
 }

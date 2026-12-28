@@ -1,5 +1,5 @@
 ---
-applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/javaagent-integration-tests/**/*.java,instrumentation/**/javaagent-integration-tests/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
+applyTo: "instrumentation/**/javaagent/**/*.java,instrumentation/**/javaagent*/**/*.kt,instrumentation/**/bootstrap/**/*.java,instrumentation/**/bootstrap/**/*.kt,instrumentation/**/test-instrumentation/**/*.java,instrumentation/**/test-instrumentation/**/*.kt,javaagent/**/*.java,javaagent/**/*.kt,javaagent-bootstrap/**/*.java,javaagent-bootstrap/**/*.kt,javaagent-tooling/**/*.java,javaagent-tooling/**/*.kt,examples/**/instrumentation/**/*.java,examples/**/instrumentation/**/*.kt,smoke-tests/extensions/test-extension/**/*.java,smoke-tests/extensions/test-extension/**/*.kt,testing/javaagent-test-exporters/**/*.java,testing/javaagent-test-exporters/**/*.kt,testing/testing-common/integration-tests/**/*.java,testing/testing-common/integration-tests/**/*.kt"
 ---
 
 # Javaagent modules and matching
@@ -129,9 +129,10 @@ Apply these rules to javaagent modules, type/method matching, and collaborator h
 ## Class-loader version boundaries
 
 - Override `InstrumentationModule.classLoaderMatcher()` only for a real version or optional-artifact
-  boundary Muzzle cannot establish from referenced symbols. It is not an absence optimization.
-  Method/parameter changes, field removals, and package relocations Muzzle already sees do not need
-  an override. Most modules use the default matcher.
+  boundary. Use it when Muzzle cannot establish the boundary from referenced symbols, or when
+  incompatible sibling modules are loaded together and would otherwise fail runtime Muzzle checks
+  at a verified version boundary. It is not an absence optimization. Most modules use the default
+  matcher.
 
 - Use cheap `hasClassesNamed(...)` checks, not hierarchy inspection. Multiple class arguments require
   all classes to be present; prefer one landmark when sufficient.

@@ -20,23 +20,19 @@ import software.amazon.awssdk.utils.StringUtils;
 class FieldMapper {
 
   private final Serializer serializer;
-  private final MethodHandleFactory methodHandleFactory;
+  private final GetterMethodFactory getterMethodFactory = new GetterMethodFactory();
   private final boolean captureExperimentalSpanAttributes;
 
   FieldMapper(boolean captureExperimentalSpanAttributes) {
-    this(new Serializer(), new MethodHandleFactory(), captureExperimentalSpanAttributes);
+    this(new Serializer(), captureExperimentalSpanAttributes);
   }
 
-  // visible for testing
-  FieldMapper(Serializer serializer, MethodHandleFactory methodHandleFactory) {
-    this(serializer, methodHandleFactory, true);
+  // only used by tests
+  FieldMapper(Serializer serializer) {
+    this(serializer, true);
   }
 
-  private FieldMapper(
-      Serializer serializer,
-      MethodHandleFactory methodHandleFactory,
-      boolean captureExperimentalSpanAttributes) {
-    this.methodHandleFactory = methodHandleFactory;
+  private FieldMapper(Serializer serializer, boolean captureExperimentalSpanAttributes) {
     this.serializer = serializer;
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
   }
@@ -136,7 +132,7 @@ class FieldMapper {
   @Nullable
   private Object next(Object current, String fieldName) {
     try {
-      return methodHandleFactory.forField(current.getClass(), fieldName).invoke(current);
+      return getterMethodFactory.forField(current.getClass(), fieldName).invoke(current);
     } catch (Throwable ignored) {
       // ignore
     }

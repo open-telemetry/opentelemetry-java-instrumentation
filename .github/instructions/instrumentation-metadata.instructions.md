@@ -46,9 +46,11 @@ applyTo: "instrumentation/**/metadata.yaml,instrumentation-docs/src/main/resourc
 ## Structured and scalar declarative forms
 
 - For a YAML list of objects, use `declarative_type: structured_list`. In `declarative_schema`,
-  describe the properties the reader accepts and which ones it requires. The generated example
-  uses each property's `example`, then `default`, then a name placeholder. Supply examples where
-  the placeholder would be unclear.
+  describe the properties the reader accepts. List only unconditionally required keys in `required`
+  and state conditional key requirements in the setting description. The generated example uses
+  each property's `example`, then `default`, then a name placeholder for required keys; optional
+  keys with neither value are omitted. Choose values that work together in one entry and supply
+  examples where a placeholder would be unclear.
 
   For example, a declarative-only rule list has no `name`:
 

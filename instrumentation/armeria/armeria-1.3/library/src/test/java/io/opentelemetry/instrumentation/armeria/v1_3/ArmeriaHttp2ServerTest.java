@@ -13,5 +13,6 @@ class ArmeriaHttp2ServerTest extends ArmeriaHttpServerTest {
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
     options.useHttp2();
+    options.setPreservesEmptyQuery(true);
   }
 }

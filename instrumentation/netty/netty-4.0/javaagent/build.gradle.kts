@@ -38,15 +38,15 @@ dependencies {
   latestDepTestLibrary("io.netty:netty-codec-http:4.0.+") // see netty-4.1 module
 }
 
-testing.suites {
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("Netty40ConnectionSpanTest")
         excludeTestsMatching("Netty40ClientSslTest")
       }
     }
-    register("ConnectionSpan") {
+    execution("ConnectionSpan") {
       filter {
         includeTestsMatching("Netty40ConnectionSpanTest")
         includeTestsMatching("Netty40ClientSslTest")

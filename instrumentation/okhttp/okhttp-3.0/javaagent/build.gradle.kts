@@ -49,9 +49,11 @@ testing.suites {
       implementation(project(":instrumentation:okhttp:okhttp-3.0:testing"))
     }
   }
+}
 
-  executions {
-    register("ExceptionSignalLogs") {
+testing.executions {
+  allSuites {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }

@@ -179,9 +179,9 @@ class ApacheHttpAsyncClientInstrumentation implements TypeInstrumentation {
       this.delegate = delegate;
     }
 
-    private void endSpan(Exception exception) {
+    private void endSpan(@Nullable Exception exception) {
       // context is null here when the span creation was suppressed
-      if (context != null) {
+      if (context != null && httpRequest != null) {
         instrumenter().end(context, httpRequest, getResponseFromHttpContext(), exception);
       }
     }

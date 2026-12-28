@@ -35,21 +35,23 @@ testing.suites {
       implementation(project(":instrumentation:logback:logback-mdc-1.0:javaagent"))
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
     }
   }
 
-  executions("addBaggageTest") {
-    configureEach {
+  suite("addBaggageTest") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
     }
   }
 
-  executions("loggingKeysTest") {
-    configureEach {
+  suite("loggingKeysTest") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=trace_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=span_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=trace_flags_test")

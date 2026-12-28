@@ -6,9 +6,12 @@
 package io.opentelemetry.instrumentation.resources.internal;
 
 /**
- * This class is internal and is hence not for public use. Its APIs are unstable and can change at
- * any time.
+ * The multi-release JAR uses this implementation in place of the base class on Java 9 and later.
+ *
+ * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
+ * at any time.
  */
+@SuppressWarnings("ClasspathShadowing")
 public final class ProcessArguments {
 
   public static String[] getProcessArguments() {

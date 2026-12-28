@@ -61,7 +61,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 class VertxReactivePropagationTest {
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1", "io.opentelemetry.jdbc")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 

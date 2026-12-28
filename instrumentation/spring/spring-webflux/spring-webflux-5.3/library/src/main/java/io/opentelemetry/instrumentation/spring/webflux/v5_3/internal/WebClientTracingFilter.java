@@ -22,10 +22,14 @@
 
 package io.opentelemetry.instrumentation.spring.webflux.v5_3.internal;
 
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.instrumentation.api.incubator.builder.internal.DefaultHttpClientInstrumenterBuilder;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
+import javax.annotation.Nullable;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
@@ -40,20 +44,46 @@ import reactor.core.publisher.Mono;
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
-public class WebClientTracingFilter implements ExchangeFilterFunction {
+public final class WebClientTracingFilter implements ExchangeFilterFunction {
 
-  private final Instrumenter<ClientRequest, ClientResponse> instrumenter;
+  private final Instrumenter<ClientRequest, WebClientResponse> instrumenter;
   private final ContextPropagators propagators;
 
   public WebClientTracingFilter(
-      Instrumenter<ClientRequest, ClientResponse> instrumenter, ContextPropagators propagators) {
+      Instrumenter<ClientRequest, WebClientResponse> instrumenter, ContextPropagators propagators) {
     this.instrumenter = instrumenter;
     this.propagators = propagators;
+  }
+
+  public static DefaultHttpClientInstrumenterBuilder<ClientRequest, WebClientResponse>
+      newInstrumenterBuilder(
+          String instrumentationName,
+          OpenTelemetry openTelemetry,
+          ProtocolVersionGetter protocolVersion) {
+    return DefaultHttpClientInstrumenterBuilder.create(
+            instrumentationName, openTelemetry, new WebClientHttpAttributesGetter(protocolVersion))
+        .setSpanStatusExtractorCustomizer(delegate ->
+            (spanStatusBuilder, request, response, error) -> {
+              if (response == WebClientResponse.noResponse() && error == null) {
+                spanStatusBuilder.setStatus(StatusCode.ERROR);
+              } else {
+                delegate.extract(spanStatusBuilder, request, response, error);
+              }
+            });
   }
 
   @Override
   public Mono<ClientResponse> filter(ClientRequest request, ExchangeFunction next) {
     return new MonoWebClientTrace(request, next);
+  }
+
+  /**
+   * This class is internal and is hence not for public use. Its APIs are unstable and can change at
+   * any time.
+   */
+  public interface ProtocolVersionGetter {
+    @Nullable
+    String get(ClientResponse response);
   }
 
   private final class MonoWebClientTrace extends Mono<ClientResponse> {
@@ -80,14 +110,10 @@ public class WebClientTracingFilter implements ExchangeFilterFunction {
       propagators.getTextMapPropagator().inject(context, builder, HttpHeadersSetter.INSTANCE);
 
       try (Scope ignored = context.makeCurrent()) {
-        this.next
-            .exchange(builder.build())
-            .doOnCancel(
-                // no response and no error means that the request has been cancelled
-                () -> instrumenter.end(context, request, null, null))
-            .subscribe(
-                new TraceWebClientSubscriber(
-                    instrumenter, request, subscriber, context, parentContext));
+        Mono<ClientResponse> exchange = this.next.exchange(builder.build());
+        TraceWebClientSubscriber tracingSubscriber =
+            new TraceWebClientSubscriber(instrumenter, request, subscriber, context, parentContext);
+        exchange.doOnCancel(tracingSubscriber::onCancel).subscribe(tracingSubscriber);
       }
     }
   }

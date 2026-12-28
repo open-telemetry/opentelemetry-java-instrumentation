@@ -30,7 +30,10 @@ dependencies {
 
   library("jakarta.jms:jakarta.jms-api:3.0.0")
 
-  testImplementation("org.apache.activemq:artemis-jakarta-client:2.27.1")
+  testImplementation("org.apache.activemq:artemis-jakarta-client:2.27.1") {
+    // Use the jakarta.jms-api version from library() instead of Artemis's 3.1.0.
+    exclude(group = "jakarta.jms", module = "jakarta.jms-api")
+  }
 
   testInstrumentation(project(":instrumentation:jms:jms-1.1:javaagent"))
 }

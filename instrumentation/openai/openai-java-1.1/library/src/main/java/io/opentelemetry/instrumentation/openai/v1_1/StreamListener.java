@@ -82,10 +82,8 @@ final class StreamListener implements ChunkListener<ChatCompletionChunk> {
               .orElse(null);
       if (finishReason != null) {
         buffer.finishReason = finishReason;
-
-        // message has ended, let's emit
-        ChatCompletionEventsHelper.emitCompletionLogEvent(
-            context, eventLogger, index, buffer.finishReason, buffer.toEventBody());
+        ChatCompletionEventsHelper.emitStreamedCompletionLogEvent(
+            context, eventLogger, index, finishReason, buffer);
       }
     }
   }

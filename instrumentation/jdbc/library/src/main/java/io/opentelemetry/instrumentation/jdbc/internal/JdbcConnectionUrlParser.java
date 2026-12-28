@@ -120,11 +120,10 @@ public final class JdbcConnectionUrlParser {
       return DEFAULT;
     }
 
-    String originalJdbcUrl = stripJdbcPrefix(connectionUrl);
-    if (originalJdbcUrl == null) {
+    String jdbcUrl = stripJdbcPrefix(connectionUrl);
+    if (jdbcUrl == null) {
       return DEFAULT;
     }
-    String jdbcUrl = originalJdbcUrl.toLowerCase(Locale.ROOT);
 
     int typeLoc = jdbcUrl.indexOf(':');
     if (typeLoc < 1) {
@@ -132,7 +131,7 @@ public final class JdbcConnectionUrlParser {
       return DEFAULT;
     }
 
-    String type = jdbcUrl.substring(0, typeLoc);
+    String type = jdbcUrl.substring(0, typeLoc).toLowerCase(Locale.ROOT);
     JdbcUrlParser parser = typeParsers.get(type);
     ParseContext ctx = ParseContext.of(type, props);
     // For unknown drivers, semicolons may separate properties or occur inside credentials.
@@ -148,8 +147,6 @@ public final class JdbcConnectionUrlParser {
       if (parser == null) {
         ctx.applyDataSourceProperties();
         GenericUrlParser.INSTANCE.parse(jdbcUrl, ctx);
-      } else if (parser == MysqlUrlParser.INSTANCE) {
-        parser.parse(originalJdbcUrl, ctx);
       } else {
         parser.parse(jdbcUrl, ctx);
       }

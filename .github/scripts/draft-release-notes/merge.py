@@ -12,8 +12,7 @@ the SDK-version preamble is inserted at release time by
 By default writes to stdout. Use --splice to replace the existing Unreleased
 block in CHANGELOG.md.
 
-Any entry in state other than `include`/`omit`, or `include` without a
-section and bullet, is reported on stderr and excluded.
+Invalid decisions must be reclassified before generating the changelog.
 """
 
 from __future__ import annotations
@@ -25,11 +24,14 @@ import sys
 import textwrap
 from pathlib import Path
 
+from classify import load_release_revisions, validate
+
 BUNDLE_ROOT = Path("build/changelog-bundle/prs")
 CHANGELOG = Path("CHANGELOG.md")
 
 SECTION_ORDER = [
-    ("breaking", "### ⚠️ Breaking changes to non-stable APIs"),
+    ("breaking-stable", "### ⚠️ Breaking changes"),
+    ("breaking-non-stable", "### ⚠️ Breaking changes to non-stable APIs and experimental telemetry"),
     ("deprecations", "### 🚫 Deprecations"),
     ("new-javaagent", "### 🌟 New javaagent instrumentation"),
     ("new-library", "### 🌟 New library instrumentation"),
@@ -41,9 +43,8 @@ PR_URL = "https://github.com/open-telemetry/opentelemetry-java-instrumentation/p
 
 
 def load_decisions() -> list[dict]:
+    revisions = load_release_revisions(BUNDLE_ROOT)
     out = []
-    if not BUNDLE_ROOT.is_dir():
-        sys.exit(f"{BUNDLE_ROOT} not found")
     for d in sorted(BUNDLE_ROOT.iterdir(), key=lambda p: int(p.name) if p.name.isdigit() else 0):
         if not d.is_dir() or not d.name.isdigit():
             continue
@@ -53,8 +54,12 @@ def load_decisions() -> list[dict]:
         try:
             obj = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            print(f"#{d.name}: decision.json unreadable: {e}", file=sys.stderr)
-            continue
+            sys.exit(f"#{d.name}: decision.json unreadable: {e}; rerun classify.py")
+        errors = validate(obj)
+        if errors:
+            sys.exit(f"#{d.name}: invalid decision.json: {'; '.join(errors)}; rerun classify.py")
+        if not revisions.items() <= obj.items():
+            sys.exit(f"#{d.name}: decision.json does not match the release range; rerun classify.py")
         obj.setdefault("pr", int(d.name))
         out.append(obj)
     return out
@@ -139,25 +144,9 @@ def main() -> int:
             )
 
     grouped: dict[str, list[dict]] = {key: [] for key, _ in SECTION_ORDER}
-    errors = 0
     for d in decisions:
-        pr = d.get("pr")
-        decision = d.get("decision")
-        section = d.get("section")
-        if decision == "omit":
-            continue
-        reason: str | None = None
-        if decision != "include":
-            reason = f"unknown decision {decision!r}"
-        elif section not in grouped:
-            reason = f"unknown section {section!r}"
-        elif not d.get("bullet"):
-            reason = "empty bullet"
-        if reason is not None:
-            print(f"#{pr}: skipping, {reason}", file=sys.stderr)
-            errors += 1
-            continue
-        grouped[section].append(d)
+        for entry in d["entries"]:
+            grouped[entry["section"]].append({"pr": d["pr"], "bullet": entry["bullet"]})
 
     block = render_generated_block(grouped)
     added = sum(len(values) for values in grouped.values())
@@ -183,7 +172,7 @@ def main() -> int:
         for key, header in SECTION_ORDER:
             print(f"  {key}: {len(grouped[key])}", file=sys.stderr)
 
-    return 1 if errors else 0
+    return 0
 
 
 if __name__ == "__main__":

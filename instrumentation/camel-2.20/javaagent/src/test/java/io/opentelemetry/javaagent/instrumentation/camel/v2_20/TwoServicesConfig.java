@@ -48,6 +48,9 @@ class TwoServicesConfig {
             .delay(simple("${random(1000, 2000)}"))
             .transform(simple("Service-Two-${body}"))
             .log("Service Two response: ${body}");
+
+        from("jetty:http://0.0.0.0:{{service.two.port}}/items?matchOnUriPrefix=true")
+            .setBody(constant("item"));
       }
     };
   }

@@ -27,15 +27,15 @@ dependencies {
   testImplementation(project(":instrumentation:graphql-java:graphql-java-common-12.0:testing"))
 }
 
-testing.suites {
-  executions("test") {
-    register("OperationNameInSpanName") {
+testing.executions {
+  suite("test") {
+    execution("OperationNameInSpanName") {
       telemetryConfig("otel.instrumentation.graphql.operation-name-in-span-name.enabled", "true")
       filter {
         includeTestsMatching("*.GraphqlTest.successfulMutation")
       }
     }
-    register("CaptureDocument") {
+    execution("CaptureDocument") {
       telemetryConfig("otel.instrumentation.graphql.capture-document", "true")
       filter {
         includeTestsMatching("*.GraphqlTest.successfulQuery")
@@ -44,10 +44,10 @@ testing.suites {
         includeTestsMatching("*.GraphqlTest.dataFetcherError")
       }
     }
-    register("DataFetcher") {
+    execution("DataFetcher") {
       telemetryConfig("otel.instrumentation.graphql.data-fetcher.enabled", "true")
     }
-    register("ExceptionLogs") {
+    execution("ExceptionLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
       filter {
         includeTestsMatching("*.GraphqlTest.parseError")

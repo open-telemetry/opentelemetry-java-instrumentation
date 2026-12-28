@@ -18,7 +18,7 @@ import org.apache.rocketmq.client.apis.message.MessageView;
 class RocketMqConsumerReceiveAttributeExtractor
     implements AttributesExtractor<RocketMqReceiveRequest, List<MessageView>> {
 
-  // copied from semconv
+  // copied from RocketmqIncubatingAttributes
   private static final AttributeKey<String> ROCKETMQ_NAMESPACE =
       AttributeKey.stringKey("rocketmq.namespace");
 

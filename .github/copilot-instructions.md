@@ -74,8 +74,6 @@ audits of existing code, and pull request reviews.
 - Deprecations and breaking changes, including deprecations of settings and instrumentation
   enablement aliases, need an entry in the `Unreleased` section of `CHANGELOG.md`. Use the
   [changelog instructions](instructions/changelog.instructions.md) to check those entries.
-- When a change is breaking, add the `breaking change` label to its pull request, as described in
-  CONTRIBUTING.md.
 - README and usage documentation should meet a concrete reader need: setup,
   configuration, API usage, or a non-obvious user-visible limitation or privacy constraint.
   A code change alone does not require a README addition. Do not add prose merely to inventory
@@ -110,6 +108,7 @@ audits of existing code, and pull request reviews.
   convention and an actionable fix. If the evidence or an exception is unclear, do not comment.
 - Do not report pre-existing issues, speculative risks, or failures CI surfaces directly:
   compilation, Spotless formatting, Checkstyle, ErrorProne, NullAway, or failing tests.
-  Missing coverage for behavior CI does not exercise can still matter. Do not ask the author
-  to run a formatter.
+  Do not ask the author to run a formatter.
+- Apply the same [behavior coverage criteria](instructions/java-tests.instructions.md#behavior-coverage)
+  when requesting tests in review as when adding them.
 - For unchanged metadata, report only demonstrable mismatches introduced by the change.

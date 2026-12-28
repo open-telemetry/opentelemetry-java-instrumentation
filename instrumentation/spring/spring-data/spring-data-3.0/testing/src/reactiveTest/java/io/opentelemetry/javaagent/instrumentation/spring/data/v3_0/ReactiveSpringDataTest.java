@@ -32,7 +32,11 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 class ReactiveSpringDataTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.spring-data-1.8", "io.opentelemetry.r2dbc-1.0")
+          .build();
 
   private static ConfigurableApplicationContext applicationContext;
   private static CustomerRepository customerRepository;

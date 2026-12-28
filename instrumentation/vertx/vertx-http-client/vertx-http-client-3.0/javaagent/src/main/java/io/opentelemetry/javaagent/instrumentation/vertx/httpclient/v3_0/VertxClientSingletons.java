@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.instrumentation.vertx.httpclient.v3_0;
 
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
-import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.Contexts;
+import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.HttpClientRequestState;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.VertxClientInstrumenterFactory;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.http.HttpClientRequest;
@@ -20,8 +20,8 @@ public class VertxClientSingletons {
       VertxClientInstrumenterFactory.create(
           "io.opentelemetry.vertx-http-client-3.0", new Vertx3HttpAttributesGetter());
 
-  public static final VirtualField<HttpClientRequest, Contexts> CONTEXTS =
-      VirtualField.find(HttpClientRequest.class, Contexts.class);
+  public static final VirtualField<HttpClientRequest, HttpClientRequestState> REQUEST_STATE =
+      VirtualField.find(HttpClientRequest.class, HttpClientRequestState.class);
 
   public static final VirtualField<HttpClientRequest, VertxRequestInfo> REQUEST_INFO =
       VirtualField.find(HttpClientRequest.class, VertxRequestInfo.class);

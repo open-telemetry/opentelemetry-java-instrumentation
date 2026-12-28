@@ -28,9 +28,7 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -55,7 +53,6 @@ public abstract class AbstractPreparedStatementParametersTest {
   }
 
   private static final String DATABASE_NAME = "jdbcUnitTest";
-  private static final String DATABASE_NAME_LOWER = DATABASE_NAME.toLowerCase(Locale.ROOT);
 
   private static final Map<String, String> JDBC_URLS;
   private static final Map<String, String> jdbcUserNames = new HashMap<>();
@@ -67,7 +64,7 @@ public abstract class AbstractPreparedStatementParametersTest {
     jdbcUrls.put("derby", "jdbc:derby:memory:" + DATABASE_NAME);
     jdbcUrls.put("hsqldb", "jdbc:hsqldb:mem:" + DATABASE_NAME);
     jdbcUrls.put("sqlite", "jdbc:sqlite:file:" + DATABASE_NAME + "?mode=memory");
-    JDBC_URLS = Collections.unmodifiableMap(jdbcUrls);
+    JDBC_URLS = jdbcUrls;
 
     jdbcUserNames.put("derby", "APP");
     jdbcUserNames.put("h2", null);
@@ -602,7 +599,7 @@ public abstract class AbstractPreparedStatementParametersTest {
                         .hasParent(trace.getSpan(0))
                         .hasAttributesSatisfyingExactly(
                             equalTo(DB_SYSTEM_NAME, system.equals("h2") ? "h2database" : system),
-                            equalTo(DB_NAMESPACE, DATABASE_NAME_LOWER),
+                            equalTo(DB_NAMESPACE, DATABASE_NAME),
                             equalTo(DB_QUERY_TEXT, sanitizedQuery),
                             equalTo(DB_QUERY_SUMMARY, spanName),
                             equalTo(

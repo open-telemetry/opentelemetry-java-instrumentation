@@ -21,6 +21,7 @@ final class McpSingletons {
               GlobalOpenTelemetry.get(),
               INSTRUMENTATION_NAME,
               request -> McpSchema.METHOD_TOOLS_CALL + " " + request.getToolName())
+          .setSchemaUrl("https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev")
           .addAttributesExtractor(new McpToolCallAttributesExtractor())
           .addOperationMetrics(McpClientMetrics.get())
           .setSpanStatusExtractor((spanStatusBuilder, request, response, error) -> {

@@ -34,7 +34,10 @@ public abstract class AbstractSpringJpaTest<
     ENTITY, REPOSITORY extends JpaRepository<ENTITY, Long>> {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.spring-data-1.8", "io.opentelemetry.jdbc")
+          .build();
 
   protected abstract ENTITY newCustomer(String firstName, String lastName);
 

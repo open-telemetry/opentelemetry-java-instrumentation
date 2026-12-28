@@ -37,7 +37,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ArmeriaGrpcTest {
 
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.grpc-1.6")
+          .build();
 
   @RegisterExtension
   static final ServerExtension server =

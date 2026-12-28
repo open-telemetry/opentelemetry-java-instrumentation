@@ -23,24 +23,6 @@ public abstract class SqlDialect {
       builder().setDoubleQuotesAreIdentifiers(true).build();
 
   /**
-   * Dialect where double-quoted fragments are treated as string literals and therefore sanitized
-   * (replaced with {@code ?}).
-   *
-   * @deprecated Use {@link #UNKNOWN} instead. May be removed in the next minor release.
-   */
-  @Deprecated public static final SqlDialect DOUBLE_QUOTES_ARE_STRING_LITERALS = UNKNOWN;
-
-  /**
-   * Dialect where double-quoted fragments are treated as identifiers (e.g. column/table names) and
-   * therefore left intact during sanitization. Use this only for databases where double quotes
-   * always denote identifiers.
-   *
-   * @deprecated Use {@link #forDbSystemName(String)} or {@link #builder()} instead. May be removed
-   *     in the next minor release.
-   */
-  @Deprecated public static final SqlDialect DOUBLE_QUOTES_ARE_IDENTIFIERS = IDENTIFIERS;
-
-  /**
    * Returns the dialect for the given {@code db.system.name} value, or {@link #UNKNOWN} if the
    * database is {@code null} or not recognized.
    */

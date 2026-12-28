@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageHandler;
 
-class CapturingMessageHandler implements MessageHandler {
+public class CapturingMessageHandler implements MessageHandler {
   private final CompletableFuture<Message<?>> captured = new CompletableFuture<>();
 
   @Override
@@ -23,7 +23,7 @@ class CapturingMessageHandler implements MessageHandler {
         });
   }
 
-  Message<?> join() {
+  public Message<?> join() {
     return captured.join();
   }
 }

@@ -48,7 +48,7 @@ final class RatpackHttpAttributesGetter implements HttpServerAttributesGetter<Re
   @Nullable
   @Override
   public String getUrlQuery(Request request) {
-    return request.getQuery();
+    return request.getRawUri().indexOf('?') < 0 ? null : request.getQuery();
   }
 
   @Override

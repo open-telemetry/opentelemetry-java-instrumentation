@@ -11,13 +11,11 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
-import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaInstrumenterFactory;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaProcessRequest;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaProducerRequest;
 import io.opentelemetry.instrumentation.kafkaclients.common.v0_11.internal.KafkaReceiveRequest;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import org.apache.kafka.clients.producer.RecordMetadata;
 
@@ -77,26 +75,6 @@ public final class KafkaTelemetryBuilder {
   public KafkaTelemetryBuilder setHeaders(IncludeExclude headers) {
     this.headers = headers;
     return this;
-  }
-
-  /**
-   * Configures the messaging headers that will be captured as span attributes.
-   *
-   * <p>The header names are matched literally. Names containing {@code *} or {@code ?} are ignored
-   * and logged, since this setting never supported wildcards.
-   *
-   * @param capturedHeaders A list of messaging header names.
-   * @deprecated Use {@link #setHeaders(IncludeExclude)} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @CanIgnoreReturnValue
-  public KafkaTelemetryBuilder setCapturedHeaders(Collection<String> capturedHeaders) {
-    return setHeaders(
-        DeprecatedCaptureNames.toSelectorOrEmpty(
-            capturedHeaders,
-            "KafkaTelemetryBuilder.setCapturedHeaders()",
-            "setHeaders(IncludeExclude)"));
   }
 
   /**

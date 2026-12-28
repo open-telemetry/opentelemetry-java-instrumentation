@@ -7,7 +7,7 @@ package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbExceptionEventExtractors.setDbClientExceptionEventExtractor;
-import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientExceptionEventExtractor;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientInferenceExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingProcessExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingReceiveExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSendExceptionEventExtractor;
@@ -132,8 +132,9 @@ public final class AwsSdkInstrumenterFactory {
   private static final AwsSdkExperimentalAttributesExtractor experimentalAttributesExtractor =
       new AwsSdkExperimentalAttributesExtractor();
 
-  static final AwsSdkHttpAttributesGetter httpAttributesGetter = new AwsSdkHttpAttributesGetter();
-  static final AttributesExtractor<ExecutionAttributes, Response> httpAttributesExtractor =
+  private static final AwsSdkHttpAttributesGetter httpAttributesGetter =
+      new AwsSdkHttpAttributesGetter();
+  private static final AttributesExtractor<ExecutionAttributes, Response> httpAttributesExtractor =
       HttpClientAttributesExtractor.create(httpAttributesGetter);
   private static final AttributesExtractor<ExecutionAttributes, Response>
       lateServerAttributesExtractor =
@@ -204,6 +205,10 @@ public final class AwsSdkInstrumenterFactory {
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
     this.messagingReceiveInstrumentationEnabled = messagingReceiveInstrumentationEnabled;
     this.useXrayPropagator = useXrayPropagator;
+  }
+
+  static AttributesExtractor<ExecutionAttributes, Response> getHttpAttributesExtractor() {
+    return httpAttributesExtractor;
   }
 
   public Instrumenter<ExecutionAttributes, Response> requestInstrumenter() {
@@ -366,6 +371,7 @@ public final class AwsSdkInstrumenterFactory {
         singletonList(messagingAttributeExtractor),
         builder -> {
           builder.addOperationMetrics(MessagingProducerMetrics.get());
+          builder.setSpanStatusExtractor(getter::extractSpanStatus);
           builder.setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL);
           setMessagingSendExceptionEventExtractor(builder);
           builder.addSpanLinksExtractor((spanLinks, parentContext, request) -> {
@@ -408,6 +414,7 @@ public final class AwsSdkInstrumenterFactory {
           builder.addOperationMetrics(MessagingConsumerMetrics.get());
           builder.setSchemaUrl(MessagingSchemaUrls.SCHEMA_URL);
           setMessagingSettleExceptionEventExtractor(builder);
+          builder.setSpanStatusExtractor(getter::extractSpanStatus);
         },
         true);
   }
@@ -461,7 +468,8 @@ public final class AwsSdkInstrumenterFactory {
               .addAttributesExtractor(new BedrockRuntimeAttributesExtractor())
               .addOperationMetrics(GenAiClientMetrics.get())
               .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL);
-          setGenAiClientExceptionEventExtractor(builder);
+          setGenAiClientInferenceExceptionEventExtractor(
+              builder, BedrockRuntimeAccess::isInference);
         },
         true);
   }

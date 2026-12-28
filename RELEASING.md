@@ -70,10 +70,6 @@ and deadlocks.
     e.g. `release/v1.9.x`, then enter the pull request number that you want to backport,
     then click the "Run workflow" button below that.
   - Review and merge the backport pull request that it generates.
-  - Note: if the PR contains any changes to workflow files, it will have to be manually backported,
-    because the default `GITHUB_TOKEN` does not have permission to update workflow files (and the
-    `otelbot` token doesn't have write permission to this repository at all, so while it
-    can be used to open a PR, it can't be used to push to a local branch).
 - Merge a pull request to the release branch updating the `CHANGELOG.md`.
   - The heading for the unreleased entries should be `## Unreleased`.
 - Run the [Prepare patch release workflow](https://github.com/open-telemetry/opentelemetry-java-instrumentation/actions/workflows/prepare-patch-release.yml).
@@ -94,6 +90,29 @@ and deadlocks.
     otherwise into `main` with a matching snapshot major. Publication stops if the target is missing or mismatched.
     The PR always updates the changelog. Releases newer than the branch's API baseline also update
     the baseline and API diffs after reaching Maven Central, plus the README download link on maintenance branches.
+
+## How to verify a published Java agent JAR
+
+### Verify the download
+
+Use either method:
+
+- **GPG signature.** Download `opentelemetry-javaagent.jar.asc` from the same release and the
+  [OpenTelemetry Java public key](https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x17A27CE7A60FF5F0).
+  Check that the key's full fingerprint is `3F05 DDA9 F317 301E 9271 36D4 17A2 7CE7 A60F F5F0`,
+  then use that key to verify the JAR's signature.
+
+- **GitHub build attestation.** Use [GitHub's attestation verifier](https://cli.github.com/manual/gh_attestation_verify)
+  to check that this repository's `.github/workflows/release.yml` workflow attested the JAR.
+
+### Rebuild and compare
+
+1. Check out the Git tag for the release you downloaded.
+2. Match the JDK build, OS distribution and version, and architecture listed in `build-info.txt`,
+   available as a release asset starting with 3.0.0. Set `JAVA_HOME` to that JDK.
+3. Run `./gradlew :javaagent:shadowJar`.
+4. Compare the SHA-256 hashes of `javaagent/build/libs/opentelemetry-javaagent-<version>.jar`
+   and the downloaded JAR.
 
 ## Credentials
 

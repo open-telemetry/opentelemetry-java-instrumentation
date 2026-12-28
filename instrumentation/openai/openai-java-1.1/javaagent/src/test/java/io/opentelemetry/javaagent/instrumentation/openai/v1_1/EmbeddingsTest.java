@@ -29,7 +29,9 @@ class EmbeddingsTest extends AbstractEmbeddingsTest {
 
   @RegisterExtension
   private static final AgentInstrumentationExtension testing =
-      AgentInstrumentationExtension.create();
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.okhttp-3.0")
+          .build();
 
   @Override
   protected InstrumentationExtension getTesting() {

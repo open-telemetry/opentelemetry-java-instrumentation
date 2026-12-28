@@ -8,8 +8,6 @@ package io.opentelemetry.instrumentation.api.incubator.semconv.messaging;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.instrumenter.AttributesExtractor;
-import io.opentelemetry.instrumentation.api.internal.DeprecatedCaptureNames;
-import java.util.Collection;
 import javax.annotation.Nullable;
 
 /** A builder of {@link MessagingAttributesExtractor}. */
@@ -50,31 +48,6 @@ public final class MessagingAttributesExtractorBuilder<REQUEST, RESPONSE> {
   public MessagingAttributesExtractorBuilder<REQUEST, RESPONSE> setHeaders(IncludeExclude headers) {
     this.headers = headers.isEmpty() ? null : headers;
     return this;
-  }
-
-  /**
-   * Configures the messaging headers that will be captured as span attributes.
-   *
-   * <p>The messaging header values will be captured under the {@code messaging.header.<name>}
-   * attribute key, where {@code <name>} is the header name with its original spelling, including
-   * dashes.
-   *
-   * <p>The header names are matched literally. Names containing {@code *} or {@code ?} are ignored
-   * and logged, since this setting never supported wildcards.
-   *
-   * @param capturedHeaders A list of messaging header names.
-   * @deprecated Use {@link #setHeaders(IncludeExclude)} instead. May be removed in the next minor
-   *     release.
-   */
-  @Deprecated // may be removed in the next minor release
-  @CanIgnoreReturnValue
-  public MessagingAttributesExtractorBuilder<REQUEST, RESPONSE> setCapturedHeaders(
-      Collection<String> capturedHeaders) {
-    return setHeaders(
-        DeprecatedCaptureNames.toSelectorOrEmpty(
-            capturedHeaders,
-            "MessagingAttributesExtractorBuilder.setCapturedHeaders()",
-            "setHeaders(IncludeExclude)"));
   }
 
   /**

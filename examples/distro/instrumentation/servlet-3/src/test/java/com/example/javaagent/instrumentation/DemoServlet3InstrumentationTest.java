@@ -31,7 +31,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  */
 class DemoServlet3InstrumentationTest {
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.servlet-3.0")
+          .build();
 
   static final OkHttpClient httpClient = new OkHttpClient();
 

@@ -22,6 +22,32 @@ public abstract class Log4j2BaggageTest extends Log4j2Test {
   }
 
   @Test
+  void filtersBaggageByKey() {
+    Logger logger = LogManager.getLogger("TestLogger");
+    Baggage baggage =
+        Baggage.builder()
+            .put("request.a", "included")
+            .put("request.x", "excluded")
+            .put("request.abc", "not-matched")
+            .put("Request.a", "different-case")
+            .put("other", "not-matched")
+            .build();
+    try (Scope ignored = baggage.makeCurrent()) {
+      logger.info("with baggage");
+    }
+
+    assertThat(ListAppender.get().getEvents())
+        .satisfiesExactly(event ->
+            assertThat(event.getContextData())
+                .containsEntry("baggage.request.a", "included")
+                .doesNotContainKeys(
+                    "baggage.request.x",
+                    "baggage.request.abc",
+                    "baggage.Request.a",
+                    "baggage.other"));
+  }
+
+  @Test
   void baggageAndResourceCollisionsLeaveThreadContextUnchanged() {
     boolean javaagent = getInstrumentationExtension() instanceof AgentInstrumentationExtension;
     Logger logger = LogManager.getLogger("TestLogger");

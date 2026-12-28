@@ -24,7 +24,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class AzureSdkTestOld {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder().allowAdditionalSpanScopes("azure-core").build();
 
   @Test
   void testHelperClassesInjected() {

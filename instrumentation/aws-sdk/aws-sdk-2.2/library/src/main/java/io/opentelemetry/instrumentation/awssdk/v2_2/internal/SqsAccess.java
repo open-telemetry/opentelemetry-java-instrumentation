@@ -113,4 +113,12 @@ final class SqsAccess {
   static String getMessageId(SdkResponse response) {
     return ENABLED ? SqsImpl.getMessageId(response) : null;
   }
+
+  @NoMuzzle
+  @Nullable
+  static String getBatchErrorType(@Nullable Response response) {
+    return ENABLED && response != null
+        ? SqsImpl.getBatchErrorType(response.getSdkResponse())
+        : null;
+  }
 }

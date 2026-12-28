@@ -52,17 +52,19 @@ testing.suites {
       implementation("org.testcontainers:testcontainers")
     }
   }
+}
 
-  val disableWhenUnsafeDenied = Action<Test> {
-    if (otelProps.denyUnsafe) {
-      enabled = false
+testing.executions {
+  suites("test", "rocketmq52Test") {
+    allExecutions {
+      if (otelProps.denyUnsafe) {
+        enabled = false
+      }
     }
   }
 
-  executions("test") {
-    configureEach(disableWhenUnsafeDenied)
-
-    configureDefault {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("RocketMqClientSuppressReceiveSpanTest")
       }
@@ -74,7 +76,7 @@ testing.suites {
 
     if (!otelProps.testLatestDeps) {
       // Verify that enabling experimental attributes works with a client lacking both getters.
-      register("Experimental") {
+      execution("Experimental") {
         filter {
           includeTestsMatching("RocketMqClientTest.testSendAndConsumeNormalMessage")
         }
@@ -89,7 +91,7 @@ testing.suites {
       }
     }
 
-    register("ReceiveSpanDisabled") {
+    execution("ReceiveSpanDisabled") {
       filter {
         includeTestsMatching("RocketMqClientSuppressReceiveSpanTest")
       }
@@ -98,7 +100,7 @@ testing.suites {
 
     // A SimpleConsumer pull has no process span, so it gets a receive span even when receive
     // telemetry is disabled by default.
-    register("SimpleConsumerReceiveTelemetryDisabled") {
+    execution("SimpleConsumerReceiveTelemetryDisabled") {
       filter {
         includeTestsMatching(
           "RocketMqSimpleConsumerTest.shouldInstrumentReceiveWhenReceiveTelemetryDisabled",
@@ -108,10 +110,8 @@ testing.suites {
     }
   }
 
-  executions("rocketmq52Test") {
-    configureEach(disableWhenUnsafeDenied)
-
-    register("Experimental") {
+  suite("rocketmq52Test") {
+    execution("Experimental") {
       telemetryConfig(
         "otel.instrumentation.rocketmq-client.experimental-span-attributes",
         "true",

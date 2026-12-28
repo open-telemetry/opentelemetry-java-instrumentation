@@ -53,6 +53,9 @@ public abstract class AbstractSpringBootBasedTest
 
   static final ServerEndpoint DEFERRED_RESULT =
       new ServerEndpoint("DEFERRED_RESULT", "deferred-result", 200, "deferred result");
+  static final ServerEndpoint NAMED_REDIRECT =
+      new ServerEndpoint(
+          "NAMED_REDIRECT", "named-redirect", REDIRECT.getStatus(), REDIRECT.getBody());
 
   private static final boolean EXPERIMENTAL_ATTRIBUTES =
       Boolean.getBoolean("otel.instrumentation.spring-webmvc.experimental-span-attributes");
@@ -75,10 +78,11 @@ public abstract class AbstractSpringBootBasedTest
     super.configure(options);
     options.setContextPath("/xyz");
     options.setHasHandlerSpan(unused -> true);
-    options.setHasResponseSpan(endpoint -> endpoint == REDIRECT || endpoint == NOT_FOUND);
+    options.setHasResponseSpan(
+        endpoint -> endpoint == REDIRECT || endpoint == NAMED_REDIRECT || endpoint == NOT_FOUND);
     options.setTestPathParam(true);
     options.setHasErrorPageSpans(endpoint -> endpoint == NOT_FOUND);
-    options.setHasRenderSpan(endpoint -> endpoint == REDIRECT);
+    options.setHasRenderSpan(endpoint -> endpoint == REDIRECT || endpoint == NAMED_REDIRECT);
   }
 
   @Override
@@ -149,6 +153,16 @@ public abstract class AbstractSpringBootBasedTest
   }
 
   @Test
+  void requestWithNamedRedirect() {
+    AggregatedHttpResponse response =
+        client.execute(request(NAMED_REDIRECT, "GET")).aggregate().join();
+
+    assertThat(response.status().code()).isEqualTo(NAMED_REDIRECT.getStatus());
+    String spanId = assertResponseHasCustomizedHeaders(response, NAMED_REDIRECT, null);
+    assertTheTraces(1, null, null, spanId, "GET", NAMED_REDIRECT);
+  }
+
+  @Test
   void deferredResult() {
     assumeTrue(shouldTestDeferredResult());
 
@@ -209,12 +223,18 @@ public abstract class AbstractSpringBootBasedTest
   @Override
   protected SpanDataAssert assertRenderSpan(
       SpanDataAssert span, String method, ServerEndpoint endpoint) {
-    span.hasName("Render RedirectView")
+    if (endpoint == NAMED_REDIRECT) {
+      String viewName = "redirect:" + NAMED_REDIRECT.getBody();
+      return span.hasName("Render " + viewName)
+          .hasKind(SpanKind.INTERNAL)
+          .hasAttributesSatisfyingExactly(
+              equalTo(stringKey("spring.webmvc.view.name"), experimental(viewName)));
+    }
+    return span.hasName("Render RedirectView")
         .hasKind(SpanKind.INTERNAL)
         .hasAttributesSatisfyingExactly(
             equalTo(
-                stringKey("spring-webmvc.view.type"), experimental(RedirectView.class.getName())));
-    return span;
+                stringKey("spring.webmvc.view.type"), experimental(RedirectView.class.getName())));
   }
 
   @Override
@@ -262,6 +282,8 @@ public abstract class AbstractSpringBootBasedTest
       return "TestController.indexedChild";
     } else if (DEFERRED_RESULT.equals(endpoint)) {
       return "TestController.deferredResult";
+    } else if (NAMED_REDIRECT.equals(endpoint)) {
+      return "TestController.namedRedirect";
     }
     return "TestController." + endpoint.name().toLowerCase(Locale.ROOT);
   }

@@ -14,6 +14,6 @@ muzzle {
 dependencies {
   library("org.apache.tomcat:tomcat-dbcp:8.0.3")
 
-  implementation(project(":instrumentation:jdbc:javaagent-common"))
+  implementation(project(":instrumentation:jdbc:jdbc-common:javaagent"))
   bootstrap(project(":instrumentation:jdbc:bootstrap"))
 }

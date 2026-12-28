@@ -598,33 +598,6 @@ gh() { printf '%s\\n' "$*" >> "$CALLS"; }
             release,
         )
 
-    def test_backport_branch_validation(self):
-        bash = shutil.which("bash")
-        self.assertIsNotNone(bash, "Git Bash or bash is required")
-        for branch, succeeds in (
-            ("maintenance/v2.x", True),
-            ("maintenance/v3.x", True),
-            ("maintenance/v4.x", True),
-            ("release/v2.33.x", True),
-            ("release/v4.8.x", True),
-            ("main", False),
-            ("2.x", False),
-            ("maintenance/2.x", False),
-            ("maintenance/vnext.x", False),
-            ("maintenance/v2.33.x", False),
-        ):
-            with self.subTest(branch=branch), tempfile.TemporaryDirectory() as directory:
-                args = [
-                    bash, "-eo", "pipefail", "-c",
-                    workflow_script("backport.yml", "Verify backport branch"),
-                ]
-                env = dict(os.environ, GITHUB_REF_NAME=branch)
-                if succeeds:
-                    run_command(args, Path(directory), env)
-                else:
-                    with self.assertRaises(subprocess.CalledProcessError):
-                        run_command(args, Path(directory), env)
-
     def test_ci_and_renovate_maintenance_branches(self):
         for filename in (
             "build.yml", "codeql.yml", "gradle-wrapper-validation.yml", "zizmor.yml",
@@ -637,13 +610,12 @@ gh() { printf '%s\\n' "$*" >> "$CALLS"; }
         self.assertIn("'maintenance/v2.x'", renovate)
         self.assertNotIn("'maintenance/v3.x'", renovate)
 
-    def test_renovate_follow_up_hooks_remain_branch_local(self):
-        for filename in ("auto-license-report.yml", "auto-update-gh-aw-lockfiles.yml"):
-            text = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
-            self.assertIn("'renovate/**", text)
-            self.assertNotIn("ref: main", text)
-            self.assertNotIn("schedule:", text)
-            self.assertIn("git push", text)
+    def test_renovate_license_report_remains_branch_local(self):
+        text = (ROOT / ".github/workflows/auto-license-report.yml").read_text(encoding="utf-8")
+        self.assertIn("'renovate/**", text)
+        self.assertNotIn("ref: main", text)
+        self.assertNotIn("schedule:", text)
+        self.assertIn("git push", text)
 
 
 if __name__ == "__main__":

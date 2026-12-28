@@ -53,7 +53,7 @@ public class DecoratorRegistry {
     result.put("restlet", new HttpSpanDecorator());
     result.put("rest", new RestSpanDecorator());
     result.put("seda", new InternalSpanDecorator());
-    result.put("servlet", new HttpSpanDecorator());
+    result.put("servlet", new ServletSpanDecorator());
     result.put("sjms", MessagingSpanDecorator.create("sjms", "jms"));
     result.put("sql", new DbSpanDecorator("sql", DbSystemNameIncubatingValues.OTHER_SQL));
     result.put("stomp", MessagingSpanDecorator.create("stomp"));

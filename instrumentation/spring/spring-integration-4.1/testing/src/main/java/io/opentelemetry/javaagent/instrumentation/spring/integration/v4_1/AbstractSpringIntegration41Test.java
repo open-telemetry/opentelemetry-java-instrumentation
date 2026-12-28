@@ -41,16 +41,16 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.ExecutorSubscribableChannel;
 import org.springframework.messaging.support.MessageBuilder;
 
-abstract class AbstractSpringIntegration41Test {
+public abstract class AbstractSpringIntegration41Test {
 
   private final InstrumentationExtension testing;
   private AnnotationConfigApplicationContext applicationContext;
 
-  AbstractSpringIntegration41Test(InstrumentationExtension testing) {
+  protected AbstractSpringIntegration41Test(InstrumentationExtension testing) {
     this.testing = testing;
   }
 
-  void configure(AnnotationConfigApplicationContext context) {}
+  protected void configure(AnnotationConfigApplicationContext context) {}
 
   @BeforeEach
   void setUp() {

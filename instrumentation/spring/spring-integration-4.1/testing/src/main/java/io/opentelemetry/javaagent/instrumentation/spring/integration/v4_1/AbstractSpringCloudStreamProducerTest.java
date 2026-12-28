@@ -15,7 +15,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-abstract class AbstractSpringCloudStreamProducerTest {
+public abstract class AbstractSpringCloudStreamProducerTest {
 
   private static final boolean HAS_PRODUCER_SPAN =
       Boolean.getBoolean("otel.instrumentation.spring-integration.producer.enabled");
@@ -24,7 +24,7 @@ abstract class AbstractSpringCloudStreamProducerTest {
 
   private final InstrumentationExtension testing;
 
-  AbstractSpringCloudStreamProducerTest(
+  protected AbstractSpringCloudStreamProducerTest(
       InstrumentationExtension testing, Class<?> additionalContextClass) {
     this.testing = testing;
     rabbit = new RabbitExtension(additionalContextClass);

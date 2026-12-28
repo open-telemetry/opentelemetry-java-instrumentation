@@ -38,6 +38,7 @@ final class InfluxDbAttributesGetter implements DbClientAttributesGetter<InfluxD
     return request.getHost();
   }
 
+  @Nullable
   @Override
   public Integer getServerPort(InfluxDbOperation request) {
     return request.getPort();

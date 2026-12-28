@@ -12,6 +12,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.EventIncubatingAttributes.EVENT_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
+import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_CHOICE_COUNT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_MODEL;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_FINISH_REASONS;
@@ -26,6 +27,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenA
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiProviderNameIncubatingValues.OPENAI;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.INPUT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GenAiTokenTypeIncubatingValues.OUTPUT;
+import static io.opentelemetry.semconv.incubating.OpenaiIncubatingAttributes.OPENAI_API_TYPE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
@@ -117,6 +119,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -214,11 +217,13 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, recording.getPort()),
                         equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
+                        equalTo(GEN_AI_REQUEST_CHOICE_COUNT, 2L),
                         satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                         equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                         equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "stop")),
@@ -341,6 +346,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -398,51 +404,15 @@ class ChatTest extends AbstractChatTest {
                                     equalTo(GEN_AI_TOKEN_TYPE, OUTPUT))));
 
     SpanContext spanCtx = getTesting().waitForTraces(1).get(0).get(0).getSpanContext();
+    Value<?> toolCallsBody =
+        weatherToolCallsBody(
+            weatherToolCall(newYorkCallId, null), weatherToolCall(londonCallId, null));
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.system.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("tool_calls")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of(
-                                "message",
-                                Value.of(
-                                    KeyValue.of(
-                                        "tool_calls",
-                                        Value.of(
-                                            Value.of(
-                                                KeyValue.of(
-                                                    "function",
-                                                    Value.of(
-                                                        KeyValue.of(
-                                                            "name", Value.of("get_weather")))),
-                                                KeyValue.of("id", Value.of(newYorkCallId)),
-                                                KeyValue.of("type", Value.of("function"))),
-                                            Value.of(
-                                                KeyValue.of(
-                                                    "function",
-                                                    Value.of(
-                                                        KeyValue.of(
-                                                            "name", Value.of("get_weather")))),
-                                                KeyValue.of("id", Value.of(londonCallId)),
-                                                KeyValue.of("type", Value.of("function"))))))))));
+            chatEvent(spanCtx, "gen_ai.system.message", null),
+            chatEvent(spanCtx, "gen_ai.user.message", null),
+            choiceEvent(spanCtx, "tool_calls", 0, toolCallsBody));
 
     getTesting().clearData();
 
@@ -462,6 +432,7 @@ class ChatTest extends AbstractChatTest {
             trace.hasSpansSatisfyingExactly(span ->
                 assertChatSpan(span)
                     .hasAttributesSatisfyingExactly(
+                        equalTo(OPENAI_API_TYPE, "chat_completions"),
                         equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                         equalTo(GEN_AI_OPERATION_NAME, CHAT),
                         equalTo(SERVER_ADDRESS, "localhost"),
@@ -522,61 +493,18 @@ class ChatTest extends AbstractChatTest {
 
     getTesting()
         .waitAndAssertLogRecords(
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.system.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.user.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody((Value<?>) null),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.assistant.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of(
-                                "tool_calls",
-                                Value.of(
-                                    Value.of(
-                                        KeyValue.of(
-                                            "function",
-                                            Value.of(KeyValue.of("name", Value.of("get_weather")))),
-                                        KeyValue.of("id", Value.of(newYorkCallId)),
-                                        KeyValue.of("type", Value.of("function"))),
-                                    Value.of(
-                                        KeyValue.of(
-                                            "function",
-                                            Value.of(KeyValue.of("name", Value.of("get_weather")))),
-                                        KeyValue.of("id", Value.of(londonCallId)),
-                                        KeyValue.of("type", Value.of("function"))))))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(newYorkCallId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
-                        equalTo(EVENT_NAME, "gen_ai.tool.message"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(Value.of(KeyValue.of("id", Value.of(londonCallId)))),
-            log ->
-                log.hasAttributesSatisfyingExactly(
-                        equalTo(GEN_AI_PROVIDER_NAME, OPENAI), equalTo(EVENT_NAME, "gen_ai.choice"))
-                    .hasSpanContext(spanCtx1)
-                    .hasBody(
-                        Value.of(
-                            KeyValue.of("finish_reason", Value.of("stop")),
-                            KeyValue.of("index", Value.of(0)),
-                            KeyValue.of("message", Value.of(emptyMap())))));
+            chatEvent(spanCtx1, "gen_ai.system.message", null),
+            chatEvent(spanCtx1, "gen_ai.user.message", null),
+            chatEvent(spanCtx1, "gen_ai.assistant.message", toolCallsBody),
+            chatEvent(
+                spanCtx1,
+                "gen_ai.tool.message",
+                Value.of(KeyValue.of("id", Value.of(newYorkCallId)))),
+            chatEvent(
+                spanCtx1,
+                "gen_ai.tool.message",
+                Value.of(KeyValue.of("id", Value.of(londonCallId)))),
+            choiceEvent(spanCtx1, "stop", 0, Value.of(emptyMap())));
   }
 
   @Test
@@ -606,6 +534,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
@@ -697,12 +626,14 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, recording.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, TEST_CHAT_MODEL),
                             equalTo(GEN_AI_REQUEST_STREAM, true),
+                            equalTo(GEN_AI_REQUEST_CHOICE_COUNT, 2L),
                             satisfies(GEN_AI_RESPONSE_ID, val -> val.startsWith("chatcmpl-")),
                             equalTo(GEN_AI_RESPONSE_MODEL, TEST_CHAT_RESPONSE_MODEL),
                             equalTo(GEN_AI_RESPONSE_FINISH_REASONS, asList("stop", "stop"))))));
@@ -794,6 +725,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),
@@ -892,6 +824,7 @@ class ChatTest extends AbstractChatTest {
                 maybeWithTransportSpan(span ->
                     assertChatSpan(span)
                         .hasAttributesSatisfyingExactly(
+                            equalTo(OPENAI_API_TYPE, "chat_completions"),
                             equalTo(GEN_AI_PROVIDER_NAME, OPENAI),
                             equalTo(GEN_AI_OPERATION_NAME, CHAT),
                             equalTo(SERVER_ADDRESS, "localhost"),

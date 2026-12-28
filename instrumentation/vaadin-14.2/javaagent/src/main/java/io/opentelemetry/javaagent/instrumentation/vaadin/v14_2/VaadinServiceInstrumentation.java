@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.vaadin.v14_2;
 
-import static io.opentelemetry.javaagent.instrumentation.vaadin.v14_2.VaadinSingletons.helper;
+import static io.opentelemetry.javaagent.instrumentation.vaadin.v14_2.VaadinSingletons.serviceInstrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
@@ -53,17 +53,18 @@ class VaadinServiceInstrumentation implements TypeInstrumentation {
       @Nullable
       public static AdviceScope start(Class<?> serviceClass, String methodName) {
         VaadinServiceRequest request = VaadinServiceRequest.create(serviceClass, methodName);
-        Context context = helper().startVaadinServiceSpan(request);
-        if (context == null) {
+        Context parentContext = Context.current();
+        if (!serviceInstrumenter().shouldStart(parentContext, request)) {
           return null;
         }
+        Context context = serviceInstrumenter().start(parentContext, request);
         return new AdviceScope(request, context, context.makeCurrent());
       }
 
       public void end(@Nullable Throwable throwable) {
         scope.close();
 
-        helper().endVaadinServiceSpan(context, request, throwable);
+        serviceInstrumenter().end(context, request, null, throwable);
       }
     }
 

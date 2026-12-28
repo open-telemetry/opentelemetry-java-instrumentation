@@ -46,6 +46,8 @@ dependencies {
   testImplementation(project(":instrumentation:play:play-ws:play-ws-common-1.0:testing"))
 
   // These are to ensure cross compatibility
+  testInstrumentation(project(":instrumentation:play:play-ws:play-ws-1.0:javaagent"))
+  testInstrumentation(project(":instrumentation:play:play-ws:play-ws-2.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.0:javaagent"))
   testInstrumentation(project(":instrumentation:netty:netty-4.1:javaagent"))
   testInstrumentation(project(":instrumentation:akka:akka-http-10.0:javaagent"))
@@ -75,21 +77,25 @@ testing.suites {
       implementation("org.playframework:play-ahc-ws-standalone_3:$version")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       if (otelProps.testLatestDeps) {
         enabled = false
       }
     }
   }
-  executions("latestDepTest") {
-    configureEach {
-      enabled = otelProps.testLatestDeps
+  suite("latestDepTest") {
+    allExecutions {
+      if (!otelProps.testLatestDeps) {
+        enabled = false
+      }
     }
   }
-  executions("play3Test") {
-    configureEach {
+  suite("play3Test") {
+    allExecutions {
       if (testJavaVersion.isJava8) {
         enabled = false
       }

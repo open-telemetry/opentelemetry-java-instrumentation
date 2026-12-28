@@ -35,7 +35,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"InterruptedExceptionSwallowed", "deprecation"}) // using deprecated semconv
-public abstract class AbstractLettuceReactiveClientTest extends AbstractLettuceClientTest {
+abstract class AbstractLettuceReactiveClientTest extends AbstractLettuceClientTest {
 
   protected RedisReactiveCommands<String, String> reactiveCommands;
 

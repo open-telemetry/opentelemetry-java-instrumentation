@@ -30,25 +30,24 @@ testing.suites {
       implementation("io.vertx:vertx-codegen:$version")
     }
   }
+}
 
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       telemetryConfig(
         "otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled",
         "true",
       )
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.kafka.experimental-span-attributes", "true")
     }
   }
 }
 
 tasks {
-  withType<Test>().configureEach {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 
   check {
     dependsOn(testing.suites)

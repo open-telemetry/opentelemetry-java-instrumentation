@@ -214,14 +214,14 @@ public class JedisRequestContext<T> implements JedisServerErrorContext {
 
   @Nullable
   public Throwable detachAndEnd(@Nullable Throwable methodThrowable, @Nullable Object result) {
-    if (connectionInitialization) {
-      completePendingInitializationCommands(methodThrowable);
-    }
     if (scope != null) {
       scope.close();
     }
     if (currentRequestContext.get() == this) {
       currentRequestContext.restore(previousContext);
+    }
+    if (connectionInitialization) {
+      completePendingInitializationCommands(methodThrowable);
     }
     Throwable completionThrowable = methodThrowable;
     if (completionThrowable == null && captureServerErrors && result instanceof List<?>) {

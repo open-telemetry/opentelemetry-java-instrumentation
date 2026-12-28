@@ -6,8 +6,11 @@
 package io.opentelemetry.instrumentation.spring.webflux.client;
 
 import static io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest.CONNECTION_TIMEOUT;
+import static io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpClientTest.READ_TIMEOUT;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import io.netty.channel.ChannelOption;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 import java.lang.reflect.Constructor;
 import java.util.function.Consumer;
 import org.springframework.http.client.reactive.ClientHttpConnector;
@@ -47,6 +50,10 @@ class ClientHttpConnectorFactory {
             HttpClientOptions.Builder builder = (HttpClientOptions.Builder) clientOptions;
             builder.option(
                 ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) CONNECTION_TIMEOUT.toMillis());
+            builder.afterChannelInit(channel ->
+                channel
+                    .pipeline()
+                    .addFirst(new ReadTimeoutHandler(READ_TIMEOUT.toMillis(), MILLISECONDS)));
             if (limitToSingleConnection) {
               builder.poolResources(PoolResources.fixed("pool", 1));
             }
@@ -63,7 +70,8 @@ class ClientHttpConnectorFactory {
     try {
       HttpClient httpClient =
           HttpClient.create()
-              .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) CONNECTION_TIMEOUT.toMillis());
+              .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) CONNECTION_TIMEOUT.toMillis())
+              .responseTimeout(READ_TIMEOUT);
       if (limitToSingleConnection) {
         httpClient = httpClient.runOn(LoopResources.create("pool", 1, true));
       }

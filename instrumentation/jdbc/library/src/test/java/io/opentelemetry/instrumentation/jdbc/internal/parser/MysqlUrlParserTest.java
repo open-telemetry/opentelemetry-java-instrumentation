@@ -21,7 +21,6 @@ import io.opentelemetry.instrumentation.jdbc.internal.dbinfo.DbInfo;
 import io.opentelemetry.instrumentation.jdbc.internal.parser.UrlParsingUtils.HostPort;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Properties;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -38,8 +37,8 @@ class MysqlUrlParserTest {
       value = {
         "h1|h1|",
         "h1:1111|h1|1111",
-        "%48%31:1111|h1|1111",
-        "H%31:1111|h1|1111",
+        "%48%31:1111|H1|1111",
+        "H%31:1111|H1|1111",
         "h1:3306|h1|3306",
         "[::1]:1111|::1|1111",
         "[::1]|::1|",
@@ -53,15 +52,15 @@ class MysqlUrlParserTest {
         "user:ex(ample@h1:1111|h1|1111",
         "address=(host=h1)|h1|",
         "address=(host=h1)(port=1111)|h1|1111",
-        "address=(host=%48%31)(port=1111)|h1|1111",
-        "address=(host=H%31)(port=1111)|h1|1111",
+        "address=(host=%48%31)(port=1111)|H1|1111",
+        "address=(host=H%31)(port=1111)|H1|1111",
         "address=(HOST= h1 )(port= 1111 )(user=other)(password=example%40value)|h1|1111",
         "address=(host=::1)(port=1111)|::1|1111",
         "address=(host=h1)(port=1111)(user=other%40example)|h1|1111",
         "(host=h1)|h1|",
         "(host=h1,port=1111)|h1|1111",
-        "(host=%48%31,port=1111)|h1|1111",
-        "(host=H%31,port=1111)|h1|1111",
+        "(host=%48%31,port=1111)|H1|1111",
+        "(host=H%31,port=1111)|H1|1111",
         "(port=1111,host=h1)|h1|1111",
         "\" ( host = h1 , port = 1111 ) \"|h1|1111",
         "\"(\t host \r =h1,port=1111)\"|h1|1111",
@@ -143,12 +142,12 @@ class MysqlUrlParserTest {
                 .extracting(host -> tuple(host.host(), host.port() == null ? 3306 : host.port()))
                 .containsExactlyElementsOf(
                     expected.getHostsList().stream()
-                        .map(host -> tuple(normalizeHost(host.getHost()), host.getPort()))
+                        .map(host -> tuple(stripIpv6Brackets(host.getHost()), host.getPort()))
                         .collect(toList())));
 
     ServerTargetBuilder target = ServerTarget.builder(3306);
     for (HostInfo host : expected.getHostsList()) {
-      target.addEndpoint(normalizeHost(host.getHost()), host.getPort());
+      target.addEndpoint(stripIpv6Brackets(host.getHost()), host.getPort());
     }
     DbInfo info = JdbcConnectionUrlParser.parse(url, null);
 
@@ -214,10 +213,6 @@ class MysqlUrlParserTest {
                 "jdbc:mysql:loadbalance://h1:1111,(host=h2),address=(host=::1)(port=2222)/db",
                 "jdbc:mysql:replication://address=(host=h1)(port=1111),(host=h2),[::1]:2222/db"))
         .map(url -> argumentSet(url, url));
-  }
-
-  private static String normalizeHost(String host) {
-    return stripIpv6Brackets(host).toLowerCase(Locale.ROOT);
   }
 
   @ParameterizedTest
@@ -341,18 +336,18 @@ class MysqlUrlParserTest {
   @ParameterizedTest
   @CsvSource(
       value = {
-        "jdbc:mysql://h1/db%40tenant|db@tenant",
-        "jdbc:mariadb://h1/db%40tenant|db@tenant",
-        "jdbc:mysql:replication://h1/db%40tenant|db%40tenant",
-        "jdbc:mariadb:sequential://h1/db%40tenant|db%40tenant",
-        "jdbc:mysql://h1/db#tenant%40example|db",
-        "jdbc:mariadb://h1/db#tenant%40example|db"
+        "jdbc:mysql://H1/SalesDb%40Tenant|SalesDb@Tenant",
+        "jdbc:mariadb://H1/SalesDb%40Tenant|SalesDb@Tenant",
+        "jdbc:mysql:replication://H1/SalesDb%40Tenant|SalesDb%40Tenant",
+        "jdbc:mariadb:sequential://H1/SalesDb%40Tenant|SalesDb%40Tenant",
+        "jdbc:mysql://H1/db#tenant%40example|db",
+        "jdbc:mariadb://H1/db#tenant%40example|db"
       },
       delimiter = '|')
   void encodedAtSignsDoNotChangeHostOrNamespaceParsing(String url, String namespace) {
     DbInfo info = JdbcConnectionUrlParser.parse(url, null);
 
-    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("h1", null));
+    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("H1", null));
     assertThat(info.getDbNamespace()).isEqualTo(namespace);
   }
 
@@ -508,11 +503,11 @@ class MysqlUrlParserTest {
         "JDBC:TRACING:MYSQL://(HOST=H1,PORT=1111)/DB%41",
         "JDBC:AWS-WRAPPER:MYSQL://address=(HOST=H1)(PORT=1111)/DB%41"
       })
-  void namespaceAndHostNormalizationRemainCompatible(String url) {
+  void preservesCaseOfNamespaceAndHost(String url) {
     DbInfo info = JdbcConnectionUrlParser.parse(url, null);
 
-    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("h1", 1111));
-    assertThat(info.getDbNamespace()).isEqualTo("dbA");
+    assertThat(info.getConfiguredServerTarget()).isEqualTo(ServerTarget.create("H1", 1111));
+    assertThat(info.getDbNamespace()).isEqualTo("DBA");
   }
 
   @ParameterizedTest

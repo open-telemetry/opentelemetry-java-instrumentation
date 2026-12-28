@@ -11,7 +11,7 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
  * <p>Sample URLs:
  *
  * <ul>
- *   <li>jdbc:lindorm:table:url=http//server_name:30060/test
+ *   <li>jdbc:lindorm:table:url=http://server_name:30060/test
  *   <li>jdbc:lindorm:tsdb:url=http://server_name:8242/test
  *   <li>jdbc:lindorm:search:url=http://server_name:30070/test
  * </ul>
@@ -22,6 +22,7 @@ package io.opentelemetry.instrumentation.jdbc.internal.parser;
 public final class LindormUrlParser implements JdbcUrlParser {
 
   private static final String SYSTEM = "lindorm";
+  private static final String URL_MARKER = ":url=";
 
   public static final LindormUrlParser INSTANCE = new LindormUrlParser();
 
@@ -33,14 +34,14 @@ public final class LindormUrlParser implements JdbcUrlParser {
 
     ctx.applyUserProperty();
 
-    String lindormUrl = jdbcUrl.substring("lindorm:".length());
-
-    int urlIndex = lindormUrl.indexOf(":url=");
-    if (urlIndex < 0) {
-      return;
+    for (int marker = jdbcUrl.indexOf(':', "lindorm:".length());
+        marker >= 0;
+        marker = jdbcUrl.indexOf(':', marker + 1)) {
+      if (jdbcUrl.regionMatches(true, marker, URL_MARKER, 0, URL_MARKER.length())) {
+        String realUrl = jdbcUrl.substring(marker + URL_MARKER.length());
+        GenericUrlParser.INSTANCE.parse(realUrl, ctx);
+        return;
+      }
     }
-
-    String realUrl = lindormUrl.substring(urlIndex + 5);
-    GenericUrlParser.INSTANCE.parse(realUrl, ctx);
   }
 }

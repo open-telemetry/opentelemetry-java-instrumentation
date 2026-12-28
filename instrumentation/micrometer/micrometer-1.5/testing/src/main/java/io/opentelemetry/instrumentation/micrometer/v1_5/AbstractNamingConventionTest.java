@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PreferJavaTimeOverload")
-public abstract class AbstractNamingConventionTest {
+abstract class AbstractNamingConventionTest {
 
   protected abstract InstrumentationExtension testing();
 

@@ -27,6 +27,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
+import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.entry;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -288,6 +289,20 @@ class HttpServerAttributesExtractorTest {
     assertThat(attributes.build())
         .containsEntry(HTTP_REQUEST_METHOD, HttpConstants._OTHER)
         .containsEntry(HTTP_REQUEST_METHOD_ORIGINAL, requestMethod);
+  }
+
+  @Test
+  void shouldOmitOriginalWhenMethodIsAlreadyOther() {
+    Map<String, String> request = singletonMap("method", "_OTHER");
+    AttributesExtractor<Map<String, String>, Map<String, String>> extractor =
+        HttpServerAttributesExtractor.create(new TestHttpServerAttributesGetter());
+    AttributesBuilder attributes = Attributes.builder();
+
+    extractor.onStart(attributes, Context.root(), request);
+
+    assertThat(attributes.build())
+        .containsEntry(HTTP_REQUEST_METHOD, "_OTHER")
+        .doesNotContainKey(HTTP_REQUEST_METHOD_ORIGINAL);
   }
 
   @ParameterizedTest

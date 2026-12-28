@@ -10,7 +10,9 @@ import static java.util.Collections.singletonList;
 
 import com.amazonaws.Request;
 import com.amazonaws.Response;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -74,6 +76,23 @@ class SqsAttributesGetter implements MessagingAttributesGetter<Request<?>, Respo
   @Override
   public Long getBatchMessageCount(Request<?> request, @Nullable Response<?> response) {
     return SqsAccess.getBatchMessageCount(request);
+  }
+
+  @Override
+  @Nullable
+  public String getErrorType(
+      Request<?> request, @Nullable Response<?> response, @Nullable Throwable error) {
+    return error != null ? error.getClass().getName() : SqsAccess.getBatchErrorType(response);
+  }
+
+  void extractSpanStatus(
+      SpanStatusBuilder status,
+      Request<?> request,
+      @Nullable Response<?> response,
+      @Nullable Throwable error) {
+    if (getErrorType(request, response, error) != null) {
+      status.setStatus(StatusCode.ERROR);
+    }
   }
 
   @Override

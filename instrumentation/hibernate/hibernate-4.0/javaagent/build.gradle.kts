@@ -67,15 +67,17 @@ testing.suites {
       implementation("org.springframework.data:spring-data-jpa:${baseVersion("2.3.0.RELEASE").orLatest("(2.4.0,3)")}")
     }
   }
+}
 
-  executions("version5Test") {
-    configureDefault {
+testing.executions {
+  suite("version5Test") {
+    defaultExecution {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
   }
 
-  executions("test") {
-    register("Experimental") {
+  suite("test") {
+    execution("Experimental") {
       telemetryConfig("otel.instrumentation.hibernate.experimental-span-attributes", "true")
     }
   }

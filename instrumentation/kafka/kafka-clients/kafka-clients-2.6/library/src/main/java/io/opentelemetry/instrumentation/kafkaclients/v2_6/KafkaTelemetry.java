@@ -42,7 +42,6 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.metrics.MetricsReporter;
 
-@SuppressWarnings("unchecked") // casting Proxy.newProxyInstance result in instrument methods
 public final class KafkaTelemetry {
   private final OpenTelemetry openTelemetry;
   private final KafkaProducerTelemetry producerTelemetry;
@@ -89,6 +88,7 @@ public final class KafkaTelemetry {
   }
 
   /** Returns an instrumented {@link Producer} that emits spans for each sent message. */
+  @SuppressWarnings("unchecked") // casting Proxy.newProxyInstance result and intercepted record
   public <K, V> Producer<K, V> instrument(Producer<K, V> producer) {
     return (Producer<K, V>)
         Proxy.newProxyInstance(
@@ -122,6 +122,7 @@ public final class KafkaTelemetry {
   }
 
   /** Returns an instrumented {@link Consumer} that records telemetry for received messages. */
+  @SuppressWarnings("unchecked") // casting Proxy.newProxyInstance result and intercepted records
   public <K, V> Consumer<K, V> instrument(Consumer<K, V> consumer) {
     return (Consumer<K, V>)
         Proxy.newProxyInstance(

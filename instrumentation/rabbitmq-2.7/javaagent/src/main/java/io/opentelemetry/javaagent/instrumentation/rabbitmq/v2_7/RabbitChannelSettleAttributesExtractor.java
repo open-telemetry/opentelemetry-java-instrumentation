@@ -13,7 +13,7 @@ import javax.annotation.Nullable;
 
 class RabbitChannelSettleAttributesExtractor
     implements AttributesExtractor<ChannelAndMethod, Void> {
-  // copied from semconv
+  // copied from RabbitmqIncubatingAttributes
   private static final AttributeKey<Long> RABBITMQ_MESSAGE_DELIVERY_TAG =
       AttributeKey.longKey("rabbitmq.message.delivery_tag");
 

@@ -26,7 +26,10 @@ import org.opensearch.client.RestClient;
 
 class OpenSearchRestTest extends AbstractOpenSearchRestTest {
   @RegisterExtension
-  static final AgentInstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final AgentInstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.apache-httpasyncclient-4.1")
+          .build();
 
   @Override
   protected InstrumentationExtension getTesting() {

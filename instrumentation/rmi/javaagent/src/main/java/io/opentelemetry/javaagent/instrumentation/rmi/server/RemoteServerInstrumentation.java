@@ -16,8 +16,7 @@ import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.javaagent.bootstrap.CallDepth;
-import io.opentelemetry.javaagent.bootstrap.rmi.ThreadLocalContext;
+import io.opentelemetry.javaagent.bootstrap.rmi.RmiServerDispatch;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.lang.reflect.Method;
@@ -45,61 +44,50 @@ class RemoteServerInstrumentation implements TypeInstrumentation {
   public static class PublicMethodAdvice {
 
     public static class AdviceScope {
-      private final CallDepth callDepth;
-      @Nullable private final RmiServerRequest request;
-      @Nullable private final Context context;
-      @Nullable private final Scope scope;
+      private final RmiServerRequest request;
+      private final Context context;
+      private final Scope scope;
 
-      private AdviceScope(
-          CallDepth callDepth,
-          @Nullable RmiServerRequest request,
-          @Nullable Context context,
-          @Nullable Scope scope) {
-        this.callDepth = callDepth;
+      private AdviceScope(RmiServerRequest request, Context context, Scope scope) {
         this.request = request;
         this.context = context;
         this.scope = scope;
       }
 
-      public static AdviceScope start(CallDepth callDepth, Class<?> serverClass, Method method) {
-        if (callDepth.getAndIncrement() > 0) {
-          return new AdviceScope(callDepth, null, null, null);
+      @Nullable
+      public static AdviceScope start(Remote server, Method method) {
+        RmiServerDispatch dispatch = RmiServerDispatch.take(server);
+        if (dispatch == null) {
+          return null;
         }
-
-        // TODO review and unify with all other SERVER instrumentation
-        Context parentContext = ThreadLocalContext.INSTANCE.getAndResetContext();
-        if (parentContext == null) {
-          return new AdviceScope(callDepth, null, null, null);
-        }
-        RmiServerRequest request = new RmiServerRequest(serverClass, method);
+        Context parentContext = dispatch.parentContext();
+        RmiServerRequest request = new RmiServerRequest(server.getClass(), method);
         if (!instrumenter().shouldStart(parentContext, request)) {
-          return new AdviceScope(callDepth, null, null, null);
+          return null;
         }
         Context context = instrumenter().start(parentContext, request);
-        return new AdviceScope(callDepth, request, context, context.makeCurrent());
+        return new AdviceScope(request, context, context.makeCurrent());
       }
 
       public void end(@Nullable Throwable throwable) {
-        if (callDepth.decrementAndGet() > 0) {
-          return;
-        }
-        if (scope == null || context == null || request == null) {
-          return;
-        }
         scope.close();
         instrumenter().end(context, request, null, throwable);
       }
     }
 
+    @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static AdviceScope onEnter(@Advice.This Remote server, @Advice.Origin Method method) {
-      return AdviceScope.start(CallDepth.forClass(Remote.class), server.getClass(), method);
+      return AdviceScope.start(server, method);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void stopSpan(
-        @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter AdviceScope adviceScope) {
-      adviceScope.end(throwable);
+        @Advice.Thrown @Nullable Throwable throwable,
+        @Advice.Enter @Nullable AdviceScope adviceScope) {
+      if (adviceScope != null) {
+        adviceScope.end(throwable);
+      }
     }
   }
 }

@@ -35,6 +35,9 @@ public abstract class AbstractSpringWebFluxServerTest
 
   private static final String INSTRUMENTATION_NAME = "io.opentelemetry.spring-webflux-5.0";
 
+  static final String NOT_FOUND_RESOURCE_MESSAGE_PREFIX =
+      "404 NOT_FOUND \"No static resource notFound";
+
   public static final ServerEndpoint NESTED_PATH =
       new ServerEndpoint("NESTED_PATH", "nestedPath/hello/world", 200, "nested path");
 

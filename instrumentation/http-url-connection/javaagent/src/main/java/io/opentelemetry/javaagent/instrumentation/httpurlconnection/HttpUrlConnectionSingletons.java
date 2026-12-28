@@ -16,7 +16,7 @@ public class HttpUrlConnectionSingletons {
   public static final VirtualField<HttpURLConnection, HttpUrlState> HTTP_URL_STATE =
       VirtualField.find(HttpURLConnection.class, HttpUrlState.class);
 
-  private static final Instrumenter<HttpURLConnection, Integer> instrumenter;
+  private static final Instrumenter<HttpURLConnection, HttpUrlResponse> instrumenter;
 
   static {
     instrumenter =
@@ -33,7 +33,7 @@ public class HttpUrlConnectionSingletons {
                         GetOutputStreamContext.init(context)));
   }
 
-  public static Instrumenter<HttpURLConnection, Integer> instrumenter() {
+  public static Instrumenter<HttpURLConnection, HttpUrlResponse> instrumenter() {
     return instrumenter;
   }
 

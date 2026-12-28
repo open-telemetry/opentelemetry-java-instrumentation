@@ -36,7 +36,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JexTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jetty-12.0")
+          .build();
 
   private static Server app;
   private static int port;

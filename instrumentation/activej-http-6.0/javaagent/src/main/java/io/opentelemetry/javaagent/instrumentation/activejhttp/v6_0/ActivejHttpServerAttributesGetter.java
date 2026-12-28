@@ -71,7 +71,13 @@ class ActivejHttpServerAttributesGetter
   @Override
   @Nullable
   public String getUrlQuery(HttpRequest request) {
-    return request.getQuery();
+    // getQuery() returns "" for both absent and empty queries.
+    String query = request.getQuery();
+    if (!query.isEmpty()) {
+      return query;
+    }
+    // Unlike getPathAndQuery(), getFullUrl() keeps the '?' in a pathless absolute URL.
+    return request.getFullUrl().indexOf('?') < 0 ? null : query;
   }
 
   @Override

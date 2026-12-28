@@ -6,6 +6,7 @@
 package io.opentelemetry.javaagent.instrumentation.mcpsdk.v0_14;
 
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_STATUS_CODE;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_TOOL_NAME;
 import static io.opentelemetry.semconv.incubating.McpIncubatingAttributes.MCP_METHOD_NAME;
@@ -13,7 +14,6 @@ import static io.opentelemetry.semconv.incubating.McpIncubatingAttributes.MCP_PR
 import static io.opentelemetry.semconv.incubating.McpIncubatingMetrics.MCP_CLIENT_OPERATION_DURATION_DESCRIPTION;
 import static io.opentelemetry.semconv.incubating.McpIncubatingMetrics.MCP_CLIENT_OPERATION_DURATION_NAME;
 import static io.opentelemetry.semconv.incubating.McpIncubatingMetrics.MCP_CLIENT_OPERATION_DURATION_UNIT;
-import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_RESPONSE_STATUS_CODE;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.logging.Level.FINE;
@@ -60,7 +60,7 @@ final class McpClientMetrics implements OperationListener {
               ERROR_TYPE,
               GEN_AI_OPERATION_NAME,
               GEN_AI_TOOL_NAME,
-              RPC_RESPONSE_STATUS_CODE,
+              RPC_STATUS_CODE,
               MCP_PROTOCOL_VERSION));
     }
     operationDuration = builder.build();

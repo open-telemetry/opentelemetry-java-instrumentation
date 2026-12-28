@@ -57,7 +57,10 @@ import org.mockito.quality.Strictness;
 class AwsLambdaApiGatewayWrapperTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-lambda-core-1.0")
+          .build();
 
   @Mock private Context context;
 

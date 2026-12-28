@@ -40,7 +40,10 @@ import java.util.function.Consumer
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ZioHttpTest {
-  @RegisterExtension private val testing = AgentInstrumentationExtension.create
+  @RegisterExtension private val testing = AgentInstrumentationExtension
+    .builder()
+    .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+    .build()
 
   private var port = 0
   private var client: WebClient = null

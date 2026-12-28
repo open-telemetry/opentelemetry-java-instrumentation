@@ -52,6 +52,11 @@ abstract class BaseMonoWithSpanTest extends AbstractWithSpanTest<Mono<String>, M
     return "reactor.canceled";
   }
 
+  @Override
+  protected boolean isExperimentalSpanAttributesEnabled() {
+    return Boolean.getBoolean("otel.instrumentation.reactor.experimental-span-attributes");
+  }
+
   @Test
   void nested() {
     Mono<String> mono =

@@ -27,9 +27,9 @@ dependencies {
   testInstrumentation(project(":instrumentation:mongo:mongo-4.0:javaagent"))
 }
 
-testing.suites {
-  executions("test") {
-    register("QueryText") {
+testing.executions {
+  suite("test") {
+    execution("QueryText") {
       filter.includeTestsMatching("*MongoAsyncClientTest")
       telemetryConfig("otel.instrumentation.mongo.capture-query-text", "true")
     }

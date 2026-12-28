@@ -38,9 +38,8 @@ class FieldMapperTest {
   void shouldMapNestedField() {
     // given
     AwsSdkRequest awsSdkRequest = UpdateTable;
-    MethodHandleFactory methodHandleFactory = new MethodHandleFactory();
     Serializer serializer = mock(Serializer.class);
-    FieldMapper underTest = new FieldMapper(serializer, methodHandleFactory);
+    FieldMapper underTest = new FieldMapper(serializer);
     UpdateTableRequest sdkRequest =
         UpdateTableRequest.builder()
             .provisionedThroughput(
@@ -65,9 +64,8 @@ class FieldMapperTest {
   void shouldMapRequestFieldsOnly() {
     // given
     AwsSdkRequest awsSdkRequest = BatchWriteItem;
-    MethodHandleFactory methodHandleFactory = new MethodHandleFactory();
     Serializer serializer = mock(Serializer.class);
-    FieldMapper underTest = new FieldMapper(serializer, methodHandleFactory);
+    FieldMapper underTest = new FieldMapper(serializer);
     Map<String, Collection<WriteRequest>> items = new HashMap<>();
     BatchWriteItemRequest sdkRequest = BatchWriteItemRequest.builder().requestItems(items).build();
     when(serializer.serializeCollection(items.keySet()))
@@ -85,9 +83,8 @@ class FieldMapperTest {
   void shouldMapResponseFieldsOnly() {
     // given
     AwsSdkRequest awsSdkRequest = BatchWriteItem;
-    MethodHandleFactory methodHandleFactory = new MethodHandleFactory();
     Serializer serializer = mock(Serializer.class);
-    FieldMapper underTest = new FieldMapper(serializer, methodHandleFactory);
+    FieldMapper underTest = new FieldMapper(serializer);
     Map<String, Collection<ItemCollectionMetrics>> items = new HashMap<>();
     BatchWriteItemResponse sdkResponse =
         BatchWriteItemResponse.builder()

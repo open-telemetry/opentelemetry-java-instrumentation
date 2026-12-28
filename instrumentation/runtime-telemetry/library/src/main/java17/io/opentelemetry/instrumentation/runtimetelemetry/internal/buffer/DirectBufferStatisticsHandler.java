@@ -43,9 +43,6 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean usageSelected;
-  private final boolean limitSelected;
-  private final boolean countSelected;
 
   private volatile long usage = 0;
   private volatile long limit = 0;
@@ -62,10 +59,7 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
 
   private DirectBufferStatisticsHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    usageSelected = metricNames.contains(METRIC_NAME_USAGE);
-    limitSelected = metricNames.contains(METRIC_NAME_LIMIT);
-    countSelected = metricNames.contains(METRIC_NAME_COUNT);
-    if (usageSelected) {
+    if (metricNames.contains(METRIC_NAME_USAGE)) {
       observables.add(
           meter
               .upDownCounterBuilder(METRIC_NAME_USAGE)
@@ -73,7 +67,7 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> measurement.record(usage, ATTR)));
     }
-    if (limitSelected) {
+    if (metricNames.contains(METRIC_NAME_LIMIT)) {
       observables.add(
           meter
               .upDownCounterBuilder(METRIC_NAME_LIMIT)
@@ -81,7 +75,7 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
               .setUnit(Constants.BYTES)
               .buildWithCallback(measurement -> measurement.record(limit, ATTR)));
     }
-    if (countSelected) {
+    if (metricNames.contains(METRIC_NAME_COUNT)) {
       observables.add(
           meter
               .upDownCounterBuilder(METRIC_NAME_COUNT)
@@ -93,13 +87,13 @@ public final class DirectBufferStatisticsHandler implements RecordedEventHandler
 
   @Override
   public void accept(RecordedEvent ev) {
-    if (countSelected && ev.hasField(COUNT)) {
+    if (ev.hasField(COUNT)) {
       count = ev.getLong(COUNT);
     }
-    if (limitSelected && ev.hasField(TOTAL_CAPACITY)) {
+    if (ev.hasField(TOTAL_CAPACITY)) {
       limit = ev.getLong(TOTAL_CAPACITY);
     }
-    if (usageSelected && ev.hasField(MEMORY_USED)) {
+    if (ev.hasField(MEMORY_USED)) {
       usage = ev.getLong(MEMORY_USED);
     }
   }
