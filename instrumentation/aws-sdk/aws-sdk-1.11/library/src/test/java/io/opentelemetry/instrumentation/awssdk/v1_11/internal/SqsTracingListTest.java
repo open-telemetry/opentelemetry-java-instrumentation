@@ -8,8 +8,22 @@ package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
 import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
 import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_SQS_QUEUE_URL;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM_NAME;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
@@ -280,6 +294,7 @@ class SqsTracingListTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation")
   void callbackServiceExceptionKeepsReceiveResponseAttributes() {
     DefaultRequest<ReceiveMessageRequest> request =
         new DefaultRequest<>(new ReceiveMessageRequest("http://localhost/queue"), "AmazonSQS");
@@ -309,9 +324,23 @@ class SqsTracingListTest {
         .isSameAs(failure);
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
-            span.hasAttributesSatisfying(
+            span.hasAttributesSatisfyingExactly(
+                equalTo(AWS_SQS_QUEUE_URL, "http://localhost/queue"),
+                equalTo(AWS_REQUEST_ID, "receive-request-id"),
+                equalTo(RPC_SYSTEM, "aws-api"),
+                equalTo(RPC_SERVICE, "AmazonSQS"),
+                equalTo(RPC_METHOD, "ReceiveMessage"),
+                equalTo(HTTP_REQUEST_METHOD, "POST"),
                 equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
-                equalTo(AWS_REQUEST_ID, "receive-request-id"))));
+                equalTo(URL_FULL, "http://localhost"),
+                equalTo(SERVER_ADDRESS, "localhost"),
+                equalTo(SERVER_PORT, 80),
+                equalTo(MESSAGING_SYSTEM_NAME, "aws.sqs"),
+                equalTo(MESSAGING_DESTINATION_NAME, "queue"),
+                equalTo(MESSAGING_MESSAGE_ID, "first"),
+                equalTo(MESSAGING_OPERATION_NAME, "process"),
+                equalTo(MESSAGING_OPERATION_TYPE, "process"),
+                equalTo(ERROR_TYPE, AmazonServiceException.class.getName()))));
   }
 
   @Test
