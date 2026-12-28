@@ -12,6 +12,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.ThreadContext;
 import org.apache.logging.log4j.core.LogEvent;
@@ -19,11 +20,13 @@ import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.apache.logging.log4j.core.pattern.PatternFormatter;
+import org.apache.logging.log4j.core.pattern.RegexReplacement;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public abstract class LogPatternTest {
+  private static final Pattern SECRET_PATTERN = Pattern.compile("^secret=.*");
   private static final boolean ENABLED =
       Boolean.parseBoolean(
           System.getProperty(
@@ -391,6 +394,23 @@ public abstract class LogPatternTest {
                 .containsOnlyOnce(Span.current().getSpanContext().getTraceId())
                 .containsOnlyOnce(Span.current().getSpanContext().getSpanId());
           }
+        });
+  }
+
+  @Test
+  void preservesAnchoredLayoutRedaction() {
+    PatternLayout layout =
+        PatternLayout.newBuilder()
+            .withPattern("%m%n")
+            .withRegexReplacement(
+                RegexReplacement.createRegexReplacement(SECRET_PATTERN, "[redacted]"))
+            .build();
+    assertRenderedPattern(
+        layout,
+        "secret=private",
+        (configured, rendered) -> {
+          assertThat(rendered).contains("[redacted]").doesNotContain("private");
+          assertThat(configured.getConversionPattern()).isEqualTo("%m%n");
         });
   }
 

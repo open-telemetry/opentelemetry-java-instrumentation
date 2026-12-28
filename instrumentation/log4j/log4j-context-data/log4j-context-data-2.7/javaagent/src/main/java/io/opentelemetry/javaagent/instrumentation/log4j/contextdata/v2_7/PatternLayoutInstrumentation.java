@@ -72,8 +72,11 @@ class PatternLayoutInstrumentation implements TypeInstrumentation {
     public static Object[] onEnter(
         @Advice.FieldValue("pattern") @Nullable String pattern,
         @Advice.FieldValue("patternSelector") @Nullable Object selector,
+        @Advice.FieldValue("regexReplacement") @Nullable Object regexReplacement,
         @Advice.FieldValue("configuration") @Nullable Configuration configuration) {
-      if (!LogPatternInjection.isEnabled() || LogPatternInjection.isStructuredLayout()) {
+      if (!LogPatternInjection.isEnabled()
+          || LogPatternInjection.isStructuredLayout()
+          || regexReplacement != null) {
         return null;
       }
       Set<?> converterKeys =
