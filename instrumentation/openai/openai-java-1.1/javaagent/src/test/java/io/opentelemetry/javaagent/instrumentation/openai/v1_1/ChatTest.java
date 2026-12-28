@@ -39,6 +39,11 @@ class ChatTest extends AbstractChatTest {
   }
 
   @Override
+  protected boolean isCaptureMessageContentEnabled() {
+    return Boolean.getBoolean("otel.instrumentation.genai.capture-message-content");
+  }
+
+  @Override
   protected OpenAIClient wrap(OpenAIClient client) {
     return client;
   }
