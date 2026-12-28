@@ -252,15 +252,15 @@ class GrpcTest extends AbstractGrpcTest {
     ClientInterceptor interceptor =
         GrpcTelemetry.create(testing.getOpenTelemetry()).createClientInterceptor();
 
-    // grpc-java calls onClose() before the call has a delegate when config selection fails, and
-    // getAttributes() then throws. The span must still end and the user listener must still run.
-    AtomicReference<ClientCall.Listener<Helloworld.Response>> tracingListener =
-        new AtomicReference<>();
+    // grpc-java calls onClose() during start(), before the call has a delegate, when config
+    // selection fails, and getAttributes() then throws. The span must still end and the user
+    // listener must still run.
+    Status status = Status.UNAVAILABLE.withDescription("no route");
     ClientCall<Helloworld.Request, Helloworld.Response> callWithoutDelegate =
         new ClientCall<Helloworld.Request, Helloworld.Response>() {
           @Override
           public void start(Listener<Helloworld.Response> listener, Metadata headers) {
-            tracingListener.set(listener);
+            listener.onClose(status, new Metadata());
           }
 
           @Override
@@ -306,9 +306,6 @@ class GrpcTest extends AbstractGrpcTest {
           }
         },
         new Metadata());
-
-    Status status = Status.UNAVAILABLE.withDescription("no route");
-    tracingListener.get().onClose(status, new Metadata());
 
     assertThat(closedStatus.get()).isSameAs(status);
     testing.waitAndAssertTraces(trace ->
