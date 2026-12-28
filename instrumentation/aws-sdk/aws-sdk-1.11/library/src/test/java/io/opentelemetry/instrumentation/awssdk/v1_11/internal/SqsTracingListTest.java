@@ -7,19 +7,43 @@ package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
 import static io.opentelemetry.instrumentation.api.internal.SemconvExceptionSignal.emitExceptionAsSpanEvents;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_REQUEST_METHOD;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static io.opentelemetry.semconv.UrlAttributes.URL_FULL;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_REQUEST_ID;
+import static io.opentelemetry.semconv.incubating.AwsIncubatingAttributes.AWS_SQS_QUEUE_URL;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_DESTINATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM_NAME;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SERVICE;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
+import static java.util.Collections.singletonMap;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import com.amazonaws.AmazonServiceException;
 import com.amazonaws.DefaultRequest;
 import com.amazonaws.Response;
+import com.amazonaws.ResponseMetadata;
+import com.amazonaws.http.HttpResponse;
 import com.amazonaws.internal.SdkInternalList;
 import com.amazonaws.services.sqs.model.Message;
 import com.amazonaws.services.sqs.model.ReceiveMessageRequest;
+import com.amazonaws.services.sqs.model.ReceiveMessageResult;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
+import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingOperationType;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
@@ -28,6 +52,7 @@ import io.opentelemetry.instrumentation.api.internal.SpanKey;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
 import io.opentelemetry.sdk.trace.data.SpanData;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -266,6 +291,56 @@ class SqsTracingListTest {
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(span ->
             span.hasName("process").hasException(emitExceptionAsSpanEvents() ? failure : null)));
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void callbackServiceExceptionKeepsReceiveResponseAttributes() {
+    DefaultRequest<ReceiveMessageRequest> request =
+        new DefaultRequest<>(new ReceiveMessageRequest("http://localhost/queue"), "AmazonSQS");
+    request.setEndpoint(URI.create("http://localhost"));
+    HttpResponse httpResponse = new HttpResponse(request, null);
+    httpResponse.setStatusCode(200);
+    ReceiveMessageResult result = new ReceiveMessageResult();
+    result.setSdkResponseMetadata(
+        new ResponseMetadata(singletonMap(ResponseMetadata.AWS_REQUEST_ID, "receive-request-id")));
+    List<Message> messages =
+        TracingList.wrap(
+            singletonList(new Message().withMessageId("first")),
+            new AwsSdkInstrumenterFactory(
+                    testing.getOpenTelemetry(), IncludeExclude.builder().build(), false, false)
+                .consumerProcessInstrumenter(),
+            request,
+            new Response<>(result, httpResponse),
+            Context.root());
+    AmazonServiceException failure = new AmazonServiceException("processing failed");
+    failure.setStatusCode(409);
+    failure.setRequestId("nested");
+
+    assertThatThrownBy(() ->
+            messages.forEach(message -> {
+              throw failure;
+            }))
+        .isSameAs(failure);
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfyingExactly(
+                equalTo(AWS_SQS_QUEUE_URL, "http://localhost/queue"),
+                equalTo(AWS_REQUEST_ID, "receive-request-id"),
+                equalTo(RPC_SYSTEM, "aws-api"),
+                equalTo(RPC_SERVICE, "AmazonSQS"),
+                equalTo(RPC_METHOD, "ReceiveMessage"),
+                equalTo(HTTP_REQUEST_METHOD, "POST"),
+                equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                equalTo(URL_FULL, "http://localhost"),
+                equalTo(SERVER_ADDRESS, "localhost"),
+                equalTo(SERVER_PORT, 80),
+                equalTo(MESSAGING_SYSTEM_NAME, "aws.sqs"),
+                equalTo(MESSAGING_DESTINATION_NAME, "queue"),
+                equalTo(MESSAGING_MESSAGE_ID, "first"),
+                equalTo(MESSAGING_OPERATION_NAME, "process"),
+                equalTo(MESSAGING_OPERATION_TYPE, "process"),
+                equalTo(ERROR_TYPE, AmazonServiceException.class.getName()))));
   }
 
   @Test

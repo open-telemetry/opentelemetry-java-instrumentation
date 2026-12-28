@@ -6,7 +6,13 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
+import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.HttpAttributes.HTTP_RESPONSE_STATUS_CODE;
 import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_MESSAGE_ID;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_NAME;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_OPERATION_TYPE;
+import static io.opentelemetry.semconv.incubating.MessagingIncubatingAttributes.MESSAGING_SYSTEM_NAME;
+import static io.opentelemetry.semconv.incubating.RpcIncubatingAttributes.RPC_SYSTEM;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +42,7 @@ import java.util.Spliterator;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import software.amazon.awssdk.core.exception.SdkServiceException;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.sqs.model.Message;
@@ -220,6 +227,31 @@ class SqsTracingListTest {
         trace.hasSpansSatisfyingExactly(span ->
             span.hasAttributesSatisfying(equalTo(MESSAGING_MESSAGE_ID, "message-0"))
                 .hasStatusSatisfying(status -> status.hasCode(StatusCode.ERROR))));
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void forEachKeepsReceiveResponseWhenActionThrowsServiceException() {
+    TracingList tracingList = tracingMessages(1, new ArrayList<>());
+    SdkServiceException failure =
+        SdkServiceException.builder().statusCode(409).requestId("nested").build();
+
+    assertThatThrownBy(() ->
+            tracingList.forEach(unused -> {
+              throw failure;
+            }))
+        .isSameAs(failure);
+
+    testing.waitAndAssertTraces(trace ->
+        trace.hasSpansSatisfyingExactly(span ->
+            span.hasAttributesSatisfyingExactly(
+                equalTo(RPC_SYSTEM, "aws-api"),
+                equalTo(HTTP_RESPONSE_STATUS_CODE, 200),
+                equalTo(MESSAGING_SYSTEM_NAME, "aws.sqs"),
+                equalTo(MESSAGING_MESSAGE_ID, "message-0"),
+                equalTo(MESSAGING_OPERATION_NAME, "process"),
+                equalTo(MESSAGING_OPERATION_TYPE, "process"),
+                equalTo(ERROR_TYPE, SdkServiceException.class.getName()))));
   }
 
   @Test

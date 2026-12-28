@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.awssdk.v2_2;
 
 import static io.opentelemetry.api.common.AttributeKey.stringArrayKey;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.instrumentation.testing.util.TestLatestDeps.testLatestDeps;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
@@ -681,6 +682,12 @@ public abstract class AbstractAws2SqsTracingTest extends AbstractAws2SqsBaseTest
                         equalTo(RPC_SERVICE, "Sqs"),
                         equalTo(RPC_METHOD, "DeleteMessage"),
                         equalTo(HTTP_REQUEST_METHOD, "POST"),
+                        equalTo(HTTP_RESPONSE_STATUS_CODE, 400),
+                        // the json protocol of latest sdk versions reads the request id from a
+                        // header that elasticmq doesn't send
+                        equalTo(
+                            AWS_REQUEST_ID,
+                            testLatestDeps() ? null : "00000000-0000-0000-0000-000000000000"),
                         satisfies(URL_FULL, val -> val.startsWith("http://localhost:" + sqsPort)),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(SERVER_PORT, sqsPort),
