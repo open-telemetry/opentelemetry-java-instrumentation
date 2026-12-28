@@ -390,7 +390,8 @@ public final class LogPatternInjection {
   }
 
   private static boolean allowsNestedInjection(String converter, Framework framework) {
-    return !converter.equals("replace")
+    return !converter.equals("prefix")
+        && !converter.equals("replace")
         && !converter.equals("maxLen")
         && !converter.equals("maxLength")
         && !converter.equals("equals")

@@ -26,7 +26,6 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
-import io.opentelemetry.javaagent.bootstrap.internal.LogPatternInjection;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.Map;
@@ -90,13 +89,8 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         SpanContext spanContext = Span.fromContext(context).getSpanContext();
         if (spanContext.isValid()) {
           enrichedContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
-          Map<String, String> applicationValues =
-              LogPatternInjection.isEnabled() && contextData != null ? contextData : emptyMap();
-          enrichedContextData.put(
-              SPAN_ID_KEY, applicationValues.getOrDefault(SPAN_ID_KEY, spanContext.getSpanId()));
-          enrichedContextData.put(
-              TRACE_FLAGS_KEY,
-              applicationValues.getOrDefault(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex()));
+          enrichedContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
+          enrichedContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
         }
       }
       return enrichedContextData;

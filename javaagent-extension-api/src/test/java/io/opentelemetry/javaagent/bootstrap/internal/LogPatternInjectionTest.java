@@ -16,6 +16,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 class LogPatternInjectionTest {
   private static final String FIELDS = "trace_id=%X{trace_id} span_id=%X{span_id}";
 
+  @Test
+  void insertsOutsideLogbackPrefixWrapper() {
+    assertPattern("%prefix(%d %m)%n", FIELDS + " %prefix(%d %m)%n", Framework.LOGBACK);
+  }
+
   @ParameterizedTest
   @EnumSource(Framework.class)
   void insertsBeforeMessageAndItsLiteralPrefix(Framework framework) {

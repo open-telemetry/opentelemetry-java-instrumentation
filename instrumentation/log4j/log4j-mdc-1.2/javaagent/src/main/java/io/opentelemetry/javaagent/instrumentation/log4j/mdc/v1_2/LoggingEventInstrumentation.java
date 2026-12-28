@@ -64,7 +64,7 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         if (!key.equals(AgentCommonConfig.get().getTraceIdKey())
             && !key.equals(AgentCommonConfig.get().getSpanIdKey())
             && !key.equals(AgentCommonConfig.get().getTraceFlagsKey())) {
-          result.putIfAbsent(key, entry.getValue());
+          result.put(key, entry.getValue());
         }
       }
       if (result.get(AgentCommonConfig.get().getTraceIdKey()) != null) {
@@ -74,10 +74,9 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
       if (context != null) {
         SpanContext span = Span.fromContext(context).getSpanContext();
         if (span.isValid()) {
-          result.putIfAbsent(AgentCommonConfig.get().getTraceIdKey(), span.getTraceId());
-          result.putIfAbsent(AgentCommonConfig.get().getSpanIdKey(), span.getSpanId());
-          result.putIfAbsent(
-              AgentCommonConfig.get().getTraceFlagsKey(), span.getTraceFlags().asHex());
+          result.put(AgentCommonConfig.get().getTraceIdKey(), span.getTraceId());
+          result.put(AgentCommonConfig.get().getSpanIdKey(), span.getSpanId());
+          result.put(AgentCommonConfig.get().getTraceFlagsKey(), span.getTraceFlags().asHex());
         }
       }
       return unmodifiableMap(result);
@@ -94,10 +93,6 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         @Advice.Argument(0) String key,
         @Advice.FieldValue("mdcCopy") @Nullable Hashtable<?, ?> mdcCopy,
         @Advice.Return @Nullable Object returnValue) {
-
-      if (LogPatternInjection.isEnabled() && returnValue != null) {
-        return returnValue;
-      }
 
       String traceIdKey = AgentCommonConfig.get().getTraceIdKey();
       boolean traceId = traceIdKey.equals(key);

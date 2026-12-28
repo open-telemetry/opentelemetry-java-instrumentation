@@ -89,10 +89,17 @@ public abstract class LogPatternTest {
               });
       ThreadContext.put("service.name", "application-service");
       ThreadContext.put(SPAN, "application-span");
-      testing().runWithSpan("override", () -> logger.info("application"));
+      String[] expectedSpan = new String[1];
+      testing()
+          .runWithSpan(
+              "override",
+              () -> {
+                expectedSpan[0] = Span.current().getSpanContext().getSpanId();
+                logger.info("application");
+              });
       if (ENABLED) {
         assertThat(messages.get(2))
-            .contains(SPAN + "=application-span")
+            .contains(SPAN + "=" + expectedSpan[0])
             .doesNotContain("service.name=");
       }
     } finally {

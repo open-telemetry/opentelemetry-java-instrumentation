@@ -38,6 +38,9 @@ class AutoLogPatternTest extends LogPatternTest {
     ObjectThreadContextMap contextMap =
         (ObjectThreadContextMap) ThreadContext.getThreadContextMap();
     contextMap.putValue(key, 42);
+    String traceKey =
+        System.getProperty("otel.instrumentation.common.logging.trace-id-key", "trace_id");
+    ThreadContext.put(traceKey, "application-trace");
     PatternLayout layout = PatternLayout.newBuilder().withPattern("%X %m%n").build();
     List<Object> values = new ArrayList<>();
     List<String> messages = new ArrayList<>();

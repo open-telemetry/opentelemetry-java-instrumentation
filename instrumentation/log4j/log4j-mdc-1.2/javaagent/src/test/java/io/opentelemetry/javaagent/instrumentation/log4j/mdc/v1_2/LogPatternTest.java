@@ -80,14 +80,20 @@ class LogPatternTest {
       MDC.put("app.key", "application-value");
       MDC.put("service.name", "application-service");
       MDC.put(SPAN, "application-span");
-      testing.runWithSpan("override", () -> logger.info("application"));
+      String[] expectedSpan = new String[1];
+      testing.runWithSpan(
+          "override",
+          () -> {
+            expectedSpan[0] = Span.current().getSpanContext().getSpanId();
+            logger.info("application");
+          });
       assertThat(control.format(ListAppender.getEvents().get(2)))
           .containsOnlyOnce("application-value");
       if (ENABLED) {
         assertThat(control.format(ListAppender.getEvents().get(2)))
             .contains("service.name=application-service");
         assertThat(layout.format(ListAppender.getEvents().get(2)))
-            .contains(SPAN + "=application-span")
+            .contains(SPAN + "=" + expectedSpan[0])
             .doesNotContain("service.name=");
       }
     } finally {

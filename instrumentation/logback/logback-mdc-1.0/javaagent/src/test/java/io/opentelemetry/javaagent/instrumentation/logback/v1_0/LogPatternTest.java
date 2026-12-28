@@ -113,13 +113,19 @@ class LogPatternTest {
           });
       MDC.put("service.name", "application-service");
       MDC.put(SPAN, "application-span");
-      testing.runWithSpan("override", () -> logger.info("application"));
+      String[] expectedSpan = new String[1];
+      testing.runWithSpan(
+          "override",
+          () -> {
+            expectedSpan[0] = Span.current().getSpanContext().getSpanId();
+            logger.info("application");
+          });
       assertThat(control.doLayout(appender.list.get(2)))
           .contains(
               ENABLED ? "service.name=application-service" : "service.name=unknown_service:java");
       if (ENABLED) {
         assertThat(layout.doLayout(appender.list.get(2)))
-            .contains(SPAN + "=application-span")
+            .contains(SPAN + "=" + expectedSpan[0])
             .doesNotContain("service.name=");
       }
     } finally {
