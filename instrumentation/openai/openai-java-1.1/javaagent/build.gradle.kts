@@ -27,10 +27,9 @@ dependencies {
 testing.executions {
   suite("test") {
     execution("CaptureMessageContent") {
-      telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
+      systemProperty("otel.instrumentation.genai.capture-message-content", "true")
     }
     execution("ExceptionSignalLogs") {
-      telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }
