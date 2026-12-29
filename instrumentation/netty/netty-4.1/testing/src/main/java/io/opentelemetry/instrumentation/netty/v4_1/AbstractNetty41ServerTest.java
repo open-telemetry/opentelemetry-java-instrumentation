@@ -23,8 +23,6 @@ import static io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPipeline;
@@ -37,20 +35,24 @@ import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.HttpServerUpgradeHandler;
+import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.handler.codec.http2.CleartextHttp2ServerUpgradeHandler;
+import io.netty.handler.codec.http2.DefaultHttp2Connection;
 import io.netty.handler.codec.http2.Http2CodecUtil;
-import io.netty.handler.codec.http2.Http2FrameCodecBuilder;
-import io.netty.handler.codec.http2.Http2MultiplexHandler;
 import io.netty.handler.codec.http2.Http2ServerUpgradeCodec;
 import io.netty.handler.codec.http2.Http2StreamChannel;
-import io.netty.handler.codec.http2.Http2StreamFrameToHttpObjectCodec;
+import io.netty.handler.codec.http2.HttpConversionUtil;
+import io.netty.handler.codec.http2.HttpToHttp2ConnectionHandler;
+import io.netty.handler.codec.http2.HttpToHttp2ConnectionHandlerBuilder;
+import io.netty.handler.codec.http2.InboundHttp2ToHttpAdapter;
+import io.netty.handler.codec.http2.InboundHttp2ToHttpAdapterBuilder;
 import io.netty.handler.logging.LogLevel;
 import io.netty.handler.logging.LoggingHandler;
 import io.netty.util.AsciiString;
@@ -88,9 +90,7 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
                   protected void initChannel(SocketChannel socketChannel) {
                     ChannelPipeline pipeline = socketChannel.pipeline();
                     pipeline.addFirst("logger", loggingHandler);
-                    pipeline.addLast(http2SupportedHandler());
-                    pipeline.addLast(new HttpObjectAggregator(65536));
-                    pipeline.addLast(new HttpHandler());
+                    pipeline.addLast(new ServerInitializer());
                     configurePipeline(pipeline);
                   }
                 })
@@ -105,61 +105,53 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
     return eventLoopGroup;
   }
 
-  /*
-   * Handles http/1.1, http/2 and Http/2 upgrade path
-   */
-  private CleartextHttp2ServerUpgradeHandler http2SupportedHandler() {
-    HttpServerCodec sourceCodec = new HttpServerCodec();
+  private static class ServerInitializer extends ChannelInitializer<SocketChannel> {
+    private static final int MAX_CONTENT_LENGTH = 65536;
 
-    // h2c via "Upgrade: h2c" header
-    HttpServerUpgradeHandler upgradeHandler =
-        new HttpServerUpgradeHandler(
-            sourceCodec,
-            protocol ->
-                AsciiString.contentEquals(Http2CodecUtil.HTTP_UPGRADE_PROTOCOL_NAME, protocol)
-                    ? new Http2ServerUpgradeCodec(
-                        Http2FrameCodecBuilder.forServer().build(),
-                        new Http2MultiplexHandler(new Http2StreamInitializer()))
-                    : null,
-            65536);
-
-    // h2c via prior knowledge (client sends the HTTP/2 preface directly)
-    ChannelHandler priorKnowledgeHandler =
-        new ChannelInitializer<Channel>() {
-          @Override
-          protected void initChannel(Channel ch) {
-            ch.pipeline()
-                .addLast(
-                    Http2FrameCodecBuilder.forServer().build(),
-                    new Http2MultiplexHandler(new Http2StreamInitializer()));
-          }
-
-          @Override
-          public void handlerAdded(ChannelHandlerContext ctx) {
-            ChannelPipeline p = ctx.pipeline();
-            p.addAfter(ctx.name(), "h2-frame-codec", Http2FrameCodecBuilder.forServer().build());
-            p.addAfter(
-                "h2-frame-codec",
-                "h2-multiplex",
-                new Http2MultiplexHandler(new Http2StreamInitializer()));
-            p.remove(this);
-          }
-        };
-
-    return new CleartextHttp2ServerUpgradeHandler(
-        sourceCodec, upgradeHandler, priorKnowledgeHandler);
-  }
-
-  private final class Http2StreamInitializer extends ChannelInitializer<Channel> {
     @Override
-    protected void initChannel(Channel ch) {
-      ChannelPipeline streamChannel = ch.pipeline();
-      streamChannel.addLast(
-          new Http2StreamFrameToHttpObjectCodec(
-              true)); // HTTP/2 frames <-> HttpRequest/HttpResponse
-      streamChannel.addLast(new HttpObjectAggregator(65536));
-      streamChannel.addLast(new HttpHandler());
-      configurePipeline(streamChannel);
+    protected void initChannel(SocketChannel ch) {
+      ChannelPipeline pipeline = ch.pipeline();
+      pipeline.addLast("http-2-upgrade-codec", http2ServerUpgradeHandler());
+      pipeline.addLast("http-1-aggregator", new HttpObjectAggregator(MAX_CONTENT_LENGTH));
+      pipeline.addLast("app-handler", new HttpHandler());
+    }
+
+    private static CleartextHttp2ServerUpgrade http2ServerUpgradeHandler() {
+      // 1. Build the HTTP/2 connection handler that translates HTTP/2 <-> FullHttpRequest/FullHttpResponse
+      HttpToHttp2ConnectionHandler http2Handler = createHttp2ConnectionHandler();
+
+      // 2. Configure HTTP/1.1 -> HTTP/2 cleartext upgrade
+      HttpServerCodec sourceCodec = new HttpServerCodec();
+      HttpServerUpgradeHandler upgradeHandler = new HttpServerUpgradeHandler(
+          sourceCodec,
+          protocol -> {
+            if (AsciiString.contentEquals(Http2CodecUtil.HTTP_UPGRADE_PROTOCOL_NAME, protocol)) {
+              return new Http2ServerUpgradeCodec(http2Handler);
+            }
+            return null;
+          },
+          MAX_CONTENT_LENGTH
+      );
+
+      // 3. Wrap with CleartextHttp2ServerUpgradeHandler to also catch HTTP/2 Prior-Knowledge
+      return new CleartextHttp2ServerUpgrade(sourceCodec, upgradeHandler, http2Handler);
+    }
+
+    private static HttpToHttp2ConnectionHandler createHttp2ConnectionHandler() {
+      DefaultHttp2Connection connection = new DefaultHttp2Connection(true);
+
+      // Converts inbound HTTP/2 frames into FullHttpRequest objects
+      InboundHttp2ToHttpAdapter listener = new InboundHttp2ToHttpAdapterBuilder(connection)
+          .propagateSettings(false)
+          .validateHttpHeaders(true)
+          .maxContentLength(MAX_CONTENT_LENGTH)
+          .build();
+
+      // Converts outbound FullHttpResponse objects back into HTTP/2 frames
+      return new HttpToHttp2ConnectionHandlerBuilder()
+          .connection(connection)
+          .frameListener(listener)
+          .build();
     }
   }
 
@@ -173,18 +165,21 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Object msg) {
       if (msg instanceof HttpRequest) {
-        HttpVersion responseProtocol = getResponseProtocolVersion(ctx);
         HttpRequest request = (HttpRequest) msg;
         URI uri = URI.create(request.uri());
         ServerEndpoint endpoint = ServerEndpoint.forPath(uri.getPath());
-        ctx.write(controller(endpoint, () -> handle(request, uri, endpoint, responseProtocol)));
+        ctx.write(controller(endpoint, () -> handle(request, uri, endpoint)));
       }
     }
 
-    private static Object handle(
-        HttpRequest request, URI uri, ServerEndpoint endpoint, HttpVersion responseProtocol) {
+    private static FullHttpResponse handle(
+        HttpRequest request, URI uri, ServerEndpoint endpoint) {
       ByteBuf content;
       FullHttpResponse response;
+      String streamId = request.headers()
+          .get(HttpConversionUtil.ExtensionHeaderNames.STREAM_ID.text());
+      HttpVersion responseProtocol =
+          (streamId != null) ? HttpVersion.valueOf("HTTP/2.0") : HTTP_1_1;
       if (SUCCESS.equals(endpoint) || ERROR.equals(endpoint)) {
         content = Unpooled.copiedBuffer(endpoint.getBody(), CharsetUtil.UTF_8);
         response =
@@ -231,6 +226,18 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
       }
       response.headers().set(CONTENT_TYPE, "text/plain");
       response.headers().set(CONTENT_LENGTH, content.readableBytes());
+
+      // 3. Propagate the stream ID if present so HttpToHttp2ConnectionHandler knows which stream to write to
+      if (streamId != null) {
+        response.headers().set(HttpConversionUtil.ExtensionHeaderNames.STREAM_ID.text(), streamId);
+      }
+
+      // 4. Handle connection keep-alive for HTTP/1.1
+      boolean keepAlive = HttpUtil.isKeepAlive(request);
+      if (streamId == null && keepAlive) {
+        response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);
+      }
+
       return response;
     }
 

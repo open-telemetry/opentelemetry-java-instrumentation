@@ -21,6 +21,7 @@ import io.netty.handler.codec.http.HttpRequestEncoder;
 import io.netty.handler.codec.http.HttpResponseDecoder;
 import io.netty.handler.codec.http.HttpResponseEncoder;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http2.Http2ConnectionHandler;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettySslInstrumentationHandler;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -95,12 +96,15 @@ public class NettyChannelPipelineInstrumentation
       }
 
       ChannelHandler ourHandler = null;
-      boolean http2Handler = isHttp2Handler(handler);
+      boolean http2Codec = isHttp2StreamFrameToHttpObjectCodec(handler);
       // Server pipeline handlers
       if (handler instanceof HttpServerCodec) {
         ourHandler = NettyServerSingletons.createCombinedHandler();
-      } else if (http2Handler) {
+      } else if(handler instanceof Http2ConnectionHandler) {
         // HTTP/2
+        ourHandler = NettyServerSingletons.createCombinedHandler();
+      } else if (http2Codec) {
+        // Latest HTTP/2 implementation
         ourHandler = NettyServerSingletons.createCombinedHandler();
       } else if (handler instanceof HttpRequestDecoder) {
         ourHandler = NettyServerSingletons.createRequestHandler();
@@ -123,14 +127,11 @@ public class NettyChannelPipelineInstrumentation
         try {
           pipeline.addAfter(name, ourHandler.getClass().getName(), ourHandler);
           /*
-           * AbstractHttp2StreamChannel creates new pipeline for each HTTP/2 request and
-           * does not remove its handler when done using.
-           *
-           * Beside single instance of Http2StreamFrameToHttpObjectCodec used for all HTTP/2 pipeline
-           * and ourHandler should not be associated with it, otherwise, span will be created only
-           * for the first HTTP/2 call.
+           * Http2StreamFrameToHttpObjectCodec is sharable and single instance could be reused,
+           * therefore, ourHandler should not be associated with that instance, otherwise, span will
+           * be created only for the first HTTP/2 call.
            */
-          if (!http2Handler) {
+          if (!http2Codec) {
             // associate our handle with original handler so they could be removed together
             CHANNEL_HANDLER.set(handler, ourHandler);
           }
@@ -140,7 +141,7 @@ public class NettyChannelPipelineInstrumentation
       }
     }
 
-    private static boolean isHttp2Handler(ChannelHandler handler) {
+    private static boolean isHttp2StreamFrameToHttpObjectCodec(ChannelHandler handler) {
       return handler != null
           && handler
               .getClass()
