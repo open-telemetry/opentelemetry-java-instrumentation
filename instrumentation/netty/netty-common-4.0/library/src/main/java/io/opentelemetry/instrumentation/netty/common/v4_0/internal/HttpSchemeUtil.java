@@ -5,6 +5,7 @@
 
 package io.opentelemetry.instrumentation.netty.common.v4_0.internal;
 
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import javax.annotation.Nullable;
 
@@ -33,8 +34,18 @@ public final class HttpSchemeUtil {
   }
 
   private static boolean isHttps(NettyCommonRequest requestAndChannel) {
-    return SSL_HANDLER_CLASS != null
-        && requestAndChannel.getChannel().pipeline().get(SSL_HANDLER_CLASS) != null;
+    if (SSL_HANDLER_CLASS == null) {
+      return false;
+    }
+
+    Channel channel = requestAndChannel.getChannel();
+    if (channel.pipeline().get(SSL_HANDLER_CLASS) != null) {
+      return true;
+    } else {
+      // SSL for http/2 is handled in parent pipeline
+      Channel parent = channel.parent();
+      return parent != null && parent.pipeline().get(SSL_HANDLER_CLASS) != null;
+    }
   }
 
   private HttpSchemeUtil() {}
