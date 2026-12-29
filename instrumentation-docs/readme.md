@@ -82,6 +82,24 @@ names. A full-suite `testReceiveSpansDisabled` may document default telemetry; a
 regression task does not. Keep regression tasks in `check`, but omit them from the collection script.
 Keep `metadataConfig` labels on the tasks that document non-default telemetry.
 
+Every test in a collected plain-library task that uses the shared testing extensions contributes to
+that task's profile, including metrics it does not assert on (see
+[Spans, Metrics and Events](#spans-metrics-and-events)). To keep a regression-only test that enables
+other builder options out of the catalog, put it in its own test class backed by the SDK's
+`OpenTelemetryExtension`, and pass that instance to the library and to any fixtures that emit
+telemetry:
+
+```java
+@RegisterExtension
+static final OpenTelemetryExtension testing = OpenTelemetryExtension.create();
+
+MongoTelemetry.builder(testing.getOpenTelemetry()).setCaptureQueryText(true).build();
+// ...
+assertThat(testing.getSpans()).singleElement().satisfies(...);
+```
+
+Use a separate task if the test cannot isolate its telemetry.
+
 Use separate test JVMs for the default profile and each collected non-default profile. The
 following schematic example adds a PREVIEW profile without changing the default test JVM.
 Substitute the feature's actual supported property and value for `<feature-mode-property>` and
