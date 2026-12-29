@@ -5,105 +5,113 @@
 
 package io.opentelemetry.javaagent.instrumentation.log4j.contextdata.v2_17;
 
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
-import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.takesArguments;
+import static net.bytebuddy.matcher.ElementMatchers.is;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.namedOneOf;
+import static net.bytebuddy.matcher.ElementMatchers.takesArguments;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import io.opentelemetry.javaagent.extension.instrumentation.internal.AsmApi;
-import net.bytebuddy.asm.AsmVisitorWrapper;
-import net.bytebuddy.description.field.FieldDescription;
-import net.bytebuddy.description.field.FieldList;
-import net.bytebuddy.description.method.MethodList;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.bytebuddy.asm.Advice;
+import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.description.type.TypeDescription;
-import net.bytebuddy.implementation.Implementation;
 import net.bytebuddy.matcher.ElementMatcher;
-import net.bytebuddy.pool.TypePool;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.impl.MutableLogEvent;
+import org.apache.logging.log4j.util.ReadOnlyStringMap;
+import org.apache.logging.log4j.util.SortedArrayStringMap;
+import org.apache.logging.log4j.util.StringMap;
 
 class LogEventContextDataInstrumentation implements TypeInstrumentation {
-  private static final String INJECTOR_TYPE = "org.apache.logging.log4j.core.ContextDataInjector";
-  private static final String INJECTOR = INJECTOR_TYPE.replace('.', '/');
-  private static final String LOG_EVENT_FACTORY =
-      "org.apache.logging.log4j.core.impl.LogEventFactory";
-  private static final ElementMatcher<TypeDescription> implementsInjector =
-      implementsInterface(named(INJECTOR_TYPE));
-  private static final String INJECT_DESCRIPTOR =
-      "(Ljava/util/List;Lorg/apache/logging/log4j/util/StringMap;)Lorg/apache/logging/log4j/util/StringMap;";
-
-  @Override
-  public ElementMatcher<ClassLoader> classLoaderOptimization() {
-    return hasClassesNamed(LOG_EVENT_FACTORY);
-  }
-
   @Override
   public ElementMatcher<TypeDescription> typeMatcher() {
-    // These classes call custom injectors on the logging thread, including inherited methods.
     return namedOneOf(
-            "org.apache.logging.log4j.core.impl.Log4jLogEvent",
-            "org.apache.logging.log4j.core.impl.ReusableLogEventFactory",
-            "org.apache.logging.log4j.core.async.AsyncLogger",
-            "org.apache.logging.log4j.core.async.RingBufferLogEventTranslator")
-        .or(implementsInterface(named(LOG_EVENT_FACTORY)));
+        "org.apache.logging.log4j.core.impl.Log4jLogEvent",
+        "org.apache.logging.log4j.core.impl.ReusableLogEventFactory");
   }
 
   @Override
   public void transform(TypeTransformer transformer) {
-    transformer.applyTransformer(
-        (builder, type, loader, module, domain) -> builder.visit(new ContextDataCallSites()));
+    transformer.applyAdviceToMethod(
+        named("createContextData").and(takesArguments(List.class)),
+        getClass().getName() + "$ImmutableEventAdvice");
+    transformer.applyAdviceToMethod(
+        named("createEvent")
+            .and(
+                takesArguments(
+                    is(String.class),
+                    named("org.apache.logging.log4j.Marker"),
+                    is(String.class),
+                    is(StackTraceElement.class),
+                    named("org.apache.logging.log4j.Level"),
+                    named("org.apache.logging.log4j.message.Message"),
+                    is(List.class),
+                    is(Throwable.class))),
+        getClass().getName() + "$ReusableEventAdvice");
   }
 
-  private static class ContextDataCallSites extends AsmVisitorWrapper.AbstractBase {
-    @Override
-    public ClassVisitor wrap(
-        TypeDescription instrumentedType,
-        ClassVisitor visitor,
-        Implementation.Context context,
-        TypePool typePool,
-        FieldList<FieldDescription.InDefinedShape> fields,
-        MethodList<?> methods,
-        int writerFlags,
-        int readerFlags) {
-      return new ClassVisitor(AsmApi.VERSION, visitor) {
-        @Override
-        public MethodVisitor visitMethod(
-            int access, String name, String descriptor, String signature, String[] exceptions) {
-          return new MethodVisitor(
-              api, super.visitMethod(access, name, descriptor, signature, exceptions)) {
-            @Override
-            public void visitMethodInsn(
-                int opcode, String owner, String name, String descriptor, boolean isInterface) {
-              if ((opcode == Opcodes.INVOKEINTERFACE || opcode == Opcodes.INVOKEVIRTUAL)
-                  && name.equals("injectContextData")
-                  && descriptor.equals(INJECT_DESCRIPTOR)
-                  && isInjector(owner, typePool)) {
-                // Pass the original receiver as the first argument, preserving the stack shape.
-                super.visitMethodInsn(
-                    Opcodes.INVOKESTATIC,
-                    Log4j2InstrumentationModule.CONTEXT_DATA_BRIDGE.replace('.', '/'),
-                    name,
-                    "(L" + INJECTOR + ";" + INJECT_DESCRIPTOR.substring(1),
-                    false);
-              } else {
-                super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
-              }
-            }
-          };
+  @SuppressWarnings("unused")
+  public static class ImmutableEventAdvice {
+    @AssignReturned.ToReturned
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static StringMap onExit(@Advice.Return StringMap contextData) {
+      StringMap enriched = TraceContext.addIfMissing(contextData);
+      if (enriched == null) {
+        return contextData;
+      }
+      if (contextData.isFrozen()) {
+        enriched.freeze();
+      }
+      return enriched;
+    }
+  }
+
+  @SuppressWarnings("unused")
+  public static class ReusableEventAdvice {
+    @Advice.OnMethodExit(suppress = Throwable.class, inline = false)
+    public static void onExit(@Advice.Return LogEvent event) {
+      if (event instanceof MutableLogEvent) {
+        StringMap enriched = TraceContext.addIfMissing(event.getContextData());
+        if (enriched != null) {
+          ((MutableLogEvent) event).setContextData(enriched);
         }
-      };
+      }
     }
   }
 
-  private static boolean isInjector(String owner, TypePool typePool) {
-    if (owner.equals(INJECTOR)) {
-      return true;
+  public static class TraceContext {
+    private static final String TRACE_ID_KEY = AgentCommonConfig.get().getTraceIdKey();
+    private static final String SPAN_ID_KEY = AgentCommonConfig.get().getSpanIdKey();
+    private static final String TRACE_FLAGS_KEY = AgentCommonConfig.get().getTraceFlagsKey();
+
+    @Nullable
+    static StringMap addIfMissing(ReadOnlyStringMap contextData) {
+      // Log4j can cache its providers before the agent makes its SPI provider visible.
+      // The event map already includes logger properties and values supplied by the application.
+      if (contextData.containsKey(TRACE_ID_KEY)) {
+        return null;
+      }
+      SpanContext span = Span.current().getSpanContext();
+      if (!span.isValid()) {
+        return null;
+      }
+      StringMap enriched = new SortedArrayStringMap(contextData);
+      enriched.putValue(TRACE_ID_KEY, span.getTraceId());
+      if (!contextData.containsKey(SPAN_ID_KEY)) {
+        enriched.putValue(SPAN_ID_KEY, span.getSpanId());
+      }
+      if (!contextData.containsKey(TRACE_FLAGS_KEY)) {
+        enriched.putValue(TRACE_FLAGS_KEY, span.getTraceFlags().asHex());
+      }
+      return enriched;
     }
-    // Custom factories may call the concrete injector type directly.
-    TypePool.Resolution resolution = typePool.describe(owner.replace('/', '.'));
-    return resolution.isResolved() && implementsInjector.matches(resolution.resolve());
+
+    private TraceContext() {}
   }
 }

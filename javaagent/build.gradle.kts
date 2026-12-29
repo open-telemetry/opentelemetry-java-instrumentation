@@ -63,13 +63,7 @@ val log4jStartupJpl = configurations.create("log4jStartupJpl") {
   isCanBeConsumed = false
   isTransitive = false
 }
-val log4jStartupCopyOnWriteRuntime = configurations.create("log4jStartupCopyOnWriteRuntime") {
-  isCanBeResolved = true
-  isCanBeConsumed = false
-}
 val log4jStartupVersion = "2.26.1"
-// Newer Log4j versions no longer ship a built-in copy-on-write thread context map.
-val log4jStartupCopyOnWriteVersion = "2.23.1"
 
 // Keep child-JVM fixtures off JUnit's discovery classpath.
 val log4jStartup = sourceSets.create("log4jStartup")
@@ -141,11 +135,7 @@ dependencies {
   add(log4jStartup.compileOnlyConfigurationName, "org.apache.logging.log4j:log4j-core:$log4jStartupVersion")
   log4jStartupRuntime("io.opentelemetry:opentelemetry-api")
   log4jStartupRuntime("org.apache.logging.log4j:log4j-core:$log4jStartupVersion")
-  log4jStartupRuntime("com.lmax:disruptor:3.4.2")
   log4jStartupJpl("org.apache.logging.log4j:log4j-jpl:$log4jStartupVersion")
-  log4jStartupCopyOnWriteRuntime("io.opentelemetry:opentelemetry-api")
-  log4jStartupCopyOnWriteRuntime("org.apache.logging.log4j:log4j-core:$log4jStartupCopyOnWriteVersion")
-  log4jStartupCopyOnWriteRuntime("org.apache.logging.log4j:log4j-jpl:$log4jStartupCopyOnWriteVersion")
 }
 
 val javaagentDependencies = dependencies
@@ -310,7 +300,7 @@ tasks {
 
   test {
     jvmArgumentProviders.add(
-      Log4jStartupClasspathProvider(log4jStartup.output, log4jStartupRuntime, log4jStartupJpl, log4jStartupCopyOnWriteRuntime)
+      Log4jStartupClasspathProvider(log4jStartup.output, log4jStartupRuntime, log4jStartupJpl)
     )
   }
 
@@ -495,12 +485,10 @@ class Log4jStartupClasspathProvider(
   @Classpath val probeClasspath: FileCollection,
   @Classpath val runtime: FileCollection,
   @Classpath val jpl: FileCollection,
-  @Classpath val copyOnWriteRuntime: FileCollection,
 ) : CommandLineArgumentProvider {
   override fun asArguments(): Iterable<String> = listOf(
     "-Dlog4jStartup.probeClasspath=${probeClasspath.asPath}",
     "-Dlog4jStartup.runtime=${runtime.asPath}",
     "-Dlog4jStartup.jpl=${jpl.singleFile.absolutePath}",
-    "-Dlog4jStartup.copyOnWriteRuntime=${copyOnWriteRuntime.asPath}",
   )
 }
