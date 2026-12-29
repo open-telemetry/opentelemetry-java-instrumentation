@@ -32,6 +32,7 @@ dependencies {
 testing.suites {
   unitTests {
     dependencies {
+      implementation(project(":javaagent-bootstrap"))
       implementation(project(":instrumentation:servlet:servlet-common:bootstrap"))
       implementation("javax.servlet:javax.servlet-api:3.0.1")
     }
