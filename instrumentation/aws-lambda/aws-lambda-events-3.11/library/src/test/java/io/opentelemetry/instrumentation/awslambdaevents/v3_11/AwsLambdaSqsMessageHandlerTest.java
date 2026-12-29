@@ -61,7 +61,10 @@ class AwsLambdaSqsMessageHandlerTest {
       "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad9;Sampled=1";
 
   @RegisterExtension
-  static final InstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-lambda-core-1.0")
+          .build();
 
   @Mock private Context context;
 

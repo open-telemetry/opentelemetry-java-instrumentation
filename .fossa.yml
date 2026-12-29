@@ -111,9 +111,6 @@ targets:
       target: ':instrumentation:executors:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:executors:javaagent-common'
-    - type: gradle
-      path: ./
       target: ':instrumentation:external-annotations:javaagent'
     - type: gradle
       path: ./
@@ -123,7 +120,7 @@ targets:
       target: ':instrumentation:finagle-http-23.11:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:finatra-2.9:javaagent'
+      target: ':instrumentation:finatra-18.9:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:geode-1.4:javaagent'
@@ -195,19 +192,16 @@ targets:
       target: ':instrumentation:jdbc:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jdbc:javaagent-common'
-    - type: gradle
-      path: ./
       target: ':instrumentation:jdbc:library'
     - type: gradle
       path: ./
       target: ':instrumentation:jfinal-3.2:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jmx-metrics:javaagent'
+      target: ':instrumentation:jmx:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:jmx-metrics:library'
+      target: ':instrumentation:jmx:library'
     - type: gradle
       path: ./
       target: ':instrumentation:jodd-http-4.2:javaagent'
@@ -510,6 +504,9 @@ targets:
       target: ':instrumentation:elasticsearch:elasticsearch-transport-common-5.0:javaagent'
     - type: gradle
       path: ./
+      target: ':instrumentation:executors:executors-common:javaagent'
+    - type: gradle
+      path: ./
       target: ':instrumentation:graphql-java:graphql-java-12.0:javaagent'
     - type: gradle
       path: ./
@@ -613,6 +610,9 @@ targets:
     - type: gradle
       path: ./
       target: ':instrumentation:jboss-logmanager:jboss-logmanager-mdc-1.1:javaagent'
+    - type: gradle
+      path: ./
+      target: ':instrumentation:jdbc:jdbc-common:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:jedis:jedis-2.0:javaagent'
@@ -942,9 +942,6 @@ targets:
       target: ':instrumentation:rocketmq:rocketmq-client-5.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-1.0:library'
-    - type: gradle
-      path: ./
       target: ':instrumentation:rxjava:rxjava-2.0:javaagent'
     - type: gradle
       path: ./
@@ -954,13 +951,13 @@ targets:
       target: ':instrumentation:rxjava:rxjava-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.0:library'
+      target: ':instrumentation:rxjava:rxjava-3.1:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.1.1:javaagent'
+      target: ':instrumentation:rxjava:rxjava-3.1:library'
     - type: gradle
       path: ./
-      target: ':instrumentation:rxjava:rxjava-3.1.1:library'
+      target: ':instrumentation:rxjava:rxjava-common-1.0:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:rxjava:rxjava-common-3.0:library'
@@ -1080,16 +1077,13 @@ targets:
       target: ':instrumentation:vertx:vertx-web-3.0:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:xxl-job:xxl-job-1.9.2:javaagent'
+      target: ':instrumentation:xxl-job:xxl-job-1.9:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:xxl-job:xxl-job-2.1.2:javaagent'
+      target: ':instrumentation:xxl-job:xxl-job-2.3:javaagent'
     - type: gradle
       path: ./
-      target: ':instrumentation:xxl-job:xxl-job-2.3.0:javaagent'
-    - type: gradle
-      path: ./
-      target: ':instrumentation:xxl-job:xxl-job-common-1.9.2:javaagent'
+      target: ':instrumentation:xxl-job:xxl-job-common-1.9:javaagent'
     - type: gradle
       path: ./
       target: ':instrumentation:zio:zio-2.0:javaagent'

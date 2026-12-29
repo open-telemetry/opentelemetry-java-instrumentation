@@ -6,6 +6,8 @@
 package io.opentelemetry.instrumentation.openai.v1_1;
 
 import com.openai.core.http.AsyncStreamResponse;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -14,10 +16,13 @@ final class TracingAsyncStreamedResponse<T> implements AsyncStreamResponse<T> {
 
   private final AsyncStreamResponse<T> delegate;
   private final ChunkListener<T> listener;
+  private final Context parentContext;
 
-  TracingAsyncStreamedResponse(AsyncStreamResponse<T> delegate, ChunkListener<T> listener) {
+  TracingAsyncStreamedResponse(
+      AsyncStreamResponse<T> delegate, ChunkListener<T> listener, Context parentContext) {
     this.delegate = delegate;
     this.listener = listener;
+    this.parentContext = parentContext;
   }
 
   @Override
@@ -57,13 +62,17 @@ final class TracingAsyncStreamedResponse<T> implements AsyncStreamResponse<T> {
     @Override
     public void onNext(T chunk) {
       listener.onChunk(chunk);
-      delegate.onNext(chunk);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.onNext(chunk);
+      }
     }
 
     @Override
     public void onComplete(Optional<Throwable> error) {
       listener.endSpan(error.orElse(null));
-      delegate.onComplete(error);
+      try (Scope ignored = parentContext.makeCurrent()) {
+        delegate.onComplete(error);
+      }
     }
   }
 }

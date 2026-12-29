@@ -48,14 +48,11 @@ Apply these rules to reflection-based compatibility code.
 
 ### Choose the lookup scope
 
-- For compatibility code that needs a method handle, use `findStatic` or `findVirtual` when
-  the supported signatures are known. Enumerate known version-specific alternatives rather than using
-  reflection to remove compatibility branches.
-
 - Limit optional lookups to the feature that needs the result, including its setup. For example,
   a WebFlux client that does not use Reactor Netty must not trigger a Reactor Netty probe.
 
-- When loading a type by name, use a loader that resolves the type the instrumented code uses,
+- Use a class literal instead of a name lookup for a type already required at the lookup site.
+  When loading a type by name, use a loader that resolves the type the instrumented code uses,
   such as the receiver's loader or, for signature types, the declaring class's loader, for example
   `Class.forName(name, false, declaringClass.getClassLoader())`. The helper's loader may not see
   that type or may resolve a different class with the same name.
@@ -75,7 +72,9 @@ Apply these rules to reflection-based compatibility code.
 
 - First determine how the code may access the member. Then choose how to invoke it. Use a
   target-associated or class-loader-specific lookup when package, module, or class-loader boundaries
-  require one. Use the least-privileged lookup that works.
+  require one. Escalate access, such as with `privateLookupIn`, only when ordinary access checks
+  would deny it. Do not narrow a caller lookup solely to reduce privileges unless the lookup object
+  itself is shared with other code.
 
 - Use `setAccessible(true)` only when the code needs access that ordinary Java access checks would
   deny.
@@ -90,6 +89,7 @@ Apply these rules to reflection-based compatibility code.
   `MethodHandle.invoke` and `invokeExact` propagate the target throwable directly. Choose the form
   that matches the caller's catching, unwrapping, logging, and fallback behavior.
 
-- Lookup and invocation failures in javaagent advice or helpers called by advice must not escape into
-  application code. Executable advice with fallible bodies suppresses unexpected failures; helpers
-  log them where they occur unless they are expected optional probes.
+- Lookup and invocation failures in javaagent advice, registered instrumentation callbacks, and
+  their helpers must not escape into application code. Executable advice with fallible bodies
+  suppresses unexpected failures. Log unexpected failures where they are contained; the agent's
+  advice suppression handler already logs those it catches.

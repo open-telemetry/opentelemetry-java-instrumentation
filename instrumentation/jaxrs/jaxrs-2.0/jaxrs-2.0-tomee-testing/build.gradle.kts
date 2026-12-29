@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-  testImplementation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-arquillian-testing"))
+  testImplementation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-2.0-arquillian:testing"))
   testRuntimeOnly("org.apache.tomee:arquillian-tomee-embedded:8.0.6")
   testRuntimeOnly("org.apache.tomee:tomee-embedded:8.0.6")
   testRuntimeOnly("org.apache.tomee:tomee-jaxrs:8.0.6")

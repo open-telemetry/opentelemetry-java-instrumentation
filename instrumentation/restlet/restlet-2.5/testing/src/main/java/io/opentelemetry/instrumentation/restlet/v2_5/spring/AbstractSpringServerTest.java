@@ -42,6 +42,11 @@ public abstract class AbstractSpringServerTest extends AbstractRestletServerTest
   }
 
   @Override
+  protected String expectedNotFoundRoute() {
+    return null;
+  }
+
+  @Override
   protected void configure(HttpServerTestOptions options) {
     super.configure(options);
     options.setResponseCodeOnNonStandardHttpMethod(405);

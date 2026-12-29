@@ -84,7 +84,7 @@ public class JakartaServletServiceAdvice {
             .customize(
                 contextToUpdate,
                 (HttpServletResponse) response,
-                new Servlet5HttpServerResponseMutator());
+                Servlet5HttpServerResponseMutator.INSTANCE);
       }
     }
 

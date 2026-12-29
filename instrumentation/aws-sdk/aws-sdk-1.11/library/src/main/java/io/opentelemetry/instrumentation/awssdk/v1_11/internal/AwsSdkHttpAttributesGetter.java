@@ -98,6 +98,14 @@ class AwsSdkHttpAttributesGetter implements HttpClientAttributesGetter<Request<?
   @Nullable
   public Integer getServerPort(Request<?> request) {
     URI endpoint = request.getEndpoint();
-    return HttpConstants.portOrDefaultFromScheme(endpoint.getPort(), endpoint.getScheme());
+    int port = endpoint.getPort();
+    String scheme = endpoint.getScheme();
+    if ("https".equalsIgnoreCase(scheme)
+        && (port <= 0 || port == 443)
+        && TracingRequestHandler.isDynamoDbRequest(
+            request.getOriginalRequest().getClass().getName())) {
+      return null;
+    }
+    return HttpConstants.portOrDefaultFromScheme(port, scheme);
   }
 }

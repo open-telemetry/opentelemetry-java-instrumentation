@@ -9,7 +9,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
-import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.Contexts;
+import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.HttpClientRequestState;
 import io.opentelemetry.javaagent.instrumentation.vertx.httpclient.common.v3_0.VertxClientInstrumenterFactory;
 import io.vertx.core.Future;
 import io.vertx.core.http.HttpClientRequest;
@@ -28,8 +28,8 @@ public class VertxClientSingletons {
   private static final VirtualField<HttpClientRequest, HostAndPort> AUTHORITY_FIELD =
       VirtualField.find(HttpClientRequest.class, HostAndPort.class);
 
-  public static final VirtualField<HttpClientRequest, Contexts> CONTEXTS =
-      VirtualField.find(HttpClientRequest.class, Contexts.class);
+  public static final VirtualField<HttpClientRequest, HttpClientRequestState> REQUEST_STATE =
+      VirtualField.find(HttpClientRequest.class, HttpClientRequestState.class);
 
   private static final VirtualField<HttpClientResponse, SocketAddress> PEER_ADDRESS_FIELD =
       VirtualField.find(HttpClientResponse.class, SocketAddress.class);

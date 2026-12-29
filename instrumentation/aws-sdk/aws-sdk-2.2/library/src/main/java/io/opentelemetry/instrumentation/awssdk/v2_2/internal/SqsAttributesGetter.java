@@ -8,7 +8,9 @@ package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.MessagingAttributesGetter;
+import io.opentelemetry.instrumentation.api.instrumenter.SpanStatusBuilder;
 import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -82,6 +84,23 @@ class SqsAttributesGetter implements MessagingAttributesGetter<ExecutionAttribut
   public Long getBatchMessageCount(ExecutionAttributes request, @Nullable Response response) {
     SdkRequest sdkRequest = request.getAttribute(TracingExecutionInterceptor.SDK_REQUEST_ATTRIBUTE);
     return SqsAccess.getBatchMessageCount(sdkRequest);
+  }
+
+  @Override
+  @Nullable
+  public String getErrorType(
+      ExecutionAttributes request, @Nullable Response response, @Nullable Throwable error) {
+    return error != null ? error.getClass().getName() : SqsAccess.getBatchErrorType(response);
+  }
+
+  void extractSpanStatus(
+      SpanStatusBuilder status,
+      ExecutionAttributes request,
+      @Nullable Response response,
+      @Nullable Throwable error) {
+    if (getErrorType(request, response, error) != null) {
+      status.setStatus(StatusCode.ERROR);
+    }
   }
 
   @Override

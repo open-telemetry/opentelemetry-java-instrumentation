@@ -37,8 +37,6 @@ public class ModuleOpener {
   // AgentClassLoader is in unnamed module of the bootstrap loader
   private static final JavaModule UNNAMED_BOOT_MODULE = JavaModule.ofType(AgentClassLoader.class);
 
-  private ModuleOpener() {}
-
   /**
    * Opens JPMS module to a class loader unnamed module
    *
@@ -83,4 +81,6 @@ public class ModuleOpener {
       logger.log(WARNING, "Failed to redefine module '" + targetModule.getActualName() + "'", e);
     }
   }
+
+  private ModuleOpener() {}
 }

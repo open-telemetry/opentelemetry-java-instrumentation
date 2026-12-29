@@ -35,7 +35,3 @@ dependencies {
   latestDepTestLibrary("io.vertx:vertx-codegen:3.+") // see vertx-http-client-4.0 module
   latestDepTestLibrary("io.vertx:vertx-docgen:3.+") // see vertx-http-client-4.0 module
 }
-
-tasks.named<Test>("test") {
-  systemProperty("testLatestDeps", otelProps.testLatestDeps)
-}

@@ -36,8 +36,8 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   private boolean isOneway;
   @Nullable private String serviceName;
   @Nullable private String methodName;
-  @Nullable private ThriftRequest currentRequest;
-  @Nullable private Context currentContext;
+  @Nullable private ThriftRequest serverRequest;
+  @Nullable private Context serverContext;
   @Nullable private Scope currentScope;
   private int structDepth;
 
@@ -79,7 +79,7 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   @Override
   public TField readFieldBegin() throws TException {
     // ignore context propagation fields when the span has already been started
-    if (currentRequest != null) {
+    if (serverRequest != null) {
       return readNextField();
     }
 
@@ -95,8 +95,8 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
       if (!instrumenter.shouldStart(parentContext, request)) {
         return readNextField();
       }
-      currentRequest = request;
-      currentContext = instrumenter.start(parentContext, request);
+      serverRequest = request;
+      serverContext = instrumenter.start(parentContext, request);
 
       return readNextField();
     }
@@ -118,16 +118,16 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   public void readMessageEnd() throws TException {
     super.readMessageEnd();
     // message didn't include context propagation field
-    if (currentContext == null) {
+    if (serverContext == null) {
       ThriftRequest request = new ThriftRequest(this.methodName, this.serviceName, getSocket());
       Context parentContext = Context.current();
       if (!instrumenter.shouldStart(parentContext, request)) {
         return;
       }
-      currentRequest = request;
-      currentContext = instrumenter.start(parentContext, request);
+      serverRequest = request;
+      serverContext = instrumenter.start(parentContext, request);
     }
-    currentScope = currentContext.makeCurrent();
+    currentScope = serverContext.makeCurrent();
     methodName = null;
     structDepth = 0;
   }
@@ -150,14 +150,14 @@ public final class ServerInProtocolDecorator extends TProtocolDecorator {
   }
 
   public void endSpan(@Nullable Throwable throwable, boolean failed) {
-    if (currentContext == null || currentRequest == null) {
+    if (serverContext == null || serverRequest == null) {
       return;
     }
     instrumenter.end(
-        currentContext, currentRequest, failed ? ThriftResponse.FAILED : null, throwable);
+        serverContext, serverRequest, failed ? ThriftResponse.FAILED : null, throwable);
     // Avoid duplicate end invocations from exceptions in asynchronous workflows
-    currentContext = null;
-    currentRequest = null;
+    serverContext = null;
+    serverRequest = null;
   }
 
   private boolean isContextPropagationField(TField field) {

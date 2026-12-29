@@ -14,7 +14,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class JavalinTest extends AbstractJavalinTest {
 
   @RegisterExtension
-  private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  private static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jetty-11.0")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

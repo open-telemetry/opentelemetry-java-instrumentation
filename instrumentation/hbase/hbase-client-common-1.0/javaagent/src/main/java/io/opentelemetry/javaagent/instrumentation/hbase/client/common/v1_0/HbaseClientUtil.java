@@ -6,12 +6,16 @@
 package io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0;
 
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.getTableName;
+import static java.util.logging.Level.FINE;
 
 import java.lang.reflect.Method;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.apache.hadoop.hbase.protobuf.generated.ClientProtos;
 
 public class HbaseClientUtil {
+
+  private static final Logger logger = Logger.getLogger(HbaseClientUtil.class.getName());
 
   private static final ClassValue<Method> getNameMethod =
       new ClassValue<Method>() {
@@ -33,8 +37,8 @@ public class HbaseClientUtil {
       if (method != null) {
         return (String) method.invoke(methodDescriptor);
       }
-    } catch (ReflectiveOperationException ignored) {
-      // ignored
+    } catch (ReflectiveOperationException e) {
+      logger.log(FINE, "Failed to get HBase method descriptor name", e);
     }
     return null;
   }

@@ -13,7 +13,6 @@ import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PROTOCOL_VERSIO
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.UrlAttributes.URL_PATH;
-import static io.opentelemetry.semconv.UrlAttributes.URL_QUERY;
 import static io.opentelemetry.semconv.UrlAttributes.URL_SCHEME;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -71,7 +70,6 @@ class RatpackServerTest {
                     equalTo(SERVER_PORT, app.getServer().getBindPort()),
                     equalTo(SERVER_ADDRESS, "localhost"),
                     equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                    equalTo(URL_QUERY, ""),
                     equalTo(HTTP_REQUEST_METHOD, "GET"),
                     equalTo(HTTP_RESPONSE_STATUS_CODE, 200L))));
   }
@@ -113,7 +111,6 @@ class RatpackServerTest {
                         equalTo(SERVER_PORT, app.getServer().getBindPort()),
                         equalTo(SERVER_ADDRESS, "localhost"),
                         equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                        equalTo(URL_QUERY, ""),
                         equalTo(HTTP_REQUEST_METHOD, "GET"),
                         equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
             span ->
@@ -177,7 +174,6 @@ class RatpackServerTest {
                             equalTo(SERVER_PORT, app.getServer().getBindPort()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(URL_QUERY, ""),
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
                 span ->
@@ -199,7 +195,6 @@ class RatpackServerTest {
                             equalTo(SERVER_PORT, app.getServer().getBindPort()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(NETWORK_PROTOCOL_VERSION, "1.1"),
-                            equalTo(URL_QUERY, ""),
                             equalTo(HTTP_REQUEST_METHOD, "GET"),
                             equalTo(HTTP_RESPONSE_STATUS_CODE, 200L)),
                 span ->

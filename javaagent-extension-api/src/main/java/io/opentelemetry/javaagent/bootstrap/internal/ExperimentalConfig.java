@@ -7,7 +7,7 @@ package io.opentelemetry.javaagent.bootstrap.internal;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingConfig;
@@ -18,7 +18,7 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal
  */
 public final class ExperimentalConfig {
 
-  private static final ExperimentalConfig instance =
+  private static final ExperimentalConfig INSTANCE =
       new ExperimentalConfig(GlobalOpenTelemetry.get());
 
   private final boolean controllerTelemetryEnabled;
@@ -28,7 +28,7 @@ public final class ExperimentalConfig {
 
   /** Returns the global agent configuration. */
   public static ExperimentalConfig get() {
-    return instance;
+    return INSTANCE;
   }
 
   // visible for testing

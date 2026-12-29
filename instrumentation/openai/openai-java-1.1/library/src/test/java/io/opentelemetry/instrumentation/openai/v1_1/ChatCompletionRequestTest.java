@@ -18,7 +18,8 @@ class ChatCompletionRequestTest {
 
   @Test
   void createsStreamingRequest() {
-    ChatCompletionRequest request = ChatCompletionRequest.createStreaming(REQUEST);
+    ChatCompletionRequest request =
+        ChatCompletionRequest.createStreaming(REQUEST, OpenAiServerAddress.EMPTY);
 
     assertThat(request.getRequest()).isSameAs(REQUEST);
     assertThat(request.isStreaming()).isTrue();
@@ -26,7 +27,8 @@ class ChatCompletionRequestTest {
 
   @Test
   void createsNonStreamingRequest() {
-    ChatCompletionRequest request = ChatCompletionRequest.create(REQUEST);
+    ChatCompletionRequest request =
+        ChatCompletionRequest.create(REQUEST, OpenAiServerAddress.EMPTY);
 
     assertThat(request.getRequest()).isSameAs(REQUEST);
     assertThat(request.isStreaming()).isFalse();

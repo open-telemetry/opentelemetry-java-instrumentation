@@ -75,5 +75,13 @@ final class SqsAccess {
     return ENABLED ? SqsImpl.getMessageId(response) : null;
   }
 
+  @NoMuzzle
+  @Nullable
+  static String getBatchErrorType(@Nullable Response<?> response) {
+    return ENABLED && response != null
+        ? SqsImpl.getBatchErrorType(response.getAwsResponse())
+        : null;
+  }
+
   private SqsAccess() {}
 }

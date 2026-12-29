@@ -5,7 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.typed;
 
-import static io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.typed.PekkoActorTypedSingletons.currentUnstashScope;
+import static io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.typed.UnstashScope.currentUnstashScope;
 import static io.opentelemetry.javaagent.instrumentation.pekkoactor.v1_0.typed.VirtualFields.STASH_NODE_CONTEXT;
 import static net.bytebuddy.matcher.ElementMatchers.nameEndsWith;
 import static net.bytebuddy.matcher.ElementMatchers.named;

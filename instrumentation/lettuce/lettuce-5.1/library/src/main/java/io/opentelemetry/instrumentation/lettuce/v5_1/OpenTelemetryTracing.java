@@ -22,6 +22,7 @@ import io.lettuce.core.tracing.Tracing;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.RedisCommandSanitizer;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import io.opentelemetry.instrumentation.api.instrumenter.Instrumenter;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -35,8 +36,10 @@ final class OpenTelemetryTracing implements Tracing {
   private final TracerProvider tracerProvider;
 
   OpenTelemetryTracing(
-      Instrumenter<LettuceRequest, LettuceResponse> instrumenter, RedisCommandSanitizer sanitizer) {
-    this.tracerProvider = new OpenTelemetryTracerProvider(instrumenter, sanitizer);
+      Instrumenter<LettuceRequest, LettuceResponse> instrumenter,
+      RedisCommandSanitizer sanitizer,
+      @Nullable RedisServerTarget serverTarget) {
+    this.tracerProvider = new OpenTelemetryTracerProvider(instrumenter, sanitizer, serverTarget);
   }
 
   @Override
@@ -75,8 +78,9 @@ final class OpenTelemetryTracing implements Tracing {
 
     OpenTelemetryTracerProvider(
         Instrumenter<LettuceRequest, LettuceResponse> instrumenter,
-        RedisCommandSanitizer sanitizer) {
-      openTelemetryTracer = new OpenTelemetryTracer(instrumenter, sanitizer);
+        RedisCommandSanitizer sanitizer,
+        @Nullable RedisServerTarget serverTarget) {
+      openTelemetryTracer = new OpenTelemetryTracer(instrumenter, sanitizer, serverTarget);
     }
 
     @Override
@@ -117,12 +121,15 @@ final class OpenTelemetryTracing implements Tracing {
 
     private final Instrumenter<LettuceRequest, LettuceResponse> instrumenter;
     private final RedisCommandSanitizer sanitizer;
+    @Nullable private final RedisServerTarget serverTarget;
 
     OpenTelemetryTracer(
         Instrumenter<LettuceRequest, LettuceResponse> instrumenter,
-        RedisCommandSanitizer sanitizer) {
+        RedisCommandSanitizer sanitizer,
+        @Nullable RedisServerTarget serverTarget) {
       this.instrumenter = instrumenter;
       this.sanitizer = sanitizer;
+      this.serverTarget = serverTarget;
     }
 
     @Override
@@ -141,7 +148,8 @@ final class OpenTelemetryTracing implements Tracing {
     }
 
     private OpenTelemetrySpan nextSpan(Context parentContext) {
-      return new OpenTelemetrySpan(parentContext, instrumenter, sanitizer);
+      return new OpenTelemetrySpan(
+          parentContext, instrumenter, new LettuceRequest(sanitizer, serverTarget));
     }
   }
 
@@ -161,10 +169,10 @@ final class OpenTelemetryTracing implements Tracing {
     OpenTelemetrySpan(
         Context parentContext,
         Instrumenter<LettuceRequest, LettuceResponse> instrumenter,
-        RedisCommandSanitizer sanitizer) {
+        LettuceRequest request) {
       this.parentContext = parentContext;
       this.instrumenter = instrumenter;
-      this.request = new LettuceRequest(sanitizer);
+      this.request = request;
     }
 
     @Override
@@ -179,7 +187,7 @@ final class OpenTelemetryTracing implements Tracing {
     public Tracer.Span remoteEndpoint(Endpoint endpoint) {
       if (endpoint instanceof OpenTelemetryEndpoint) {
         OpenTelemetryEndpoint openTelemetryEndpoint = (OpenTelemetryEndpoint) endpoint;
-        request.setAddress(openTelemetryEndpoint.address);
+        request.setPeerAddress(openTelemetryEndpoint.address);
       }
       return this;
     }

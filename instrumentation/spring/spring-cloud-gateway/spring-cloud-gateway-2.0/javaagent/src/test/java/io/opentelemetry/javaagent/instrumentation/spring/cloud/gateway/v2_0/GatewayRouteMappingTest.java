@@ -6,9 +6,12 @@
 package io.opentelemetry.javaagent.instrumentation.spring.cloud.gateway.v2_0;
 
 import io.opentelemetry.instrumentation.spring.cloud.gateway.common.AbstractRouteMappingTest;
+import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
+import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.AttributeAssertion;
 import java.util.List;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -17,6 +20,18 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {GatewayTestApplication.class})
 class GatewayRouteMappingTest extends AbstractRouteMappingTest {
+
+  @RegisterExtension
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes(
+              "io.opentelemetry.netty-4.1", "io.opentelemetry.spring-webflux-5.0")
+          .build();
+
+  @Override
+  protected InstrumentationExtension testing() {
+    return testing;
+  }
 
   @Override
   protected String getSpanName() {

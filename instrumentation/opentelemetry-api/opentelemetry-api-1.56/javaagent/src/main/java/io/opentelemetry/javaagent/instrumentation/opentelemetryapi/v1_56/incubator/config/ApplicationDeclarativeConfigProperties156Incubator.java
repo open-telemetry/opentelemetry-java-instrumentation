@@ -5,140 +5,102 @@
 
 package io.opentelemetry.javaagent.instrumentation.opentelemetryapi.v1_56.incubator.config;
 
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
 
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.List;
-import java.util.Set;
 import javax.annotation.Nullable;
 
-class ApplicationDeclarativeConfigProperties156Incubator
-    implements application.io.opentelemetry.api.incubator.config.DeclarativeConfigProperties {
-  private final DeclarativeConfigProperties instrumentationConfig;
+final class ApplicationDeclarativeConfigProperties156Incubator {
 
-  ApplicationDeclarativeConfigProperties156Incubator(
-      DeclarativeConfigProperties instrumentationConfig) {
-    this.instrumentationConfig = instrumentationConfig;
+  private ApplicationDeclarativeConfigProperties156Incubator() {}
+
+  static Object create(DeclarativeConfigProperties config, Class<?> applicationType) {
+    return Proxy.newProxyInstance(
+        applicationType.getClassLoader(),
+        new Class<?>[] {applicationType},
+        (proxy, method, args) -> invoke(config, applicationType, proxy, method, args));
   }
 
   @Nullable
-  @Override
-  public String getString(String name) {
-    return instrumentationConfig.getString(name);
-  }
-
-  @Override
-  public String getString(String name, String defaultValue) {
-    return instrumentationConfig.getString(name, defaultValue);
-  }
-
-  @Nullable
-  @Override
-  public Boolean getBoolean(String name) {
-    return instrumentationConfig.getBoolean(name);
-  }
-
-  @Override
-  public boolean getBoolean(String name, boolean defaultValue) {
-    return instrumentationConfig.getBoolean(name, defaultValue);
-  }
-
-  @Nullable
-  @Override
-  public Integer getInt(String name) {
-    return instrumentationConfig.getInt(name);
-  }
-
-  @Override
-  public int getInt(String name, int defaultValue) {
-    return instrumentationConfig.getInt(name, defaultValue);
-  }
-
-  @Nullable
-  @Override
-  public Long getLong(String name) {
-    return instrumentationConfig.getLong(name);
-  }
-
-  @Override
-  public long getLong(String name, long defaultValue) {
-    return instrumentationConfig.getLong(name, defaultValue);
-  }
-
-  @Nullable
-  @Override
-  public Double getDouble(String name) {
-    return instrumentationConfig.getDouble(name);
-  }
-
-  @Override
-  public double getDouble(String name, double defaultValue) {
-    return instrumentationConfig.getDouble(name, defaultValue);
-  }
-
-  public boolean isString(String name) {
-    return instrumentationConfig.isString(name);
-  }
-
-  public boolean isBoolean(String name) {
-    return instrumentationConfig.isBoolean(name);
-  }
-
-  public boolean isInt(String name) {
-    return instrumentationConfig.isInt(name);
-  }
-
-  public boolean isLong(String name) {
-    return instrumentationConfig.isLong(name);
-  }
-
-  public boolean isDouble(String name) {
-    return instrumentationConfig.isDouble(name);
-  }
-
-  @Nullable
-  @Override
-  public <T> List<T> getScalarList(String name, Class<T> scalarType) {
-    return instrumentationConfig.getScalarList(name, scalarType);
-  }
-
-  @Override
-  public <T> List<T> getScalarList(String name, Class<T> scalarType, List<T> defaultValue) {
-    return instrumentationConfig.getScalarList(name, scalarType, defaultValue);
-  }
-
-  @Nullable
-  @Override
-  public application.io.opentelemetry.api.incubator.config.DeclarativeConfigProperties
-      getStructured(String name) {
-    DeclarativeConfigProperties config = instrumentationConfig.getStructured(name);
-    return config == null ? null : new ApplicationDeclarativeConfigProperties156Incubator(config);
-  }
-
-  @Nullable
-  @Override
-  public List<application.io.opentelemetry.api.incubator.config.DeclarativeConfigProperties>
-      getStructuredList(String name) {
-    List<DeclarativeConfigProperties> structuredList =
-        instrumentationConfig.getStructuredList(name);
-    if (structuredList == null) {
-      return null;
+  private static Object invoke(
+      DeclarativeConfigProperties config,
+      Class<?> applicationType,
+      Object proxy,
+      Method method,
+      @Nullable Object[] args) {
+    if (method.getDeclaringClass() == Object.class) {
+      switch (method.getName()) {
+        case "equals":
+          return proxy == requireNonNull(args)[0];
+        case "hashCode":
+          return System.identityHashCode(proxy);
+        case "toString":
+          return "DeclarativeConfigProperties";
+        default:
+          throw new IllegalStateException("Unexpected Object method: " + method);
+      }
     }
-
-    return structuredList.stream()
-        .map(e -> new ApplicationDeclarativeConfigProperties156Incubator(e))
-        .collect(toList());
-  }
-
-  @Override
-  public Set<String> getPropertyKeys() {
-    return instrumentationConfig.getPropertyKeys();
-  }
-
-  @Override
-  public application.io.opentelemetry.common.ComponentLoader getComponentLoader() {
-    throw new application.io.opentelemetry.api.incubator.config.DeclarativeConfigException(
-        "getComponentLoader is not supported in application code. "
-            + "It is only used to set up the OpenTelemetry SDK in the agent.");
+    if (method.getName().equals("getComponentLoader")) {
+      throw new application.io.opentelemetry.api.incubator.config.DeclarativeConfigException(
+          "getComponentLoader is not supported in application code. "
+              + "It is only used to set up the OpenTelemetry SDK in the agent.");
+    }
+    if (method.getName().equals("getPropertyKeys")) {
+      return config.getPropertyKeys();
+    }
+    requireNonNull(args);
+    String name = (String) args[0];
+    @Nullable Object result;
+    switch (method.getName()) {
+      case "getString":
+        result = config.getString(name);
+        break;
+      case "getBoolean":
+        result = config.getBoolean(name);
+        break;
+      case "getInt":
+        result = config.getInt(name);
+        break;
+      case "getLong":
+        result = config.getLong(name);
+        break;
+      case "getDouble":
+        result = config.getDouble(name);
+        break;
+      case "isString":
+        return config.isString(name);
+      case "isBoolean":
+        return config.isBoolean(name);
+      case "isInt":
+        return config.isInt(name);
+      case "isLong":
+        return config.isLong(name);
+      case "isDouble":
+        return config.isDouble(name);
+      case "getScalarList":
+        result = config.getScalarList(name, (Class<?>) args[1]);
+        break;
+      case "get":
+        return create(config.get(name), applicationType);
+      case "getStructured":
+        DeclarativeConfigProperties nested = config.getStructured(name);
+        result = nested == null ? null : create(nested, applicationType);
+        break;
+      case "getStructuredList":
+        List<DeclarativeConfigProperties> list = config.getStructuredList(name);
+        result =
+            list == null
+                ? null
+                : list.stream().map(item -> create(item, applicationType)).collect(toList());
+        break;
+      default:
+        throw new IllegalStateException("Unexpected declarative config method: " + method);
+    }
+    int defaultIndex = method.getName().equals("getScalarList") ? 2 : 1;
+    return result == null && args.length > defaultIndex ? args[defaultIndex] : result;
   }
 }

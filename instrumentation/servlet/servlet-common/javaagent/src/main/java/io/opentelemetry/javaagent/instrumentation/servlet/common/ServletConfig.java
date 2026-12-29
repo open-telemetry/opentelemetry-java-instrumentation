@@ -5,10 +5,8 @@
 
 package io.opentelemetry.javaagent.instrumentation.servlet.common;
 
-import static io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig.Stability.EXPERIMENTAL;
-
 import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.instrumentation.api.config.IncludeExclude;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.SelectorConfig;
@@ -25,8 +23,9 @@ class ServletConfig {
   }
 
   ServletConfig(DeclarativeConfigProperties config) {
-    requestParameters =
-        SelectorConfig.resolve(config, "servlet", "request-parameters", EXPERIMENTAL);
+    IncludeExclude selector =
+        SelectorConfig.resolveSelector(config, "servlet", "request-parameters");
+    requestParameters = selector.isEmpty() ? null : selector;
     captureExperimentalAttributes =
         config.getBoolean("experimental_span_attributes/development", false);
     traceIdRequestAttributeEnabled =

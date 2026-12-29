@@ -101,16 +101,23 @@ testing.suites {
       options.release.set(17)
     }
   }
+}
 
-  executions("testJava17") {
-    configureEach {
-      systemProperty("metadataConfig", "Java17")
+testing.executions {
+  suites("testJava17", "testNativeImage") {
+    allExecutions {
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }
+  }
 
-    configureDefault {
+  suite("testJava17") {
+    allExecutions {
+      systemProperty("metadataConfig", "Java17")
+    }
+
+    defaultExecution {
       filter {
         excludeTestsMatching("*G1GcMemoryMetricTest")
         excludeTestsMatching("*SerialGcMemoryMetricTest")
@@ -118,7 +125,7 @@ testing.suites {
       }
     }
 
-    register("G1") {
+    execution("G1") {
       filter {
         includeTestsMatching("*G1GcMemoryMetricTest*")
       }
@@ -126,7 +133,7 @@ testing.suites {
       jvmArgs("-XX:+UseG1GC")
     }
 
-    register("PS") {
+    execution("PS") {
       filter {
         includeTestsMatching("*PsGcMemoryMetricTest*")
       }
@@ -134,7 +141,7 @@ testing.suites {
       jvmArgs("-XX:+UseParallelGC")
     }
 
-    register("Serial") {
+    execution("Serial") {
       filter {
         includeTestsMatching("*SerialGcMemoryMetricTest*")
       }
@@ -143,18 +150,10 @@ testing.suites {
     }
   }
 
-  executions("testJava21") {
-    configureEach {
+  suite("testJava21") {
+    allExecutions {
       systemProperty("metadataConfig", "Java21")
       if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
-        enabled = false
-      }
-    }
-  }
-
-  executions("testNativeImage") {
-    configureEach {
-      if (!testJavaVersion.isCompatibleWith(JavaVersion.VERSION_17)) {
         enabled = false
       }
     }

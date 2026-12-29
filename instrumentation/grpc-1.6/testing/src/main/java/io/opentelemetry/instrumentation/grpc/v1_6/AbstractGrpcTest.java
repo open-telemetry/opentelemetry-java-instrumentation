@@ -572,7 +572,8 @@ public abstract class AbstractGrpcTest {
               assertThat(t.getStatus().getDescription()).isEqualTo(status.getDescription());
             });
 
-    boolean isServerError = status.getCode() != Status.Code.NOT_FOUND;
+    boolean isServerError = isServerErrorCode(status.getCode());
+    Throwable serverError = isServerError ? status.getCause() : null;
     testing()
         .waitAndAssertTraces(trace ->
             trace.hasSpansSatisfyingExactly(
@@ -612,13 +613,7 @@ public abstract class AbstractGrpcTest {
                             experimental().equalTo(longKey("grpc.sent.message_count"), 0L),
                             equalTo(RPC_SYSTEM_NAME, "grpc"),
                             equalTo(RPC_METHOD, "example.Greeter/SayHello"),
-                            equalTo(
-                                ERROR_TYPE,
-                                isServerErrorCode(status.getCode())
-                                    ? status.getCode().name()
-                                    : status.getCause() != null
-                                        ? status.getCause().getClass().getName()
-                                        : null),
+                            equalTo(ERROR_TYPE, isServerError ? status.getCode().name() : null),
                             equalTo(RPC_STATUS_CODE, status.getCode().name()),
                             equalTo(SERVER_ADDRESS, "localhost"),
                             equalTo(SERVER_PORT, server.getPort()),
@@ -631,27 +626,27 @@ public abstract class AbstractGrpcTest {
                             satisfies(NETWORK_PEER_PORT, val -> val.isNotNull()))
                         .hasEventsSatisfying(events -> {
                           assertThat(events)
-                              .hasSize(
-                                  status.getCause() != null && emitExceptionAsSpanEvents() ? 2 : 1);
+                              .hasSize(serverError != null && emitExceptionAsSpanEvents() ? 2 : 1);
                           assertThat(events).isNotEmpty();
                           assertThat(events.get(0))
                               .hasName("message")
                               .hasAttributesSatisfyingExactly(
                                   equalTo(MESSAGE_TYPE, "RECEIVED"), equalTo(MESSAGE_ID, 1L));
-                          span.hasException(
-                              status.getCause() != null && emitExceptionAsSpanEvents()
-                                  ? status.getCause()
-                                  : null);
+                          span.hasException(emitExceptionAsSpanEvents() ? serverError : null);
                         })));
 
-    if (emitExceptionAsLogs() && status.getCause() != null) {
-      testing()
-          .waitAndAssertLogRecords(logRecord ->
-              logRecord
-                  .hasSeverity(Severity.ERROR)
-                  .hasEventName("rpc.server.call.exception")
-                  .hasException(status.getCause())
-                  .hasTotalAttributeCount(3));
+    if (emitExceptionAsLogs()) {
+      if (serverError == null) {
+        assertThat(testing().logRecords()).isEmpty();
+      } else {
+        testing()
+            .waitAndAssertLogRecords(logRecord ->
+                logRecord
+                    .hasSeverity(Severity.ERROR)
+                    .hasEventName("rpc.server.call.exception")
+                    .hasException(serverError)
+                    .hasTotalAttributeCount(3));
+      }
     }
 
     assertMetrics(server, status);
@@ -1681,12 +1676,7 @@ public abstract class AbstractGrpcTest {
   private void assertMetrics(Server server, Status status) {
     Status.Code statusCode = status.getCode();
     String clientErrorType = !status.isOk() ? statusCode.name() : null;
-    String serverErrorType;
-    if (isServerErrorCode(statusCode)) {
-      serverErrorType = statusCode.name();
-    } else {
-      serverErrorType = status.getCause() != null ? status.getCause().getClass().getName() : null;
-    }
+    String serverErrorType = isServerErrorCode(statusCode) ? statusCode.name() : null;
     testing()
         .waitAndAssertMetrics(
             "io.opentelemetry.grpc-1.6",

@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-  testImplementation(project(":instrumentation:jaxws:jaxws-2.0-arquillian-testing"))
+  testImplementation(project(":instrumentation:jaxws:jaxws-2.0-arquillian:testing"))
   testCompileOnly("jakarta.enterprise:jakarta.enterprise.cdi-api:2.0.2")
   testRuntimeOnly("org.apache.tomee:arquillian-tomee-embedded:8.0.6")
   testRuntimeOnly("org.apache.tomee:tomee-embedded:8.0.6")

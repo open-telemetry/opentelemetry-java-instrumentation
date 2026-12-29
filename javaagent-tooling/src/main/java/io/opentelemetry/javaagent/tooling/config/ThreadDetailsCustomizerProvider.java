@@ -6,7 +6,7 @@
 package io.opentelemetry.javaagent.tooling.config;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.instrumentation.thread.internal.AbstractThreadDetailsCustomizerProvider;
+import io.opentelemetry.instrumentation.sdk.autoconfigure.support.internal.AbstractThreadDetailsCustomizerProvider;
 import io.opentelemetry.javaagent.extension.instrumentation.internal.AgentDistributionConfig;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.DeclarativeConfigurationCustomizerProvider;
 import io.opentelemetry.sdk.autoconfigure.declarativeconfig.model.OpenTelemetryConfigurationModel;

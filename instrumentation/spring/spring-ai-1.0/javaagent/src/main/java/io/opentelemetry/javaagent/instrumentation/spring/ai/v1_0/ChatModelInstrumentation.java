@@ -97,7 +97,7 @@ class ChatModelInstrumentation implements TypeInstrumentation {
             .end(
                 context,
                 request,
-                response == null ? null : new SpringAiResponse(response, null),
+                response == null ? null : new SpringAiResponse(response, null, false),
                 throwable);
       }
     }

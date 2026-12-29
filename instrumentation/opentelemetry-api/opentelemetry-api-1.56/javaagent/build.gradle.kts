@@ -25,6 +25,17 @@ configurations.configureEach {
       force("io.opentelemetry:opentelemetry-api-incubator:1.56.0-alpha")
     }
   }
+  if (name == "incubatorTestRuntimeClasspath" || name == "incubatorTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api-incubator:1.67.0-alpha")
+    }
+  }
+  if (name == "stableConfigTestRuntimeClasspath" || name == "stableConfigTestCompileClasspath") {
+    resolutionStrategy {
+      force("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      force("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
+    }
+  }
 }
 
 testing.suites {
@@ -34,14 +45,23 @@ testing.suites {
     }
   }
 
-  executions("test") {
-    configureDefault {
-      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
+  register<JvmTestSuite>("stableConfigTest") {
+    dependencies {
+      implementation("io.opentelemetry:opentelemetry-api:${baseVersion("1.69.0").orLatest()}")
+      implementation("io.opentelemetry:opentelemetry-api-incubator:${baseVersion("1.69.0-alpha").orLatest("+")}")
     }
   }
-  executions("incubatorTest") {
-    configureEach {
+}
+
+testing.executions {
+  suite("incubatorTest") {
+    allExecutions {
       jvmArgs("-Dotel.config.file=$projectDir/src/incubatorTest/resources/declarative-config.yaml")
+    }
+  }
+  suites("test", "stableConfigTest") {
+    allExecutions {
+      jvmArgs("-Dotel.config.file=$projectDir/src/test/resources/declarative-config.yaml")
     }
   }
 }

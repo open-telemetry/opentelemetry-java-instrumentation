@@ -32,25 +32,30 @@ The null-comparison rules also apply to Kotlin and Scala.
   unconditional requirement. A `static final VirtualField` *must* be uppercase
   regardless of visibility or runtime initialization. Loggers, instrumenters,
   helpers, and caches stay lower camel case.
-- **Exposed collections**: collections and views backed by state the class retains must be
-  unmodifiable when exposed, unless the method documents that callers may modify them. This
-  includes views such as a `HashMap`'s `keySet()`, which lets callers remove map entries.
-  `Arrays.asList` is fixed-size but allows `set`. Do not wrap a private collection that never
-  escapes. Fresh results with independent backing storage, including defensive copies, do not need
-  a wrapper.
+- **Exposed collections**: Use unmodifiable collections or views to prevent accidental mutation of
+  shared state. This includes collection constants accessible outside their declaring class and
+  retained collections exposed through public APIs. Backed views such as `Map.keySet()` allow
+  removal, and `Arrays.asList()` allows `set`.
+  Unless an explicit contract requires otherwise, do not add unmodifiable wrappers to private
+  collections that never escape, fresh results owned by the caller (including defensive copies),
+  or collections passed exclusively to internal collaborators that only read or copy them.
 - **Catch parameters**: in catch clauses only, name a used exception `e`,
   or `f` if nested under an `e`; use `t` for a used `Throwable`. `error`
   is acceptable for a specific `*Error` subtype. Unused catch parameters
   are `ignored`, or `ignore` when `ignored` would shadow an outer catch.
-- **Suppressions**: place `@SuppressWarnings` on the one member that needs
-  it, or on the class when multiple members need the same warning
-  suppressed. Byte Buddy advice classes are an exception:
-  `@SuppressWarnings("unused")` belongs on the class. Use
-  `"deprecation"` rather than `"OtelDeprecatedApiUsage"` for verified
-  intentional deprecated API use.
+- **Suppressions**: place `@SuppressWarnings` on the narrowest affected
+  declaration, including a local variable. If the same warning needs suppression
+  on multiple local variables in a method, suppress it on the method.
+  In test code, if multiple members of the same class need the same warning
+  suppressed, suppress it on that class. In production code, keep suppressions
+  on the affected members unless the warning concerns the class declaration itself.
+  Do not consolidate suppressions across nested class boundaries.
+  Byte Buddy advice classes are an exception: `@SuppressWarnings("unused")` belongs
+  on the class. Use `"deprecation"` rather than `"OtelDeprecatedApiUsage"` for
+  verified intentional deprecated API use.
 - **Class organization**: order static fields (final before non-final),
   static initializers, instance fields (final before non-final),
-  constructors, methods, then nested classes. Place callers before
+  constructors, methods, then nested types. Place callers before
   callees. A private static initializer helper or `static` block may
   immediately follow its field. Place public static factory entry points
   immediately above constructors; in static utility classes, place the
@@ -73,9 +78,10 @@ The null-comparison rules also apply to Kotlin and Scala.
 - Put provenance above the nested class or method declaration it applies to. For a method
   fragment, name the fragment.
 - For constants copied from semantic-convention classes, put one `// copied from ...` credit
-  immediately above the first field in each uninterrupted run copied from the exact same class or
-  nested value class. Do not repeat the credit between declarations in that run. A blank line or an
-  intervening declaration from another source or with no shared provenance ends the run.
+  naming the exact source class or nested value class immediately above the first field in each
+  uninterrupted run copied from that class. Do not repeat the credit between declarations in that
+  run. A blank line or an intervening declaration from another source or with no shared provenance
+  ends the run.
 - If one copied or adapted implementation spans several members, put its provenance at class
   level and name the affected members or logic.
 - Pin source and comparison links to a commit or release tag, not a moving branch. The path and
@@ -113,11 +119,13 @@ The null-comparison rules also apply to Kotlin and Scala.
 
 ## Nullable carriers and attribute overloads
 
-- **Nullable carriers**: Under the upstream SDK contract, the carrier is nullable in
-  `TextMapGetter.get`, `TextMapGetter.getAll`, and `TextMapSetter.set`, but not in
-  `TextMapGetter.keys`. Annotate nullable carriers and guard carrier-specific logic. Pure delegation
-  to another getter or setter needs the annotation but not another guard. Do not add `@Nullable`
-  in test code.
+- **Nullable carriers**: When overriding `TextMapGetter.get`, `TextMapGetter.getAll`, or
+  `TextMapSetter.set`, annotate the carrier with `@Nullable` and guard carrier-specific logic.
+  Pure delegation to another getter or setter needs the annotation but not another guard.
+  `TextMapGetter.keys` takes a non-null carrier.
+
+  Inline lambdas and method references need neither the annotation nor the guard when the caller
+  supplies a non-null carrier. Do not add `@Nullable` in test code.
 
   ```java
   @Override

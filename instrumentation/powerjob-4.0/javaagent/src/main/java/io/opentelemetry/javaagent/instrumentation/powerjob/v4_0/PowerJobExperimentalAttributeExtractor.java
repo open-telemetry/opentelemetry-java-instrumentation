@@ -15,14 +15,13 @@ import tech.powerjob.worker.core.processor.ProcessResult;
 class PowerJobExperimentalAttributeExtractor
     implements AttributesExtractor<PowerJobProcessRequest, ProcessResult> {
 
-  private static final AttributeKey<Long> POWERJOB_JOB_ID =
-      AttributeKey.longKey("scheduling.powerjob.job.id");
+  private static final AttributeKey<Long> POWERJOB_JOB_ID = AttributeKey.longKey("powerjob.job.id");
   private static final AttributeKey<String> POWERJOB_JOB_PARAM =
-      AttributeKey.stringKey("scheduling.powerjob.job.param");
+      AttributeKey.stringKey("powerjob.job.param");
   private static final AttributeKey<String> POWERJOB_JOB_INSTANCE_PARAM =
-      AttributeKey.stringKey("scheduling.powerjob.job.instance.param");
+      AttributeKey.stringKey("powerjob.job.instance.param");
   private static final AttributeKey<String> POWERJOB_JOB_TYPE =
-      AttributeKey.stringKey("scheduling.powerjob.job.type");
+      AttributeKey.stringKey("powerjob.job.type");
 
   @Override
   public void onStart(

@@ -1,4 +1,3 @@
-import io.opentelemetry.instrumentation.gradle.executions
 import io.opentelemetry.instrumentation.gradle.unitTests
 
 plugins {
@@ -54,31 +53,8 @@ testing.suites {
       }
     }
   }
-
-  executions("test") {
-    register("CommonDefaultDisabled") {
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-      jvmArgs(
-        "-Dotel.instrumentation.common.default-enabled=false",
-        "-Dotel.instrumentation.opentelemetry-instrumentation-annotations.enabled=true"
-      )
-    }
-
-    register("Disabled") {
-      systemProperty("collectMetadata", false)
-      filter {
-        includeTestsMatching("*DefaultEnablementTest")
-      }
-      jvmArgs(
-        "-Dotel.instrumentation.common.default-enabled=false",
-        "-Dotel.instrumentation.opentelemetry-api.enabled=false",
-        "-Dotel.instrumentation.opentelemetry-instrumentation-annotations.enabled=true"
-      )
-    }
-  }
 }
+
 configurations.configureEach {
   if (name == "testRuntimeClasspath" || name == "testCompileClasspath") {
     resolutionStrategy {

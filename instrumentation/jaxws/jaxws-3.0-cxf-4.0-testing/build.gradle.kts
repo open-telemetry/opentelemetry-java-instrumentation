@@ -7,7 +7,7 @@ dependencies {
   testLibrary("org.apache.cxf:cxf-rt-transports-http:4.0.0")
 
   testImplementation("jakarta.servlet:jakarta.servlet-api:5.0.0")
-  testImplementation(project(":instrumentation:jaxws:jaxws-3.0-common-testing"))
+  testImplementation(project(":instrumentation:jaxws:jaxws-3.0:testing"))
 
   testInstrumentation(project(":instrumentation:jaxws:jaxws-2.0-cxf-3.0:javaagent"))
 

@@ -6,7 +6,7 @@ dependencies {
   testLibrary("com.sun.xml.ws:jaxws-rt:3.0.0")
 
   testImplementation("jakarta.servlet:jakarta.servlet-api:5.0.0")
-  testImplementation(project(":instrumentation:jaxws:jaxws-3.0-common-testing"))
+  testImplementation(project(":instrumentation:jaxws:jaxws-3.0:testing"))
 
   testInstrumentation(project(":instrumentation:jaxws:jaxws-2.0-metro-2.2:javaagent"))
 

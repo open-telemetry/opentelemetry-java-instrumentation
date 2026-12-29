@@ -127,54 +127,6 @@ class MessagingHeadersTest {
     assertThat(capture(selector(singletonList("test-message-header"), emptyList()))).isEmpty();
   }
 
-  @SuppressWarnings("deprecation") // testing deprecated API
-  @Test
-  void deprecatedCapturedHeadersSetterSelectsExactNames() {
-    AttributesBuilder attributes = Attributes.builder();
-    builder()
-        .setCapturedHeaders(singletonList("Test-Message-Header"))
-        .build()
-        .onEnd(attributes, Context.root(), MESSAGE, null, null);
-
-    assertThat(attributes.build().asMap()).containsOnly(headerEntry("Test-Message-Header", "one"));
-  }
-
-  @SuppressWarnings("deprecation") // testing deprecated API
-  @Test
-  void deprecatedCapturedHeadersSetterWithEmptyCollectionCapturesNothing() {
-    AttributesBuilder attributes = Attributes.builder();
-    builder()
-        .setCapturedHeaders(emptyList())
-        .build()
-        .onEnd(attributes, Context.root(), MESSAGE, null, null);
-
-    assertThat(attributes.build().asMap()).isEmpty();
-  }
-
-  @SuppressWarnings("deprecation") // testing deprecated API
-  @Test
-  void deprecatedCapturedHeadersSetterIgnoresWildcards() {
-    AttributesBuilder attributes = Attributes.builder();
-    builder()
-        .setCapturedHeaders(asList("Test-Message-Header", "Test-Message-*", "Authorizatio?"))
-        .build()
-        .onEnd(attributes, Context.root(), MESSAGE, null, null);
-
-    assertThat(attributes.build().asMap()).containsOnly(headerEntry("Test-Message-Header", "one"));
-  }
-
-  @SuppressWarnings("deprecation") // testing deprecated API
-  @Test
-  void deprecatedCapturedHeadersSetterWithOnlyWildcardsCapturesNothing() {
-    AttributesBuilder attributes = Attributes.builder();
-    builder()
-        .setCapturedHeaders(singletonList("*"))
-        .build()
-        .onEnd(attributes, Context.root(), MESSAGE, null, null);
-
-    assertThat(attributes.build().asMap()).isEmpty();
-  }
-
   private static Map<AttributeKey<?>, Object> capture(IncludeExclude headers) {
     AttributesBuilder attributes = Attributes.builder();
     extractor(new MapGetter(false), headers).onEnd(attributes, Context.root(), MESSAGE, null, null);
@@ -189,11 +141,6 @@ class MessagingHeadersTest {
       builder.setHeaders(headers);
     }
     return builder.build();
-  }
-
-  private static MessagingAttributesExtractorBuilder<Map<String, String>, Void> builder() {
-    return MessagingAttributesExtractor.builder(
-        new MapGetter(false), MessagingOperationType.PROCESS, "process");
   }
 
   private static IncludeExclude selector(List<String> included, List<String> excluded) {

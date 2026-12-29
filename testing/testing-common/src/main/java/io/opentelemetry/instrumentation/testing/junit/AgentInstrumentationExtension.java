@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.testing.junit;
 
 import io.opentelemetry.instrumentation.testing.AgentTestRunner;
+import java.util.Set;
 
 /**
  * JUnit 5 extension for writing javaagent instrumentation tests.
@@ -32,10 +33,14 @@ import io.opentelemetry.instrumentation.testing.AgentTestRunner;
  */
 public class AgentInstrumentationExtension extends InstrumentationExtension {
   public static AgentInstrumentationExtension create() {
-    return new AgentInstrumentationExtension();
+    return builder().build();
   }
 
-  private AgentInstrumentationExtension() {
-    super(AgentTestRunner.instance());
+  public static Builder<AgentInstrumentationExtension> builder() {
+    return new Builder<>(AgentInstrumentationExtension::new);
+  }
+
+  private AgentInstrumentationExtension(Set<String> allowedSpanScopes) {
+    super(AgentTestRunner.instance(), allowedSpanScopes);
   }
 }

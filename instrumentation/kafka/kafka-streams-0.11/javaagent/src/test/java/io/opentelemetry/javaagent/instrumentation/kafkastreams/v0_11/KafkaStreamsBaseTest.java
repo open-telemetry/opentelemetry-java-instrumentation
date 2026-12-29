@@ -20,7 +20,6 @@ import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtens
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.time.Duration;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -49,7 +48,10 @@ import org.testcontainers.utility.DockerImageName;
 abstract class KafkaStreamsBaseTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.kafka-clients-0.11")
+          .build();
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
@@ -122,7 +124,7 @@ abstract class KafkaStreamsBaseTest {
     props.put("buffer.memory", "33554432");
     props.put("key.serializer", IntegerSerializer.class);
     props.put("value.serializer", StringSerializer.class);
-    return Collections.unmodifiableMap(props);
+    return props;
   }
 
   // Kafka's eventual consistency behavior forces us to do a couple of empty poll() calls until it

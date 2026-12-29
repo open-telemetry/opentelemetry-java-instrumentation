@@ -24,6 +24,7 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.ServerIncubatingAttributes.SERVER_SERVICE_NAME;
 import static java.util.Collections.emptyList;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.alipay.sofa.rpc.api.GenericService;
@@ -51,10 +52,12 @@ import io.opentelemetry.instrumentation.test.utils.PortUtils;
 import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.testing.assertj.LogRecordDataAssert;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 import org.assertj.core.api.AbstractAssert;
 import org.assertj.core.api.AbstractStringAssert;
@@ -388,6 +391,63 @@ public abstract class AbstractSofaRpcTest {
         ConsumerConfig config, SofaRequest request, SofaResponse response, Throwable exception) {
       RpcInternalContext.removeContext();
     }
+  }
+
+  @Test
+  void genericAsyncCallEndsOnFailure() throws InterruptedException {
+    int port = PortUtils.findOpenPort();
+    CountDownLatch serverEntered = new CountDownLatch(1);
+    CountDownLatch failRequest = new CountDownLatch(1);
+    ProviderConfig<HelloService> providerConfig = configureServer(port);
+    providerConfig.setRef(ignored -> {
+      serverEntered.countDown();
+      try {
+        if (!failRequest.await(10, SECONDS)) {
+          throw new IllegalStateException("Test did not release the request");
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(e);
+      }
+      throw new SofaRpcException(RpcErrorType.SERVER_BIZ, "RPC error");
+    });
+    cleanup.deferCleanup(providerConfig::unExport);
+    providerConfig.export();
+
+    ConsumerConfig<GenericService> consumerConfig = configureGenericClient(port);
+    consumerConfig.setInvokeType(RpcConstants.INVOKER_TYPE_FUTURE);
+    cleanup.deferCleanup(consumerConfig::unRefer);
+    GenericService genericService = consumerConfig.refer();
+    try {
+      genericService.$invoke(
+          "hello", new String[] {String.class.getName()}, new Object[] {"hello"});
+      assertThat(serverEntered.await(5, SECONDS)).isTrue();
+      assertThat(testing().spans()).extracting(SpanData::getKind).doesNotContain(SpanKind.CLIENT);
+    } finally {
+      failRequest.countDown();
+    }
+
+    assertThat(catchThrowable(() -> SofaResponseFuture.getResponse(5000, false)))
+        .isInstanceOf(SofaRpcException.class);
+    testing()
+        .waitAndAssertTraces(trace ->
+            trace.hasSpansSatisfyingExactly(
+                span ->
+                    span.hasName(genericServiceSpanName())
+                        .hasKind(SpanKind.CLIENT)
+                        .hasNoParent()
+                        .hasStatus(StatusData.error()),
+                span -> span.hasKind(SpanKind.SERVER).hasParent(trace.getSpan(0))));
+    testing()
+        .waitAndAssertMetrics(
+            "io.opentelemetry.sofa-rpc-5.4",
+            "rpc.client.call.duration",
+            metrics ->
+                metrics
+                    .singleElement()
+                    .satisfies(metric ->
+                        assertThat(metric)
+                            .hasHistogramPointsSatisfying(point -> point.hasCount(1))));
   }
 
   @ParameterizedTest

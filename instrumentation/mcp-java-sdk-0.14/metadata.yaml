@@ -22,5 +22,5 @@ additional_telemetry:
             type: STRING
           - name: mcp.protocol.version
             type: STRING
-          - name: rpc.response.status_code
+          - name: rpc.status_code
             type: STRING

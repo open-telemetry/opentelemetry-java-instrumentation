@@ -15,13 +15,13 @@ import io.vertx.core.http.HttpClientResponse;
 public class ExceptionHandlerWrapper implements Handler<Throwable> {
   private final Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter;
   private final HttpClientRequest request;
-  private final VirtualField<HttpClientRequest, Contexts> virtualField;
+  private final VirtualField<HttpClientRequest, HttpClientRequestState> virtualField;
   private final Handler<Throwable> handler;
 
   private ExceptionHandlerWrapper(
       Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter,
       HttpClientRequest request,
-      VirtualField<HttpClientRequest, Contexts> virtualField,
+      VirtualField<HttpClientRequest, HttpClientRequestState> virtualField,
       Handler<Throwable> handler) {
     this.instrumenter = instrumenter;
     this.request = request;
@@ -32,7 +32,7 @@ public class ExceptionHandlerWrapper implements Handler<Throwable> {
   public static Handler<Throwable> wrap(
       Instrumenter<HttpClientRequest, HttpClientResponse> instrumenter,
       HttpClientRequest request,
-      VirtualField<HttpClientRequest, Contexts> virtualField,
+      VirtualField<HttpClientRequest, HttpClientRequestState> virtualField,
       Handler<Throwable> handler) {
     if (handler instanceof ExceptionHandlerWrapper) {
       return handler;
@@ -43,15 +43,15 @@ public class ExceptionHandlerWrapper implements Handler<Throwable> {
 
   @Override
   public void handle(Throwable throwable) {
-    Contexts contexts = virtualField.get(request);
-    if (contexts == null) {
+    HttpClientRequestState requestState = virtualField.get(request);
+    if (requestState == null) {
       callHandler(throwable);
       return;
     }
 
-    instrumenter.end(contexts.context, request, null, throwable);
+    requestState.end(instrumenter, request, null, throwable);
 
-    try (Scope ignored = contexts.parentContext.makeCurrent()) {
+    try (Scope ignored = requestState.parentContext.makeCurrent()) {
       callHandler(throwable);
     }
   }

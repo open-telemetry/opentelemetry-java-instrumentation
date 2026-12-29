@@ -1,3 +1,6 @@
+import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
+
 plugins {
   id("otel.javaagent-testing")
 }
@@ -17,14 +20,19 @@ dependencies {
   latestDepTestLibrary("org.springframework.boot:spring-boot-starter-test:3.+") // see spring-cloud-gateway-4.3* module
 }
 
-tasks.test {
-  jvmArgs("-Dotel.instrumentation.spring-cloud-gateway.experimental-span-attributes=true")
+testing.executions {
+  suite("test") {
+    allExecutions {
+      // required on jdk17
+      jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+      jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
 
-  // required on jdk17
-  jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-  jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
-
-  jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+      jvmArgs("-Dotel.instrumentation.common.controller-telemetry.enabled=true")
+    }
+    execution("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.spring-cloud-gateway.experimental-span-attributes", "true")
+    }
+  }
 }
 
 if (otelProps.testLatestDeps) {

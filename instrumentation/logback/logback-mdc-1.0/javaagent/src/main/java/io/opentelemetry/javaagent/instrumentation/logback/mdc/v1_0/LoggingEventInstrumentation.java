@@ -10,6 +10,7 @@ import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.ADD_BAGGAGE;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.CONTEXT;
+import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.RESOURCE_ATTRIBUTES;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.SPAN_ID_KEY;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.TRACE_FLAGS_KEY;
 import static io.opentelemetry.javaagent.instrumentation.logback.mdc.v1_0.LogbackSingletons.TRACE_ID_KEY;
@@ -24,11 +25,9 @@ import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
-import io.opentelemetry.javaagent.bootstrap.internal.ConfiguredResourceAttributesHolder;
+import io.opentelemetry.instrumentation.logback.mdc.v1_0.internal.MdcContext;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
-import java.util.HashMap;
 import java.util.Map;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
@@ -63,43 +62,38 @@ class LoggingEventInstrumentation implements TypeInstrumentation {
         @Advice.Return(typing = Typing.DYNAMIC) Map<String, String> contextData) {
 
       if (suppressMdcEnrichment().get() == event) {
-        return contextData == null ? emptyMap() : contextData;
-      }
-
-      if (contextData != null && contextData.containsKey(AgentCommonConfig.get().getTraceIdKey())) {
-        // Assume already instrumented event if traceId is present.
-        return contextData;
+        return contextData == null ? emptyMap() : MdcContext.getApplicationMdc(contextData);
       }
 
       Context context = CONTEXT.get(event);
-      if (context == null) {
+      if (context == null && RESOURCE_ATTRIBUTES.isEmpty()) {
         return contextData;
       }
 
-      Map<String, String> spanContextData = new HashMap<>();
-      if (contextData != null) {
-        spanContextData.putAll(contextData);
+      // Without a trace ID, the other correlation fields don't identify a trace.
+      // Check only the trace ID to avoid extra lookups on the logging hot path.
+      boolean hasExistingTraceCorrelation =
+          contextData != null && contextData.containsKey(TRACE_ID_KEY);
+
+      Baggage baggage =
+          ADD_BAGGAGE && context != null ? Baggage.fromContext(context) : Baggage.empty();
+      if (hasExistingTraceCorrelation && baggage.isEmpty() && RESOURCE_ATTRIBUTES.isEmpty()) {
+        return contextData;
       }
 
-      SpanContext spanContext = Span.fromContext(context).getSpanContext();
+      Map<String, String> enrichedContextData = new MdcContext(contextData);
+      enrichedContextData.putAll(RESOURCE_ATTRIBUTES);
+      baggage.forEach((key, value) -> enrichedContextData.put("baggage." + key, value.getValue()));
 
-      if (spanContext.isValid()) {
-        spanContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
-        spanContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
-        spanContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
+      if (!hasExistingTraceCorrelation && context != null) {
+        SpanContext spanContext = Span.fromContext(context).getSpanContext();
+        if (spanContext.isValid()) {
+          enrichedContextData.put(TRACE_ID_KEY, spanContext.getTraceId());
+          enrichedContextData.put(SPAN_ID_KEY, spanContext.getSpanId());
+          enrichedContextData.put(TRACE_FLAGS_KEY, spanContext.getTraceFlags().asHex());
+        }
       }
-      spanContextData.putAll(ConfiguredResourceAttributesHolder.getResourceAttributes());
-
-      if (ADD_BAGGAGE) {
-        Baggage baggage = Baggage.fromContext(context);
-
-        baggage.forEach((key, value) ->
-            spanContextData.put(
-                // prefix all baggage values to avoid clashes with existing context
-                "baggage." + key, value.getValue()));
-      }
-
-      return spanContextData;
+      return enrichedContextData;
     }
   }
 }

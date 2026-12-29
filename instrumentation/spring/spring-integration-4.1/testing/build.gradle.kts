@@ -16,8 +16,6 @@ dependencies {
 
 tasks {
   javadoc {
-    // Abstract test bases in this module are package-private and consumed by
-    // sibling test sources in the same package; nothing public to document.
     enabled = false
   }
 }

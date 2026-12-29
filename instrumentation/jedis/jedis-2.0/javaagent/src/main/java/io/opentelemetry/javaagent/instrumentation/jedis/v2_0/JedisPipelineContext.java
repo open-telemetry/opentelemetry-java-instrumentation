@@ -5,9 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.jedis.v2_0;
 
-import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.currentBatch;
-import static io.opentelemetry.javaagent.instrumentation.jedis.v2_0.JedisSingletons.currentTransactionFraming;
-
+import io.opentelemetry.instrumentation.api.internal.ScopedThreadValue;
 import io.opentelemetry.instrumentation.api.util.VirtualField;
 import java.net.SocketAddress;
 import java.util.ArrayList;
@@ -16,8 +14,20 @@ import javax.annotation.Nullable;
 import redis.clients.jedis.Queable;
 
 public final class JedisPipelineContext {
+  private static final ScopedThreadValue<Queable> currentBatch = new ScopedThreadValue<>();
+  private static final ScopedThreadValue<TransactionFraming> currentTransactionFraming =
+      new ScopedThreadValue<>();
+
   private static final VirtualField<Queable, BatchState> BATCH_STATE =
       VirtualField.find(Queable.class, BatchState.class);
+
+  static ScopedThreadValue<Queable> currentBatch() {
+    return currentBatch;
+  }
+
+  static ScopedThreadValue<TransactionFraming> currentTransactionFraming() {
+    return currentTransactionFraming;
+  }
 
   public static TransactionFraming transactionFraming(@Nullable JedisRequest request) {
     return new TransactionFraming(request);
@@ -32,11 +42,11 @@ public final class JedisPipelineContext {
   }
 
   public static boolean inTransactionFraming() {
-    return currentTransactionFraming().get() != null;
+    return currentTransactionFraming.get() != null;
   }
 
   public static void captureTransactionFramingPeer(JedisRequest request) {
-    TransactionFraming framing = currentTransactionFraming().get();
+    TransactionFraming framing = currentTransactionFraming.get();
     if (framing == null) {
       return;
     }
@@ -48,7 +58,7 @@ public final class JedisPipelineContext {
   }
 
   public static boolean capture(JedisRequest request) {
-    Queable batch = currentBatch().get();
+    Queable batch = currentBatch.get();
     if (batch == null) {
       return false;
     }

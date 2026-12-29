@@ -1,23 +1,51 @@
-# AWS Java SDK v2 Instrumentation
+# Library Instrumentation for AWS SDK for Java version 2.2 and higher
 
-Instrumentation for [AWS Java SDK v2](https://github.com/aws/aws-sdk-java-v2).
+Provides OpenTelemetry instrumentation for the [AWS SDK for Java v2](https://github.com/aws/aws-sdk-java-v2).
 
-## Usage
+## Quickstart
 
-To instrument all AWS SDK clients include the `opentelemetry-aws-sdk-2.2-autoconfigure` submodule in your classpath.
+### Add these dependencies to your project
 
-To register instrumentation only on a specific SDK client, register the interceptor when creating it.
+Replace `OPENTELEMETRY_VERSION` with the [latest release](https://central.sonatype.com/artifact/io.opentelemetry.instrumentation/opentelemetry-aws-sdk-2.2).
 
-```java
-AwsSdkTelemetry telemetry = AwsSdkTelemetry.create(openTelemetry).build();
-DynamoDbClient client = DynamoDbClient.builder()
-  .overrideConfiguration(ClientOverrideConfiguration.builder()
-    .addExecutionInterceptor(telemetry.createExecutionInterceptor()))
-    .build())
-  .build();
+For Maven, add to your `pom.xml` dependencies:
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>io.opentelemetry.instrumentation</groupId>
+    <artifactId>opentelemetry-aws-sdk-2.2</artifactId>
+    <version>OPENTELEMETRY_VERSION</version>
+  </dependency>
+</dependencies>
 ```
 
-For SQS an additional step is needed
+For Gradle, add to your dependencies:
+
+```kotlin
+implementation("io.opentelemetry.instrumentation:opentelemetry-aws-sdk-2.2:OPENTELEMETRY_VERSION")
+```
+
+### Usage
+
+For clients your application builds, register the interceptor on each client you want to instrument:
+
+```java
+AwsSdkTelemetry telemetry = AwsSdkTelemetry.create(openTelemetry);
+DynamoDbClient client = DynamoDbClient.builder()
+    .overrideConfiguration(ClientOverrideConfiguration.builder()
+        .addExecutionInterceptor(telemetry.createExecutionInterceptor())
+        .build())
+    .build();
+```
+
+To register the interceptor automatically on all AWS SDK clients, use the
+[autoconfigure module](../library-autoconfigure/README.md).
+
+#### Wrap SQS and asynchronous Bedrock Runtime clients
+
+Wrap SQS clients for message processing telemetry and asynchronous Bedrock Runtime clients for
+streamed reply telemetry.
 
 ```java
 SqsClientBuilder sqsClientBuilder = SqsClient.builder();
@@ -31,13 +59,21 @@ SqsAsyncClientBuilder sqsAsyncClientBuilder = SqsAsyncClient.builder();
 SqsAsyncClient sqsAsyncClient = telemetry.instrument(sqsAsyncClientBuilder.build());
 ```
 
-For the Bedrock Runtime async client, an additional step is also needed:
+Bedrock Runtime instrumentation requires AWS SDK version 2.25.63 or higher:
 
 ```java
 BedrockRuntimeAsyncClientBuilder bedrockClientBuilder = BedrockRuntimeAsyncClient.builder();
 ...
 BedrockRuntimeAsyncClient bedrockClient = telemetry.instrumentBedrockRuntimeClient(bedrockClientBuilder.build());
 ```
+
+For manual Bedrock content capture, build `AwsSdkTelemetry` with
+`setGenaiCaptureMessageContent(true)`. Use that instance to create the interceptor and, for
+streaming calls, to wrap the asynchronous client. This can record prompts, replies, tool arguments,
+and tool results. Enable capture only if that content is safe to export.
+
+If you use the automatic interceptor, follow the
+[autoconfigure capture instructions](../library-autoconfigure/README.md#capture-bedrock-message-content).
 
 ## Trace propagation
 

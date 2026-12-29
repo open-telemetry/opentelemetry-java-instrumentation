@@ -6,7 +6,7 @@
 package io.opentelemetry.instrumentation.resources.internal;
 
 import com.google.auto.service.AutoService;
-import io.opentelemetry.sdk.autoconfigure.spi.internal.ComponentProvider;
+import io.opentelemetry.sdk.autoconfigure.spi.declarativeconfig.ComponentProvider;
 
 /**
  * Declarative config manifest resource provider.

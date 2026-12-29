@@ -10,6 +10,7 @@ import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 
 import com.openai.models.chat.completions.ChatCompletion;
+import com.openai.models.chat.completions.ChatCompletionCreateParams.ResponseFormat;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesGetter;
 import java.util.Collections;
 import java.util.List;
@@ -46,6 +47,28 @@ final class ChatAttributesGetter
         .asKnown()
         .flatMap(model -> model._value().asString())
         .orElse(null);
+  }
+
+  @Nullable
+  @Override
+  public String getOutputType(ChatCompletionRequest request) {
+    ResponseFormat format = request.getRequest()._responseFormat().asKnown().orElse(null);
+    if (format == null) {
+      return null;
+    }
+    if (format.isText()) {
+      return "text";
+    }
+    if (format.isJsonObject() || format.isJsonSchema()) {
+      return "json";
+    }
+    return null;
+  }
+
+  @Nullable
+  @Override
+  public Long getRequestChoiceCount(ChatCompletionRequest request) {
+    return request.getRequest()._n().asKnown().orElse(null);
   }
 
   @Override

@@ -24,15 +24,16 @@ dependencies {
   implementation(project(":instrumentation:jaxrs:jaxrs-2.0:jaxrs-common-2.0:javaagent"))
 
   testInstrumentation(project(":instrumentation:jaxrs:jaxrs-3.0:jaxrs-annotations-3.0:javaagent"))
+  testInstrumentation(project(":instrumentation:jaxrs:jaxrs-annotations-1.0:javaagent"))
 
   compileOnly("javax.ws.rs:javax.ws.rs-api:2.0")
 
   testImplementation("javax.ws.rs:javax.ws.rs-api:2.0")
 }
 
-testing.suites {
-  executions("test") {
-    register("ControllerTelemetry") {
+testing.executions {
+  suite("test") {
+    execution("ControllerTelemetry") {
       telemetryConfig("otel.instrumentation.common.controller-telemetry.enabled", "true")
     }
   }

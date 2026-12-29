@@ -13,9 +13,9 @@ muzzle {
   }
 }
 
-testing.suites {
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.rxjava.experimental-span-attributes=true")
     }
   }
@@ -29,7 +29,7 @@ dependencies {
 
   testInstrumentation(project(":instrumentation:opentelemetry-extension-annotations-1.0:javaagent"))
   testInstrumentation(project(":instrumentation:rxjava:rxjava-3.0:javaagent"))
-  testInstrumentation(project(":instrumentation:rxjava:rxjava-3.1.1:javaagent"))
+  testInstrumentation(project(":instrumentation:rxjava:rxjava-3.1:javaagent"))
 
   testImplementation(project(":instrumentation-annotations"))
   testImplementation("io.opentelemetry:opentelemetry-extension-annotations")

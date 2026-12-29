@@ -38,15 +38,15 @@ abstract class ExtractJar : Copy() {
   }
 }
 
-testing.suites {
-  executions("test") {
-    register("TemporalityDelta") {
+testing.executions {
+  suite("test") {
+    execution("TemporalityDelta") {
       filter {
         includeTestsMatching("io.opentelemetry.javaagent.testing.AgentMetricTemporalityTest")
       }
       systemProperty("otel.javaagent.testing.exporter.temporality", "delta")
     }
-    register("TemporalityCumulative") {
+    execution("TemporalityCumulative") {
       filter {
         includeTestsMatching("io.opentelemetry.javaagent.testing.AgentMetricTemporalityTest")
       }

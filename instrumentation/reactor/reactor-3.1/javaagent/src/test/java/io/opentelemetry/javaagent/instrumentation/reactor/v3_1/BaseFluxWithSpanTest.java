@@ -51,6 +51,11 @@ abstract class BaseFluxWithSpanTest extends AbstractWithSpanTest<Flux<String>, F
     return "reactor.canceled";
   }
 
+  @Override
+  protected boolean isExperimentalSpanAttributesEnabled() {
+    return Boolean.getBoolean("otel.instrumentation.reactor.experimental-span-attributes");
+  }
+
   @Test
   void nested() {
     Flux<String> flux =

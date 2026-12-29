@@ -16,7 +16,10 @@ class JdbcInstrumentationAutoConfigurationTest
     extends AbstractJdbcInstrumentationAutoConfigurationTest {
 
   @RegisterExtension
-  static final LibraryInstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final LibraryInstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

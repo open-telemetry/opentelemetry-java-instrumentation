@@ -11,6 +11,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
+import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_OPERATION_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_PROVIDER_NAME;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_ENCODING_FORMATS;
@@ -18,6 +20,7 @@ import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_REQUEST_STREAM;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_ID;
 import static io.opentelemetry.semconv.incubating.GenAiIncubatingAttributes.GEN_AI_RESPONSE_MODEL;
+import static io.opentelemetry.semconv.incubating.OpenaiIncubatingAttributes.OPENAI_API_TYPE;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -268,6 +271,9 @@ class ServiceErrorTest {
                     equalTo(ERROR_TYPE, expectedErrorType),
                     equalTo(GEN_AI_PROVIDER_NAME, "openai"),
                     equalTo(GEN_AI_OPERATION_NAME, operation.name),
+                    equalTo(OPENAI_API_TYPE, getApiType(operation)),
+                    equalTo(SERVER_ADDRESS, "localhost"),
+                    equalTo(SERVER_PORT, server.getPort()),
                     equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                     equalTo(
                         GEN_AI_REQUEST_ENCODING_FORMATS,
@@ -290,7 +296,18 @@ class ServiceErrorTest {
                             equalTo(ERROR_TYPE, expectedErrorType),
                             equalTo(GEN_AI_PROVIDER_NAME, "openai"),
                             equalTo(GEN_AI_OPERATION_NAME, operation.name),
+                            equalTo(SERVER_ADDRESS, "localhost"),
+                            equalTo(SERVER_PORT, server.getPort()),
                             equalTo(GEN_AI_REQUEST_MODEL, MODEL),
                             equalTo(GEN_AI_RESPONSE_MODEL, hasResponse ? MODEL : null))));
+  }
+
+  private static String getApiType(Operation operation) {
+    if (operation == Operation.RESPONSES) {
+      return "responses";
+    } else if (operation == Operation.CHAT || operation == Operation.CHAT_STREAM) {
+      return "chat_completions";
+    }
+    return null;
   }
 }

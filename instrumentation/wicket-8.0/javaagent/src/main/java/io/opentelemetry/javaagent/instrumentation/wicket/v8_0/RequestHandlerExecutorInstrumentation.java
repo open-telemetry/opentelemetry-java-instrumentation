@@ -5,22 +5,15 @@
 
 package io.opentelemetry.javaagent.instrumentation.wicket.v8_0;
 
-import static io.opentelemetry.instrumentation.api.semconv.http.HttpServerRouteSource.CONTROLLER;
-import static io.opentelemetry.javaagent.instrumentation.wicket.v8_0.WicketServerSpanNaming.serverSpanName;
-import static io.opentelemetry.javaagent.instrumentation.wicket.v8_0.WicketServerSpanNaming.serverSpanNameResource;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
-import io.opentelemetry.context.Context;
-import io.opentelemetry.instrumentation.api.semconv.http.HttpServerRoute;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.matcher.ElementMatcher;
-import org.apache.wicket.core.request.handler.IPageClassRequestHandler;
 import org.apache.wicket.request.IRequestHandler;
-import org.apache.wicket.request.handler.resource.ResourceReferenceRequestHandler;
 
 class RequestHandlerExecutorInstrumentation implements TypeInstrumentation {
 
@@ -41,17 +34,7 @@ class RequestHandlerExecutorInstrumentation implements TypeInstrumentation {
 
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     public static void onEnter(@Advice.Argument(0) IRequestHandler handler) {
-      if (handler instanceof IPageClassRequestHandler) {
-        HttpServerRoute.update(
-            Context.current(), CONTROLLER, serverSpanName(), (IPageClassRequestHandler) handler);
-      }
-      if (handler instanceof ResourceReferenceRequestHandler) {
-        HttpServerRoute.update(
-            Context.current(),
-            CONTROLLER,
-            serverSpanNameResource(),
-            (ResourceReferenceRequestHandler) handler);
-      }
+      WicketServerSpanNaming.update(handler);
     }
   }
 }

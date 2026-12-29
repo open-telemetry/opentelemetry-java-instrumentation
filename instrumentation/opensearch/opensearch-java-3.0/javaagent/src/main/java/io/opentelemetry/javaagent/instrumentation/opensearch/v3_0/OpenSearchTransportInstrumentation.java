@@ -15,6 +15,7 @@ import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.instrumentation.api.internal.CompletableFutureBridge;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import java.util.concurrent.CompletableFuture;
@@ -96,24 +97,8 @@ class OpenSearchTransportInstrumentation implements TypeInstrumentation {
     }
 
     public CompletableFuture<Object> wrapFuture(CompletableFuture<Object> future) {
-      return wrapFuture(
-          future.whenComplete(new OpenSearchResponseHandler(context, otelRequest)), parentContext);
-    }
-
-    private static <T> CompletableFuture<T> wrapFuture(
-        CompletableFuture<T> future, Context context) {
-      CompletableFuture<T> result = new CompletableFuture<>();
-      future.whenComplete((T value, Throwable throwable) -> {
-        try (Scope ignored = context.makeCurrent()) {
-          if (throwable != null) {
-            result.completeExceptionally(throwable);
-          } else {
-            result.complete(value);
-          }
-        }
-      });
-
-      return result;
+      return CompletableFutureBridge.wrap(
+          future, parentContext, new OpenSearchResponseHandler(context, otelRequest));
     }
 
     public void end(@Nullable Throwable throwable) {

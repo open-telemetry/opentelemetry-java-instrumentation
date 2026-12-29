@@ -77,9 +77,9 @@ class SpringAiStreamTracing {
     Flux<ChatResponse> traced =
         source
             .doOnNext(state::add)
-            .doOnError(error -> end(chatInstrumenter, context, request, state, error, ended))
-            .doOnComplete(() -> end(chatInstrumenter, context, request, state, null, ended))
-            .doOnCancel(() -> end(chatInstrumenter, context, request, state, null, ended));
+            .doOnError(error -> end(chatInstrumenter, context, request, state, error, false, ended))
+            .doOnComplete(() -> end(chatInstrumenter, context, request, state, null, false, ended))
+            .doOnCancel(() -> end(chatInstrumenter, context, request, state, null, true, ended));
     return new StreamTracingFlux(traced, context, parentContext);
   }
 
@@ -89,6 +89,7 @@ class SpringAiStreamTracing {
       SpringAiRequest request,
       StreamState state,
       @Nullable Throwable error,
+      boolean cancelled,
       AtomicBoolean ended) {
     if (!ended.compareAndSet(false, true)) {
       return;
@@ -96,7 +97,7 @@ class SpringAiStreamTracing {
 
     SpringAiResponse response = null;
     try {
-      response = state.snapshot();
+      response = state.snapshot(error != null || cancelled);
     } catch (Throwable t) {
       logger.log(FINE, "Failed to snapshot Spring AI stream response", t);
     }
@@ -266,7 +267,7 @@ class SpringAiStreamTracing {
     }
 
     @Nullable
-    private synchronized SpringAiResponse snapshot() {
+    private synchronized SpringAiResponse snapshot(boolean interrupted) {
       if (!hasResponse) {
         return null;
       }
@@ -296,7 +297,7 @@ class SpringAiStreamTracing {
       }
       ChatResponse response = new ChatResponse(responseGenerations, metadata.build());
 
-      return new SpringAiResponse(response, contents);
+      return new SpringAiResponse(response, contents, interrupted);
     }
   }
 

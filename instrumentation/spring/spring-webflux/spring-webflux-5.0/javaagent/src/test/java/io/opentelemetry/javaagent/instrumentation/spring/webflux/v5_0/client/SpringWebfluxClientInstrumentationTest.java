@@ -46,6 +46,11 @@ class SpringWebfluxClientInstrumentationTest
   }
 
   @Override
+  protected String instrumentationScopeName() {
+    return "io.opentelemetry.spring-webflux-5.0";
+  }
+
+  @Override
   protected WebClient.Builder instrument(WebClient.Builder builder) {
     return builder;
   }
@@ -77,7 +82,7 @@ class SpringWebfluxClientInstrumentationTest
     assertThat(responseCode).isEqualTo(200);
 
     testing.waitAndAssertMetrics(
-        "io.opentelemetry.spring-webflux-5.0",
+        instrumentationScopeName(),
         metric ->
             metric
                 .hasName("http.client.request.duration")

@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.rxjava.v3_0;
 
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.instrumentation.api.incubator.config.internal.DeclarativeConfigUtil;
-import io.opentelemetry.instrumentation.rxjava.v3_0.TracingAssembly;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class TracingAssemblyActivation {
@@ -22,12 +21,9 @@ public class TracingAssemblyActivation {
 
   public static void activate(Class<?> clz) {
     if (activated.get(clz).compareAndSet(false, true)) {
-      TracingAssembly.builder()
-          .setCaptureExperimentalSpanAttributes(
-              DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "rxjava")
-                  .getBoolean("experimental_span_attributes/development", false))
-          .build()
-          .enable();
+      TracingAssembly.enable(
+          DeclarativeConfigUtil.getInstrumentationConfig(GlobalOpenTelemetry.get(), "rxjava")
+              .getBoolean("experimental_span_attributes/development", false));
     }
   }
 

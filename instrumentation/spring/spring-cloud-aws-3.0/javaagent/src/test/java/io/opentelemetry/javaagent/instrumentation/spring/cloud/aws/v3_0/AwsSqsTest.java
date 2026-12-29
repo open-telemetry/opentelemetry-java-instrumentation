@@ -63,7 +63,10 @@ import org.springframework.messaging.Message;
     classes = AwsSqsTestApplication.class)
 class AwsSqsTest {
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.aws-sdk-2.2")
+          .build();
 
   private static SQSRestServer sqs;
 

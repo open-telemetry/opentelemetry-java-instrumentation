@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.openai.core.http.AsyncStreamResponse;
 import com.openai.core.http.StreamResponse;
+import io.opentelemetry.context.Context;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -69,7 +70,7 @@ class TracingStreamedResponseTest {
         };
 
     TracingAsyncStreamedResponse<String> response =
-        new TracingAsyncStreamedResponse<>(delegate, new FailingListener());
+        new TracingAsyncStreamedResponse<>(delegate, new FailingListener(), Context.current());
 
     assertThatThrownBy(response::close).isInstanceOf(IllegalStateException.class);
     assertThat(closed).isTrue();

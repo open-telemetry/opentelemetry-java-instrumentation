@@ -12,6 +12,8 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttrib
 import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.core.SdkRequest;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 
@@ -63,6 +65,20 @@ class RdsDataSqlAttributesGetter
       return (long) ((List<?>) parameterSets).size();
     }
     return null;
+  }
+
+  @Override
+  @Nullable
+  public String getErrorType(
+      ExecutionAttributes request, @Nullable Response response, @Nullable Throwable error) {
+    if (error instanceof AwsServiceException) {
+      AwsErrorDetails details = ((AwsServiceException) error).awsErrorDetails();
+      String errorCode = details == null ? null : details.errorCode();
+      if (errorCode != null && !errorCode.isEmpty()) {
+        return errorCode;
+      }
+    }
+    return error == null ? null : error.getClass().getName();
   }
 
   private static SdkRequest sdkRequest(ExecutionAttributes request) {

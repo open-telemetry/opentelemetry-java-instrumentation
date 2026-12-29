@@ -35,7 +35,7 @@ import org.springframework.integration.support.MessageBuilder;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.SubscribableChannel;
 
-abstract class AbstractComplexPropagationTest {
+public abstract class AbstractComplexPropagationTest {
 
   @RegisterExtension static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
 
@@ -44,7 +44,7 @@ abstract class AbstractComplexPropagationTest {
 
   private ConfigurableApplicationContext applicationContext;
 
-  AbstractComplexPropagationTest(
+  protected AbstractComplexPropagationTest(
       InstrumentationExtension testing, Class<?> additionalContextClass) {
     this.testing = testing;
     this.additionalContextClass = additionalContextClass;

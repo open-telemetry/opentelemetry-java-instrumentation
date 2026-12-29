@@ -14,7 +14,10 @@ import ratpack.server.RatpackServerSpec;
 class RatpackRoutesTest extends AbstractRatpackRoutesTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   @Override
   protected InstrumentationExtension testing() {

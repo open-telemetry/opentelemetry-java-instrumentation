@@ -36,8 +36,6 @@ public final class OverallCpuLoadHandler implements RecordedEventHandler {
 
   private final List<AutoCloseable> observables = new ArrayList<>();
   private final Set<String> metricNames;
-  private final boolean processSelected;
-  private final boolean machineSelected;
 
   private volatile double process = 0;
   private volatile double machine = 0;
@@ -52,9 +50,7 @@ public final class OverallCpuLoadHandler implements RecordedEventHandler {
 
   private OverallCpuLoadHandler(Meter meter, Set<String> metricNames) {
     this.metricNames = metricNames;
-    processSelected = metricNames.contains(METRIC_NAME_PROCESS);
-    machineSelected = metricNames.contains(METRIC_NAME_MACHINE);
-    if (processSelected) {
+    if (metricNames.contains(METRIC_NAME_PROCESS)) {
       observables.add(
           meter
               .gaugeBuilder(METRIC_NAME_PROCESS)
@@ -62,7 +58,7 @@ public final class OverallCpuLoadHandler implements RecordedEventHandler {
               .setUnit(Constants.UNIT_UTILIZATION)
               .buildWithCallback(measurement -> measurement.record(process)));
     }
-    if (machineSelected) {
+    if (metricNames.contains(METRIC_NAME_MACHINE)) {
       observables.add(
           meter
               .gaugeBuilder(METRIC_NAME_MACHINE)
@@ -74,10 +70,10 @@ public final class OverallCpuLoadHandler implements RecordedEventHandler {
 
   @Override
   public void accept(RecordedEvent ev) {
-    if (processSelected && ev.hasField(JVM_USER) && ev.hasField(JVM_SYSTEM)) {
+    if (ev.hasField(JVM_USER) && ev.hasField(JVM_SYSTEM)) {
       process = ev.getDouble(JVM_USER) + ev.getDouble(JVM_SYSTEM);
     }
-    if (machineSelected && ev.hasField(MACHINE_TOTAL)) {
+    if (ev.hasField(MACHINE_TOTAL)) {
       machine = ev.getDouble(MACHINE_TOTAL);
     }
   }

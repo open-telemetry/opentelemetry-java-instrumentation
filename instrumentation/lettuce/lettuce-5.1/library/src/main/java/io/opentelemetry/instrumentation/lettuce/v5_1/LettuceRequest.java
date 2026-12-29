@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.lettuce.v5_1;
 import static io.opentelemetry.instrumentation.lettuce.common.LettuceArgSplitter.splitArgs;
 
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.RedisCommandSanitizer;
+import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.RedisServerTarget;
 import java.net.InetSocketAddress;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -15,14 +16,16 @@ import javax.annotation.Nullable;
 final class LettuceRequest {
 
   private final RedisCommandSanitizer sanitizer;
+  @Nullable private final RedisServerTarget serverTarget;
   @Nullable private String command;
   @Nullable private List<String> argsList;
   @Nullable private String argsString;
-  @Nullable private InetSocketAddress address;
+  @Nullable private InetSocketAddress peerAddress;
   @Nullable private Long databaseIndex;
 
-  LettuceRequest(RedisCommandSanitizer sanitizer) {
+  LettuceRequest(RedisCommandSanitizer sanitizer, @Nullable RedisServerTarget serverTarget) {
     this.sanitizer = sanitizer;
+    this.serverTarget = serverTarget;
   }
 
   void setCommand(String command) {
@@ -42,13 +45,18 @@ final class LettuceRequest {
     this.argsString = argsString;
   }
 
-  void setAddress(InetSocketAddress address) {
-    this.address = address;
+  @Nullable
+  RedisServerTarget getServerTarget() {
+    return serverTarget;
+  }
+
+  void setPeerAddress(InetSocketAddress peerAddress) {
+    this.peerAddress = peerAddress;
   }
 
   @Nullable
-  InetSocketAddress getAddress() {
-    return address;
+  InetSocketAddress getPeerAddress() {
+    return peerAddress;
   }
 
   void setDatabaseIndex(long databaseIndex) {

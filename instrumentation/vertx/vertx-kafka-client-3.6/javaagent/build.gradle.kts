@@ -36,9 +36,11 @@ testing.suites {
       implementation("io.vertx:vertx-kafka-client:3.6.0")
     }
   }
+}
 
-  executions("unitTests") {
-    configureEach {
+testing.executions {
+  suite("unitTests") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
   }

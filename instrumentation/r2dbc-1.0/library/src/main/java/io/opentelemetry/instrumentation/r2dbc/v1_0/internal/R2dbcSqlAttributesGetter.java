@@ -8,7 +8,6 @@ package io.opentelemetry.instrumentation.r2dbc.v1_0.internal;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesGetter;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.SqlResponseStatusCodeUtil;
 import io.r2dbc.spi.R2dbcException;
-import io.r2dbc.spi.R2dbcTimeoutException;
 import java.util.Collection;
 import javax.annotation.Nullable;
 
@@ -45,9 +44,6 @@ public final class R2dbcSqlAttributesGetter
   @Override
   public String getErrorType(
       DbExecution request, @Nullable Void response, @Nullable Throwable error) {
-    if (error instanceof R2dbcTimeoutException) {
-      return error.getClass().getName();
-    }
     String responseStatusCode = getResponseStatusCode(request, error);
     if (responseStatusCode != null && !"00000".equals(responseStatusCode)) {
       return responseStatusCode;

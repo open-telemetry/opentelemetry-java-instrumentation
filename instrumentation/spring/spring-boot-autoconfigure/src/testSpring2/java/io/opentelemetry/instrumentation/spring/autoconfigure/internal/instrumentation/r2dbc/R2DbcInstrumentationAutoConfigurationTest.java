@@ -15,7 +15,10 @@ class R2DbcInstrumentationAutoConfigurationTest
     extends AbstractR2DbcInstrumentationAutoConfigurationTest {
 
   @RegisterExtension
-  static final LibraryInstrumentationExtension testing = LibraryInstrumentationExtension.create();
+  static final LibraryInstrumentationExtension testing =
+      LibraryInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.r2dbc-1.0")
+          .build();
 
   @Override
   protected LibraryInstrumentationExtension testing() {

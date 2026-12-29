@@ -48,8 +48,11 @@ testing.suites {
       implementation("io.opentelemetry:opentelemetry-api-incubator:1.37.0-alpha")
     }
   }
-  executions("noopTest") {
-    configureEach {
+}
+
+testing.executions {
+  suite("noopTest") {
+    allExecutions {
       jvmArgs("-Dtesting.exporter.enabled=false")
     }
   }

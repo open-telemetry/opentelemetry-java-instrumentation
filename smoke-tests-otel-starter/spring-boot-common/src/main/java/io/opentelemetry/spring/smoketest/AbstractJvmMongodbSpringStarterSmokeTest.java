@@ -23,7 +23,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.mongodb.MongoDBContainer;
 
 /** Spring has a test container integration, but that doesn't work for Spring Boot 2 */
-public abstract class AbstractJvmMongodbSpringStarterSmokeTest
+abstract class AbstractJvmMongodbSpringStarterSmokeTest
     extends AbstractMongodbSpringStarterSmokeTest {
 
   @Container static MongoDBContainer container;

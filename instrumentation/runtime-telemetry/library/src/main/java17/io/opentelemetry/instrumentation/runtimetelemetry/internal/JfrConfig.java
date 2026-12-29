@@ -21,12 +21,13 @@ import jdk.jfr.FlightRecorder;
 import jdk.jfr.consumer.RecordingStream;
 
 /**
- * Configuration holder for JFR telemetry. On Java 17+, this implementation manages JFR metrics and
- * creates JFR telemetry.
+ * Configuration holder for JFR telemetry. The multi-release JAR uses this implementation in place
+ * of the base class on Java 17 and later.
  *
  * <p>This class is internal and is hence not for public use. Its APIs are unstable and can change
  * at any time.
  */
+@SuppressWarnings("ClasspathShadowing")
 public class JfrConfig {
 
   public static JfrConfig create() {
@@ -96,7 +97,7 @@ public class JfrConfig {
     private JfrRuntimeMetrics(
         List<RecordedEventHandler> recordedEventHandlers, Set<String> metricNames) {
       this.recordedEventHandlers = recordedEventHandlers;
-      this.metricNames = Collections.unmodifiableSet(new HashSet<>(metricNames));
+      this.metricNames = Collections.unmodifiableSet(metricNames);
       recordingStream = new RecordingStream();
       recordedEventHandlers.forEach(handler -> {
         EventSettings eventSettings = recordingStream.enable(handler.getEventName());

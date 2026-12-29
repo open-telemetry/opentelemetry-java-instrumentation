@@ -39,6 +39,7 @@ public class AsyncHandlerWrapper<T> implements AsyncHandler<T> {
   @Override
   public State onBodyPartReceived(HttpResponseBodyPart content) throws Exception {
     builder.accumulate(content);
+    // Skip the caller-context scope for now to avoid potential per-chunk overhead.
     return delegate.onBodyPartReceived(content);
   }
 
@@ -46,13 +47,17 @@ public class AsyncHandlerWrapper<T> implements AsyncHandler<T> {
   public State onStatusReceived(HttpResponseStatus status) throws Exception {
     builder.reset();
     builder.accumulate(status);
-    return delegate.onStatusReceived(status);
+    try (Scope ignored = parentContext.makeCurrent()) {
+      return delegate.onStatusReceived(status);
+    }
   }
 
   @Override
   public State onHeadersReceived(HttpResponseHeaders httpHeaders) throws Exception {
     builder.accumulate(httpHeaders);
-    return delegate.onHeadersReceived(httpHeaders);
+    try (Scope ignored = parentContext.makeCurrent()) {
+      return delegate.onHeadersReceived(httpHeaders);
+    }
   }
 
   @Override

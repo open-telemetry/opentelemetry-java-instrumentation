@@ -12,6 +12,7 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.helidon.common.uri.UriQuery;
 import io.helidon.http.HeaderNames;
 import io.helidon.http.ServerRequestHeaders;
 import io.helidon.http.ServerResponseHeaders;
@@ -35,6 +36,7 @@ class HelidonHeaderSelectorTest {
     requestHeaders.add(HeaderNames.create("X-Test-Excluded"), "excluded-value");
     requestHeaders.add(HeaderNames.create("Other-Request"), "other-value");
     ServerRequest request = mock(ServerRequest.class, RETURNS_DEEP_STUBS);
+    when(request.query()).thenReturn(UriQuery.empty());
     when(request.headers()).thenReturn(ServerRequestHeaders.create(requestHeaders));
 
     ServerResponseHeaders responseHeaders = ServerResponseHeaders.create();
@@ -74,6 +76,7 @@ class HelidonHeaderSelectorTest {
     requestHeaders.add(HeaderNames.create("X-Test-Excluded"), "excluded-value");
     requestHeaders.add(HeaderNames.create("Other-Request"), "other-value");
     ServerRequest request = mock(ServerRequest.class, RETURNS_DEEP_STUBS);
+    when(request.query()).thenReturn(UriQuery.empty());
     when(request.headers()).thenReturn(ServerRequestHeaders.create(requestHeaders));
 
     AttributesExtractor<ServerRequest, ServerResponse> extractor =
@@ -99,6 +102,7 @@ class HelidonHeaderSelectorTest {
     requestHeaders.add(HeaderNames.create("X-Test-Request"), "request-value");
     requestHeaders.add(HeaderNames.create("Authorization"), "secret");
     ServerRequest request = mock(ServerRequest.class, RETURNS_DEEP_STUBS);
+    when(request.query()).thenReturn(UriQuery.empty());
     when(request.headers()).thenReturn(ServerRequestHeaders.create(requestHeaders));
 
     ServerResponseHeaders responseHeaders = ServerResponseHeaders.create();

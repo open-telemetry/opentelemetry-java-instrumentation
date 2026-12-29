@@ -10,4 +10,8 @@ instrumentation/development:
   java:
     foo:
       bar: baz
+      child:
+        nested: value
+      entries:
+        - nested: value
 

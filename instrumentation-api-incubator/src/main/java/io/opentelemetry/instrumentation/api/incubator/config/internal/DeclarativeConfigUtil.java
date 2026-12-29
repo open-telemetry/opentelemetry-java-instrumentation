@@ -5,19 +5,17 @@
 
 package io.opentelemetry.instrumentation.api.incubator.config.internal;
 
-import static io.opentelemetry.api.incubator.config.DeclarativeConfigProperties.empty;
+import static io.opentelemetry.api.config.DeclarativeConfigProperties.empty;
 
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.config.DeclarativeConfigProperties;
 import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
-import io.opentelemetry.api.incubator.config.DeclarativeConfigProperties;
 
 /**
  * This class is internal and is hence not for public use. Its APIs are unstable and can change at
  * any time.
  */
 public final class DeclarativeConfigUtil {
-
-  private DeclarativeConfigUtil() {}
 
   public static DeclarativeConfigProperties getInstrumentationConfig(
       OpenTelemetry openTelemetry, String instrumentationName) {
@@ -32,4 +30,6 @@ public final class DeclarativeConfigUtil {
         ? ((ExtendedOpenTelemetry) openTelemetry).getGeneralInstrumentationConfig()
         : empty();
   }
+
+  private DeclarativeConfigUtil() {}
 }

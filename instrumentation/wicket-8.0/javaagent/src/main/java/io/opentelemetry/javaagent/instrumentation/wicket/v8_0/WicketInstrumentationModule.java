@@ -30,6 +30,9 @@ public class WicketInstrumentationModule extends InstrumentationModule {
   @Override
   public List<TypeInstrumentation> typeInstrumentations() {
     return asList(
-        new RequestHandlerExecutorInstrumentation(), new DefaultExceptionMapperInstrumentation());
+        new MountedMapperInstrumentation(),
+        new ResourceMapperInstrumentation(),
+        new RequestHandlerExecutorInstrumentation(),
+        new DefaultExceptionMapperInstrumentation());
   }
 }

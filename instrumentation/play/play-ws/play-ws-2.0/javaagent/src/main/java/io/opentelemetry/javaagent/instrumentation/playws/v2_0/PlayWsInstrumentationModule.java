@@ -5,8 +5,10 @@
 
 package io.opentelemetry.javaagent.instrumentation.playws.v2_0;
 
+import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.instrumentation.playws.v2_0.PlayWs20Singletons.instrumenter;
 import static java.util.Arrays.asList;
+import static net.bytebuddy.matcher.ElementMatchers.not;
 
 import com.google.auto.service.AutoService;
 import io.opentelemetry.context.Context;
@@ -20,6 +22,7 @@ import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.asm.Advice.AssignReturned;
 import net.bytebuddy.asm.Advice.AssignReturned.ToArguments.ToArgument;
+import net.bytebuddy.matcher.ElementMatcher;
 import play.shaded.ahc.org.asynchttpclient.AsyncHandler;
 import play.shaded.ahc.org.asynchttpclient.Request;
 import play.shaded.ahc.org.asynchttpclient.handler.StreamedAsyncHandler;
@@ -29,6 +32,17 @@ import play.shaded.ahc.org.asynchttpclient.ws.WebSocketUpgradeHandler;
 public class PlayWsInstrumentationModule extends InstrumentationModule {
   public PlayWsInstrumentationModule() {
     super("play-ws-2.0", "play-ws", "play");
+  }
+
+  @Override
+  public ElementMatcher.Junction<ClassLoader> classLoaderMatcher() {
+    // added in com.typesafe.play:shaded-asynchttpclient 2.0.0
+    return hasClassesNamed("play.shaded.ahc.org.asynchttpclient.ClientStats")
+        // added in com.typesafe.play:shaded-asynchttpclient 2.1.0, also present in 2.0.5
+        .and(
+            not(
+                hasClassesNamed(
+                    "play.shaded.ahc.org.asynchttpclient.netty.channel.CombinedConnectionSemaphore")));
   }
 
   @Override

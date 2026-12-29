@@ -26,6 +26,11 @@ abstract class AbstractSpringServerLibraryTest extends AbstractSpringServerTest 
   static final InstrumentationExtension testing = HttpServerInstrumentationExtension.forLibrary();
 
   @Override
+  protected String expectedNotFoundRoute() {
+    return getContextPath() + "/";
+  }
+
+  @Override
   protected Restlet wrapRestlet(Restlet restlet, String path) {
     RestletTelemetry telemetry =
         RestletTelemetry.builder(testing.getOpenTelemetry())
@@ -60,7 +65,7 @@ abstract class AbstractSpringServerLibraryTest extends AbstractSpringServerTest 
           }
         };
     router
-        .attach("/", wrapRestlet(notFoundRestlet, "/*"))
+        .attach("/", wrapRestlet(notFoundRestlet, "/"))
         .getTemplate()
         .setMatchingMode(Template.MODE_STARTS_WITH);
     host.attach(router);

@@ -37,7 +37,10 @@ import reactor.netty.http.client.HttpClient;
 class ReactorNettyConnectionSpanTest {
 
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.netty-4.1")
+          .build();
 
   static HttpClientTestServer server;
 

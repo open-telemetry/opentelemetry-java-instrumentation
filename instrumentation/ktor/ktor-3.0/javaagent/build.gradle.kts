@@ -75,9 +75,11 @@ testing.suites {
       }
     }
   }
+}
 
-  executions("test") {
-    register("Experimental") {
+testing.executions {
+  suite("test") {
+    execution("Experimental") {
       jvmArgs("-Dotel.instrumentation.http.server.emit-experimental-telemetry=true")
     }
   }

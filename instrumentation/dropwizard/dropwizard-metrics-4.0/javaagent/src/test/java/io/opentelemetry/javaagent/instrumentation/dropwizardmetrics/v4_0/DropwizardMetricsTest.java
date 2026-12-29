@@ -107,7 +107,6 @@ class DropwizardMetricsTest {
     try {
       Constructor<?> gaugeConstructor =
           appClassLoader.loadClass(gaugeClassName).getDeclaredConstructor();
-      gaugeConstructor.setAccessible(true);
       Gauge<?> gauge = (Gauge<?>) gaugeConstructor.newInstance();
       Thread thread = Thread.currentThread();
       ClassLoader previousContextClassLoader = thread.getContextClassLoader();

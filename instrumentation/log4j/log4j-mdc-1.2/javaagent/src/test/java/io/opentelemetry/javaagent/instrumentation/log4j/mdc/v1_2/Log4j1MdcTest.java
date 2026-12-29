@@ -13,7 +13,9 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.util.List;
 import org.apache.log4j.LogManager;
 import org.apache.log4j.Logger;
+import org.apache.log4j.MDC;
 import org.apache.log4j.spi.LoggingEvent;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -24,10 +26,27 @@ class Log4j1MdcTest {
   private static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
 
   private static final Logger logger = LogManager.getLogger("TestLogger");
+  private static final String TRACE_ID_KEY =
+      System.getProperty("otel.instrumentation.common.logging.trace-id-key", "trace_id");
+  private static final String SPAN_ID_KEY =
+      System.getProperty("otel.instrumentation.common.logging.span-id-key", "span_id");
+  private static final String TRACE_FLAGS_KEY =
+      System.getProperty("otel.instrumentation.common.logging.trace-flags-key", "trace_flags");
 
   @BeforeEach
   void cleanup() {
     ListAppender.clearEvents();
+  }
+
+  @AfterEach
+  void clearMdc() {
+    MDC.remove(TRACE_ID_KEY);
+    MDC.remove(SPAN_ID_KEY);
+    MDC.remove(TRACE_FLAGS_KEY);
+    MDC.remove("service.name");
+    MDC.remove("missing.resource");
+    MDC.remove("unselected.resource");
+    MDC.remove("ordinary");
   }
 
   @Test
@@ -43,13 +62,13 @@ class Log4j1MdcTest {
     LoggingEvent firstEvent = events.get(0);
     LoggingEvent secondEvent = events.get(1);
 
-    assertThat(firstEvent.getMDC("trace_id")).isNull();
-    assertThat(firstEvent.getMDC("span_id")).isNull();
-    assertThat(firstEvent.getMDC("trace_flags")).isNull();
+    assertThat(firstEvent.getMDC(TRACE_ID_KEY)).isNull();
+    assertThat(firstEvent.getMDC(SPAN_ID_KEY)).isNull();
+    assertThat(firstEvent.getMDC(TRACE_FLAGS_KEY)).isNull();
 
-    assertThat(secondEvent.getMDC("trace_id")).isNull();
-    assertThat(secondEvent.getMDC("span_id")).isNull();
-    assertThat(secondEvent.getMDC("trace_flags")).isNull();
+    assertThat(secondEvent.getMDC(TRACE_ID_KEY)).isNull();
+    assertThat(secondEvent.getMDC(SPAN_ID_KEY)).isNull();
+    assertThat(secondEvent.getMDC(TRACE_FLAGS_KEY)).isNull();
   }
 
   @Test
@@ -81,35 +100,114 @@ class Log4j1MdcTest {
     LoggingEvent secondEvent = events.get(1);
     LoggingEvent thirdEvent = events.get(2);
 
-    assertThat(firstEvent.getMDC("trace_id")).isEqualTo(span1.getSpanContext().getTraceId());
-    assertThat(firstEvent.getMDC("span_id")).isEqualTo(span1.getSpanContext().getSpanId());
-    assertThat(firstEvent.getMDC("trace_flags"))
+    assertThat(firstEvent.getMDC(TRACE_ID_KEY)).isEqualTo(span1.getSpanContext().getTraceId());
+    assertThat(firstEvent.getMDC(SPAN_ID_KEY)).isEqualTo(span1.getSpanContext().getSpanId());
+    assertThat(firstEvent.getMDC(TRACE_FLAGS_KEY))
         .isEqualTo(span1.getSpanContext().getTraceFlags().asHex());
 
-    assertThat(secondEvent.getMDC("trace_id")).isNull();
-    assertThat(secondEvent.getMDC("span_id")).isNull();
-    assertThat(secondEvent.getMDC("trace_flags")).isNull();
+    assertThat(secondEvent.getMDC(TRACE_ID_KEY)).isNull();
+    assertThat(secondEvent.getMDC(SPAN_ID_KEY)).isNull();
+    assertThat(secondEvent.getMDC(TRACE_FLAGS_KEY)).isNull();
 
     // this explicit getMDCCopy() call here is to make sure that whole instrumentation is tested
     thirdEvent.getMDCCopy();
-    assertThat(thirdEvent.getMDC("trace_id")).isEqualTo(span2.getSpanContext().getTraceId());
-    assertThat(thirdEvent.getMDC("span_id")).isEqualTo(span2.getSpanContext().getSpanId());
-    assertThat(thirdEvent.getMDC("trace_flags"))
+    assertThat(thirdEvent.getMDC(TRACE_ID_KEY)).isEqualTo(span2.getSpanContext().getTraceId());
+    assertThat(thirdEvent.getMDC(SPAN_ID_KEY)).isEqualTo(span2.getSpanContext().getSpanId());
+    assertThat(thirdEvent.getMDC(TRACE_FLAGS_KEY))
         .isEqualTo(span2.getSpanContext().getTraceFlags().asHex());
   }
 
   @Test
   void resourceAttributes() {
-    logger.info("log message 1");
+    MDC.put("service.name", "application service");
+    MDC.put("missing.resource", "application missing");
+    MDC.put("unselected.resource", "application unselected");
+    logger.info("without span");
+    testing.runWithSpan("test", () -> logger.info("with span"));
 
     List<LoggingEvent> events = ListAppender.getEvents();
-    assertThat(events).extracting(LoggingEvent::getMessage).containsExactly("log message 1");
+    assertThat(events)
+        .extracting(LoggingEvent::getMessage)
+        .containsExactly("without span", "with span");
 
-    LoggingEvent event = events.get(0);
-    assertThat(event.getMDC("trace_id")).isNull();
-    assertThat(event.getMDC("span_id")).isNull();
-    assertThat(event.getMDC("trace_flags")).isNull();
-    assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
-    assertThat(event.getMDC("telemetry.sdk.language")).isEqualTo("java");
+    events.get(1).getMDCCopy();
+    for (LoggingEvent event : events) {
+      assertThat(event.getMDC("service.name")).isEqualTo("unknown_service:java");
+      assertThat(event.getMDC("telemetry.sdk.language")).isEqualTo("java");
+      assertThat(event.getMDC("missing.resource")).isEqualTo("application missing");
+      assertThat(event.getMDC("unselected.resource")).isEqualTo("application unselected");
+    }
+    assertThat(MDC.get("service.name")).isEqualTo("application service");
+    assertThat(MDC.get("missing.resource")).isEqualTo("application missing");
+    assertThat(MDC.get("unselected.resource")).isEqualTo("application unselected");
+  }
+
+  @Test
+  void returnsOrdinaryApplicationMdcValues() {
+    MDC.put("ordinary", "application ordinary");
+    logger.info("message");
+
+    LoggingEvent event = ListAppender.getEvents().get(0);
+    assertThat(event.getMDC("ordinary")).isEqualTo("application ordinary");
+    assertThat(event.getMDC("absent")).isNull();
+  }
+
+  @Test
+  void preservesApplicationCorrelationWhenTraceIdIsPresent() {
+    MDC.put(TRACE_ID_KEY, "application trace");
+    MDC.put(SPAN_ID_KEY, "application span");
+    Span span =
+        testing.runWithSpan(
+            "test",
+            () -> {
+              logger.info("message");
+              return Span.current();
+            });
+    LoggingEvent event = ListAppender.getEvents().get(0);
+    assertThat(event.getMDC(TRACE_ID_KEY)).isEqualTo("application trace");
+    assertThat(event.getMDC(SPAN_ID_KEY)).isEqualTo("application span");
+    assertThat(event.getMDC(TRACE_FLAGS_KEY)).isNull();
+    event.getMDCCopy();
+    MDC.remove(TRACE_ID_KEY);
+    MDC.remove(SPAN_ID_KEY);
+
+    assertThat(event.getMDC(TRACE_ID_KEY)).isEqualTo("application trace");
+    assertThat(event.getMDC(SPAN_ID_KEY)).isEqualTo("application span");
+    assertThat(event.getMDC(TRACE_FLAGS_KEY)).isNull();
+    assertThat(span.getSpanContext().isValid()).isTrue();
+  }
+
+  @Test
+  void spanReplacesOrphanedCorrelationFields() {
+    MDC.put(SPAN_ID_KEY, "orphan span");
+    MDC.put(TRACE_FLAGS_KEY, "orphan flags");
+    Span span =
+        testing.runWithSpan(
+            "test",
+            () -> {
+              logger.info("message");
+              return Span.current();
+            });
+    LoggingEvent event = ListAppender.getEvents().get(0);
+    event.getMDCCopy();
+    MDC.remove(SPAN_ID_KEY);
+    MDC.remove(TRACE_FLAGS_KEY);
+
+    assertThat(event.getMDC(SPAN_ID_KEY)).isEqualTo(span.getSpanContext().getSpanId());
+    assertThat(event.getMDC(TRACE_FLAGS_KEY))
+        .isEqualTo(span.getSpanContext().getTraceFlags().asHex());
+    assertThat(event.getMDC(TRACE_ID_KEY)).isEqualTo(span.getSpanContext().getTraceId());
+  }
+
+  @Test
+  void noSpanPreservesOrphanedCorrelationFields() {
+    MDC.put(SPAN_ID_KEY, "orphan span");
+    MDC.put(TRACE_FLAGS_KEY, "orphan flags");
+    logger.info("message");
+
+    LoggingEvent event = ListAppender.getEvents().get(0);
+    assertThat(event.getMDC(TRACE_ID_KEY)).isNull();
+    assertThat(event.getMDC(SPAN_ID_KEY)).isEqualTo("orphan span");
+    assertThat(event.getMDC(TRACE_FLAGS_KEY)).isEqualTo("orphan flags");
   }
 }

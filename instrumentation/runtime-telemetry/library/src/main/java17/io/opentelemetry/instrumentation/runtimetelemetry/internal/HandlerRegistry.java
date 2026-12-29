@@ -144,6 +144,8 @@ final class HandlerRegistry {
       }
     }
     // Native Image Serial GC can list collector-specific JFR events without emitting them.
+    // A general fallback would displace the separate pause and cycle durations that JMX reports
+    // for ZGC and Shenandoah.
     // Register the generic handler once, even when both Serial GC MXBeans are present.
     if (garbageCollectorNames.contains("young generation scavenger")
         || garbageCollectorNames.contains("complete scavenger")) {

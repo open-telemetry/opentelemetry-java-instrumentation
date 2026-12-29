@@ -52,15 +52,17 @@ testing.suites {
       implementation("io.projectreactor.netty:reactor-netty-http:1.0.0")
     }
   }
+}
 
-  executions("test") {
-    configureDefault {
+testing.executions {
+  suite("test") {
+    defaultExecution {
       filter {
         excludeTestsMatching("ReactorNettyConnectionSpanTest")
         excludeTestsMatching("ReactorNettyClientSslTest")
       }
     }
-    register("ConnectionSpan") {
+    execution("ConnectionSpan") {
       filter {
         includeTestsMatching("ReactorNettyConnectionSpanTest")
         includeTestsMatching("ReactorNettyClientSslTest")

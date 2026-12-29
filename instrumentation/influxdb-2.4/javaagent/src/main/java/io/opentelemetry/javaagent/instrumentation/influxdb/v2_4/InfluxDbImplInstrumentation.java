@@ -399,7 +399,8 @@ class InfluxDbImplInstrumentation implements TypeInstrumentation {
       }
 
       InfluxDbOperation influxDbOperation =
-          InfluxDbOperation.create(httpUrl.host(), httpUrl.port(), database, operationName);
+          InfluxDbOperation.create(
+              httpUrl.host(), InfluxDbServerPort.get(httpUrl), database, operationName);
 
       if (!requestInstrumenter().shouldStart(parentContext, influxDbOperation)) {
         return null;

@@ -15,8 +15,6 @@ public final class InClassLoaderMatcher {
   private static final ThreadLocal<boolean[]> inClassLoaderMatcher =
       ThreadLocal.withInitial(() -> new boolean[1]);
 
-  private InClassLoaderMatcher() {}
-
   /**
    * Returns whether the ClassLoaderMatcher is currently executing.
    *
@@ -54,4 +52,6 @@ public final class InClassLoaderMatcher {
   public static void set(boolean value) {
     inClassLoaderMatcher.get()[0] = value;
   }
+
+  private InClassLoaderMatcher() {}
 }

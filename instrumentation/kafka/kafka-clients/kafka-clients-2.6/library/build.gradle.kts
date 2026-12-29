@@ -19,13 +19,10 @@ dependencies {
   testAnnotationProcessor("com.google.auto.value:auto-value")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
-    }
+testing.executions {
+  suite("test") {
 
-    configureDefault {
+    defaultExecution {
       filter {
         excludeTestsMatching("*.internal.*")
         excludeTestsMatching("*.ExceptionHandlingTest")
@@ -35,7 +32,7 @@ testing.suites {
       }
     }
 
-    register("Regression") {
+    execution("Regression") {
       filter {
         includeTestsMatching("*.internal.*")
         includeTestsMatching("*.ExceptionHandlingTest")
@@ -45,7 +42,7 @@ testing.suites {
       }
     }
 
-    register("Metrics") {
+    execution("Metrics") {
       filter {
         includeTestsMatching(
           "io.opentelemetry.instrumentation.kafkaclients.v2_6.internal.OpenTelemetryMetricsReporterTest.observeMetrics"
@@ -54,7 +51,7 @@ testing.suites {
       systemProperty("metadataConfig", "KafkaTelemetry.metricConfigProperties()")
     }
 
-    register("ReceiveTelemetry") {
+    execution("ReceiveTelemetry") {
       filter {
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.InterceptorsTest.testInterceptors")
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.WrapperTest.testWrappers")
@@ -67,7 +64,7 @@ testing.suites {
       )
     }
 
-    register("Experimental") {
+    execution("Experimental") {
       filter {
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.InterceptorsTest.testInterceptors")
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.WrapperTest.testWrappers")
@@ -81,7 +78,7 @@ testing.suites {
       )
     }
 
-    register("ExperimentalRegression") {
+    execution("ExperimentalRegression") {
       filter {
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.WrapperPropagationDisabledTest.testWrappers")
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.WrapperSuppressReceiveSpansTest.testWrappers")
@@ -89,7 +86,7 @@ testing.suites {
       systemProperty("test.captureExperimentalSpanAttributes", "true")
     }
 
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       filter {
         includeTestsMatching("io.opentelemetry.instrumentation.kafkaclients.v2_6.WrapperTest.testConsumerError")
       }

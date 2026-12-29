@@ -16,12 +16,18 @@ The remaining sections apply to test code and shared testing modules.
 - Keep library and javaagent instrumentation tests separate. Do not activate both for the same
   library in one JVM. Cross-process tests may use different forms in different processes to verify
   context propagation.
-- Supplement integration coverage with focused unit tests for nontrivial helper logic and shared
-  infrastructure when they cover behavior beyond the integration tests. Choose cases for distinct
-  behavior and important edge cases, not to enumerate every implementation branch or combination
-  of mocked responses. Direct javaagent-helper tests belong in a suite registered by the `unitTests`
-  Gradle helper, using direct same-package access. Use direct helper tests for cases that are hard
-  to isolate through normal library operations.
+- Dedicated edge-case tests reproduce a reported problem, exercise realistic library usage, or
+  protect nontrivial logic that is hard to verify by inspection. The more artificial the setup,
+  the stronger the justification needed. For example, showing that a sequence of direct advice
+  or helper calls can lose the enclosing thread state does not by itself justify a test for
+  hypothetical nesting.
+- Shared mechanisms have central test coverage. An instrumentation test repeats an edge case
+  covered centrally only when it also exercises behavior specific to that instrumentation.
+- Focused unit tests cover nontrivial helper logic that is hard to isolate through normal library
+  operations and not already covered by integration tests. Each case exercises distinct behavior
+  rather than enumerating branches or combinations of mocked responses.
+- Direct javaagent helper tests use same-package access and follow the
+  [Gradle suite placement rules](instrumentation-gradle.instructions.md#dependencies-classpaths-and-naming).
 - In ordinary instrumentation integration tests, assert emitted telemetry rather than inspecting
   helpers through reflection or `AgentClassLoaderAccess`, even when the test needs transformed
   classes or agent-populated state. Reserve those mechanisms for tests of class loading, helper
@@ -109,11 +115,12 @@ The remaining sections apply to test code and shared testing modules.
   Focused unit tests of scope or wrapper helpers may assert the current context directly when
   emitting spans would add telemetry setup the test otherwise doesn't need.
 - Within a trace, use `hasSpansSatisfyingExactly(...)`. The trace DSL orders spans parent-first
-  and sorts siblings by start time, so this also asserts sibling start order. Use
-  `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling spans
-  in different orders, such as in concurrent tasks or callbacks on other threads. With unordered
-  matching, select spans by identity or relationship if reordering sibling subtrees can change
-  their index. `testing.spans()` returns exporter order, not execution order.
+  and sorts siblings by start time, so this also asserts sibling start order. Prefer
+  `hasParent(trace.getSpan(i))` when that order fixes the parent's index.
+  Use `hasSpansSatisfyingExactlyInAnyOrder(...)` only when correct executions can start sibling
+  spans in different orders, such as in concurrent tasks or callbacks on other threads. With
+  unordered matching, select spans by identity or relationship if reordering sibling subtrees can
+  change their index. `testing.spans()` returns exporter order, not execution order.
 
 ## Parameterized cases
 

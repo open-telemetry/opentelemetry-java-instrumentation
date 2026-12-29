@@ -28,8 +28,4 @@ tasks {
     targetCompatibility = "1.8"
     options.release.set(null as Int?)
   }
-
-  test {
-    systemProperty("testLatestDeps", otelProps.testLatestDeps)
-  }
 }

@@ -28,9 +28,8 @@ configurations:
     description: >
       A comma-separated list of case-sensitive glob patterns for MDC keys to capture as log
       attributes. `*` matches any number of characters and `?` matches one character. No MDC
-      attributes are captured unless included or excluded patterns, or the deprecated
-      otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes setting, are
-      configured. `*` captures all MDC attributes.
+      attributes are captured unless included or excluded patterns are configured. `*` captures all
+      MDC attributes.
     type: list
     default: ''
     examples:
@@ -47,15 +46,3 @@ configurations:
     default: ''
     examples:
       - "password,*-token"
-  - name: otel.instrumentation.jboss-logmanager.experimental.capture-mdc-attributes
-    declarative_name: java.jboss_logmanager.capture_mdc_attributes/development
-    description: >
-      Deprecated: use `otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included`
-      instead. Entries are matched as exact MDC keys rather than as glob patterns, except that a
-      list containing only `*` captures all MDC attributes; in a multi-entry list, `*` and `?` are
-      literal characters. It is ignored when an included or excluded pattern is configured, and it
-      may be removed in the next minor release.
-    type: list
-    default: ''
-    deprecated: true
-    replaced_by: otel.instrumentation.jboss-logmanager.experimental.mdc-attributes.included

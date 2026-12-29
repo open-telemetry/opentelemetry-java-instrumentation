@@ -33,7 +33,10 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 abstract class AbstractHibernateTest {
   @RegisterExtension
-  protected static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  protected static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
+          .build();
 
   protected static SessionFactory sessionFactory;
   protected static List<Value> prepopulated;

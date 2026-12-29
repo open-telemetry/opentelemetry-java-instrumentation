@@ -28,15 +28,17 @@ testing.suites {
       implementation(project(":instrumentation:logback:logback-mdc-1.0:library"))
     }
   }
+}
 
-  executions("addBaggageTest") {
-    configureEach {
+testing.executions {
+  suite("addBaggageTest") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.logback-mdc.add-baggage=true")
     }
   }
 
-  executions("loggingKeysTest") {
-    configureEach {
+  suite("loggingKeysTest") {
+    allExecutions {
       jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=trace_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=span_id_test")
       jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=trace_flags_test")

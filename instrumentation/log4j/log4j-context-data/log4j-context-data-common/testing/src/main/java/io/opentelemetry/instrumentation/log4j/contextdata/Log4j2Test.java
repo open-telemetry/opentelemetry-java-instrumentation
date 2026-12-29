@@ -35,7 +35,7 @@ public abstract class Log4j2Test {
     return false;
   }
 
-  private String getLoggingKey(String key) {
+  protected String getLoggingKey(String key) {
     return expectLoggingKeys() ? key + "_test" : key;
   }
 
@@ -43,7 +43,7 @@ public abstract class Log4j2Test {
   void testNoIdsWhenNoSpan() {
     Logger logger = LogManager.getLogger("TestLogger");
 
-    Baggage baggage = Baggage.empty().toBuilder().put("baggage_key", "baggage_value").build();
+    Baggage baggage = Baggage.builder().put("tenant.id", "tenant-123").build();
     try (Scope ignored = baggage.makeCurrent()) {
       logger.info("log message 1");
       logger.info("log message 2");
@@ -58,16 +58,16 @@ public abstract class Log4j2Test {
               assertThat(event.getContextData().get(getLoggingKey("trace_id"))).isNull();
               assertThat(event.getContextData().get(getLoggingKey("span_id"))).isNull();
               assertThat(event.getContextData().get(getLoggingKey("trace_flags"))).isNull();
-              assertThat(event.getContextData().get("baggage.baggage_key"))
-                  .isEqualTo(expectBaggage() ? "baggage_value" : null);
+              assertThat(event.getContextData().get("baggage.tenant.id"))
+                  .isEqualTo(expectBaggage() ? "tenant-123" : null);
             },
             event -> {
               assertThat(event.getMessage()).isEqualTo("log message 2");
               assertThat(event.getContextData().get(getLoggingKey("trace_id"))).isNull();
               assertThat(event.getContextData().get(getLoggingKey("span_id"))).isNull();
               assertThat(event.getContextData().get(getLoggingKey("trace_flags"))).isNull();
-              assertThat(event.getContextData().get("baggage.baggage_key"))
-                  .isEqualTo(expectBaggage() ? "baggage_value" : null);
+              assertThat(event.getContextData().get("baggage.tenant.id"))
+                  .isEqualTo(expectBaggage() ? "tenant-123" : null);
             });
   }
 
@@ -75,7 +75,7 @@ public abstract class Log4j2Test {
   void testIdsWhenSpan() {
     Logger logger = LogManager.getLogger("TestLogger");
 
-    Baggage baggage = Baggage.empty().toBuilder().put("baggage_key", "baggage_value").build();
+    Baggage baggage = Baggage.builder().put("tenant.id", "tenant-123").build();
     AtomicReference<Span> spanParent = new AtomicReference<>();
     AtomicReference<Span> spanChild = new AtomicReference<>();
     try (Scope ignored = baggage.makeCurrent()) {
@@ -119,8 +119,8 @@ public abstract class Log4j2Test {
                   .isEqualTo(spanParent.get().getSpanContext().getSpanId());
               assertThat(event.getContextData().get(getLoggingKey("trace_flags")))
                   .isEqualTo(spanParent.get().getSpanContext().getTraceFlags().asHex());
-              assertThat(event.getContextData().get("baggage.baggage_key"))
-                  .isEqualTo(expectBaggage() ? "baggage_value" : null);
+              assertThat(event.getContextData().get("baggage.tenant.id"))
+                  .isEqualTo(expectBaggage() ? "tenant-123" : null);
             },
             event -> {
               assertThat(event.getMessage()).isEqualTo("log span child");
@@ -130,15 +130,15 @@ public abstract class Log4j2Test {
                   .isEqualTo(spanChild.get().getSpanContext().getSpanId());
               assertThat(event.getContextData().get(getLoggingKey("trace_flags")))
                   .isEqualTo(spanChild.get().getSpanContext().getTraceFlags().asHex());
-              assertThat(event.getContextData().get("baggage.baggage_key"))
-                  .isEqualTo(expectBaggage() ? "baggage_value" : null);
+              assertThat(event.getContextData().get("baggage.tenant.id"))
+                  .isEqualTo(expectBaggage() ? "tenant-123" : null);
             },
             event -> {
               assertThat(event.getMessage()).isEqualTo("log message 2");
               assertThat(event.getContextData().get(getLoggingKey("trace_id"))).isNull();
               assertThat(event.getContextData().get(getLoggingKey("span_id"))).isNull();
               assertThat(event.getContextData().get(getLoggingKey("trace_flags"))).isNull();
-              assertThat(event.getContextData().get("baggage.baggage_key")).isNull();
+              assertThat(event.getContextData().get("baggage.tenant.id")).isNull();
             },
             event -> {
               assertThat(event.getMessage()).isEqualTo("log message 3");
@@ -148,7 +148,7 @@ public abstract class Log4j2Test {
                   .isEqualTo(span2.getSpanContext().getSpanId());
               assertThat(event.getContextData().get(getLoggingKey("trace_flags")))
                   .isEqualTo(span2.getSpanContext().getTraceFlags().asHex());
-              assertThat(event.getContextData().get("baggage.baggage_key")).isNull();
+              assertThat(event.getContextData().get("baggage.tenant.id")).isNull();
             });
   }
 
@@ -180,5 +180,33 @@ public abstract class Log4j2Test {
           assertThat(event.getContextData().get(getLoggingKey("trace_flags")))
               .isEqualTo("test_traceFlag");
         });
+  }
+
+  @Test
+  void baggageWithExistingTraceId() {
+    Logger logger = LogManager.getLogger("TestLogger");
+    Baggage baggage = Baggage.builder().put("new", "new-value").build();
+    ThreadContext.put(getLoggingKey("trace_id"), "application-trace");
+    try (Scope ignored = baggage.makeCurrent()) {
+      logger.info("without span");
+      getInstrumentationExtension().runWithSpan("test", () -> logger.info("with span"));
+      assertThat(ThreadContext.get("baggage.new")).isNull();
+    } finally {
+      ThreadContext.clearAll();
+    }
+
+    assertThat(ListAppender.get().getEvents())
+        .satisfiesExactly(
+            event -> assertBaggageWithExistingTraceId(event, "without span"),
+            event -> assertBaggageWithExistingTraceId(event, "with span"));
+  }
+
+  private void assertBaggageWithExistingTraceId(ListAppender.LoggedEvent event, String message) {
+    assertThat(event.getMessage()).isEqualTo(message);
+    assertThat(event.getContextData())
+        .containsEntry(getLoggingKey("trace_id"), "application-trace")
+        .doesNotContainKeys(getLoggingKey("span_id"), getLoggingKey("trace_flags"));
+    assertThat(event.getContextData().get("baggage.new"))
+        .isEqualTo(expectBaggage() ? "new-value" : null);
   }
 }

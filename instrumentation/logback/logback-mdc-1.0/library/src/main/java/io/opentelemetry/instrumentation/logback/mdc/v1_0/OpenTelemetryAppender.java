@@ -76,28 +76,25 @@ public class OpenTelemetryAppender extends UnsynchronizedAppenderBase<ILoggingEv
     }
 
     Map<String, String> eventContext = event.getMDCPropertyMap();
-    if (eventContext != null && eventContext.containsKey(traceIdKey)) {
-      // Assume already instrumented event if traceId is present.
+    // Without a trace ID, the other correlation fields don't identify a trace.
+    // Check only the trace ID to avoid extra lookups on the logging hot path.
+    boolean hasExistingTraceCorrelation =
+        eventContext != null && eventContext.containsKey(traceIdKey);
+    Context context = Context.current();
+    Baggage baggage = addBaggage ? Baggage.fromContext(context) : Baggage.empty();
+    if (hasExistingTraceCorrelation && baggage.isEmpty()) {
       return;
     }
 
     Map<String, String> contextData = new MdcContext(eventContext);
-    Context context = Context.current();
-    Span currentSpan = Span.fromContext(context);
-
-    if (currentSpan.getSpanContext().isValid()) {
-      SpanContext spanContext = currentSpan.getSpanContext();
-      contextData.put(traceIdKey, spanContext.getTraceId());
-      contextData.put(spanIdKey, spanContext.getSpanId());
-      contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
-    }
-
-    if (addBaggage) {
-      Baggage baggage = Baggage.fromContext(context);
-      baggage.forEach((key, value) ->
-          contextData.put(
-              // prefix all baggage values to avoid clashes with existing context
-              "baggage." + key, value.getValue()));
+    baggage.forEach((key, value) -> contextData.put("baggage." + key, value.getValue()));
+    if (!hasExistingTraceCorrelation) {
+      SpanContext spanContext = Span.fromContext(context).getSpanContext();
+      if (spanContext.isValid()) {
+        contextData.put(traceIdKey, spanContext.getTraceId());
+        contextData.put(spanIdKey, spanContext.getSpanId());
+        contextData.put(traceFlagsKey, spanContext.getTraceFlags().asHex());
+      }
     }
 
     try {

@@ -5,7 +5,7 @@ plugins {
 dependencies {
   library("org.apache.wicket:wicket:10.0.0")
 
-  testImplementation(project(":instrumentation:wicket-8.0:common-testing"))
+  testImplementation(project(":instrumentation:wicket-8.0:testing"))
   testImplementation("org.eclipse.jetty:jetty-server:11.0.0")
   testImplementation("org.eclipse.jetty:jetty-servlet:11.0.0")
 

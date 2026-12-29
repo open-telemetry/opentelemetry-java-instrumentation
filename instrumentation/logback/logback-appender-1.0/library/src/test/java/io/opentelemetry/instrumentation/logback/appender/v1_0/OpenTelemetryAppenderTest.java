@@ -5,10 +5,16 @@
 
 package io.opentelemetry.instrumentation.logback.appender.v1_0;
 
+import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.LibraryInstrumentationExtension;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.logs.SdkLoggerProvider;
+import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor;
+import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,5 +70,29 @@ class OpenTelemetryAppenderTest extends AbstractOpenTelemetryAppenderTest {
         logRecord -> logRecord.hasSpanContext(span1.getSpanContext()),
         logRecord -> logRecord.hasSpanContext(SpanContext.getInvalid()),
         logRecord -> logRecord.hasSpanContext(span2.getSpanContext()));
+  }
+
+  @Test
+  void ignoresLogsFromLogRecordProcessor() {
+    InMemoryLogRecordExporter exporter = InMemoryLogRecordExporter.create();
+    try (OpenTelemetrySdk sdk =
+        OpenTelemetrySdk.builder()
+            .setLoggerProvider(
+                SdkLoggerProvider.builder()
+                    .addLogRecordProcessor(
+                        (context, logRecord) -> logger.info("log message from processor"))
+                    .addLogRecordProcessor(SimpleLogRecordProcessor.create(exporter))
+                    .build())
+            .build()) {
+      OpenTelemetryAppender.install(sdk);
+
+      logger.info("log message 1");
+      logger.info("log message 2");
+
+      assertThat(exporter.getFinishedLogRecordItems())
+          .satisfiesExactly(
+              logRecord -> assertThat(logRecord).hasBody("log message 1"),
+              logRecord -> assertThat(logRecord).hasBody("log message 2"));
+    }
   }
 }

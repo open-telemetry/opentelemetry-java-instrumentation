@@ -1,3 +1,5 @@
+import io.opentelemetry.instrumentation.gradle.executions
+
 plugins {
   id("otel.javaagent-instrumentation")
 }
@@ -30,8 +32,16 @@ configurations {
   }
 }
 
-tasks {
-  test {
-    jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language")
+testing.executions {
+  suite("test") {
+    allExecutions {
+      jvmArgs("-Dotel.instrumentation.common.mdc.resource-attributes=service.name,telemetry.sdk.language,missing.resource")
+      jvmArgs("-Dotel.resource.attributes=unselected.resource=resource value")
+    }
+    execution("CustomKeys") {
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-id-key=custom.trace_id")
+      jvmArgs("-Dotel.instrumentation.common.logging.span-id-key=custom.span_id")
+      jvmArgs("-Dotel.instrumentation.common.logging.trace-flags-key=custom.trace_flags")
+    }
   }
 }

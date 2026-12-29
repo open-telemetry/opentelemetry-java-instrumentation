@@ -10,12 +10,12 @@ import io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle;
 import software.amazon.awssdk.core.SdkRequest;
 
 final class LambdaAccess {
-  private LambdaAccess() {}
-
   private static final boolean ENABLED = PluginImplUtil.isImplPresent("LambdaImpl");
 
   @NoMuzzle
   public static SdkRequest modifyRequest(SdkRequest request, Context otelContext) {
     return ENABLED ? LambdaImpl.modifyRequest(request, otelContext) : null;
   }
+
+  private LambdaAccess() {}
 }

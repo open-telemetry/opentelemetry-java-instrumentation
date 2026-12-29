@@ -27,23 +27,12 @@ selects such behavior.
   formal semconv stability or extend guarantees to alpha artifacts.
 
 - Use the feature's actual supported configuration. For selectable stable conventions, the property
-  is `otel.semconv-stability.opt-in=<domain>`; preview conventions use
-  `otel.semconv-stability.preview=<domain>`. `<domain>` is a placeholder for a supported selector,
-  not a literal value. Unknown selectors do not change the mode. Domains can be comma-separated.
-  A domain with one fixed convention needs no selection variant.
+  is `otel.semconv-stability.opt-in=<domain>`. `<domain>` is a placeholder for a supported selector,
+  not a literal value. Domains can be comma-separated.
 
-  For example, RPC supports these preview selections:
-
-  | Selection | Old attributes | Preview attributes |
-  | --- | --- | --- |
-  | Unset | Yes | No |
-  | `rpc` | No | Yes |
-  | `rpc/dup` | Yes | Yes |
-
-  RPC needs combined-mode coverage; service-peer's default and preview modes are sufficient.
-  RPC/service-peer legacy `opt-in` values, including `/dup`, remain supported and combine with
-  preview values, so preserve focused compatibility tests. These domain-specific contracts do not
-  make combined-mode tests mandatory for other features.
+- A domain with one fixed convention needs no selection variant. Assert RPC telemetry in the
+  default JVM. For mapped server service identity, test with and without a matching server service
+  mapping, not with a semconv selector.
 
 - Scope variants to the suites exercising the behavior and preserve their common JVM settings.
   Names such as `testStableSemconv`, `testPreviewSemconv`, and `testBothSemconv` describe conventional
@@ -53,16 +42,8 @@ selects such behavior.
 
 ## Shared mode accessors
 
-- Prefer static imports of existing shared accessors to repeated property reads:
-
-  | Mode | Accessor |
-  | --- | --- |
-  | Latest dependencies | `TestLatestDeps.testLatestDeps()` |
-  | Selectable stable semconv | Domain `emitOld*Semconv()` / `emitStable*Semconv()` |
-  | Preview semconv | Domain `emitOld*Semconv()` / `emitPreview*Semconv()` |
-
-  Semconv accessors live in `io.opentelemetry.instrumentation.api.internal.SemconvStability`.
-  Examples include `emitOldRpcSemconv()` and `emitPreviewRpcSemconv()`.
+- Prefer static imports of existing shared accessors, such as `TestLatestDeps.testLatestDeps()`,
+  to repeated property reads.
   A module-specific experimental flag can use a per-class `EXPERIMENTAL_ATTRIBUTES` constant,
   or a more specific name when several flags coexist.
 
@@ -78,9 +59,9 @@ selects such behavior.
   ```kotlin
   import io.opentelemetry.instrumentation.gradle.executions
 
-  testing.suites {
-    executions("test") {
-      register("ExperimentalAttributes") {
+  testing.executions {
+    suite("test") {
+      execution("ExperimentalAttributes") {
         systemProperty("test.captureExperimentalSpanAttributes", "true")
         systemProperty(
           "metadataConfig",
@@ -111,15 +92,7 @@ selects such behavior.
 ## Expected values
 
 - Assert invariant keys and values directly. Keep short mode-dependent expected values inline.
-  `null` means the attribute must be absent:
-
-  ```java
-  span.hasAttributesSatisfyingExactly(
-      equalTo(RPC_GRPC_STATUS_CODE, emitOldRpcSemconv() ? (long) Status.Code.OK.value() : null),
-      equalTo(RPC_RESPONSE_STATUS_CODE, emitPreviewRpcSemconv() ? Status.Code.OK.name() : null));
-  ```
-
-  Both accessors are true in supported duplicate mode. For mutually exclusive values, use a single
+  Use `null` when the attribute must be absent. For mutually exclusive values, use a single
   conditional, such as `span.hasName(testLatestDeps() ? "GET" : "HTTP GET")`.
 
 - Put a conditional around the narrowest changing value or predicate, not whole assertion chains.

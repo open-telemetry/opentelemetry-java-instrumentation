@@ -438,9 +438,14 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
                   // reporter; all metric points must carry the resulting cluster id.
                   assertThat(metricData.getData().getPoints())
                       .isNotEmpty()
-                      .allSatisfy(point ->
-                          assertThat(point.getAttributes().get(stringKey("kafka.cluster.id")))
-                              .isNotEmpty());
+                      .allSatisfy(point -> {
+                        assertThat(point.getAttributes().get(stringKey("kafka.cluster.id")))
+                            .isNotEmpty();
+                        assertThat(point.getAttributes().get(stringKey("client_id"))).isNotEmpty();
+                        assertThat(point.getAttributes().asMap().keySet())
+                            .extracting(AttributeKey::getKey)
+                            .allSatisfy(key -> assertThat(key).doesNotContain("-"));
+                      });
 
                   // All data points for a given metric must carry the same set of attribute
                   // keys.
@@ -534,7 +539,7 @@ public abstract class AbstractOpenTelemetryMetricsReporterTest {
                 "`" + group + "`",
                 "`" + kafkaMetricId.getName() + "`",
                 kafkaMetricId.getAttributeKeys().stream()
-                    .map(key -> "`" + key + "`")
+                    .map(key -> "`" + key.replace('-', '_') + "`")
                     .collect(joining(",")),
                 descriptor.map(i -> "`" + i.getName() + "`").orElse(""),
                 descriptor.map(i -> toDescription(i)).orElse(""),

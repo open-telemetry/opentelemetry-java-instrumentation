@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.semconv.NetworkAttributes.NETWORK_PEER_ADDRESS;
@@ -109,6 +110,7 @@ class Netty40ClientSslTest {
               span.hasName("SSL handshake")
                   .hasKind(INTERNAL)
                   .hasParent(trace.getSpan(0))
+                  .satisfies(hasScopeSchemaUrl(null))
                   .hasStatus(StatusData.error());
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),

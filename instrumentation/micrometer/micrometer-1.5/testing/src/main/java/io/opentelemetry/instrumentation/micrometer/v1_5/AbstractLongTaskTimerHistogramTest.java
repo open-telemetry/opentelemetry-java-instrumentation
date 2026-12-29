@@ -18,7 +18,7 @@ import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
-public abstract class AbstractLongTaskTimerHistogramTest {
+abstract class AbstractLongTaskTimerHistogramTest {
 
   protected abstract InstrumentationExtension testing();
 

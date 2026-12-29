@@ -30,7 +30,10 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 
 class SpringJpaTest {
   @RegisterExtension
-  static final InstrumentationExtension testing = AgentInstrumentationExtension.create();
+  static final InstrumentationExtension testing =
+      AgentInstrumentationExtension.builder()
+          .allowAdditionalSpanScopes("io.opentelemetry.jdbc")
+          .build();
 
   private static AnnotationConfigApplicationContext context;
   private static CustomerRepository repo;

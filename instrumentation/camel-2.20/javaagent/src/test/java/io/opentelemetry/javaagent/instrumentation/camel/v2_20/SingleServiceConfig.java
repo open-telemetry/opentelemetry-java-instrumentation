@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.camel.v2_20;
 
+import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.springframework.boot.SpringBootConfiguration;
@@ -29,6 +30,10 @@ class SingleServiceConfig {
             .delay(simple("${random(1000, 2000)}"))
             .transform(simple("CamelService-${body}"))
             .log(LoggingLevel.INFO, "test", "CamelService response: ${body}");
+
+        from("undertow:http://0.0.0.0:{{camelService.port}}/status")
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, header("responseCode").convertTo(Integer.class))
+            .setBody(constant("response"));
       }
     };
   }

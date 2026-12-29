@@ -33,5 +33,8 @@ dependencies {
   implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
   implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml")
 
+  // Encodes Bedrock streaming response fixtures independently of the SDK version.
+  implementation("software.amazon.eventstream:eventstream:1.0.1")
+
   implementation("io.opentelemetry:opentelemetry-api")
 }

@@ -8,6 +8,7 @@ package io.opentelemetry.javaagent.instrumentation.netty.v4_0.client;
 import static io.opentelemetry.api.trace.SpanKind.CLIENT;
 import static io.opentelemetry.api.trace.SpanKind.INTERNAL;
 import static io.opentelemetry.api.trace.SpanKind.SERVER;
+import static io.opentelemetry.instrumentation.testing.util.InstrumentationScopeAssertions.hasScopeSchemaUrl;
 import static io.opentelemetry.instrumentation.testing.util.TestServerServiceMapping.expectedMappedServiceName;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.equalTo;
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.satisfies;
@@ -134,7 +135,10 @@ class Netty40ConnectionSpanTest {
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasKind(INTERNAL).hasNoParent().hasException(thrown),
             span -> {
-              span.hasName("CONNECT").hasKind(INTERNAL).hasParent(trace.getSpan(0));
+              span.hasName("CONNECT")
+                  .hasKind(INTERNAL)
+                  .hasParent(trace.getSpan(0))
+                  .satisfies(hasScopeSchemaUrl(null));
               span.hasAttributesSatisfyingExactly(
                   equalTo(NETWORK_TRANSPORT, "tcp"),
                   satisfies(NETWORK_TYPE, val -> val.isIn("ipv4", null)),

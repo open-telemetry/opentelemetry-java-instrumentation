@@ -1,4 +1,5 @@
 import io.opentelemetry.instrumentation.gradle.executions
+import io.opentelemetry.instrumentation.gradle.telemetryConfig
 
 plugins {
   id("otel.library-instrumentation")
@@ -22,18 +23,24 @@ dependencies {
   testLibrary("com.amazonaws:aws-java-sdk-sqs:1.11.106")
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
-      systemProperty("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+testing.executions {
+  suite("test") {
+    allExecutions {
       systemProperty("otel.instrumentation.common.messaging.headers.included", "Test-Message-Header")
-      systemProperty("testLatestDeps", otelProps.testLatestDeps)
     }
-    configureDefault {
+    defaultExecution {
       filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
-      jvmArgs("-Dotel.instrumentation.common.messaging.experimental.receive-telemetry.enabled=true")
     }
-    register("ReceiveSpansDisabled") {
+    execution("ExperimentalAttributes") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+      filter.excludeTestsMatching("SqsSuppressReceiveSpansTest")
+    }
+    execution("ReceiveTelemetry") {
+      telemetryConfig("otel.instrumentation.aws-sdk.experimental-span-attributes", "true")
+      telemetryConfig("otel.instrumentation.common.messaging.experimental.receive-telemetry.enabled", "true")
+      filter.includeTestsMatching("SqsTracingTest")
+    }
+    execution("ReceiveSpansDisabled") {
       filter {
         includeTestsMatching("SqsSuppressReceiveSpansTest")
       }

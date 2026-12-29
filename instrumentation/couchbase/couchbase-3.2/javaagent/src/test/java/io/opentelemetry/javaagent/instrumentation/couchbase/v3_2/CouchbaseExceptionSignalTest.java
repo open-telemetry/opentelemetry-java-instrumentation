@@ -5,6 +5,7 @@
 
 package io.opentelemetry.javaagent.instrumentation.couchbase.v3_2;
 
+import static com.couchbase.client.core.cnc.TracingIdentifiers.SPAN_DISPATCH;
 import static com.couchbase.client.java.ClusterOptions.clusterOptions;
 import static com.couchbase.client.java.kv.GetOptions.getOptions;
 import static io.opentelemetry.api.common.AttributeKey.longKey;
@@ -27,8 +28,11 @@ import static io.opentelemetry.semconv.DbAttributes.DB_SYSTEM_NAME;
 import static io.opentelemetry.semconv.ErrorAttributes.ERROR_TYPE;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_ADDRESS;
 import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
+import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.couchbase.client.core.cnc.RequestSpan;
+import com.couchbase.client.core.cnc.RequestTracer;
 import com.couchbase.client.core.error.UnambiguousTimeoutException;
 import com.couchbase.client.java.Cluster;
 import com.couchbase.client.java.Collection;
@@ -39,11 +43,13 @@ import io.opentelemetry.instrumentation.testing.internal.AutoCleanupExtension;
 import io.opentelemetry.instrumentation.testing.junit.AgentInstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
+import io.opentelemetry.sdk.testing.assertj.SpanDataAssert;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import io.opentelemetry.semconv.SchemaUrls;
 import java.time.Duration;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -54,6 +60,46 @@ class CouchbaseExceptionSignalTest {
 
   @RegisterExtension
   private static final AutoCleanupExtension cleanup = AutoCleanupExtension.create();
+
+  @Test
+  void classifiesStatusOnlyOperationAndDispatchFailures() {
+    ClusterEnvironment environment = ClusterEnvironment.builder().build();
+    cleanup.deferCleanup(environment::shutdown);
+    // The test also runs on SDK versions that expose the tracer only on the environment.
+    @SuppressWarnings("deprecation")
+    RequestTracer tracer = environment.requestTracer();
+
+    RequestSpan operation = tracer.requestSpan("get", null);
+    RequestSpan dispatch = tracer.requestSpan(SPAN_DISPATCH, operation);
+    dispatch.status(RequestSpan.StatusCode.ERROR);
+    dispatch.end();
+    operation.status(RequestSpan.StatusCode.ERROR);
+    operation.end();
+
+    Consumer<SpanDataAssert> operationSpan =
+        span ->
+            span.hasName("get")
+                .hasKind(CLIENT)
+                .hasNoParent()
+                .hasStatus(StatusData.error())
+                .hasAttributesSatisfyingExactly(equalTo(ERROR_TYPE, "_OTHER"))
+                .hasEvents(emptyList());
+    testing.waitAndAssertTracesWithoutScopeVersionVerification(trace -> {
+      if (EXPERIMENTAL_TELEMETRY) {
+        trace.hasSpansSatisfyingExactly(
+            operationSpan,
+            span ->
+                span.hasName(SPAN_DISPATCH)
+                    .hasKind(INTERNAL)
+                    .hasParent(trace.getSpan(0))
+                    .hasStatus(StatusData.error())
+                    .hasAttributesSatisfyingExactly(equalTo(ERROR_TYPE, "_OTHER"))
+                    .hasEvents(emptyList()));
+      } else {
+        trace.hasSpansSatisfyingExactly(operationSpan);
+      }
+    });
+  }
 
   @Test
   void recordsFailedOperationWithConfiguredExceptionSignal() {

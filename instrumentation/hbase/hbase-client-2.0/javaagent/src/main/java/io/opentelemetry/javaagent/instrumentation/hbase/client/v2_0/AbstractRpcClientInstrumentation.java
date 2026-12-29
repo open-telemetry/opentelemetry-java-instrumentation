@@ -6,20 +6,17 @@
 package io.opentelemetry.javaagent.instrumentation.hbase.client.v2_0;
 
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.getTableName;
-import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.resetRequestAndContext;
-import static io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.setRequestAndContext;
 import static io.opentelemetry.javaagent.instrumentation.hbase.client.v2_0.HbaseSingletons.instrumenter;
 import static net.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.bytebuddy.matcher.ElementMatchers.named;
 import static net.bytebuddy.matcher.ElementMatchers.takesArgument;
 
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
+import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState;
+import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseClientState.RpcScope;
 import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseRequest;
 import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.HbaseServerTarget;
-import io.opentelemetry.javaagent.instrumentation.hbase.client.common.v1_0.RequestAndContext;
 import javax.annotation.Nullable;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.type.TypeDescription;
@@ -66,8 +63,9 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
 
   @SuppressWarnings("unused")
   public static class CallMethodAdvice {
+    @Nullable
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
-    public static RequestAndContext onEnter(
+    public static RpcScope onEnter(
         @Advice.This AbstractRpcClient<?> client,
         @Advice.Argument(0) Descriptors.MethodDescriptor md,
         @Advice.Argument(2) Message param) {
@@ -81,33 +79,13 @@ class AbstractRpcClientInstrumentation implements TypeInstrumentation {
       }
       HbaseRequest request =
           HbaseRequest.create(operation, getTableName(), HbaseServerTarget.get(client), batchSize);
-      Context parentContext = Context.current();
-      if (!instrumenter().shouldStart(parentContext, request)) {
-        return null;
-      }
-      Context context = instrumenter().start(parentContext, request);
-      Scope scope = context.makeCurrent();
-      RequestAndContext requestAndContext = RequestAndContext.create(request, scope, context);
-      setRequestAndContext(requestAndContext);
-      return requestAndContext;
+      return HbaseClientState.startRpc(instrumenter(), request);
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
     public static void onExit(
-        @Advice.Thrown @Nullable Throwable throwable,
-        @Advice.Enter @Nullable RequestAndContext requestAndContext) {
-      resetRequestAndContext();
-      if (requestAndContext == null) {
-        return;
-      }
-
-      Scope scope = requestAndContext.getScope();
-      scope.close();
-
-      if (throwable != null) {
-        instrumenter()
-            .end(requestAndContext.getContext(), requestAndContext.getRequest(), null, throwable);
-      }
+        @Advice.Thrown @Nullable Throwable throwable, @Advice.Enter @Nullable RpcScope scope) {
+      HbaseClientState.endRpc(instrumenter(), scope, throwable);
     }
   }
 }

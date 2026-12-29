@@ -12,10 +12,13 @@ import org.springframework.ai.chat.model.ChatResponse;
 class SpringAiResponse {
   private final ChatResponse response;
   @Nullable private final List<String> streamedContents;
+  private final boolean streamInterrupted;
 
-  SpringAiResponse(ChatResponse response, @Nullable List<String> streamedContents) {
+  SpringAiResponse(
+      ChatResponse response, @Nullable List<String> streamedContents, boolean streamInterrupted) {
     this.response = response;
     this.streamedContents = streamedContents;
+    this.streamInterrupted = streamInterrupted;
   }
 
   ChatResponse response() {
@@ -25,5 +28,9 @@ class SpringAiResponse {
   @Nullable
   List<String> streamedContents() {
     return streamedContents;
+  }
+
+  boolean streamInterrupted() {
+    return streamInterrupted;
   }
 }

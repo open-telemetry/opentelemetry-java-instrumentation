@@ -116,13 +116,13 @@ tasks {
   }
 }
 
-testing.suites {
-  executions("test") {
-    configureEach {
+testing.executions {
+  suite("test") {
+    allExecutions {
       // add test app classes to classpath
       classpath = classpath.plus(files(layout.buildDirectory.dir("testapp/classes")))
     }
-    register("ExceptionSignalLogs") {
+    execution("ExceptionSignalLogs") {
       telemetryConfig("otel.semconv.exception.signal.preview", "logs")
     }
   }
