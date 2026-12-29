@@ -26,9 +26,7 @@ dependencies {
 
 testing.executions {
   suite("test") {
-    allExecutions {
-      // TODO run tests both with and without genai message capture
-
+    execution("CaptureMessageContent") {
       systemProperty("otel.instrumentation.genai.capture-message-content", "true")
     }
     execution("ExceptionSignalLogs") {
