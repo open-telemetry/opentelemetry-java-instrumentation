@@ -19,6 +19,7 @@ muzzle {
     extraDependency("software.amazon.awssdk:protocol-core")
 
     excludeInstrumentationName("aws-sdk-bedrock-runtime")
+    excludeInstrumentationName("aws-sdk-bedrock-agent-runtime")
     excludeInstrumentationName("aws-sdk-sqs")
     excludeInstrumentationName("aws-sdk-sns")
     excludeInstrumentationName("aws-sdk-lambda")
@@ -47,6 +48,7 @@ muzzle {
     extraDependency("software.amazon.awssdk:protocol-core")
 
     excludeInstrumentationName("aws-sdk-bedrock-runtime")
+    excludeInstrumentationName("aws-sdk-bedrock-agent-runtime")
     excludeInstrumentationName("aws-sdk-sns")
     excludeInstrumentationName("aws-sdk-lambda")
   }
@@ -60,6 +62,7 @@ muzzle {
     extraDependency("software.amazon.awssdk:protocol-core")
 
     excludeInstrumentationName("aws-sdk-bedrock-runtime")
+    excludeInstrumentationName("aws-sdk-bedrock-agent-runtime")
     excludeInstrumentationName("aws-sdk-sqs")
     excludeInstrumentationName("aws-sdk-lambda")
   }
@@ -73,6 +76,7 @@ muzzle {
     extraDependency("software.amazon.awssdk:protocol-core")
 
     excludeInstrumentationName("aws-sdk-bedrock-runtime")
+    excludeInstrumentationName("aws-sdk-bedrock-agent-runtime")
     excludeInstrumentationName("aws-sdk-sqs")
     excludeInstrumentationName("aws-sdk-sns")
   }
@@ -84,6 +88,20 @@ muzzle {
     // client, which is not target of instrumentation anyways.
     extraDependency("software.amazon.awssdk:protocol-core")
 
+    excludeInstrumentationName("aws-sdk-bedrock-agent-runtime")
+    excludeInstrumentationName("aws-sdk-lambda")
+    excludeInstrumentationName("aws-sdk-sqs")
+    excludeInstrumentationName("aws-sdk-sns")
+  }
+  pass {
+    group.set("software.amazon.awssdk")
+    module.set("bedrockagentruntime")
+    versions.set("[2.25.63,)")
+    // Used by all SDK services, the only case it isn't is an SDK extension such as a custom HTTP
+    // client, which is not target of instrumentation anyways.
+    extraDependency("software.amazon.awssdk:protocol-core")
+
+    excludeInstrumentationName("aws-sdk-bedrock-runtime")
     excludeInstrumentationName("aws-sdk-lambda")
     excludeInstrumentationName("aws-sdk-sqs")
     excludeInstrumentationName("aws-sdk-sns")
@@ -100,6 +118,7 @@ dependencies {
   // bedrock runtime is tested separately in testBedrockRuntime.
   // First release with Converse API
   compileOnly("software.amazon.awssdk:bedrockruntime:2.25.63")
+  compileOnly("software.amazon.awssdk:bedrockagentruntime:2.25.63")
 
   testImplementation(project(":instrumentation:aws-sdk:aws-sdk-2.2:testing"))
   testImplementation("io.opentelemetry.contrib:opentelemetry-aws-xray-propagator")
@@ -147,6 +166,14 @@ testing.suites {
       // 2.25.63 is the first release with Converse API
       val version = baseVersion("2.25.63").orLatest()
       implementation("software.amazon.awssdk:bedrockruntime:$version")
+    }
+  }
+
+  register<JvmTestSuite>("testBedrockAgentRuntime") {
+    dependencies {
+      implementation(project(":instrumentation:aws-sdk:aws-sdk-2.2:testing"))
+      val version = baseVersion("2.25.63").orLatest()
+      implementation("software.amazon.awssdk:bedrockagentruntime:$version")
     }
   }
 
@@ -198,6 +225,12 @@ testing.executions {
   }
 
   suite("testBedrockRuntime") {
+    execution("CaptureMessageContent") {
+      telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
+    }
+  }
+
+  suite("testBedrockAgentRuntime") {
     execution("CaptureMessageContent") {
       telemetryConfig("otel.instrumentation.genai.capture-message-content", "true")
     }

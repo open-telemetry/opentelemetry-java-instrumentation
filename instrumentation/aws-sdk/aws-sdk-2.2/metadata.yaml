@@ -46,8 +46,9 @@ configurations:
   - name: otel.instrumentation.genai.capture-message-content
     declarative_name: java.common.gen_ai.capture_message_content
     description: >
-      Determines whether Generative AI events include full content of user and assistant messages.
-      Note that full content can have data privacy and size concerns and care should be taken when enabling this
+      Determines whether Generative AI events include full content of user and assistant messages,
+      and whether Bedrock Agent invoke_agent spans include gen_ai.input.messages. Note that full
+      content can have data privacy and size concerns and care should be taken when enabling this.
     type: boolean
     default: false
   - name: otel.instrumentation.aws-sdk.experimental-record-individual-http-error

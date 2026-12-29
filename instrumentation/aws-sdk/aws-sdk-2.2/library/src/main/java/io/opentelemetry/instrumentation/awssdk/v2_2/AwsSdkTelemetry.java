@@ -59,6 +59,7 @@ public class AwsSdkTelemetry {
   private final Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter;
+  private final Instrumenter<ExecutionAttributes, Response> bedrockAgentRuntimeInstrumenter;
   private final Logger eventLogger;
   private final boolean captureExperimentalSpanAttributes;
   @Nullable private final TextMapPropagator messagingPropagator;
@@ -111,6 +112,8 @@ public class AwsSdkTelemetry {
     this.dynamoDbInstrumenter = instrumenterFactory.dynamoDbInstrumenter();
     this.rdsDataInstrumenter = instrumenterFactory.rdsDataInstrumenter();
     this.bedrockRuntimeInstrumenter = instrumenterFactory.bedrockRuntimeInstrumenter();
+    this.bedrockAgentRuntimeInstrumenter =
+        instrumenterFactory.bedrockAgentRuntimeInstrumenter(genAiCaptureMessageContent);
     this.eventLogger = instrumenterFactory.eventLogger();
     this.captureExperimentalSpanAttributes = captureExperimentalSpanAttributes;
     this.recordIndividualHttpError = recordIndividualHttpError;
@@ -133,6 +136,7 @@ public class AwsSdkTelemetry {
         dynamoDbInstrumenter,
         rdsDataInstrumenter,
         bedrockRuntimeInstrumenter,
+        bedrockAgentRuntimeInstrumenter,
         eventLogger,
         captureExperimentalSpanAttributes,
         messagingPropagator,

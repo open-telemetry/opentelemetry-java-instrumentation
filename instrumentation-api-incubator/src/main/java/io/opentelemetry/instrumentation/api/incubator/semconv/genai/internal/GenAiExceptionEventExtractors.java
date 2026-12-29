@@ -52,5 +52,16 @@ public final class GenAiExceptionEventExtractors {
         });
   }
 
+  /** Configures remote agent invocation exception logs when exceptions are emitted as logs. */
+  public static <REQUEST> void setGenAiClientInvokeAgentExceptionEventExtractor(
+      InstrumenterBuilder<REQUEST, ?> builder) {
+    Experimental.setExceptionEventExtractor(
+        builder,
+        (logRecordBuilder, context, request) -> {
+          logRecordBuilder.setEventName("gen_ai.client.invoke_agent.exception");
+          logRecordBuilder.setSeverity(Severity.WARN);
+        });
+  }
+
   private GenAiExceptionEventExtractors() {}
 }

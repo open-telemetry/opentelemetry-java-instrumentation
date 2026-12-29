@@ -20,6 +20,7 @@ dependencies {
   // bedrock runtime is tested separately in testBedrockRuntime.
   // First release with Converse API
   compileOnly("software.amazon.awssdk:bedrockruntime:2.25.63")
+  compileOnly("software.amazon.awssdk:bedrockagentruntime:2.25.63")
 
   testImplementation(project(":instrumentation:aws-sdk:aws-sdk-2.2:testing"))
 
@@ -64,6 +65,15 @@ testing.suites {
       compileOnly("software.amazon.awssdk:bedrockruntime:2.26.5")
       val version = baseVersion("2.25.63").orLatest()
       runtimeOnly("software.amazon.awssdk:bedrockruntime:$version")
+    }
+  }
+
+  register<JvmTestSuite>("testBedrockAgentRuntime") {
+    dependencies {
+      implementation(project())
+      implementation(project(":instrumentation:aws-sdk:aws-sdk-2.2:testing"))
+      val version = baseVersion("2.25.63").orLatest()
+      implementation("software.amazon.awssdk:bedrockagentruntime:$version")
     }
   }
 
@@ -169,6 +179,14 @@ testing.executions {
       jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
       systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
       filter.includeTestsMatching("Aws2BedrockRuntimeTest.failureEmitsConfiguredExceptionSignal")
+    }
+  }
+
+  suite("testBedrockAgentRuntime") {
+    execution("ExceptionSignalLogs") {
+      jvmArgs("-Dotel.semconv.exception.signal.preview=logs")
+      systemProperty("metadataConfig", "otel.semconv.exception.signal.preview=logs")
+      filter.includeTestsMatching("Aws2BedrockAgentRuntimeTest.failureEmitsConfiguredExceptionSignal")
     }
   }
 }
