@@ -471,6 +471,7 @@ public class OpenTelemetryConnection implements Connection {
   }
 
   // JDBC 4.3
+  @SuppressWarnings("Since15")
   static class OpenTelemetryConnectionJdbc43 extends OpenTelemetryConnection {
     OpenTelemetryConnectionJdbc43(
         Connection delegate,
@@ -488,39 +489,33 @@ public class OpenTelemetryConnection implements Connection {
           sqlCommenter);
     }
 
-    @SuppressWarnings("Since15")
     @Override
     public void beginRequest() throws SQLException {
       delegate.beginRequest();
     }
 
-    @SuppressWarnings("Since15")
     @Override
     public void endRequest() throws SQLException {
       delegate.endRequest();
     }
 
-    @SuppressWarnings("Since15")
     @Override
     public boolean setShardingKeyIfValid(
         ShardingKey shardingKey, ShardingKey superShardingKey, int timeout) throws SQLException {
       return delegate.setShardingKeyIfValid(shardingKey, superShardingKey, timeout);
     }
 
-    @SuppressWarnings("Since15")
     @Override
     public boolean setShardingKeyIfValid(ShardingKey shardingKey, int timeout) throws SQLException {
       return delegate.setShardingKeyIfValid(shardingKey, timeout);
     }
 
-    @SuppressWarnings("Since15")
     @Override
     public void setShardingKey(ShardingKey shardingKey, ShardingKey superShardingKey)
         throws SQLException {
       delegate.setShardingKey(shardingKey, superShardingKey);
     }
 
-    @SuppressWarnings("Since15")
     @Override
     public void setShardingKey(ShardingKey shardingKey) throws SQLException {
       delegate.setShardingKey(shardingKey);

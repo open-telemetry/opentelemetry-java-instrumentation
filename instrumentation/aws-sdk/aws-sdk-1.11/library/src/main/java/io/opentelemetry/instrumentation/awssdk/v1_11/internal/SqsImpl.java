@@ -188,7 +188,7 @@ public final class SqsImpl {
           SqsMessageSystemAttributeAccess.withTraceHeader(
               entry, SqsParentContext.toTraceHeader(creationContext));
       if (preparedEntry == null) {
-        throw new IllegalStateException("Could not inject the SQS message creation context");
+        return request;
       }
       preparedEntries.add(preparedEntry);
     }

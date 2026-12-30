@@ -23,15 +23,6 @@ public final class RuntimeVirtualFieldSupplier {
 
   public static final String DEFAULT_FIELD_NAME = "";
 
-  /**
-   * This class is internal and is hence not for public use. Its APIs are unstable and can change at
-   * any time.
-   */
-  public interface VirtualFieldSupplier {
-    <U extends T, V extends F, T, F> VirtualField<U, V> find(
-        Class<T> type, Class<F> fieldType, String fieldName);
-  }
-
   private static final VirtualFieldSupplier DEFAULT = new CacheBasedVirtualFieldSupplier();
 
   private static volatile VirtualFieldSupplier instance = DEFAULT;
@@ -48,6 +39,17 @@ public final class RuntimeVirtualFieldSupplier {
 
   public static VirtualFieldSupplier get() {
     return instance;
+  }
+
+  private RuntimeVirtualFieldSupplier() {}
+
+  /**
+   * This class is internal and is hence not for public use. Its APIs are unstable and can change at
+   * any time.
+   */
+  public interface VirtualFieldSupplier {
+    <U extends T, V extends F, T, F> VirtualField<U, V> find(
+        Class<T> type, Class<F> fieldType, String fieldName);
   }
 
   private static final class CacheBasedVirtualFieldSupplier implements VirtualFieldSupplier {
@@ -86,6 +88,4 @@ public final class RuntimeVirtualFieldSupplier {
       }
     }
   }
-
-  private RuntimeVirtualFieldSupplier() {}
 }

@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static io.opentelemetry.semconv.RpcAttributes.RPC_METHOD;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.AttributesBuilder;
@@ -16,9 +17,9 @@ import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.core.interceptor.SdkExecutionAttribute;
 
 class AwsSdkAttributesExtractor implements AttributesExtractor<ExecutionAttributes, Response> {
+  // copied from RpcIncubatingAttributes
   private static final AttributeKey<String> RPC_SYSTEM = stringKey("rpc.system");
   private static final AttributeKey<String> RPC_SERVICE = stringKey("rpc.service");
-  private static final AttributeKey<String> RPC_METHOD = stringKey("rpc.method");
 
   @Override
   public void onStart(

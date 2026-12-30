@@ -45,7 +45,7 @@ public class TestConfig {
   }
 
   public List<Agent> getAgents() {
-    return Collections.unmodifiableList(agents);
+    return agents;
   }
 
   public int getMaxRequestRate() {

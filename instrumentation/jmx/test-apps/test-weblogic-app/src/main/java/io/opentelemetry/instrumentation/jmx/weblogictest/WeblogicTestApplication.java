@@ -6,7 +6,6 @@
 package io.opentelemetry.instrumentation.jmx.weblogictest;
 
 import java.lang.management.ManagementFactory;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import javax.management.Attribute;
@@ -146,7 +145,7 @@ public final class WeblogicTestApplication {
     private final MBeanInfo info;
 
     private ReadOnlyAttributes(Map<String, Object> attributes) {
-      this.attributes = Collections.unmodifiableMap(new HashMap<>(attributes));
+      this.attributes = new HashMap<>(attributes);
       MBeanAttributeInfo[] attributeInfo =
           attributes.entrySet().stream()
               .map(entry ->

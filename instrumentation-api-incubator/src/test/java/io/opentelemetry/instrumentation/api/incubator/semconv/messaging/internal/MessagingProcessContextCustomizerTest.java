@@ -6,6 +6,7 @@
 package io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal;
 
 import static io.opentelemetry.sdk.testing.assertj.OpenTelemetryAssertions.assertThat;
+import static java.util.Collections.singletonMap;
 
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
@@ -17,8 +18,6 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.ContextKey;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.instrumentation.api.instrumenter.ContextCustomizer;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -74,9 +73,7 @@ class MessagingProcessContextCustomizerTest {
   }
 
   private static Map<String, String> carrier() {
-    Map<String, String> carrier = new HashMap<>();
-    carrier.put("traceparent", "00-22222222222222222222222222222222-2222222222222222-01");
-    return Collections.unmodifiableMap(carrier);
+    return singletonMap("traceparent", "00-22222222222222222222222222222222-2222222222222222-01");
   }
 
   private static Context context(String traceId, String spanId) {

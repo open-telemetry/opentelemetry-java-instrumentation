@@ -17,8 +17,6 @@ import io.opentelemetry.api.incubator.ExtendedOpenTelemetry;
  */
 public final class DeclarativeConfigUtil {
 
-  private DeclarativeConfigUtil() {}
-
   public static DeclarativeConfigProperties getInstrumentationConfig(
       OpenTelemetry openTelemetry, String instrumentationName) {
     return openTelemetry instanceof ExtendedOpenTelemetry
@@ -32,4 +30,6 @@ public final class DeclarativeConfigUtil {
         ? ((ExtendedOpenTelemetry) openTelemetry).getGeneralInstrumentationConfig()
         : empty();
   }
+
+  private DeclarativeConfigUtil() {}
 }

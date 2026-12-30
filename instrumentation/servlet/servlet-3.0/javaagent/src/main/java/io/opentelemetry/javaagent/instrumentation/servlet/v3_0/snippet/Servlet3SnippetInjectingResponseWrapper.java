@@ -125,7 +125,7 @@ public class Servlet3SnippetInjectingResponseWrapper extends HttpServletResponse
               HttpServletResponseWrapper.class,
               "setContentLengthLong",
               MethodType.methodType(void.class, long.class),
-              SnippetInjectingResponseWrapper.class);
+              Servlet3SnippetInjectingResponseWrapper.class);
     } catch (NoSuchMethodException | IllegalAccessException ignored) {
       return null;
     }

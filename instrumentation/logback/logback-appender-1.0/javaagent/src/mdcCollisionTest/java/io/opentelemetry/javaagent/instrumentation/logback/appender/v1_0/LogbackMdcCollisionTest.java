@@ -94,7 +94,7 @@ class LogbackMdcCollisionTest {
             if (async) {
               try {
                 producerFinished.await();
-              } catch (InterruptedException e) {
+              } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
                 return;
               }

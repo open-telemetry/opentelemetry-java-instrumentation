@@ -7,7 +7,6 @@ package io.opentelemetry.javaagent.instrumentation.spring.rmi.v4_0.server;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -36,7 +35,7 @@ public final class SpringRmiServerRequest {
             }
             methods.put(signature, rpcMethod);
           }
-          return Collections.unmodifiableMap(methods);
+          return methods;
         }
       };
 

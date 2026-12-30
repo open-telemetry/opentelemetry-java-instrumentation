@@ -5,17 +5,23 @@
 
 package io.opentelemetry.javaagent.instrumentation.redissonmetrics.v2_3;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.redisson.config.BaseMasterSlaveServersConfig;
 import org.redisson.connection.ConnectionManager;
 import org.redisson.pubsub.AsyncSemaphore;
 
 class RedissonConnectionPoolAccessor {
+
+  private static final Logger logger =
+      Logger.getLogger(RedissonConnectionPoolAccessor.class.getName());
 
   @Nullable private static final Field counterField = findAsyncSemaphoreField("counter");
   @Nullable private static final Method queueSizeMethod;
@@ -72,7 +78,8 @@ class RedissonConnectionPoolAccessor {
       }
       BaseMasterSlaveServersConfig<?> config = connectionManager.getConfig();
       return ((Number) subscriptionMinimumIdleMethod.invoke(config)).intValue();
-    } catch (ReflectiveOperationException | RuntimeException ignored) {
+    } catch (ReflectiveOperationException | RuntimeException e) {
+      logger.log(FINE, "Failed to get the Redisson subscription minimum idle size", e);
       return fallback;
     }
   }
@@ -109,8 +116,8 @@ class RedissonConnectionPoolAccessor {
           return ((Number) counter).intValue();
         }
       }
-    } catch (IllegalAccessException ignored) {
-      // ignored
+    } catch (IllegalAccessException e) {
+      logger.log(FINE, "Failed to read the Redisson available connection count", e);
     }
     return null;
   }
@@ -123,7 +130,8 @@ class RedissonConnectionPoolAccessor {
     try {
       Object queueSize = queueSizeMethod.invoke(semaphore);
       return queueSize instanceof Number ? ((Number) queueSize).intValue() : null;
-    } catch (ReflectiveOperationException | RuntimeException ignored) {
+    } catch (ReflectiveOperationException | RuntimeException e) {
+      logger.log(FINE, "Failed to get the Redisson connection pool queue size", e);
       return null;
     }
   }
@@ -140,8 +148,8 @@ class RedissonConnectionPoolAccessor {
           return ((Collection<?>) listeners).size();
         }
       }
-    } catch (IllegalAccessException ignored) {
-      // ignored
+    } catch (IllegalAccessException e) {
+      logger.log(FINE, "Failed to read the Redisson connection pool listeners", e);
     }
     return null;
   }

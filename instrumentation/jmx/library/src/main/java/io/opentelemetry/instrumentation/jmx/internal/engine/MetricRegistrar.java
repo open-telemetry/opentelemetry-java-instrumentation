@@ -25,7 +25,6 @@ import io.opentelemetry.instrumentation.jmx.internal.ExperimentalJmxMetricHandle
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -117,7 +116,9 @@ class MetricRegistrar implements AutoCloseable {
         {
           // CHECKSTYLE:ON
           LongCounterBuilder builder = selectedMeter.counterBuilder(metricName);
-          Optional.ofNullable(description).ifPresent(builder::setDescription);
+          if (description != null) {
+            builder.setDescription(description);
+          }
           builder.setUnit(unit);
 
           if (recordDoubleValue) {
@@ -137,7 +138,9 @@ class MetricRegistrar implements AutoCloseable {
         {
           // CHECKSTYLE:ON
           LongUpDownCounterBuilder builder = selectedMeter.upDownCounterBuilder(metricName);
-          Optional.ofNullable(description).ifPresent(builder::setDescription);
+          if (description != null) {
+            builder.setDescription(description);
+          }
           builder.setUnit(unit);
 
           if (recordDoubleValue) {
@@ -157,7 +160,9 @@ class MetricRegistrar implements AutoCloseable {
         {
           // CHECKSTYLE:ON
           DoubleGaugeBuilder builder = selectedMeter.gaugeBuilder(metricName);
-          Optional.ofNullable(description).ifPresent(builder::setDescription);
+          if (description != null) {
+            builder.setDescription(description);
+          }
           builder.setUnit(unit);
 
           if (recordDoubleValue) {

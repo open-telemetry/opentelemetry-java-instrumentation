@@ -5,15 +5,20 @@
 
 package io.opentelemetry.instrumentation.awssdk.v1_11.internal;
 
+import static java.util.logging.Level.FINE;
+
 import com.amazonaws.services.sqs.model.SendMessageBatchRequestEntry;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 
 class SqsMessageSystemAttributeAccess {
+  private static final Logger logger =
+      Logger.getLogger(SqsMessageSystemAttributeAccess.class.getName());
+
   @Nullable private static final Accessors accessors;
 
   static {
@@ -34,6 +39,8 @@ class SqsMessageSystemAttributeAccess {
               valueClass.getMethod("withStringValue", String.class));
     } catch (ClassNotFoundException | NoSuchMethodException ignored) {
       // Older AWS SDK versions do not support message system attributes on batch entries.
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not resolve SQS message system attributes", t);
     }
     accessors = localAccessors;
   }
@@ -48,9 +55,14 @@ class SqsMessageSystemAttributeAccess {
     if (accessors == null) {
       return null;
     }
-    Map<?, ?> attributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
-    Object value = attributes.get(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE);
-    return value == null ? null : invoke(accessors.getStringValue, value, String.class);
+    try {
+      Map<?, ?> attributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
+      Object value = attributes.get(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE);
+      return value == null ? null : invoke(accessors.getStringValue, value, String.class);
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not read SQS message system attributes", t);
+      return null;
+    }
   }
 
   @Nullable
@@ -61,35 +73,29 @@ class SqsMessageSystemAttributeAccess {
       return null;
     }
 
-    Map<?, ?> existingAttributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
-    if (existingAttributes.containsKey(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE)) {
+    try {
+      Map<?, ?> existingAttributes = invoke(accessors.getMessageSystemAttributes, entry, Map.class);
+      if (existingAttributes.containsKey(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE)) {
+        return null;
+      }
+      Map<Object, Object> attributes = new HashMap<>(existingAttributes);
+      Object value = accessors.valueConstructor.newInstance();
+      invoke(accessors.withDataType, value, Object.class, "String");
+      invoke(accessors.withStringValue, value, Object.class, traceHeader);
+      attributes.put(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE, value);
+
+      SendMessageBatchRequestEntry updatedEntry = entry.clone();
+      invoke(accessors.setMessageSystemAttributes, updatedEntry, Object.class, attributes);
+      return updatedEntry;
+    } catch (Throwable t) {
+      logger.log(FINE, "Could not write SQS message system attributes", t);
       return null;
     }
-    Map<Object, Object> attributes = new HashMap<>(existingAttributes);
-    Object value = newValue(accessors.valueConstructor);
-    invoke(accessors.withDataType, value, Object.class, "String");
-    invoke(accessors.withStringValue, value, Object.class, traceHeader);
-    attributes.put(SqsParentContext.AWS_TRACE_SYSTEM_ATTRIBUTE, value);
-
-    SendMessageBatchRequestEntry updatedEntry = entry.clone();
-    invoke(accessors.setMessageSystemAttributes, updatedEntry, Object.class, attributes);
-    return updatedEntry;
   }
 
-  private static Object newValue(Constructor<?> valueConstructor) {
-    try {
-      return valueConstructor.newInstance();
-    } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
-      throw new IllegalStateException("Could not create an SQS message system attribute", e);
-    }
-  }
-
-  private static <T> T invoke(Method method, Object target, Class<T> returnType, Object... args) {
-    try {
-      return returnType.cast(method.invoke(target, args));
-    } catch (IllegalAccessException | InvocationTargetException e) {
-      throw new IllegalStateException("Could not access SQS message system attributes", e);
-    }
+  private static <T> T invoke(Method method, Object target, Class<T> returnType, Object... args)
+      throws ReflectiveOperationException {
+    return returnType.cast(method.invoke(target, args));
   }
 
   private static final class Accessors {

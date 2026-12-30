@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import test.vaadin.MainView;
 
-public abstract class AbstractVaadin14Test extends AbstractVaadinTest {
+abstract class AbstractVaadin14Test extends AbstractVaadinTest {
 
   @ParameterizedTest
   @CsvSource({

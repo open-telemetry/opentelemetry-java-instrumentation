@@ -5,11 +5,14 @@
 
 package io.opentelemetry.instrumentation.thrift.v0_13.internal;
 
+import static java.util.logging.Level.FINE;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.Socket;
 import java.net.SocketAddress;
+import java.util.logging.Logger;
 import javax.annotation.Nullable;
 import org.apache.thrift.async.TAsyncClient;
 import org.apache.thrift.transport.TNonblockingSocket;
@@ -22,6 +25,8 @@ import org.apache.thrift.transport.TTransport;
  * any time.
  */
 public final class SocketAccessor {
+  private static final Logger logger = Logger.getLogger(SocketAccessor.class.getName());
+
   @Nullable
   private static final Class<?> LAYERED_TRANSPORT =
       getClass("org.apache.thrift.transport.layered.TLayeredTransport");
@@ -102,7 +107,8 @@ public final class SocketAccessor {
       Object result;
       try {
         result = layeredTransportMethod.invoke(transport);
-      } catch (IllegalAccessException | InvocationTargetException ignored) {
+      } catch (IllegalAccessException | InvocationTargetException e) {
+        logger.log(FINE, "Failed to get Thrift inner transport", e);
         return null;
       }
       if (result instanceof TTransport) {

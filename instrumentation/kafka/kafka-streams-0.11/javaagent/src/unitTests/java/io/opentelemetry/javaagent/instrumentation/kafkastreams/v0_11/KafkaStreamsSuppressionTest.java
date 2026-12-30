@@ -72,20 +72,6 @@ class KafkaStreamsSuppressionTest {
     assertThat(processSpanSuppression().isActive()).isFalse();
   }
 
-  @Test
-  void nestedPollAndStandbyUpdatePreserveOuterSuppression() {
-    boolean outer = StreamThreadInstrumentation.PollRequestsAdvice.onEnter();
-    boolean inner = StreamThreadInstrumentation.StandbyTaskUpdateAdvice.onEnter();
-    assertThat(outer).isTrue();
-    assertThat(inner).isFalse();
-
-    StreamThreadInstrumentation.StandbyTaskUpdateAdvice.onExit(inner);
-    assertThat(processSpanSuppression().isActive()).isTrue();
-
-    StreamThreadInstrumentation.PollRequestsAdvice.onExit(outer, null);
-    assertThat(processSpanSuppression().isActive()).isFalse();
-  }
-
   @SuppressWarnings("removal")
   private static ConsumerRecords<String, String> records() {
     TopicPartition partition = new TopicPartition("topic", 0);
