@@ -99,10 +99,14 @@ public class NettyChannelPipelineInstrumentation
       // Server pipeline handlers
       if (handler instanceof HttpServerCodec) {
         ourHandler = NettyServerSingletons.createCombinedHandler();
-      // Existing bom might not resolve netty-codec-http2 dependency even though it uses netty 4.1.x
-      // E.g. spring-cloud-starter-gateway:2.0.0.RELEASE, therefore, name comparison used to avoid
-      // dependency issue in muzzle check.
-      } else if(handler.getClass().getName().equals("io.netty.handler.codec.http2.Http2ConnectionHandler")) {
+        // Existing bom might not resolve netty-codec-http2 dependency even though it uses netty
+        // 4.1.x
+        // E.g. spring-cloud-starter-gateway:2.0.0.RELEASE, therefore, name comparison used to avoid
+        // dependency issue in muzzle check.
+      } else if (handler
+          .getClass()
+          .getName()
+          .equals("io.netty.handler.codec.http2.Http2ConnectionHandler")) {
         // HTTP/2
         ourHandler = NettyServerSingletons.createCombinedHandler();
       } else if (http2Codec) {

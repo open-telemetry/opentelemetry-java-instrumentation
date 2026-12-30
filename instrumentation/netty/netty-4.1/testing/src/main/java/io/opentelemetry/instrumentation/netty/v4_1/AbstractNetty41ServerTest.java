@@ -117,21 +117,23 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
     }
 
     private static CleartextHttp2ServerUpgrade http2ServerUpgradeHandler() {
-      // 1. Build the HTTP/2 connection handler that translates HTTP/2 <-> FullHttpRequest/FullHttpResponse
+      // 1. Build the HTTP/2 connection handler that translates HTTP/2 <->
+      // FullHttpRequest/FullHttpResponse
       HttpToHttp2ConnectionHandler http2Handler = createHttp2ConnectionHandler();
 
       // 2. Configure HTTP/1.1 -> HTTP/2 cleartext upgrade
       HttpServerCodec sourceCodec = new HttpServerCodec();
-      HttpServerUpgradeHandler upgradeHandler = new HttpServerUpgradeHandler(
-          sourceCodec,
-          protocol -> {
-            if (AsciiString.contentEquals(Http2CodecUtil.HTTP_UPGRADE_PROTOCOL_NAME, protocol)) {
-              return new Http2ServerUpgradeCodec(http2Handler);
-            }
-            return null;
-          },
-          MAX_CONTENT_LENGTH
-      );
+      HttpServerUpgradeHandler upgradeHandler =
+          new HttpServerUpgradeHandler(
+              sourceCodec,
+              protocol -> {
+                if (AsciiString.contentEquals(
+                    Http2CodecUtil.HTTP_UPGRADE_PROTOCOL_NAME, protocol)) {
+                  return new Http2ServerUpgradeCodec(http2Handler);
+                }
+                return null;
+              },
+              MAX_CONTENT_LENGTH);
 
       // 3. Wrap with CleartextHttp2ServerUpgradeHandler to also catch HTTP/2 Prior-Knowledge
       return new CleartextHttp2ServerUpgrade(sourceCodec, upgradeHandler, http2Handler);
@@ -141,11 +143,12 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
       DefaultHttp2Connection connection = new DefaultHttp2Connection(true);
 
       // Converts inbound HTTP/2 frames into FullHttpRequest objects
-      InboundHttp2ToHttpAdapter listener = new InboundHttp2ToHttpAdapterBuilder(connection)
-          .propagateSettings(false)
-          .validateHttpHeaders(true)
-          .maxContentLength(MAX_CONTENT_LENGTH)
-          .build();
+      InboundHttp2ToHttpAdapter listener =
+          new InboundHttp2ToHttpAdapterBuilder(connection)
+              .propagateSettings(false)
+              .validateHttpHeaders(true)
+              .maxContentLength(MAX_CONTENT_LENGTH)
+              .build();
 
       // Converts outbound FullHttpResponse objects back into HTTP/2 frames
       return new HttpToHttp2ConnectionHandlerBuilder()
@@ -172,12 +175,11 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
       }
     }
 
-    private static FullHttpResponse handle(
-        HttpRequest request, URI uri, ServerEndpoint endpoint) {
+    private static FullHttpResponse handle(HttpRequest request, URI uri, ServerEndpoint endpoint) {
       ByteBuf content;
       FullHttpResponse response;
-      String streamId = request.headers()
-          .get(HttpConversionUtil.ExtensionHeaderNames.STREAM_ID.text());
+      String streamId =
+          request.headers().get(HttpConversionUtil.ExtensionHeaderNames.STREAM_ID.text());
       HttpVersion responseProtocol =
           (streamId != null) ? HttpVersion.valueOf("HTTP/2.0") : HTTP_1_1;
       if (SUCCESS.equals(endpoint) || ERROR.equals(endpoint)) {
@@ -227,7 +229,8 @@ public abstract class AbstractNetty41ServerTest extends AbstractHttpServerTest<E
       response.headers().set(CONTENT_TYPE, "text/plain");
       response.headers().set(CONTENT_LENGTH, content.readableBytes());
 
-      // 3. Propagate the stream ID if present so HttpToHttp2ConnectionHandler knows which stream to write to
+      // 3. Propagate the stream ID if present so HttpToHttp2ConnectionHandler knows which stream to
+      // write to
       if (streamId != null) {
         response.headers().set(HttpConversionUtil.ExtensionHeaderNames.STREAM_ID.text(), streamId);
       }

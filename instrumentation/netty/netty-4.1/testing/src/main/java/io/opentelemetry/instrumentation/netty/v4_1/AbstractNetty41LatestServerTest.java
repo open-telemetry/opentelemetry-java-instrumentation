@@ -60,12 +60,13 @@ import io.opentelemetry.instrumentation.testing.junit.http.HttpServerTestOptions
 import io.opentelemetry.instrumentation.testing.junit.http.ServerEndpoint;
 import java.net.URI;
 
-public abstract class AbstractNetty41LatestServerTest extends
-    AbstractHttpServerTest<EventLoopGroup> {
+public abstract class AbstractNetty41LatestServerTest
+    extends AbstractHttpServerTest<EventLoopGroup> {
 
   private static final LoggingHandler loggingHandler =
       new LoggingHandler(AbstractNetty41LatestServerTest.class, LogLevel.DEBUG);
-private final Http2StreamFrameToHttpObjectCodec http2Codec = new Http2StreamFrameToHttpObjectCodec(true);
+  private final Http2StreamFrameToHttpObjectCodec http2Codec =
+      new Http2StreamFrameToHttpObjectCodec(true);
 
   protected abstract void configurePipeline(ChannelPipeline channelPipeline);
 
@@ -120,8 +121,8 @@ private final Http2StreamFrameToHttpObjectCodec http2Codec = new Http2StreamFram
             protocol ->
                 AsciiString.contentEquals(Http2CodecUtil.HTTP_UPGRADE_PROTOCOL_NAME, protocol)
                     ? new Http2ServerUpgradeCodec(
-                    Http2FrameCodecBuilder.forServer().build(),
-                    new Http2MultiplexHandler(new Http2StreamInitializer()))
+                        Http2FrameCodecBuilder.forServer().build(),
+                        new Http2MultiplexHandler(new Http2StreamInitializer()))
                     : null,
             65536);
 
