@@ -34,14 +34,23 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
   static final InstrumentationExtension testing = HttpClientInstrumentationExtension.forLibrary();
 
   static RestTemplate restTemplate;
+  static RestTemplate readTimeoutRestTemplate;
 
   @BeforeAll
+  static void setup() {
+    restTemplate = createRestTemplate(false);
+    readTimeoutRestTemplate = createRestTemplate(true);
+  }
+
   @SuppressWarnings("PreferJavaTimeOverload")
-  static void setUp() {
+  private static RestTemplate createRestTemplate(boolean withReadTimeout) {
     SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     requestFactory.setConnectTimeout((int) CONNECTION_TIMEOUT.toMillis());
-    restTemplate = new RestTemplate(requestFactory);
-    restTemplate
+    if (withReadTimeout) {
+      requestFactory.setReadTimeout((int) READ_TIMEOUT.toMillis());
+    }
+    RestTemplate template = new RestTemplate(requestFactory);
+    template
         .getInterceptors()
         .add(
             SpringWebTelemetry.builder(testing.getOpenTelemetry())
@@ -49,6 +58,7 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
                 .setResponseHeaders(AbstractHttpClientTest.TEST_HEADERS)
                 .build()
                 .createInterceptor());
+    return template;
   }
 
   @Override
@@ -63,7 +73,8 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
       HttpEntity<String> request, String method, URI uri, Map<String, String> headers)
       throws Exception {
     try {
-      return restTemplate
+      RestTemplate client = readTimeoutCheck(uri);
+      return client
           .exchange(uri, HttpMethod.valueOf(method), request, String.class)
           .getStatusCode()
           .value();
@@ -80,7 +91,8 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
       Map<String, String> headers,
       HttpClientResult httpClientResult) {
     try {
-      restTemplate.execute(
+      RestTemplate client = readTimeoutCheck(uri);
+      client.execute(
           uri,
           HttpMethod.valueOf(method),
           req -> headers.forEach(req.getHeaders()::add),
@@ -93,10 +105,14 @@ class SpringWebInstrumentationTest extends AbstractHttpClientTest<HttpEntity<Str
     }
   }
 
+  private static RestTemplate readTimeoutCheck(URI uri) {
+    return "/read-timeout".equals(uri.getPath()) ? readTimeoutRestTemplate : restTemplate;
+  }
+
   @Override
   protected void configure(HttpClientTestOptions.Builder optionsBuilder) {
-    optionsBuilder.disableTestCircularRedirects();
-    optionsBuilder.disableTestReadTimeout();
+    optionsBuilder.setExpectResponseCodeOnRedirectError(false);
+    optionsBuilder.setMaxRedirects(20);
     optionsBuilder.disableTestNonStandardHttpMethod();
 
     optionsBuilder.setHttpAttributes(uri -> {

@@ -7,6 +7,7 @@ package io.opentelemetry.instrumentation.spring.web.v3_1;
 
 import io.opentelemetry.instrumentation.api.internal.HttpConstants;
 import io.opentelemetry.instrumentation.api.semconv.http.HttpClientAttributesGetter;
+import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -100,6 +101,22 @@ class SpringWebHttpAttributesGetter
       return (int) STATUS_CODE_VALUE.invoke(statusCode);
     } catch (Throwable ignored) {
       return null;
+    }
+  }
+
+  static void resolveStatusCode(ClientHttpResponse response) throws IOException {
+    if (GET_STATUS_CODE == null) {
+      return;
+    }
+    try {
+      GET_STATUS_CODE.invoke(response);
+    } catch (IllegalArgumentException ignored) {
+      // Pre-Spring-6 getStatusCode() throws IllegalArgumentException for non-enum status codes
+      // (e.g. 299)
+    } catch (IOException | RuntimeException | Error e) {
+      throw e;
+    } catch (Throwable t) {
+      throw new IOException(t);
     }
   }
 
