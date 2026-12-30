@@ -21,7 +21,6 @@ import io.netty.handler.codec.http.HttpRequestEncoder;
 import io.netty.handler.codec.http.HttpResponseDecoder;
 import io.netty.handler.codec.http.HttpResponseEncoder;
 import io.netty.handler.codec.http.HttpServerCodec;
-import io.netty.handler.codec.http2.Http2ConnectionHandler;
 import io.opentelemetry.instrumentation.netty.common.v4_0.internal.client.NettySslInstrumentationHandler;
 import io.opentelemetry.javaagent.bootstrap.CallDepth;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -100,7 +99,10 @@ public class NettyChannelPipelineInstrumentation
       // Server pipeline handlers
       if (handler instanceof HttpServerCodec) {
         ourHandler = NettyServerSingletons.createCombinedHandler();
-      } else if(handler instanceof Http2ConnectionHandler) {
+      // Existing bom might not resolve netty-codec-http2 dependency even though it uses netty 4.1.x
+      // E.g. spring-cloud-starter-gateway:2.0.0.RELEASE, therefore, name comparison used to avoid
+      // dependency issue in muzzle check.
+      } else if(handler.getClass().getName().equals("io.netty.handler.codec.http2.Http2ConnectionHandler")) {
         // HTTP/2
         ourHandler = NettyServerSingletons.createCombinedHandler();
       } else if (http2Codec) {
