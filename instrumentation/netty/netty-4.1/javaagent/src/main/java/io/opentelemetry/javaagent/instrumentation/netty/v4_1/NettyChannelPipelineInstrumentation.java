@@ -106,7 +106,7 @@ public class NettyChannelPipelineInstrumentation
       } else if (handler
           .getClass()
           .getName()
-          .equals("io.netty.handler.codec.http2.Http2ConnectionHandler")) {
+          .equals("io.netty.handler.codec.http2.HttpToHttp2ConnectionHandler")) {
         // HTTP/2
         ourHandler = NettyServerSingletons.createCombinedHandler();
       } else if (http2Codec) {
