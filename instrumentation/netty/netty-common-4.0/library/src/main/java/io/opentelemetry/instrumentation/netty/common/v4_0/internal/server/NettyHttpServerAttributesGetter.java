@@ -85,13 +85,26 @@ public final class NettyHttpServerAttributesGetter
   @Override
   public String getNetworkProtocolName(
       NettyCommonRequest requestAndChannel, @Nullable HttpResponse response) {
-    return requestAndChannel.getRequest().getProtocolVersion().protocolName();
+    HttpVersion httpVersion =
+        response != null
+            ? response.getProtocolVersion()
+            : requestAndChannel.getRequest().getProtocolVersion();
+    return httpVersion.protocolName();
   }
 
   @Override
   public String getNetworkProtocolVersion(
       NettyCommonRequest requestAndChannel, @Nullable HttpResponse response) {
-    HttpVersion version = requestAndChannel.getRequest().getProtocolVersion();
+    /*
+     * If the response present, then it contains the final negotiated protocol for the request.
+     *
+     * Finds out the final negotiated protocol after a possible Http/2 upgrade request which
+     * typically initiated as Http/1.1
+     */
+    HttpVersion version =
+        response != null
+            ? response.getProtocolVersion()
+            : requestAndChannel.getRequest().getProtocolVersion();
     if (version.minorVersion() == 0) {
       return Integer.toString(version.majorVersion());
     }

@@ -5,8 +5,6 @@
 
 package io.opentelemetry.instrumentation.netty.v4_1;
 
-import static io.opentelemetry.instrumentation.testing.junit.http.AbstractHttpServerTest.TEST_HEADERS;
-
 import io.netty.channel.ChannelPipeline;
 import io.opentelemetry.instrumentation.testing.junit.InstrumentationExtension;
 import io.opentelemetry.instrumentation.testing.junit.http.HttpServerInstrumentationExtension;

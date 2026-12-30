@@ -95,8 +95,22 @@ public class NettyChannelPipelineInstrumentation
       }
 
       ChannelHandler ourHandler = null;
+      boolean http2Codec = isHttp2StreamFrameToHttpObjectCodec(handler);
       // Server pipeline handlers
       if (handler instanceof HttpServerCodec) {
+        ourHandler = NettyServerSingletons.createCombinedHandler();
+        // Existing bom might not resolve netty-codec-http2 dependency even though it uses netty
+        // 4.1.x
+        // E.g. spring-cloud-starter-gateway:2.0.0.RELEASE, therefore, name comparison used to avoid
+        // dependency issue in muzzle check.
+      } else if (handler
+          .getClass()
+          .getName()
+          .equals("io.netty.handler.codec.http2.HttpToHttp2ConnectionHandler")) {
+        // HTTP/2
+        ourHandler = NettyServerSingletons.createCombinedHandler();
+      } else if (http2Codec) {
+        // Latest HTTP/2 implementation
         ourHandler = NettyServerSingletons.createCombinedHandler();
       } else if (handler instanceof HttpRequestDecoder) {
         ourHandler = NettyServerSingletons.createRequestHandler();
@@ -118,12 +132,27 @@ public class NettyChannelPipelineInstrumentation
       if (ourHandler != null) {
         try {
           pipeline.addAfter(name, ourHandler.getClass().getName(), ourHandler);
-          // associate our handle with original handler so they could be removed together
-          CHANNEL_HANDLER.set(handler, ourHandler);
+          /*
+           * Http2StreamFrameToHttpObjectCodec is sharable and single instance could be reused,
+           * therefore, ourHandler should not be associated with that instance, otherwise, span will
+           * be created only for the first HTTP/2 call.
+           */
+          if (!http2Codec) {
+            // associate our handle with original handler so they could be removed together
+            CHANNEL_HANDLER.set(handler, ourHandler);
+          }
         } catch (IllegalArgumentException ignored) {
           // Prevented adding duplicate handlers.
         }
       }
+    }
+
+    private static boolean isHttp2StreamFrameToHttpObjectCodec(ChannelHandler handler) {
+      return handler != null
+          && handler
+              .getClass()
+              .getName()
+              .equals("io.netty.handler.codec.http2.Http2StreamFrameToHttpObjectCodec");
     }
   }
 }
