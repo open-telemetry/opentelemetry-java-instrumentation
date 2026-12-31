@@ -72,8 +72,6 @@ class Aws2BedrockAgentRuntimeTest {
   private static final AttributeKey<String> GEN_AI_PROVIDER_NAME =
       stringKey("gen_ai.provider.name");
   private static final AttributeKey<String> GEN_AI_AGENT_ID = stringKey("gen_ai.agent.id");
-  private static final AttributeKey<String> GEN_AI_AGENT_VERSION =
-      stringKey("gen_ai.agent.version");
   private static final AttributeKey<String> GEN_AI_CONVERSATION_ID =
       stringKey("gen_ai.conversation.id");
   private static final AttributeKey<Value<?>> GEN_AI_INPUT_MESSAGES =
@@ -134,7 +132,6 @@ class Aws2BedrockAgentRuntimeTest {
                     equalTo(GEN_AI_OPERATION_NAME, "invoke_agent"),
                     equalTo(GEN_AI_PROVIDER_NAME, "aws.bedrock"),
                     equalTo(GEN_AI_AGENT_ID, AGENT_ID),
-                    equalTo(GEN_AI_AGENT_VERSION, AGENT_ALIAS_ID),
                     equalTo(GEN_AI_CONVERSATION_ID, SESSION_ID),
                     equalTo(
                         GEN_AI_INPUT_MESSAGES,
@@ -164,7 +161,6 @@ class Aws2BedrockAgentRuntimeTest {
                     equalTo(GEN_AI_OPERATION_NAME, "invoke_agent"),
                     equalTo(GEN_AI_PROVIDER_NAME, "aws.bedrock"),
                     equalTo(GEN_AI_AGENT_ID, AGENT_ID),
-                    equalTo(GEN_AI_AGENT_VERSION, AGENT_ALIAS_ID),
                     equalTo(GEN_AI_CONVERSATION_ID, SESSION_ID));
               }
             }));
@@ -183,7 +179,9 @@ class Aws2BedrockAgentRuntimeTest {
                                 .hasCount(1)
                                 .hasAttributesSatisfyingExactly(
                                     equalTo(GEN_AI_OPERATION_NAME, "invoke_agent"),
-                                    equalTo(GEN_AI_PROVIDER_NAME, "aws.bedrock"))))));
+                                    equalTo(GEN_AI_PROVIDER_NAME, "aws.bedrock"),
+                                    equalTo(SERVER_ADDRESS, "localhost"),
+                                    equalTo(SERVER_PORT, 12345))))));
   }
 
   @Test

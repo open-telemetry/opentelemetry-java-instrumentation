@@ -35,15 +35,6 @@ public final class BedrockAgentRuntimeImpl {
   }
 
   @Nullable
-  static String getAgentVersion(ExecutionAttributes executionAttributes) {
-    SdkRequest request = executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE);
-    if (request instanceof InvokeAgentRequest) {
-      return nonEmpty(((InvokeAgentRequest) request).agentAliasId());
-    }
-    return null;
-  }
-
-  @Nullable
   static String getConversationId(ExecutionAttributes executionAttributes) {
     SdkRequest request = executionAttributes.getAttribute(SDK_REQUEST_ATTRIBUTE);
     if (request instanceof InvokeAgentRequest) {

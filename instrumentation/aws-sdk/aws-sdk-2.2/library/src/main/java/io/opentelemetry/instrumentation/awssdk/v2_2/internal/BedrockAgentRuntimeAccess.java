@@ -45,12 +45,6 @@ final class BedrockAgentRuntimeAccess {
 
   @Nullable
   @NoMuzzle
-  static String getAgentVersion(ExecutionAttributes executionAttributes) {
-    return ENABLED ? BedrockAgentRuntimeImpl.getAgentVersion(executionAttributes) : null;
-  }
-
-  @Nullable
-  @NoMuzzle
   static String getConversationId(ExecutionAttributes executionAttributes) {
     return ENABLED ? BedrockAgentRuntimeImpl.getConversationId(executionAttributes) : null;
   }

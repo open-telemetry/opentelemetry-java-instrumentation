@@ -485,7 +485,7 @@ public final class AwsSdkInstrumenterFactory {
         openTelemetry,
         GenAiAgentSpanNameExtractor.create(getter),
         SpanKindExtractor.alwaysClient(),
-        attributesExtractors(),
+        attributesExtractorsWithLateServerAttributes(),
         builder -> {
           builder
               .addAttributesExtractor(

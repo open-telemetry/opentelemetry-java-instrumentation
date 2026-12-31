@@ -26,12 +26,6 @@ class BedrockAgentRuntimeAttributesGetter
 
   @Nullable
   @Override
-  public String getAgentVersion(ExecutionAttributes executionAttributes) {
-    return BedrockAgentRuntimeAccess.getAgentVersion(executionAttributes);
-  }
-
-  @Nullable
-  @Override
   public String getConversationId(ExecutionAttributes executionAttributes) {
     return BedrockAgentRuntimeAccess.getConversationId(executionAttributes);
   }
