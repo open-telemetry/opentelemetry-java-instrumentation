@@ -627,6 +627,7 @@
     "software.amazon.awssdk.crt:aws-crt#+": "0.50.3",
     "software.amazon.awssdk:aws-core#+": "2.61.7",
     "software.amazon.awssdk:aws-json-protocol#+": "2.61.7",
+    "software.amazon.awssdk:bedrockagentruntime#+": "2.61.7",
     "software.amazon.awssdk:bedrockruntime#+": "2.61.7",
     "software.amazon.awssdk:dynamodb#+": "2.61.7",
     "software.amazon.awssdk:ec2#+": "2.61.7",

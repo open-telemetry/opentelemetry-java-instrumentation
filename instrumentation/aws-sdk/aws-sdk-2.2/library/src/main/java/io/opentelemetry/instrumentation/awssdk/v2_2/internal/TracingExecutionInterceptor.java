@@ -95,6 +95,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
   private final Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter;
   private final Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter;
+  private final Instrumenter<ExecutionAttributes, Response> bedrockAgentRuntimeInstrumenter;
   private final Logger eventLogger;
 
   static final AttributeKey<String> HTTP_ERROR_MSG =
@@ -151,6 +152,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
       Instrumenter<ExecutionAttributes, Response> dynamoDbInstrumenter,
       Instrumenter<ExecutionAttributes, Response> rdsDataInstrumenter,
       Instrumenter<ExecutionAttributes, Response> bedrockRuntimeInstrumenter,
+      Instrumenter<ExecutionAttributes, Response> bedrockAgentRuntimeInstrumenter,
       Logger eventLogger,
       boolean captureExperimentalSpanAttributes,
       TextMapPropagator messagingPropagator,
@@ -167,6 +169,7 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     this.dynamoDbInstrumenter = dynamoDbInstrumenter;
     this.rdsDataInstrumenter = rdsDataInstrumenter;
     this.bedrockRuntimeInstrumenter = bedrockRuntimeInstrumenter;
+    this.bedrockAgentRuntimeInstrumenter = bedrockAgentRuntimeInstrumenter;
     this.eventLogger = eventLogger;
     this.messagingPropagator = messagingPropagator;
     this.useXrayPropagator = useXrayPropagator;
@@ -560,6 +563,9 @@ public final class TracingExecutionInterceptor implements ExecutionInterceptor {
     // bedrock gen-ai span
     if (shouldUseBedrockRuntimeInstrumenter(otelContext, request)) {
       return bedrockRuntimeInstrumenter;
+    }
+    if (BedrockAgentRuntimeAccess.isBedrockAgentRuntimeRequest(request)) {
+      return bedrockAgentRuntimeInstrumenter;
     }
     if (awsSdkRequest != null && awsSdkRequest.type() == DYNAMODB) {
       return dynamoDbInstrumenter;

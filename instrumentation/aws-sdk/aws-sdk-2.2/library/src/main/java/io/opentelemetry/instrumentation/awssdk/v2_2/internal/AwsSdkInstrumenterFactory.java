@@ -8,6 +8,7 @@ package io.opentelemetry.instrumentation.awssdk.v2_2.internal;
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbExceptionEventExtractors.setDbClientExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientInferenceExceptionEventExtractor;
+import static io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiExceptionEventExtractors.setGenAiClientInvokeAgentExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingProcessExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingReceiveExceptionEventExtractor;
 import static io.opentelemetry.instrumentation.api.incubator.semconv.messaging.internal.MessagingExceptionEventExtractors.setMessagingSendExceptionEventExtractor;
@@ -32,7 +33,10 @@ import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientMetrics
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.DbClientSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.SqlClientAttributesExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.db.internal.DbSchemaUrls;
+import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAgentAttributesExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAgentSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiAttributesExtractor;
+import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiClientAgentMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiClientMetrics;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.GenAiSpanNameExtractor;
 import io.opentelemetry.instrumentation.api.incubator.semconv.genai.internal.GenAiSchemaUrls;
@@ -470,6 +474,27 @@ public final class AwsSdkInstrumenterFactory {
               .setSchemaUrl(GenAiSchemaUrls.SCHEMA_URL);
           setGenAiClientInferenceExceptionEventExtractor(
               builder, BedrockRuntimeAccess::isInference);
+        },
+        true);
+  }
+
+  public Instrumenter<ExecutionAttributes, Response> bedrockAgentRuntimeInstrumenter(
+      boolean genAiCaptureMessageContent) {
+    BedrockAgentRuntimeAttributesGetter getter = new BedrockAgentRuntimeAttributesGetter();
+    return createInstrumenter(
+        openTelemetry,
+        GenAiAgentSpanNameExtractor.create(getter),
+        SpanKindExtractor.alwaysClient(),
+        attributesExtractorsWithLateServerAttributes(),
+        builder -> {
+          builder
+              .addAttributesExtractor(
+                  GenAiAgentAttributesExtractor.builder(getter)
+                      .setCaptureMessageContent(genAiCaptureMessageContent)
+                      .build())
+              .addOperationMetrics(GenAiClientAgentMetrics.get())
+              .setSchemaUrl(GenAiSchemaUrls.GEN_AI_V0_1_0_SCHEMA_URL);
+          setGenAiClientInvokeAgentExceptionEventExtractor(builder);
         },
         true);
   }
