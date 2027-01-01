@@ -36,6 +36,8 @@ final class GenAiMetricsAdvice {
               1L, 4L, 16L, 64L, 256L, 1024L, 4096L, 16384L, 65536L, 262144L, 1048576L, 4194304L,
               16777216L, 67108864L));
 
+  static final List<Double> RETRIEVAL_DURATION_BUCKETS = CLIENT_OPERATION_DURATION_BUCKETS;
+
   static void applyClientTokenUsageAdvice(LongHistogramBuilder builder) {
     if (!(builder instanceof ExtendedLongHistogramBuilder)) {
       return;
@@ -66,6 +68,14 @@ final class GenAiMetricsAdvice {
                 SERVER_PORT,
                 GEN_AI_RESPONSE_MODEL,
                 SERVER_ADDRESS));
+  }
+
+  static void applyRetrievalDurationAdvice(DoubleHistogramBuilder builder) {
+    if (!(builder instanceof ExtendedDoubleHistogramBuilder)) {
+      return;
+    }
+    ((ExtendedDoubleHistogramBuilder) builder)
+        .setAttributesAdvice(asList(GEN_AI_OPERATION_NAME, ERROR_TYPE));
   }
 
   private GenAiMetricsAdvice() {}

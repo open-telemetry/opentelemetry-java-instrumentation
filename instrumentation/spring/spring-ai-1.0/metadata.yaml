@@ -1,6 +1,7 @@
 display_name: Spring AI
 description: >
-  This instrumentation creates GenAI client spans for Spring AI ChatModel calls.
+  This instrumentation creates GenAI spans and metrics for Spring AI ChatModel and
+  DocumentRetriever calls.
 library_link: https://spring.io/projects/spring-ai
 semantic_conventions:
   - GENAI_CLIENT_SPANS
@@ -12,5 +13,6 @@ configurations:
     default: false
     description: >
       Enables including the full content of system, user, assistant, and tool messages in emitted
-      log events. Note that full content can have data privacy and size concerns, and care should be
-      taken when enabling this.
+      log events, as well as query text and document IDs and scores on retrieval spans. Note that
+      full content can have data privacy and size concerns, and care should be taken when enabling
+      this.
